@@ -1,0 +1,91 @@
+#khWhSalesModule {
+  font-family: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  margin: 12px 0;
+  color: var(--text, #1f2937);
+}
+#khWhSalesModule .kh-toolbar,
+#khWhSalesModule .kh-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  align-items: center;
+}
+#khWhSalesModule .kh-group {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#khWhSalesModule input,
+#khWhSalesModule select,
+#khWhSalesModule button {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #d0d5dd);
+  font-family: inherit;
+  font-size: 0.95rem;
+}
+#khWhSalesModule button {
+  cursor: pointer;
+  background: var(--primary, #0f766e);
+  color: #fff;
+  border: none;
+}
+#khWhSalesModule button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+#khWhSalesModule .kh-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+#khWhSalesModule .kh-panel {
+  border: 1px solid var(--border, #d0d5dd);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--card, #fff);
+}
+#khWhSalesModule .kh-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+#khWhSalesModule .kh-card {
+  border: 1px solid var(--border, #e4e7ec);
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--card, #fff);
+}
+#khWhSalesModule .kh-thumb {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: #f2f4f7;
+}
+#khWhSalesModule .kh-body {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#khWhSalesModule .kh-price {
+  font-weight: 700;
+}
+#khWhSalesModule .kh-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#khWhSalesModule .kh-invoice {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border, #cbd5e1);
+}
+#khWhSalesModule .kh-total {
+  margin: 8px 0;
+  font-size: 1.05rem;
+}

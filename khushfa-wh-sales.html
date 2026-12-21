@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>خشفة - المستودع والمبيعات</title>
+  <link rel="stylesheet" href="khushfa-wh-sales.css" />
+</head>
+<body>
+  <section id="khWhSalesModule" class="kh-module" dir="rtl">
+    <div class="kh-toolbar">
+      <div class="kh-group">
+        <label>المستودع:
+          <select id="khWhFilter"></select>
+        </label>
+        <button type="button" id="khRenameWhBtn">تسمية المستودعات</button>
+      </div>
+
+      <div class="kh-group">
+        <label>سعر الصرف (للتحويل فقط):
+          <input type="number" id="khFxRate" min="0" step="any" placeholder="ل.س / $">
+        </label>
+        <input type="search" id="khSearch" placeholder="بحث باسم المادة...">
+      </div>
+    </div>
+
+    <!-- نموذج إضافة/تعديل مادة: الدولار هنا فقط -->
+    <form id="khItemForm" class="kh-form">
+      <input type="hidden" id="khEditId">
+      <input type="text" id="khName" placeholder="اسم المادة" required>
+      <select id="khWarehouse" required></select>
+      <input type="number" id="khCostUsd" min="0" step="any" placeholder="التكلفة الأولية ($)" required>
+      <input type="number" id="khPriceUsd" min="0" step="any" placeholder="سعر البيع الأولي ($)" required>
+      <input type="number" id="khStock" min="0" step="any" placeholder="الكمية" required>
+      <input type="url" id="khImage" placeholder="رابط صورة المادة (اختياري)">
+      <button type="submit">حفظ المادة</button>
+    </form>
+
+    <div class="kh-grid">
+      <!-- المستودع -->
+      <div class="kh-panel">
+        <h3>المستودع (مرتب أبجدياً — بالليرة السورية الجديدة)</h3>
+        <div id="khWarehouseList" class="kh-cards"></div>
+      </div>
+
+      <!-- المبيعات والفاتورة -->
+      <div class="kh-panel">
+        <h3>المبيعات والفاتورة (ل.س فقط)</h3>
+        <div id="khSalesList" class="kh-cards"></div>
+        <div id="khInvoice" class="kh-invoice">
+          <h4>فاتورة البيع</h4>
+          <div id="khInvoiceItems"></div>
+          <div class="kh-total">الإجمالي: <strong id="khInvoiceTotal">0 ل.س</strong></div>
+          <button type="button" id="khClearInvoice">تفريغ الفاتورة</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <script src="khushfa-wh-sales.js"></script>
+</body>
+</html>
