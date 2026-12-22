@@ -91,61 +91,203 @@ service cloud.firestore {
         && eventDoc.itemId == itemId
         && eventDoc.rollId == rollId
         && eventDoc.quantityDelta is number
-        && request.resource.data.quantity
-          == resource.data.quantity + eventDoc.quantityDelta;
+        && request.resource.data.quantity == resource.data.quantity + eventDoc.quantityDelta
+        && request.resource.data.quantity >= 0
+        && (eventDoc.kind == 'sale' ? eventDoc.quantityDelta < 0 : eventDoc.quantityDelta > 0);
+    }
+
+
+
+    function salePath(workspaceId, saleId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/sales/$(saleId);
+    }
+
+    function saleLinePath(workspaceId, saleId, lineId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/sales/$(saleId)/lines/$(lineId);
+    }
+
+    function receiptPath(workspaceId, operationId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/operationReceipts/$(operationId);
+    }
+
+    function saleHeaderLineRef(workspaceId, saleId, lineId, header) {
+      let lp = saleLinePath(workspaceId, saleId, lineId);
+      return existsAfter(lp)
+        && getAfter(lp).data.actorUid == request.auth.uid
+        && getAfter(lp).data.itemName is string
+        && getAfter(lp).data.quantity is number && getAfter(lp).data.quantity > 0
+        && getAfter(lp).data.unitPrice is number && getAfter(lp).data.unitPrice >= 0
+        && getAfter(lp).data.lineTotal is number && getAfter(lp).data.lineTotal >= 0
+        && getAfter(lp).data.lineTotal <= getAfter(lp).data.quantity * getAfter(lp).data.unitPrice + 0.01
+        && getAfter(lp).data.lineTotal >= getAfter(lp).data.quantity * getAfter(lp).data.unitPrice - 0.01
+        && getAfter(lp).data.external is bool
+        && (getAfter(lp).data.external
+          ? (!('itemId' in getAfter(lp).data) && !('rollId' in getAfter(lp).data) && !('eventId' in getAfter(lp).data))
+          : (getAfter(lp).data.itemId is string && getAfter(lp).data.rollId is string
+            && getAfter(lp).data.eventId is string && getAfter(lp).data.eventId in header.eventIds));
+    }
+
+    function saleGross(workspaceId, saleId, header) {
+      let a = getAfter(saleLinePath(workspaceId, saleId, header.lineIds[0])).data.lineTotal;
+      let b = header.lineCount > 1 ? getAfter(saleLinePath(workspaceId, saleId, header.lineIds[1])).data.lineTotal : 0;
+      let c = header.lineCount > 2 ? getAfter(saleLinePath(workspaceId, saleId, header.lineIds[2])).data.lineTotal : 0;
+      let d = header.lineCount > 3 ? getAfter(saleLinePath(workspaceId, saleId, header.lineIds[3])).data.lineTotal : 0;
+      return a + b + c + d;
+    }
+
+    function validSaleHeader(workspaceId, saleId, data) {
+      let receipt = receiptPath(workspaceId, data.operationId);
+      return data.keys().hasOnly([
+          'saleNo', 'date', 'kind', 'customerName', 'customerPhone', 'note',
+          'gross', 'discount', 'paid', 'total', 'actorUid', 'createdAt',
+          'operationId', 'payloadHash', 'lineCount', 'lineIds', 'eventIds'
+        ])
+        && data.saleNo is string && data.saleNo.size() > 0
+        && data.date is string && data.date.size() > 0
+        && data.kind in ['rt', 'ws']
+        && data.customerName is string && data.customerPhone is string && data.note is string
+        && data.gross is number && data.gross >= 0
+        && data.discount is number && data.discount >= 0 && data.discount <= data.gross
+        && data.total is number && data.total == data.gross - data.discount
+        && data.paid is number && data.paid == data.total
+        && data.actorUid == request.auth.uid && data.createdAt is timestamp
+        && data.operationId is string && data.operationId.size() > 0
+        && data.payloadHash is string && data.payloadHash.size() > 0
+        && data.lineCount is int && data.lineCount >= 1 && data.lineCount <= 4
+        && data.lineIds is list && data.lineIds.size() == data.lineCount
+        && data.lineIds.toSet().size() == data.lineIds.size()
+        && data.eventIds is list && data.eventIds.size() <= 4
+        && data.eventIds.toSet().size() == data.eventIds.size()
+        && saleHeaderLineRef(workspaceId, saleId, data.lineIds[0], data)
+        && (data.lineIds.size() < 2 || saleHeaderLineRef(workspaceId, saleId, data.lineIds[1], data))
+        && (data.lineIds.size() < 3 || saleHeaderLineRef(workspaceId, saleId, data.lineIds[2], data))
+        && (data.lineIds.size() < 4 || saleHeaderLineRef(workspaceId, saleId, data.lineIds[3], data))
+        && saleGross(workspaceId, saleId, data) == data.gross
+        && existsAfter(receipt)
+        && getAfter(receipt).data.operationId == data.operationId
+        && getAfter(receipt).data.saleId == saleId
+        && getAfter(receipt).data.actorUid == request.auth.uid
+        && getAfter(receipt).data.payloadHash == data.payloadHash
+        && getAfter(receipt).data.lineCount == data.lineCount;
+    }
+
+    function validSaleLine(workspaceId, saleId, lineId, data) {
+      let hp = salePath(workspaceId, saleId);
+      return employee(workspaceId)
+        && data.keys().hasOnly([
+          'itemName', 'quantity', 'unitPrice', 'lineTotal', 'external', 'actorUid',
+          'itemId', 'rollId', 'eventId'
+        ])
+        && data.itemName is string && data.itemName.size() > 0
+        && data.quantity is number && data.quantity > 0
+        && data.unitPrice is number && data.unitPrice >= 0
+        && data.lineTotal is number && data.lineTotal >= 0
+        && data.lineTotal <= data.quantity * data.unitPrice + 0.01
+        && data.lineTotal >= data.quantity * data.unitPrice - 0.01
+        && data.external is bool && data.actorUid == request.auth.uid
+        && existsAfter(hp)
+        && getAfter(hp).data.actorUid == request.auth.uid
+        && lineId in getAfter(hp).data.lineIds
+        && (data.external
+          ? (!('itemId' in data) && !('rollId' in data) && !('eventId' in data))
+          : (data.itemId is string && data.rollId is string && data.eventId is string
+            && data.eventId in getAfter(hp).data.eventIds
+            && existsAfter(eventPath(workspaceId, data.eventId))
+            && getAfter(eventPath(workspaceId, data.eventId)).data.kind == 'sale'
+            && getAfter(eventPath(workspaceId, data.eventId)).data.saleId == saleId
+            && getAfter(eventPath(workspaceId, data.eventId)).data.itemId == data.itemId
+            && getAfter(eventPath(workspaceId, data.eventId)).data.rollId == data.rollId
+            && lineId in getAfter(eventPath(workspaceId, data.eventId)).data.lineIds));
+    }
+
+    function validSaleEventLineRef(workspaceId, saleId, eventId, lineId, eventData) {
+      let lp = saleLinePath(workspaceId, saleId, lineId);
+      return existsAfter(lp)
+        && getAfter(lp).data.external == false
+        && getAfter(lp).data.actorUid == request.auth.uid
+        && getAfter(lp).data.itemId == eventData.itemId
+        && getAfter(lp).data.rollId == eventData.rollId
+        && getAfter(lp).data.eventId == eventId;
+    }
+
+    function validEmployeeSaleEvent(workspaceId, eventId, data) {
+      let hp = salePath(workspaceId, data.saleId);
+      let rp = rollPath(workspaceId, data.itemId, data.rollId);
+      return employee(workspaceId)
+        && data.keys().hasOnly([
+          'itemId', 'rollId', 'kind', 'quantityDelta', 'occurredAt',
+          'actorUid', 'saleId', 'operationId', 'lineIds'
+        ])
+        && data.itemId is string && data.rollId is string && data.kind == 'sale'
+        && data.quantityDelta is number && data.quantityDelta < 0
+        && data.occurredAt is timestamp && data.actorUid == request.auth.uid
+        && data.saleId is string && data.operationId is string
+        && data.lineIds is list && data.lineIds.size() > 0 && data.lineIds.size() <= 4
+        && data.lineIds.toSet().size() == data.lineIds.size()
+        && existsAfter(hp)
+        && getAfter(hp).data.actorUid == request.auth.uid
+        && getAfter(hp).data.operationId == data.operationId
+        && eventId in getAfter(hp).data.eventIds
+        && validSaleEventLineRef(workspaceId, data.saleId, eventId, data.lineIds[0], data)
+        && (data.lineIds.size() < 2 || validSaleEventLineRef(workspaceId, data.saleId, eventId, data.lineIds[1], data))
+        && (data.lineIds.size() < 3 || validSaleEventLineRef(workspaceId, data.saleId, eventId, data.lineIds[2], data))
+        && (data.lineIds.size() < 4 || validSaleEventLineRef(workspaceId, data.saleId, eventId, data.lineIds[3], data))
+        && exists(rp) && existsAfter(rp)
+        && get(rp).data.quantity is number
+        && getAfter(rp).data.lastEventId == eventId
+        && getAfter(rp).data.updatedBy == request.auth.uid
+        && getAfter(rp).data.updatedAt is timestamp
+        && getAfter(rp).data.quantity == get(rp).data.quantity + data.quantityDelta
+        && getAfter(rp).data.quantity >= 0;
     }
 
     function validEmployeeStockEvent(workspaceId, eventId, data) {
       let rp = rollPath(workspaceId, data.itemId, data.rollId);
-      return employee(workspaceId)
-        && validStockEvent(data)
-        && exists(rp)
-        && existsAfter(rp)
-        && getAfter(rp).data.lastEventId == eventId
-        && getAfter(rp).data.updatedBy == request.auth.uid
-        && getAfter(rp).data.updatedAt is timestamp
-        && get(rp).data.quantity is number
-        && getAfter(rp).data.quantity
-          == get(rp).data.quantity + data.quantityDelta
-        && (data.kind != 'purchase'
-          || (existsAfter(purchasePath(workspaceId, data.purchaseId))
-            && getAfter(purchasePath(workspaceId, data.purchaseId)).data.actorUid == request.auth.uid
-            && eventId in getAfter(purchasePath(workspaceId, data.purchaseId)).data.eventIds));
+      return data.kind == 'sale'
+        ? validEmployeeSaleEvent(workspaceId, eventId, data)
+        : (employee(workspaceId) && validStockEvent(data)
+          && exists(rp) && existsAfter(rp)
+          && getAfter(rp).data.lastEventId == eventId
+          && getAfter(rp).data.updatedBy == request.auth.uid
+          && getAfter(rp).data.updatedAt is timestamp
+          && get(rp).data.quantity is number
+          && getAfter(rp).data.quantity == get(rp).data.quantity + data.quantityDelta
+          && (data.kind != 'purchase'
+            || (existsAfter(purchasePath(workspaceId, data.purchaseId))
+              && getAfter(purchasePath(workspaceId, data.purchaseId)).data.actorUid == request.auth.uid
+              && eventId in getAfter(purchasePath(workspaceId, data.purchaseId)).data.eventIds)));
     }
 
-    function validSaleHeader(data) {
+    function validPurchaseReceipt(workspaceId, operationId, data) {
       return data.keys().hasOnly([
-          'saleNo', 'date', 'kind', 'customerName', 'customerPhone',
-          'paymentType', 'total', 'actorUid', 'createdAt'
+          'operationId', 'purchaseId', 'actorUid', 'payloadHash', 'createdAt', 'lineCount'
         ])
-        && data.saleNo is string
-        && data.date is string
-        && data.kind in ['retail', 'wholesale']
-        && data.paymentType in ['cash', 'credit', 'partial']
-        && data.total is number
-        && data.total >= 0
-        && data.actorUid == request.auth.uid
+        && data.operationId == operationId && data.purchaseId is string
+        && data.actorUid == request.auth.uid && data.payloadHash is string
+        && data.createdAt is timestamp && data.lineCount is number
+        && existsAfter(purchasePath(workspaceId, data.purchaseId))
+        && getAfter(purchasePath(workspaceId, data.purchaseId)).data.operationId == operationId
+        && getAfter(purchasePath(workspaceId, data.purchaseId)).data.actorUid == request.auth.uid
+        && getAfter(purchasePath(workspaceId, data.purchaseId)).data.payloadHash == data.payloadHash;
+    }
+
+    function validSaleReceipt(workspaceId, operationId, data) {
+      let hp = salePath(workspaceId, data.saleId);
+      return data.keys().hasOnly([
+          'operationId', 'saleId', 'actorUid', 'payloadHash', 'createdAt', 'lineCount'
+        ])
+        && data.operationId == operationId && data.saleId is string
+        && data.actorUid == request.auth.uid && data.payloadHash is string
         && data.createdAt is timestamp
-        && (!('customerName' in data) || data.customerName is string)
-        && (!('customerPhone' in data) || data.customerPhone is string);
+        && data.lineCount is int && data.lineCount >= 1 && data.lineCount <= 4
+        && existsAfter(hp)
+        && getAfter(hp).data.operationId == operationId
+        && getAfter(hp).data.actorUid == request.auth.uid
+        && getAfter(hp).data.payloadHash == data.payloadHash
+        && getAfter(hp).data.lineCount == data.lineCount;
     }
 
-    function validSaleLine(data) {
-      return data.keys().hasOnly([
-          'itemId', 'rollId', 'itemName', 'quantity', 'unitPrice',
-          'lineTotal', 'actorUid'
-        ])
-        && data.itemId is string
-        && data.rollId is string
-        && data.itemName is string
-        && data.quantity is number
-        && data.quantity > 0
-        && data.unitPrice is number
-        && data.unitPrice >= 0
-        && data.lineTotal is number
-        && data.lineTotal >= 0
-        && data.actorUid == request.auth.uid;
-    }
+
 
     function purchaseLinePath(workspaceId, purchaseId, lineId) {
       return /databases/$(database)/documents/workspaces/$(workspaceId)/purchaseIntake/$(purchaseId)/lines/$(lineId);
@@ -253,30 +395,20 @@ service cloud.firestore {
             || resource.data.actorUid == request.auth.uid));
       allow list: if owner(workspaceId);
       allow create: if employee(workspaceId)
-        && request.resource.data.keys().hasOnly([
-          'operationId', 'purchaseId', 'actorUid', 'payloadHash', 'createdAt', 'lineCount'
-        ])
-        && request.resource.data.operationId == operationId
-        && request.resource.data.purchaseId is string
-        && request.resource.data.actorUid == request.auth.uid
-        && request.resource.data.payloadHash is string
-        && request.resource.data.createdAt is timestamp
-        && request.resource.data.lineCount is number
-        && existsAfter(purchasePath(workspaceId, request.resource.data.purchaseId))
-        && getAfter(purchasePath(workspaceId, request.resource.data.purchaseId)).data.operationId == operationId
-        && getAfter(purchasePath(workspaceId, request.resource.data.purchaseId)).data.actorUid == request.auth.uid
-        && getAfter(purchasePath(workspaceId, request.resource.data.purchaseId)).data.payloadHash == request.resource.data.payloadHash;
+        && (validPurchaseReceipt(workspaceId, operationId, request.resource.data)
+          || validSaleReceipt(workspaceId, operationId, request.resource.data));
       allow update, delete: if owner(workspaceId);
     }
 
     match /workspaces/{workspaceId}/sales/{saleId} {
       allow read: if owner(workspaceId);
-      allow create: if false; // Sale writes remain blocked until full invoice protocol is verified.
+      allow create: if employee(workspaceId)
+        && validSaleHeader(workspaceId, saleId, request.resource.data);
       allow update, delete: if owner(workspaceId);
 
       match /lines/{lineId} {
         allow read: if owner(workspaceId);
-        allow create: if false;
+        allow create: if validSaleLine(workspaceId, saleId, lineId, request.resource.data);
         allow update, delete: if owner(workspaceId);
       }
     }
