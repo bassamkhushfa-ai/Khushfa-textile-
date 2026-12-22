@@ -55,15 +55,13 @@ service cloud.firestore {
         ])
         && data.itemId is string
         && data.rollId is string
-        && data.kind in ['in', 'out', 'adjustment', 'sale', 'purchase']
+        && data.kind in ['in', 'purchase']
         && data.quantityDelta is number
         && data.quantityDelta != 0
         && data.actorUid == request.auth.uid
         && data.occurredAt is timestamp
         && (!('note' in data) || data.note is string)
-        && ((data.kind in ['in', 'purchase'] && data.quantityDelta > 0)
-          || (data.kind in ['out', 'sale'] && data.quantityDelta < 0)
-          || data.kind == 'adjustment');
+        && data.quantityDelta > 0;
     }
 
     function employeeRollQuantityUpdate(workspaceId, itemId, rollId) {
