@@ -4,7 +4,7 @@
   var MK="khushfa-sync-meta",meta=null,fb=null,uid=null,email="",timer=null,unsubs=[],state="loading",lastErr="",syncReady=false,syncInit={};
   try{meta=JSON.parse(localStorage.getItem(MK)||"null");}catch(e){}
   if(!meta||!meta.jobs||!meta.fabs)meta={jobs:{},fabs:{},uid:null};
-  meta.cats=meta.cats||{};meta.whs=meta.whs||{};meta.whf=meta.whf||{};meta.inv=meta.inv||{};meta.invg=meta.invg||{};meta.stk=meta.stk||{};meta.stkg=meta.stkg||{};meta.mov=meta.mov||{};meta.sal=meta.sal||{};
+  meta.cats=meta.cats||{};meta.whs=meta.whs||{};meta.whf=meta.whf||{};meta.inv=meta.inv||{};meta.invg=meta.invg||{};meta.stk=meta.stk||{};meta.stkg=meta.stkg||{};meta.mov=meta.mov||{};meta.sal=meta.sal||{};meta.pur=meta.pur||{};
   function saveMeta(){try{localStorage.setItem(MK,JSON.stringify(meta));}catch(e){}}
   function hash(s){var h=5381,i=s.length;while(i)h=(h*33)^s.charCodeAt(--i);return (h>>>0).toString(36)+"."+s.length;}
   function strip(j,zero){var c=JSON.parse(JSON.stringify(j));(c.rooms||[]).forEach(function(r){(r.wins||[]).forEach(function(w){w.photos=[];});});if(zero)c.updated=0;return JSON.stringify(c);}
@@ -33,7 +33,7 @@
   function resolveConflict(key,choice){
     var c=conflicts[key];if(!c||!window.KAPP)return;
     if(!syncReady){alert("انتظر اكتمال تحميل بيانات السحابة قبل حل التعارض.");return;}
-    var col=c.col,id=String(c.id),remote=c.remote,changes={jobs:{},fabs:{},cats:{},whs:{},whf:{},inv:{},invg:{},stk:{},stkg:{},mov:{},sal:{}};
+    var col=c.col,id=String(c.id),remote=c.remote,changes={jobs:{},fabs:{},cats:{},whs:{},whf:{},inv:{},invg:{},stk:{},stkg:{},mov:{},sal:{},pur:{}};
     if(choice==="cloud"){
       if(!remote){changes[col][id]=null;window.KAPP.applyRemote(changes);delete meta[col][id];}
       else if(remote.del){changes[col][id]=null;window.KAPP.applyRemote(changes);meta[col][id]={h:"",u:remote.u,del:true};}
@@ -63,7 +63,7 @@
       if(conflictKeys.length){
         h+='<div style="padding:10px;border:1px solid var(--danger);border-radius:8px;margin:8px 0">يوجد '+conflictKeys.length+' تعارض محفوظ. اختر النسخة المعتمدة لكل سجل:</div>';
         conflictKeys.forEach(function(k,i){
-          var c=conflicts[k],name=({jobs:"طلبات الستائر",fabs:"طلبات الأقمشة",cats:"التصنيفات",whs:"المستودعات",whf:"ملفات المستودع",inv:"الفواتير",invg:"مجموعات الفواتير",stk:"المخزون",stkg:"مجموعات المخزون",mov:"الحركات",sal:"المبيعات"})[c.col]||c.col;
+          var c=conflicts[k],name=({jobs:"طلبات الستائر",fabs:"طلبات الأقمشة",cats:"التصنيفات",whs:"المستودعات",whf:"ملفات المستودع",inv:"الفواتير",invg:"مجموعات الفواتير",stk:"المخزون",stkg:"مجموعات المخزون",mov:"الحركات",sal:"المبيعات",pur:"فواتير الشراء"})[c.col]||c.col;
           h+='<div style="border:1px solid #999;border-radius:8px;padding:9px;margin:8px 0"><b>'+esc(name)+' — '+esc(c.id)+'</b><div style="font-size:12px;margin:5px 0">النسختان محفوظتان محلياً للمراجعة.</div><button type="button" id="ksLocal'+i+'">اعتماد نسخة هذا الجهاز</button><button type="button" id="ksCloud'+i+'">اعتماد نسخة السحابة</button></div>';
         });
         h+='<button type="button" id="ksExport">تنزيل نسخ التعارضات للمراجعة</button>';
@@ -168,7 +168,7 @@
       u=Date.now();var stamp=u;
       queue("fabs",id,{u:stamp,del:true,d:""},function(){meta.fabs[id]={h:"",u:stamp,del:true};});
     });
-    [["cats"],["whs"],["whf"],["inv"],["invg"],["stk"],["stkg"],["mov"],["sal"]].forEach(function(p){
+    [["cats"],["whs"],["whf"],["inv"],["invg"],["stk"],["stkg"],["mov"],["sal"],["pur"]].forEach(function(p){
       var col=p[0],arr=sn[col]||[],seen2={};
       arr.forEach(function(f){
         var id=String(f.id);seen2[id]=1;
@@ -212,7 +212,7 @@
   /* ---------- pull (cloud -> local) ---------- */
   function onDocs(col,docs){
     if(!window.KAPP)return;
-    var sn=window.KAPP.snap(),ch={jobs:{},fabs:{},cats:{},whs:{},whf:{},inv:{},invg:{},stk:{},stkg:{},mov:{},sal:{}},us={},any=false;
+    var sn=window.KAPP.snap(),ch={jobs:{},fabs:{},cats:{},whs:{},whf:{},inv:{},invg:{},stk:{},stkg:{},mov:{},sal:{},pur:{}},us={},any=false;
     docs.forEach(function(d){
       var id=d.id,x=d.data(),m=meta[col][id];
       if(col==="jobs"&&String(id).indexOf("pq-")===0){if(x&&window.KAPP&&window.KAPP.onPrint)window.KAPP.onPrint(id,x);return;}
@@ -251,7 +251,7 @@
   function listen(){
     unsubs.forEach(function(f){try{f();}catch(e){}});unsubs=[];
     syncReady=false;syncInit={};
-    var cols=["jobs","fabs","cats","whs","whf","inv","invg","stk","stkg","mov","sal"];
+    var cols=["jobs","fabs","cats","whs","whf","inv","invg","stk","stkg","mov","sal","pur"];
     cols.forEach(function(col){
       unsubs.push(fb.onSnapshot(fb.collection(fb.db,"users",uid,col),{includeMetadataChanges:true},function(s){
         var arr=[];s.docChanges().forEach(function(c){if(c.type!=="removed")arr.push(c.doc);});
@@ -275,7 +275,7 @@
     A.onAuthStateChanged(auth,function(u){
       if(u){
         uid=u.uid;email=u.email||"";
-        if(meta.uid&&meta.uid!==uid)meta={jobs:{},fabs:{},cats:{},whs:{},whf:{},inv:{},invg:{},stk:{},stkg:{},mov:{},sal:{},uid:uid};
+        if(meta.uid&&meta.uid!==uid)meta={jobs:{},fabs:{},cats:{},whs:{},whf:{},inv:{},invg:{},stk:{},stkg:{},mov:{},sal:{},pur:{},uid:uid};
         meta.uid=uid;saveMeta();
         listen();
       }else{
