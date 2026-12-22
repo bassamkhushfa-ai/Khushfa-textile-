@@ -30,7 +30,8 @@
     var actorUid=String(input.actorUid||"").trim();
     if(!actorUid)throw fail("invalid-actor","Authenticated employee UID is required.");
     var source=input.sale||{},sourceLines=Array.isArray(source.lines)?source.lines:[];
-    if(!sourceLines.length||sourceLines.length>100)throw fail("invalid-lines","A sale must contain between 1 and 100 lines.");
+    // Keep the first Rules-backed invoice protocol deliberately small.
+    if(!sourceLines.length||sourceLines.length>8)throw fail("invalid-lines","A sale must contain between 1 and 8 lines.");
     if(["rt","ws"].indexOf(source.kind)<0)throw fail("invalid-kind","Sale kind must be rt or ws.");
     var lines=[],rolls={},gross=0,seenLineIds={};
     sourceLines.forEach(function(line,index){
@@ -38,8 +39,7 @@
       var unitPrice=num(line.unitPrice!=null?line.unitPrice:line.p,"unit-price",true);
       var lineTotal=round2(quantity*unitPrice);
       if(line.lineTotal!=null&&Math.abs(Number(line.lineTotal)-lineTotal)>0.01)throw fail("invalid-line-total","Line total does not match quantity and unit price.");
-      var external=!!line.external;
-      var itemId="",rollId="";
+      var external=!!line.external,itemId="",rollId="";
       if(!external){
         itemId=id(line.itemId!=null?line.itemId:line.mid,"item-id");
         rollId=id(line.rollId!=null?line.rollId:line.rid,"roll-id");
@@ -49,11 +49,8 @@
       seenLineIds[lineId]=true;
       var clean={
         itemName:String(line.itemName||line.name||"").trim(),
-        quantity:quantity,
-        unitPrice:unitPrice,
-        lineTotal:lineTotal,
-        external:external,
-        actorUid:actorUid
+        quantity:quantity,unitPrice:unitPrice,lineTotal:lineTotal,
+        external:external,actorUid:actorUid,lineId:lineId
       };
       if(!clean.itemName)throw fail("invalid-item-name","Every sale line needs an item name.");
       if(!external){
@@ -63,7 +60,6 @@
         rolls[key].quantity=round2(rolls[key].quantity+quantity);
         rolls[key].lineIds.push(lineId);
       }
-      clean.lineId=lineId;
       lines.push(clean);gross=round2(gross+lineTotal);
     });
     var discount=num(source.discount!=null?source.discount:source.disc||0,"discount",true);
@@ -76,9 +72,7 @@
     var date=String(source.date||source.d||"").trim();
     if(!date)throw fail("invalid-date","Invoice date is required.");
     var keys=Object.keys(rolls).sort();
-    keys.forEach(function(key,index){
-      rolls[key].eventId="sale_"+operationId+"_"+(index+1);
-    });
+    keys.forEach(function(key,index){rolls[key].eventId="sale_"+operationId+"_"+(index+1);});
     lines.forEach(function(line){
       if(!line.external)line.eventId=rolls[line.itemId+"|"+line.rollId].eventId;
     });
@@ -87,7 +81,7 @@
       saleNo:saleNo,date:date,kind:source.kind,
       customerName:String(source.customerName||source.cust||"").trim(),
       customerPhone:String(source.customerPhone||source.phone||"").trim(),
-      discount:discount,paid:paid,total:total,
+      gross:gross,discount:discount,paid:paid,total:total,
       note:String(source.note||"").trim(),
       lines:lines.map(function(line){
         var x={lineId:line.lineId,itemName:line.itemName,quantity:line.quantity,unitPrice:line.unitPrice,lineTotal:line.lineTotal,external:line.external};
@@ -99,7 +93,7 @@
       workspaceId:workspaceId,saleId:saleId,operationId:operationId,actorUid:actorUid,
       saleNo:saleNo,date:date,kind:source.kind,
       customerName:payload.customerName,customerPhone:payload.customerPhone,
-      discount:discount,paid:paid,total:total,note:payload.note,
+      gross:gross,discount:discount,paid:paid,total:total,note:payload.note,
       lines:lines,rolls:keys.map(function(key){return rolls[key];}),
       eventIds:keys.map(function(key){return rolls[key].eventId;}),
       payloadHash:hash(payload)
@@ -138,14 +132,18 @@
         if(eventReads[i].exists())throw fail("event-id-conflict","A stock event ID is already in use.");
       }
 
+      // Firestore Rules make sale, line, event, and receipt documents create-only
+      // for employees. Existing sale/line IDs therefore fail the transaction
+      // rather than being overwritten; the employee cannot read old invoices.
       var createdAt=sdk.serverTimestamp();
       var header={
         saleNo:p.saleNo,date:p.date,kind:p.kind,
         customerName:p.customerName,customerPhone:p.customerPhone,
-        discount:p.discount,paid:p.paid,total:p.total,note:p.note,
+        gross:p.gross,discount:p.discount,paid:p.paid,total:p.total,note:p.note,
         actorUid:p.actorUid,createdAt:createdAt,
         operationId:p.operationId,payloadHash:p.payloadHash,
-        lineCount:p.lines.length,lineIds:p.lines.map(function(line){return line.lineId;}),eventIds:p.eventIds
+        lineCount:p.lines.length,lineIds:p.lines.map(function(line){return line.lineId;}),
+        eventIds:p.eventIds
       };
       tx.set(saleRef,header);
       p.lines.forEach(function(line,index){
