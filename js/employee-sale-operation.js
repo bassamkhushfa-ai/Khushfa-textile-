@@ -111,10 +111,6 @@
     var eventRefs=p.rolls.map(function(r){
       return {roll:r,ref:sdk.doc(db,"workspaces",p.workspaceId,"stockEvents",r.eventId)};
     });
-    var lineRefs=p.lines.map(function(line){
-      return {line:line,ref:sdk.doc(db,"workspaces",p.workspaceId,"sales",p.saleId,"lines",line.lineId)};
-    });
-
     return sdk.runTransaction(db,async function(tx){
       var receiptSnap=await tx.get(receiptRef);
       if(receiptSnap.exists()){
@@ -133,9 +129,8 @@
         if(eventReads[i].exists())throw fail("event-id-conflict","A stock event ID is already in use.");
       }
 
-      // Firestore Rules make sale, line, event, and receipt documents create-only
-      // for employees. Existing sale/line IDs therefore fail the transaction
-      // rather than being overwritten; the employee cannot read old invoices.
+      // Firestore Rules make the sale header, events, and receipt create-only.
+      // All invoice lines are embedded in the header to avoid cross-document rule reads.
       var createdAt=sdk.serverTimestamp();
       var header={
         saleNo:p.saleNo,date:p.date,kind:p.kind,
@@ -143,19 +138,16 @@
         gross:p.gross,discount:p.discount,paid:p.paid,total:p.total,note:p.note,
         actorUid:p.actorUid,createdAt:createdAt,
         operationId:p.operationId,payloadHash:p.payloadHash,
-        lineCount:p.lines.length,lineIds:p.lines.map(function(line){return line.lineId;}),
+        lineCount:p.lines.length,
+        lines:p.lines.map(function(line){
+          var data={lineId:line.lineId,itemName:line.itemName,quantity:line.quantity,
+            unitPrice:line.unitPrice,lineTotal:line.lineTotal,external:line.external};
+          if(!line.external){data.itemId=line.itemId;data.rollId=line.rollId;data.eventId=line.eventId;}
+          return data;
+        }),
         eventIds:p.eventIds
       };
       tx.set(saleRef,header);
-      p.lines.forEach(function(line,index){
-        var data={
-          itemName:line.itemName,quantity:line.quantity,
-          unitPrice:line.unitPrice,lineTotal:line.lineTotal,
-          external:line.external,actorUid:p.actorUid
-        };
-        if(!line.external){data.itemId=line.itemId;data.rollId=line.rollId;data.eventId=line.eventId;}
-        tx.set(lineRefs[index].ref,data);
-      });
       p.rolls.forEach(function(roll,index){
         var before=Number(reads[index].data().quantity),after=round2(before-roll.quantity);
         tx.update(rollRefs[index].ref,{
@@ -166,7 +158,7 @@
           itemId:roll.itemId,rollId:roll.rollId,kind:"sale",
           quantityDelta:-roll.quantity,occurredAt:createdAt,
           actorUid:p.actorUid,saleId:p.saleId,
-          operationId:p.operationId,lineIds:roll.lineIds
+          operationId:p.operationId
         });
       });
       tx.set(receiptRef,{
