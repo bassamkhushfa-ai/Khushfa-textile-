@@ -48,3 +48,21 @@ test("repository does not allow use after dispose",()=>{
   repo.dispose();
   assert.throws(()=>repo.watchInventory(function(){}),{code:"disposed"});
 });
+
+test("repository delegates stock and sale commands with fixed workspace and actor identity",async()=>{
+  const calls=[];
+  const stockOperation={apply:async function(input){calls.push({type:"stock",input:input});return {status:"applied"};}};
+  const saleOperation={apply:async function(input){calls.push({type:"sale",input:input});return {status:"applied"};}};
+  const sdk={collection:function(){return "x";},doc:function(){return "x";},onSnapshot:function(){return function(){};}};
+  const repo=repository.create({
+    db:{database:true},sdk:sdk,workspaceId:"ws-7",uid:"employee-7",
+    stockOperation:stockOperation,saleOperation:saleOperation
+  });
+  await repo.receiveStock({itemId:"item",rollId:"roll",eventId:"event",kind:"in",quantityDelta:2,actorUid:"forged"});
+  await repo.createSale({saleId:"sale",operationId:"operation",sale:{saleNo:"1",date:"2026-12-22",kind:"rt",lines:[]}});
+  assert.equal(calls[0].input.workspaceId,"ws-7");
+  assert.equal(calls[0].input.actorUid,"employee-7");
+  assert.equal(calls[1].input.workspaceId,"ws-7");
+  assert.equal(calls[1].input.actorUid,"employee-7");
+  repo.dispose();
+});
