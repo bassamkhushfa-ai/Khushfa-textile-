@@ -66,3 +66,36 @@ test("repository delegates stock and sale commands with fixed workspace and acto
   assert.equal(calls[1].input.actorUid,"employee-7");
   repo.dispose();
 });
+
+test("inventory metadata refresh preserves the existing roll subscription data",()=>{
+  const listeners=[];
+  const sdk={
+    collection:function(){return Array.prototype.slice.call(arguments,1).join("/");},
+    doc:function(){return Array.prototype.slice.call(arguments,1).join("/");},
+    onSnapshot:function(ref,next){
+      const entry={ref:ref,next:next,stopped:false};
+      listeners.push(entry);
+      return function(){entry.stopped=true;};
+    }
+  };
+  const repo=repository.create({db:{},sdk:sdk,workspaceId:"ws",uid:"employee"});
+  let latest;
+  repo.watchInventory(function(items){latest=items;});
+  const inventory=listeners[0];
+  const sendItem=function(name){
+    inventory.next({forEach:function(fn){
+      fn({id:"item-1",data:function(){return {name:name,groupId:"curtains",sku:"A1"};}});
+    }});
+  };
+  sendItem("Curtain fabric");
+  const rolls=listeners.find(x=>x.ref.endsWith("/rolls"));
+  rolls.next({forEach:function(fn){
+    fn({id:"roll-1",data:function(){return {name:"Roll 1",warehouse:"1",quantity:12};}});
+  }});
+  sendItem("Updated curtain fabric");
+  assert.equal(latest[0].name,"Updated curtain fabric");
+  assert.equal(latest[0].rolls.length,1);
+  assert.equal(latest[0].rolls[0].quantity,12);
+  assert.equal(rolls.stopped,false);
+  repo.dispose();
+});
