@@ -5,7 +5,8 @@
   function create(deps){
     var sales=deps.sales,normalizeName=deps.normalizeName,toNumber=deps.toNumber,round2=deps.round2,saleTotals=deps.saleTotals,exchangeRate=deps.exchangeRate;
     return function accountRows(){
-      var map={};
+      var map={},deleted={};
+      sales.forEach(function(s){if(s&&s.type==="customerAccountDeleted"){var dk=s.customerKey||normalizeName(s.cust||"");if(dk)deleted[dk]=true;}});
       function ensure(name,key,phone){
         name=String(name||"").trim();key=key||normalizeName(name);
         if(!name||!key)return null;
@@ -14,8 +15,9 @@
         return a;
       }
       sales.forEach(function(s){
-        if(!s||s.void)return;
+        if(!s||s.void||s.type==="customerAccountDeleted")return;
         var name=String(s.cust||"").trim(),key=s.customerKey||normalizeName(name),a;
+        if(deleted[key])return;
         if(s.type==="customerAccount"){a=ensure(name,key,s.phone);if(a&&(s.ts||0)>=a.latestTs){a.latestTs=s.ts||0;a.name=name||a.name;if(s.phone)a.phone=s.phone;}return;}
         if(s.type==="customerOpeningBalance"){a=ensure(name,key,s.phone);if(a)a.openingBalance+=toNumber(s.amount);return;}
         if(s.type==="customerPayment")return;
