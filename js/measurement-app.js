@@ -1893,7 +1893,7 @@
   }
   function skHtmlMats(gid){
     var g=skGrpBy(gid);if(!g)return skHtmlGroups();
-    var mp=skStockMap(),rows=skMat.filter(function(m){return m.gid===gid;}).sort(skByName),t=0;
+    var mp=skStockMap(),rows=skMat.filter(function(m){return m&&String(m.gid)===String(gid);}).sort(skByName),t=0;
     rows.forEach(function(m){t+=mp[m.id];});
     return skTop("📁 "+esc(g.name))
       +'<div class="bar noprint" style="margin-bottom:8px"><button type="button" class="primary" data-act="matnew">+ مادة جديدة</button></div>'
