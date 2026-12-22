@@ -31,7 +31,7 @@
     if(!actorUid)throw fail("invalid-actor","Authenticated employee UID is required.");
     var source=input.sale||{},sourceLines=Array.isArray(source.lines)?source.lines:[];
     // Keep the first Rules-backed invoice protocol deliberately small.
-    if(!sourceLines.length||sourceLines.length>8)throw fail("invalid-lines","A sale must contain between 1 and 8 lines.");
+    if(!sourceLines.length||sourceLines.length>4)throw fail("invalid-lines","A sale must contain between 1 and 4 lines.");
     if(["rt","ws"].indexOf(source.kind)<0)throw fail("invalid-kind","Sale kind must be rt or ws.");
     var lines=[],rolls={},gross=0,seenLineIds={};
     sourceLines.forEach(function(line,index){
@@ -67,6 +67,7 @@
     if(discount>gross+0.0001)throw fail("invalid-discount","Discount cannot exceed the invoice gross total.");
     var total=round2(gross-discount);
     if(paid>total+0.0001)throw fail("invalid-paid","Paid amount cannot exceed the invoice total.");
+    if(Math.abs(paid-total)>0.0001)throw fail("employee-credit-unavailable","Employee sales must be fully paid until the private customer-credit ledger is implemented.");
     var saleNo=String(source.saleNo!=null?source.saleNo:source.no||"").trim();
     if(!saleNo)throw fail("invalid-sale-number","Invoice number is required.");
     var date=String(source.date||source.d||"").trim();
