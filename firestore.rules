@@ -213,22 +213,31 @@ service cloud.firestore {
 
     match /workspaces/{workspaceId}/purchaseIntake/{purchaseId} {
       allow read: if owner(workspaceId);
-      allow create: if employee(workspaceId) && validPurchaseIntake(request.resource.data);
+      allow create: if employee(workspaceId) && validPurchaseIntake(workspaceId, purchaseId, request.resource.data);
       allow update, delete: if owner(workspaceId);
 
       match /lines/{lineId} {
         allow read: if owner(workspaceId);
         allow create: if employee(workspaceId)
           && request.resource.data.keys().hasOnly([
-            'itemName', 'quantity', 'unitCost', 'warehouse', 'actorUid'
+            'itemId', 'rollId', 'itemName', 'quantity', 'unitCost',
+            'warehouse', 'actorUid', 'eventId'
           ])
+          && request.resource.data.itemId is string
+          && request.resource.data.rollId is string
           && request.resource.data.itemName is string
           && request.resource.data.quantity is number
           && request.resource.data.quantity > 0
           && request.resource.data.unitCost is number
           && request.resource.data.unitCost >= 0
           && request.resource.data.warehouse is string
-          && request.resource.data.actorUid == request.auth.uid;
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.eventId is string
+          && existsAfter(eventPath(workspaceId, request.resource.data.eventId))
+          && getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.purchaseId == purchaseId
+          && getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.itemId == request.resource.data.itemId
+          && getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.rollId == request.resource.data.rollId
+          && lineId in getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.lineIds;
         allow update, delete: if owner(workspaceId);
       }
     }
