@@ -36,9 +36,9 @@ Firestore Rules now require the roll update and matching stock event to be commi
 
 ## Sale transaction prototype (not enabled)
 
-The development branch now contains a client-side transaction prototype that stages a safe sale header, line documents, one aggregated stock deduction/event per affected roll, and a private operation receipt in a single Firestore transaction. Repeated lines for the same roll are aggregated before the stock update. External lines are recorded without a stock deduction. The prototype rejects insufficient stock, invalid totals/payments/discounts, duplicate line IDs, and operation-ID reuse with a changed payload. Its invoice schema deliberately excludes purchase cost and profit fields.
+The development branch contains a client-side transaction prototype that stages a safe sale header, line documents, one aggregated stock deduction/event per affected roll, and a private operation receipt in a single Firestore transaction. Repeated lines for the same roll are aggregated before the stock update. External lines are recorded without a stock deduction. The prototype rejects insufficient stock, invalid totals/payments/discounts, duplicate line IDs, and operation-ID reuse with a changed payload. Its invoice schema deliberately excludes purchase cost and profit fields. The adapter now caps an invoice at eight lines as an initial conservative bound and records the gross amount separately from discount, paid amount, and net total.
 
-This prototype is not yet a usable employee feature: Firestore Rules continue to deny employee sale header and line writes, and the application does not call this module. The receipt and sale authorization model still needs a reviewed Rules contract, including safe retry semantics, employee visibility limits, and complete-invoice guarantees. Do not loosen the current deny rules merely to make this prototype run.
+This prototype is not yet a usable employee feature: Firestore Rules continue to deny employee sale header and line writes, and the application does not call this module. The receipt and sale authorization model still needs a reviewed Rules contract, including safe retry semantics, employee visibility limits, and complete-invoice guarantees. A source audit found that the adapter and the existing placeholder sale schema are not yet compatible: the adapter uses `rt`/`ws` sale kinds while the placeholder expects `retail`/`wholesale`; the adapter emits negative `sale` stock events while the current stock-event validator accepts only positive `in`/`purchase`; and the adapter's header/line fields differ from the placeholder validator. These are contract mismatches, not reasons to loosen the rules. The sales deny rules remain in place.
 
 ## Required sale operation contract
 
@@ -46,7 +46,7 @@ A sale operation must be one atomic transaction/batch containing:
 1. A sale header with a unique operation ID and actor UID.
 2. Every sale line, each linked to its item and roll.
 3. One stock event per affected roll (aggregate quantities by roll before writing).
-4. One resulting roll update per affected roll, with a matching event ID or operation ID.
+4. One resulting roll update per affected roll, with a matching event ID or operation ID.\n5. Create-only semantics for employee sale headers, lines, events, and receipts so a reused sale/line ID cannot overwrite an existing invoice. The employee must not gain read access to saved invoice contents merely to detect collisions; Firestore Rules must reject writes that resolve to updates.
 
 Rules must verify each line's item/roll references, quantity totals, actor UID, and matching after-state roll/event changes. Employees must remain unable to read sale headers, lines, costs, profit, customer credit balances, or purchase costs after submission. Do not enable employee sale writes until the entire invoice contract is implemented and tested for multi-line and multi-roll invoices.
 
@@ -61,7 +61,7 @@ The production app currently syncs existing collections beneath `users/{uid}` us
 
 ## Current status
 
-The incoming-stock, purchase-intake, and sale transactions are development-branch prototypes. The sale adapter has unit tests in the same Node test suite, pending CI verification. Neither is connected to the production app; employee sale writes remain denied. This is not a completed employee feature. No production app, production Firestore rules, or existing user data has been changed.
+The incoming-stock, purchase-intake, and sale transactions are development-branch prototypes. The sale adapter and its updated unit tests are awaiting the latest CI run. The sale Rules contract is not implemented yet, and employee sale writes remain denied. Neither is connected to the production app; employee sale writes remain denied. This is not a completed employee feature. No production app, production Firestore rules, or existing user data has been changed.
 
 
 ## Purchase transaction prototype (not enabled)
@@ -76,3 +76,17 @@ The initial supported limit is eight purchase lines per transaction to stay cons
 
 
 Purchase intake guardrail: the adapter and Firestore Rules both enforce a maximum of eight lines per transaction. This is intentionally conservative for Firestore Rules document-access limits; larger invoices must be split into separate approved transactions or handled by a separately designed trusted backend, not by weakening the Rules.
+
+
+## Sale contract audit — 22 December 2026
+
+The latest code review deliberately leaves employee sale writes denied. Before any Rules change, the following must be designed and emulator-tested together:
+- Match the adapter's actual sale kinds and exact header/line field allowlists; do not keep a stale placeholder schema.
+- Validate a sale event as a negative stock delta and bind it to the same sale header, actor, line IDs, item, and roll.
+- Verify every declared line exists in the same atomic transaction, including external lines, and every inventory line is linked to its matching stock event.
+- Verify the invoice arithmetic from line totals, gross, discount, net total, and paid amount.
+- Keep saved sales and sale lines owner-readable only; employees may read only their own known operation receipt and their own known event ID for safe retries.
+- Keep employee creates create-only. Existing sale IDs, line IDs, event IDs, and receipt IDs must never be overwritten by employee retries or collisions.
+- Check Firestore Rules document-access call limits for the maximum invoice size. The adapter's current eight-line limit is provisional until the exact contract passes Emulator tests.
+
+No production rules, production app code, workspace membership, or existing user data has been changed.
