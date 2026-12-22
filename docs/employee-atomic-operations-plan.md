@@ -46,7 +46,8 @@ A sale operation must be one atomic transaction/batch containing:
 1. A sale header with a unique operation ID and actor UID.
 2. Every sale line, each linked to its item and roll.
 3. One stock event per affected roll (aggregate quantities by roll before writing).
-4. One resulting roll update per affected roll, with a matching event ID or operation ID.\n5. Create-only semantics for employee sale headers, lines, events, and receipts so a reused sale/line ID cannot overwrite an existing invoice. The employee must not gain read access to saved invoice contents merely to detect collisions; Firestore Rules must reject writes that resolve to updates.
+4. One resulting roll update per affected roll, with a matching event ID or operation ID.
+5. Create-only semantics for employee sale headers, lines, events, and receipts so a reused sale/line ID cannot overwrite an existing invoice. The employee must not gain read access to saved invoice contents merely to detect collisions; Firestore Rules must reject writes that resolve to updates.
 
 Rules must verify each line's item/roll references, quantity totals, actor UID, and matching after-state roll/event changes. Employees must remain unable to read sale headers, lines, costs, profit, customer credit balances, or purchase costs after submission. Do not enable employee sale writes until the entire invoice contract is implemented and tested for multi-line and multi-roll invoices.
 
@@ -61,7 +62,7 @@ The production app currently syncs existing collections beneath `users/{uid}` us
 
 ## Current status
 
-The incoming-stock, purchase-intake, and sale transactions are development-branch prototypes. The sale adapter and its updated unit tests are awaiting the latest CI run. The sale Rules contract is not implemented yet, and employee sale writes remain denied. Neither is connected to the production app; employee sale writes remain denied. This is not a completed employee feature. No production app, production Firestore rules, or existing user data has been changed.
+The incoming-stock, purchase-intake, and sale transactions are development-branch prototypes. The sale adapter and its updated unit tests passed CI run `51116200444` (attempt 2) on commit `d765346dcfe6f89d999bd696e354b665340a376e`. The sale Rules contract is not implemented yet, and employee sale writes remain denied. Neither is connected to the production app; employee sale writes remain denied. This is not a completed employee feature. No production app, production Firestore rules, or existing user data has been changed.
 
 
 ## Purchase transaction prototype (not enabled)
@@ -100,3 +101,6 @@ The production app's current sale records use the legacy fields `d`, `cust`, `ki
 - Invoice numbering, date/name mapping, cancellation state, and owner reporting compatibility still need an explicit adapter contract.
 
 These are blockers for application integration even after the Firestore sale Rules contract passes. Do not copy the legacy `c` cost field into employee-visible sale documents.
+
+
+Latest verification: CI run `51116200444` completed successfully for the sale adapter unit tests. This verifies the prototype's local transaction behavior only; it does not verify Firestore authorization for sales, because the rules intentionally still deny employee sale header and line creation.
