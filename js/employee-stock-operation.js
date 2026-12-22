@@ -13,7 +13,7 @@
     });
     var delta=Number(input.quantityDelta);
     if(!Number.isFinite(delta)||delta===0)throw fail("invalid-quantity","A non-zero quantity delta is required.");
-    if(["in","purchase"].indexOf(input.kind)<0)throw fail("invalid-kind","Only incoming stock operations are enabled for employees.");
+    if(input.kind!=="in")throw fail("invalid-kind","Only standalone incoming stock receipts are enabled; purchases require an invoice-linked atomic operation.");
     if(delta<=0)throw fail("invalid-quantity","Incoming quantity must be positive.");
     return delta;
   }
