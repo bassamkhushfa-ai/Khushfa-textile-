@@ -1646,6 +1646,13 @@
   });
   function skRate(){return skCurrency.rate();}
   function skUsdToSyp(v){return skCurrency.usdToSyp(v);}
+  /* Migrate legacy opening balances and account payments from SYP to USD once. */
+  var skAccountCurrencyMigrated=false;
+  skSal.forEach(function(x){if(!x)return;
+    if((x.type==="customerOpeningBalance"||x.type==="customerPayment")&&x.currency!=="USD"){x.amount=String(r2(fnum(x.amount)/skRate()));x.currency="USD";skAccountCurrencyMigrated=true;}
+    else if(x.type!=="customerAccount"&&x.type!=="customerOpeningBalance"&&x.type!=="customerPayment"&&Array.isArray(x.lines)&&!(fnum(x.accountFxRate)>0)){x.accountFxRate=String(skRate());skAccountCurrencyMigrated=true;}
+  });
+  if(skAccountCurrencyMigrated)ledSave(LED.sal);
   function skCash(v){return fmoney(v)+" ل.س جديدة";}
   function skById(arr,id){for(var i=0;i<arr.length;i++)if(arr[i].id===id)return arr[i];return null;}
   function skMatBy(id){return skById(skMat,id);}
@@ -2120,9 +2127,9 @@
     if(bad.length){alert("الكمية غير كافية في المستودع:\n"+bad.join("\n"));return;}
     var np=[];lines.forEach(function(l){if(skLinePrice(l,s.kind)<=0){var m=skMatBy(l.mid);np.push(m?m.name:"مادة");}});
     if(np.length&&!confirm("هذه المواد بدون سعر بيع:\n"+np.join("\n")+"\nمتابعة؟"))return;
-    var rec={d:s.d||ftoday(),cust:(s.cust||"").trim(),phone:(s.phone||"").trim(),kind:s.kind,disc:s.disc,paid:s.paid,note:s.note||"",void:!!s.void,
-      lines:lines.map(function(l){var m=skMatBy(l.mid),r=(m.rolls||[]).filter(function(x){return x.id===l.rid;})[0];return {mid:l.mid,rid:l.rid||"",name:m.name,num:m.num||"",roll:r?r.name:"",external:!!(l.external||m.external),q:String(skNum(l.q)),p:String(l.p!=null&&l.p!==""?l.p:skPrice(m,s.kind)),c:(l.c!=null&&l.c!=="")?l.c:(m.external?"":String(fnum(m.buy)))};})};
     var ex=s.id?skSalBy(s.id):null;
+    var rec={d:s.d||ftoday(),cust:(s.cust||"").trim(),phone:(s.phone||"").trim(),kind:s.kind,disc:s.disc,paid:s.paid,note:s.note||"",void:!!s.void,accountFxRate:String((ex&&fnum(ex.accountFxRate)>0)?ex.accountFxRate:skRate()),
+      lines:lines.map(function(l){var m=skMatBy(l.mid),r=(m.rolls||[]).filter(function(x){return x.id===l.rid;})[0];return {mid:l.mid,rid:l.rid||"",name:m.name,num:m.num||"",roll:r?r.name:"",external:!!(l.external||m.external),q:String(skNum(l.q)),p:String(l.p!=null&&l.p!==""?l.p:skPrice(m,s.kind)),c:(l.c!=null&&l.c!=="")?l.c:(m.external?"":String(fnum(m.buy)))};})};
     if(ex){for(var k in rec)ex[k]=rec[k];}
     else{rec.id=ledNewId();rec.no=skNextNo();rec.ts=Date.now();skSal.push(rec);ex=rec;}
     ledSave(LED.sal);
@@ -2246,11 +2253,13 @@
     normalizeName:invNorm,
     toNumber:fnum,
     round2:r2,
-    saleTotals:skSaleTotals
+    saleTotals:skSaleTotals,
+    exchangeRate:skRate
   });
   var skAccountUI=window.KhushfaCustomerAccountsUI({
     accountRows:skAccountRows,sales:skSal,normalize:invNorm,escape:esc,cash:skCash,
-    top:skTop,getArg:function(){return skArg;},today:ftoday,saleTotals:skSaleTotals
+    cashUsd:function(v){return "$"+(Math.round((fnum(v)+Number.EPSILON)*100)/100).toLocaleString("en-US");},
+    cashSyp:skCash,rate:skRate,top:skTop,getArg:function(){return skArg;},today:ftoday,saleTotals:skSaleTotals
   });
   var skHtmlAccounts=skAccountUI.htmlAccounts;
   var skHtmlAccountNew=skAccountUI.htmlAccountNew;
@@ -2270,7 +2279,7 @@
     if(existing){alert("يوجد حساب مسجل لهذا الزبون بالفعل. لكل زبون حساب واحد فقط.");stkGo("account",{key:key});return;}
     var ts=Date.now();
     skSal.push({id:ledNewId(),type:"customerAccount",customerKey:key,cust:name,phone:phone,d:date,ts:ts});
-    if(opening>0)skSal.push({id:ledNewId(),type:"customerOpeningBalance",customerKey:key,cust:name,phone:phone,amount:String(r2(opening)),d:date,note:note,ts:ts+1});
+    if(opening>0)skSal.push({id:ledNewId(),type:"customerOpeningBalance",currency:"USD",customerKey:key,cust:name,phone:phone,amount:String(r2(opening)),d:date,note:note,ts:ts+1});
     ledSave(LED.sal);stkGo("account",{key:key});alert("تم إنشاء حساب الزبون وحفظ رصيد أول المدة.");
   }
 
@@ -2280,8 +2289,8 @@
     var amount=skN(document.getElementById("skPayAmount").value),date=document.getElementById("skPayDate").value||ftoday();
     var note=document.getElementById("skPayNote").value.trim();
     if(!(amount>0)){alert("أدخل مبلغاً أكبر من صفر.");return;}
-    if(amount>a.balance+0.001){alert("قيمة الدفعة أكبر من الرصيد المتبقي ("+skCash(a.balance)+").");return;}
-    var p={id:ledNewId(),type:"customerPayment",customerKey:a.key,cust:a.name,phone:a.phone,amount:String(r2(amount)),d:date,note:note,ts:Date.now()};
+    if(amount>a.balance+0.001){alert("قيمة الدفعة أكبر من الرصيد المتبقي ($"+r2(a.balance)+").");return;}
+    var p={id:ledNewId(),type:"customerPayment",currency:"USD",customerKey:a.key,cust:a.name,phone:a.phone,amount:String(r2(amount)),d:date,note:note,ts:Date.now()};
     skSal.push(p);ledSave(LED.sal);skRender();alert("تم تسجيل الدفعة وتحديث رصيد الزبون.");
   }
 

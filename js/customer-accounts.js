@@ -3,7 +3,7 @@
 (function(root){
   "use strict";
   function create(deps){
-    var sales=deps.sales,normalizeName=deps.normalizeName,toNumber=deps.toNumber,round2=deps.round2,saleTotals=deps.saleTotals;
+    var sales=deps.sales,normalizeName=deps.normalizeName,toNumber=deps.toNumber,round2=deps.round2,saleTotals=deps.saleTotals,exchangeRate=deps.exchangeRate;
     return function accountRows(){
       var map={};
       function ensure(name,key,phone){
@@ -20,8 +20,8 @@
         if(s.type==="customerOpeningBalance"){a=ensure(name,key,s.phone);if(a)a.openingBalance+=toNumber(s.amount);return;}
         if(s.type==="customerPayment")return;
         a=ensure(name,key,s.phone);if(!a)return;
-        var t=saleTotals(s);
-        a.gross+=t.gross;a.discount+=t.disc;a.net+=t.net;a.invoicePaid+=t.paid;a.count++;
+        var t=saleTotals(s),fx=toNumber(s.accountFxRate)||toNumber(exchangeRate&&exchangeRate())||1;
+        a.gross+=t.gross/fx;a.discount+=t.disc/fx;a.net+=t.net/fx;a.invoicePaid+=t.paid/fx;a.count++;
         if((s.ts||0)>=a.latestTs){a.latestTs=s.ts||0;a.name=name;if(s.phone)a.phone=s.phone;}
       });
       sales.forEach(function(p){
