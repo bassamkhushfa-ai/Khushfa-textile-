@@ -2498,7 +2498,7 @@
     if(t.id==="skQ"){skQ=t.value;skSearch(skQ);return;}
     if(t.id==="skSq"){skSalesList(t.value);return;}
     if(t.id==="skAq"){skAccountsList(t.value);return;}
-    if(skScreen==="purchase"&&t.hasAttribute("data-pi")&&skPurchaseDraft){var pli=skPurchaseDraft.lines[+t.getAttribute("data-pi")],pk=t.getAttribute("data-pk");if(pli&&pk)pli[pk]=t.value;return;}
+    if(skScreen==="purchase"&&skPurchaseDraft){if(t.id==="pSupplier")skPurchaseDraft.supplier=t.value;else if(t.id==="pNo")skPurchaseDraft.no=t.value;else if(t.id==="pDate")skPurchaseDraft.d=t.value;else if(t.id==="pNotes")skPurchaseDraft.notes=t.value;else if(t.hasAttribute("data-pi")){var pli=skPurchaseDraft.lines[+t.getAttribute("data-pi")],pk=t.getAttribute("data-pk");if(pli&&pk)pli[pk]=t.value;}if(t.id==="pSupplier"||t.id==="pNo"||t.id==="pDate"||t.id==="pNotes"||t.hasAttribute("data-pi"))return;}
     if(t.hasAttribute("data-sf")&&skDraft){skDraft[t.getAttribute("data-sf")]=t.value;skSaleUpd();return;}
     var it=t.closest?t.closest(".fitem[data-i]"):null;
     if(it&&t.hasAttribute("data-ln")&&skDraft){var l=skDraft.lines[+it.getAttribute("data-i")];if(l){l[t.getAttribute("data-ln")]=t.value;skSaleUpd();}}
