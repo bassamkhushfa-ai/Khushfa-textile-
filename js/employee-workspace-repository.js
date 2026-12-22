@@ -33,7 +33,9 @@
 
   function create(input){
     if(!input||!input.db||!input.sdk)throw fail("invalid-arguments","Firestore SDK and database are required.");
-    var sdk=input.sdk,db=input.db;\n    var stockOperation=input.stockOperation||(root.KhushfaEmployeeStockOperation);\n    var saleOperation=input.saleOperation||(root.KhushfaEmployeeSaleOperation);
+    var sdk=input.sdk,db=input.db;
+    var stockOperation=input.stockOperation||(root.KhushfaEmployeeStockOperation);
+    var saleOperation=input.saleOperation||(root.KhushfaEmployeeSaleOperation);
     var workspaceId=required(input.workspaceId,"workspace-id");
     var uid=required(input.uid,"uid");
     if(!sdk.collection||!sdk.doc||!sdk.onSnapshot)throw fail("invalid-sdk","Firestore collection, doc and onSnapshot are required.");
