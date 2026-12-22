@@ -186,20 +186,50 @@ test("employee sale writes remain blocked until full invoice protocol exists", a
   }));
 });
 
-test("employee can submit purchase intake but cannot read it afterwards", async () => {
+test("employee purchase invoice, cost lines and stock receipt must commit atomically", async () => {
   const db = env.authenticatedContext("employee1").firestore();
   const purchase = doc(db, "workspaces/ws1/purchaseIntake/p1");
-  await assertSucceeds(setDoc(purchase, {
+  const roll = doc(db, "workspaces/ws1/inventory/item1/rolls/roll1");
+  const event = doc(db, "workspaces/ws1/stockEvents/purchase-event-1");
+  const line = doc(purchase, "lines", "line1");
+
+  await assertFails(setDoc(purchase, {
     invoiceNo: "P-001", supplier: "Supplier", date: "2026-12-22",
     actorUid: "employee1", createdAt: serverTimestamp()
   }));
-  await assertSucceeds(setDoc(doc(purchase, "lines", "l1"), {
-    itemName: "Fabric", quantity: 10, unitCost: 2,
-    warehouse: "1", actorUid: "employee1"
+  await assertSucceeds(runTransaction(db, async (tx) => {
+    const [rollSnap, eventSnap] = await Promise.all([tx.get(roll), tx.get(event)]);
+    assert.equal(eventSnap.exists(), false);
+    tx.set(purchase, {
+      invoiceNo: "P-001", supplier: "Supplier", date: "2026-12-22",
+      note: "", actorUid: "employee1", createdAt: serverTimestamp(),
+      operationId: "purchase-op-1", payloadHash: "hash-1",
+      lineIds: ["line1"], eventIds: ["purchase-event-1"], lineCount: 1
+    });
+    tx.set(line, {
+      itemId: "item1", rollId: "roll1", itemName: "Fabric",
+      quantity: 10, unitCost: 2, warehouse: "1",
+      actorUid: "employee1", eventId: "purchase-event-1"
+    });
+    tx.update(roll, {
+      quantity: rollSnap.data().quantity + 10,
+      updatedBy: "employee1", updatedAt: serverTimestamp(),
+      lastEventId: "purchase-event-1"
+    });
+    tx.set(event, {
+      itemId: "item1", rollId: "roll1", kind: "purchase",
+      quantityDelta: 10, occurredAt: serverTimestamp(), actorUid: "employee1",
+      purchaseId: "p1", lineIds: ["line1"]
+    });
   }));
   await assertFails(getDoc(purchase));
+  await assertFails(getDoc(line));
+  await assertFails(getDoc(event));
   await assertFails(updateDoc(purchase, { supplier: "Changed" }));
   await assertFails(deleteDoc(purchase));
+  const ownerDb = env.authenticatedContext("owner1").firestore();
+  await assertSucceeds(getDoc(doc(ownerDb, "workspaces/ws1/purchaseIntake/p1")));
+  await assertSucceeds(getDoc(doc(ownerDb, "workspaces/ws1/purchaseIntake/p1/lines/line1")));
 });
 
 test("employee cannot read another employee's event, owner finance, sales, or legacy private data", async () => {
