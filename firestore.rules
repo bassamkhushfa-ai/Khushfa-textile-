@@ -75,9 +75,22 @@ service cloud.firestore {
             && data.lineIds.size() <= 8);
     }
 
+    function saleEventRollDelta(eventDoc, itemId, rollId) {
+      let changes = eventDoc.changes;
+      let a = changes.size() > 0 ? changes[0] : {};
+      let b = changes.size() > 1 ? changes[1] : {};
+      let c = changes.size() > 2 ? changes[2] : {};
+      let d = changes.size() > 3 ? changes[3] : {};
+      return (changes.size() > 0 && a.itemId == itemId && a.rollId == rollId ? a.quantityDelta : 0)
+        + (changes.size() > 1 && b.itemId == itemId && b.rollId == rollId ? b.quantityDelta : 0)
+        + (changes.size() > 2 && c.itemId == itemId && c.rollId == rollId ? c.quantityDelta : 0)
+        + (changes.size() > 3 && d.itemId == itemId && d.rollId == rollId ? d.quantityDelta : 0);
+    }
+
     function employeeRollQuantityUpdate(workspaceId, itemId, rollId) {
       let eventId = request.resource.data.lastEventId;
       let eventDoc = getAfter(eventPath(workspaceId, eventId)).data;
+      let saleDelta = saleEventRollDelta(eventDoc, itemId, rollId);
       return employee(workspaceId)
         && safeRoll(request.resource.data)
         && resource.data.quantity is number
@@ -88,12 +101,15 @@ service cloud.firestore {
           .hasOnly(['quantity', 'updatedAt', 'updatedBy', 'lastEventId'])
         && existsAfter(eventPath(workspaceId, eventId))
         && eventDoc.actorUid == request.auth.uid
-        && eventDoc.itemId == itemId
-        && eventDoc.rollId == rollId
-        && eventDoc.quantityDelta is number
-        && request.resource.data.quantity == resource.data.quantity + eventDoc.quantityDelta
         && request.resource.data.quantity >= 0
-        && (eventDoc.kind == 'sale' ? eventDoc.quantityDelta < 0 : eventDoc.quantityDelta > 0);
+        && (eventDoc.kind == 'sale'
+          ? (saleDelta < 0
+            && request.resource.data.quantity == resource.data.quantity + saleDelta)
+          : (eventDoc.itemId == itemId
+            && eventDoc.rollId == rollId
+            && eventDoc.quantityDelta is number
+            && eventDoc.quantityDelta > 0
+            && request.resource.data.quantity == resource.data.quantity + eventDoc.quantityDelta));
     }
 
 
@@ -106,7 +122,7 @@ service cloud.firestore {
       return /databases/$(database)/documents/workspaces/$(workspaceId)/operationReceipts/$(operationId);
     }
 
-    function validSaleLineData(workspaceId, saleId, line, data) {
+    function validSaleLineData(line, data) {
       return line.keys().hasOnly([
           'lineId', 'itemName', 'quantity', 'unitPrice', 'lineTotal',
           'external', 'itemId', 'rollId', 'eventId'
@@ -122,9 +138,8 @@ service cloud.firestore {
         && (line.external
           ? (!('itemId' in line) && !('rollId' in line) && !('eventId' in line))
           : (line.itemId is string && line.rollId is string
-            && line.eventId is string && line.eventId in data.eventIds
-            // Event create rules validate full header/roll linkage; header requires event existence.
-            && existsAfter(eventPath(workspaceId, line.eventId))));
+            && data.eventIds.size() == 1
+            && line.eventId is string && line.eventId == data.eventIds[0]));
     }
 
     function validSaleHeader(workspaceId, saleId, data) {
@@ -147,12 +162,11 @@ service cloud.firestore {
         && data.payloadHash is string && data.payloadHash.size() > 0
         && data.lineCount is int && data.lineCount >= 1 && data.lineCount <= 4
         && data.lines is list && data.lines.size() == data.lineCount
-        && data.eventIds is list && data.eventIds.size() <= 4
-        && data.eventIds.toSet().size() == data.eventIds.size()
-        && validSaleLineData(workspaceId, saleId, data.lines[0], data)
-        && (data.lineCount < 2 || validSaleLineData(workspaceId, saleId, data.lines[1], data))
-        && (data.lineCount < 3 || validSaleLineData(workspaceId, saleId, data.lines[2], data))
-        && (data.lineCount < 4 || validSaleLineData(workspaceId, saleId, data.lines[3], data))
+        && data.eventIds is list && data.eventIds.size() <= 1
+        && validSaleLineData(data.lines[0], data)
+        && (data.lineCount < 2 || validSaleLineData(data.lines[1], data))
+        && (data.lineCount < 3 || validSaleLineData(data.lines[2], data))
+        && (data.lineCount < 4 || validSaleLineData(data.lines[3], data))
         && data.lines[0].lineId != (data.lineCount > 1 ? data.lines[1].lineId : '')
         && data.lines[0].lineId != (data.lineCount > 2 ? data.lines[2].lineId : '')
         && data.lines[0].lineId != (data.lineCount > 3 ? data.lines[3].lineId : '')
@@ -163,48 +177,101 @@ service cloud.firestore {
           + (data.lineCount > 1 ? data.lines[1].lineTotal : 0)
           + (data.lineCount > 2 ? data.lines[2].lineTotal : 0)
           + (data.lineCount > 3 ? data.lines[3].lineTotal : 0)
-        && existsAfter(receipt); // Receipt rule validates reciprocal fields.
+        && existsAfter(receipt)
+        && (data.eventIds.size() == 0
+          || existsAfter(eventPath(workspaceId, data.eventIds[0])));
     }
 
-    function saleEventQuantity(header, eventId, itemId, rollId) {
+    function saleEventQuantity(header, itemId, rollId) {
       let a = header.lines[0];
       let b = header.lineCount > 1 ? header.lines[1] : header.lines[0];
       let c = header.lineCount > 2 ? header.lines[2] : header.lines[0];
       let d = header.lineCount > 3 ? header.lines[3] : header.lines[0];
-      return ( !a.external && a.eventId == eventId && a.itemId == itemId && a.rollId == rollId ? a.quantity : 0 )
-        + ( header.lineCount > 1 && !b.external && b.eventId == eventId && b.itemId == itemId && b.rollId == rollId ? b.quantity : 0 )
-        + ( header.lineCount > 2 && !c.external && c.eventId == eventId && c.itemId == itemId && c.rollId == rollId ? c.quantity : 0 )
-        + ( header.lineCount > 3 && !d.external && d.eventId == eventId && d.itemId == itemId && d.rollId == rollId ? d.quantity : 0 );
+      return (!a.external && a.itemId == itemId && a.rollId == rollId ? a.quantity : 0)
+        + (header.lineCount > 1 && !b.external && b.itemId == itemId && b.rollId == rollId ? b.quantity : 0)
+        + (header.lineCount > 2 && !c.external && c.itemId == itemId && c.rollId == rollId ? c.quantity : 0)
+        + (header.lineCount > 3 && !d.external && d.itemId == itemId && d.rollId == rollId ? d.quantity : 0);
+    }
+
+    function saleEventHasRoll(data, itemId, rollId) {
+      let a = data.changes.size() > 0 ? data.changes[0] : {};
+      let b = data.changes.size() > 1 ? data.changes[1] : {};
+      let c = data.changes.size() > 2 ? data.changes[2] : {};
+      let d = data.changes.size() > 3 ? data.changes[3] : {};
+      return (data.changes.size() > 0 && a.itemId == itemId && a.rollId == rollId)
+        || (data.changes.size() > 1 && b.itemId == itemId && b.rollId == rollId)
+        || (data.changes.size() > 2 && c.itemId == itemId && c.rollId == rollId)
+        || (data.changes.size() > 3 && d.itemId == itemId && d.rollId == rollId);
+    }
+
+    function validSaleEventChange(workspaceId, eventId, header, change) {
+      let rp = rollPath(workspaceId, change.itemId, change.rollId);
+      let beforeRoll = get(rp).data;
+      let afterRoll = getAfter(rp).data;
+      let quantity = saleEventQuantity(header, change.itemId, change.rollId);
+      return change.keys().hasOnly(['itemId', 'rollId', 'quantityDelta'])
+        && change.itemId is string && change.rollId is string
+        && change.quantityDelta is number && change.quantityDelta < 0
+        && quantity > 0
+        && -change.quantityDelta <= quantity + 0.001
+        && -change.quantityDelta >= quantity - 0.001
+        && exists(rp) && existsAfter(rp)
+        && beforeRoll.quantity is number
+        && afterRoll.lastEventId == eventId
+        && afterRoll.updatedBy == request.auth.uid
+        && afterRoll.updatedAt is timestamp
+        && afterRoll.quantity == beforeRoll.quantity + change.quantityDelta
+        && afterRoll.quantity >= 0;
     }
 
     function validEmployeeSaleEvent(workspaceId, eventId, data) {
       let hp = salePath(workspaceId, data.saleId);
-      let rp = rollPath(workspaceId, data.itemId, data.rollId);
       let header = getAfter(hp).data;
-      let quantity = saleEventQuantity(header, eventId, data.itemId, data.rollId);
       return employee(workspaceId)
         && data.keys().hasOnly([
-          'itemId', 'rollId', 'kind', 'quantityDelta', 'occurredAt',
-          'actorUid', 'saleId', 'operationId'
+          'kind', 'occurredAt', 'actorUid', 'saleId', 'operationId', 'changes'
         ])
-        && data.itemId is string && data.rollId is string && data.kind == 'sale'
-        && data.quantityDelta is number && data.quantityDelta < 0
-        && data.occurredAt is timestamp && data.actorUid == request.auth.uid
+        && data.kind == 'sale' && data.occurredAt is timestamp
+        && data.actorUid == request.auth.uid
         && data.saleId is string && data.operationId is string
+        && data.changes is list && data.changes.size() > 0 && data.changes.size() <= 4
         && existsAfter(hp)
         && header.actorUid == request.auth.uid
         && header.operationId == data.operationId
-        && eventId in header.eventIds
-        && quantity > 0
-        && -data.quantityDelta <= quantity + 0.001
-        && -data.quantityDelta >= quantity - 0.001
-        && exists(rp) && existsAfter(rp)
-        && get(rp).data.quantity is number
-        && getAfter(rp).data.lastEventId == eventId
-        && getAfter(rp).data.updatedBy == request.auth.uid
-        && getAfter(rp).data.updatedAt is timestamp
-        && getAfter(rp).data.quantity == get(rp).data.quantity + data.quantityDelta
-        && getAfter(rp).data.quantity >= 0;
+        && header.eventIds.size() == 1 && header.eventIds[0] == eventId
+        && (header.lines[0].external
+          || saleEventHasRoll(data, header.lines[0].itemId, header.lines[0].rollId))
+        && (header.lineCount < 2 || header.lines[1].external
+          || saleEventHasRoll(data, header.lines[1].itemId, header.lines[1].rollId))
+        && (header.lineCount < 3 || header.lines[2].external
+          || saleEventHasRoll(data, header.lines[2].itemId, header.lines[2].rollId))
+        && (header.lineCount < 4 || header.lines[3].external
+          || saleEventHasRoll(data, header.lines[3].itemId, header.lines[3].rollId))
+        && validSaleEventChange(workspaceId, eventId, header, data.changes[0])
+        && (data.changes.size() < 2
+          || validSaleEventChange(workspaceId, eventId, header, data.changes[1]))
+        && (data.changes.size() < 3
+          || validSaleEventChange(workspaceId, eventId, header, data.changes[2]))
+        && (data.changes.size() < 4
+          || validSaleEventChange(workspaceId, eventId, header, data.changes[3]))
+        && (data.changes.size() < 2
+          || data.changes[0].itemId != data.changes[1].itemId
+          || data.changes[0].rollId != data.changes[1].rollId)
+        && (data.changes.size() < 3
+          || (data.changes[0].itemId != data.changes[2].itemId
+            || data.changes[0].rollId != data.changes[2].rollId))
+        && (data.changes.size() < 3
+          || (data.changes[1].itemId != data.changes[2].itemId
+            || data.changes[1].rollId != data.changes[2].rollId))
+        && (data.changes.size() < 4
+          || (data.changes[0].itemId != data.changes[3].itemId
+            || data.changes[0].rollId != data.changes[3].rollId))
+        && (data.changes.size() < 4
+          || (data.changes[1].itemId != data.changes[3].itemId
+            || data.changes[1].rollId != data.changes[3].rollId))
+        && (data.changes.size() < 4
+          || (data.changes[2].itemId != data.changes[3].itemId
+            || data.changes[2].rollId != data.changes[3].rollId));
     }
 
     function validEmployeeStockEvent(workspaceId, eventId, data) {
@@ -239,6 +306,7 @@ service cloud.firestore {
 
     function validSaleReceipt(workspaceId, operationId, data) {
       let hp = salePath(workspaceId, data.saleId);
+      let header = getAfter(hp).data;
       return data.keys().hasOnly([
           'operationId', 'saleId', 'actorUid', 'payloadHash', 'createdAt', 'lineCount'
         ])
@@ -247,10 +315,10 @@ service cloud.firestore {
         && data.createdAt is timestamp
         && data.lineCount is int && data.lineCount >= 1 && data.lineCount <= 4
         && existsAfter(hp)
-        && getAfter(hp).data.operationId == operationId
-        && getAfter(hp).data.actorUid == request.auth.uid
-        && getAfter(hp).data.payloadHash == data.payloadHash
-        && getAfter(hp).data.lineCount == data.lineCount;
+        && header.operationId == operationId
+        && header.actorUid == request.auth.uid
+        && header.payloadHash == data.payloadHash
+        && header.lineCount == data.lineCount;
     }
 
 
