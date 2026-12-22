@@ -57,6 +57,13 @@ test("missing roll rejects entire purchase without partial writes",async()=>{
  assert.equal(f.store.has("workspaces/ws1/purchaseIntake/purchase-1"),false);
  assert.equal(f.store.has("workspaces/ws1/operationReceipts/op-1"),false);
 });
+test("purchase cannot receive stock into a warehouse different from the selected roll",async()=>{
+ const f=fakeSdk(seed()),req=request(f);
+ req.purchase.lines[0].warehouse="2";
+ await assert.rejects(()=>purchase.apply(req),{code:"warehouse-mismatch"});
+ assert.equal(f.store.get("workspaces/ws1/inventory/fabric-1/rolls/roll-1").quantity,5);
+ assert.equal(f.store.has("workspaces/ws1/purchaseIntake/purchase-1"),false);
+});
 test("duplicate line IDs and invalid purchase fields are rejected",()=>{
  const f=fakeSdk(seed()),req=request(f);req.purchase.lines[1].lineId="l1";
  assert.throws(()=>purchase.prepare(req),{code:"duplicate-line-id"});
