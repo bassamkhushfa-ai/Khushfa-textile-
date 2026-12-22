@@ -37,7 +37,7 @@ service cloud.firestore {
         && data.quantity >= 0;
     }
 
-    function employeeRollQuantityUpdate() {
+    function employeeRollQuantityUpdate(workspaceId) {
       return employee(workspaceId)
         && resource.data.keys().hasOnly(['name', 'warehouse', 'quantity', 'updatedAt', 'updatedBy'])
         && request.resource.data.keys().hasOnly(['name', 'warehouse', 'quantity', 'updatedAt', 'updatedBy'])
@@ -132,7 +132,7 @@ service cloud.firestore {
       allow read: if owner(workspaceId)
         || (employee(workspaceId) && safeRoll(resource.data));
       allow create, delete: if owner(workspaceId);
-      allow update: if owner(workspaceId) || employeeRollQuantityUpdate();
+      allow update: if owner(workspaceId) || employeeRollQuantityUpdate(workspaceId);
     }
 
     // Append-only employee operational events. Employees cannot read or alter
