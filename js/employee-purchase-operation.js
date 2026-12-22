@@ -58,9 +58,12 @@
       var lineSnaps=await Promise.all(lineRefs.map(function(x){return tx.get(x.ref);}));
       for(var i=0;i<rollSnaps.length;i++){
         if(!rollSnaps[i].exists())throw fail("roll-not-found","A selected roll does not exist. New rolls must first be created by the owner.");
-        var q=Number(rollSnaps[i].data().quantity);
+        var rollData=rollSnaps[i].data(),q=Number(rollData.quantity);
         if(!Number.isFinite(q)||q<0)throw fail("invalid-stock","A roll has an invalid balance.");
         if(eventSnaps[i].exists())throw fail("event-id-conflict","A stock event ID is already in use.");
+        var matchingLines=p.lines.filter(function(line){return line.itemId===p.rolls[i].itemId&&line.rollId===p.rolls[i].rollId;});
+        if(matchingLines.some(function(line){return String(line.warehouse)!==String(rollData.warehouse);}))
+          throw fail("warehouse-mismatch","The purchase line warehouse must match the selected roll warehouse.");
       }
       for(var j=0;j<lineSnaps.length;j++)if(lineSnaps[j].exists())throw fail("line-id-conflict","A purchase line ID is already in use.");
       var now=sdk.serverTimestamp(),eventIds=p.rolls.map(function(r){return r.eventId;}),lineIds=p.lines.map(function(l){return l.lineId;});
