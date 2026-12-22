@@ -67,3 +67,11 @@ test("employee adapter rejects sales and manual stock adjustments until invoice 
   const input={db:{},sdk:fake.sdk,workspaceId:"ws",itemId:"item",rollId:"roll",eventId:"op-sale",actorUid:"employee",kind:"sale",quantityDelta:-1};
   assert.throws(()=>stock.apply(input),{code:"invalid-kind"});
 });
+
+
+test("employee cannot record a purchase as an unlinked standalone stock receipt",()=>{
+  const fake=fakeSdk({"workspaces/ws/inventory/item/rolls/roll":{quantity:2}});
+  const input={db:{},sdk:fake.sdk,workspaceId:"ws",itemId:"item",rollId:"roll",eventId:"purchase-1",actorUid:"employee",kind:"purchase",quantityDelta:4};
+  assert.throws(()=>stock.apply(input),{code:"invalid-kind"});
+  assert.equal(fake.store.get("workspaces/ws/inventory/item/rolls/roll").quantity,2);
+});
