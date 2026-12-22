@@ -1996,11 +1996,10 @@
     if(rolls.length<=1){alert("لا يمكن حذف آخر رول في المادة. يجب أن يبقى رول واحد على الأقل.");return;}
     var usedInSales=skSal.some(function(s){return !s.void&&(s.lines||[]).some(function(l){return String(l.mid)===String(m.id)&&String(l.rid)===String(rid);});});
     if(usedInSales){alert("لا يمكن حذف هذا الرول لأنه مرتبط بفواتير مبيعات. حفاظاً على سجل الفواتير، اتركه كما هو.");return;}
-    var hasMovements=skMov.some(function(v){return String(v.mid)===String(m.id)&&String(v.rid)===String(rid);});
-    if(hasMovements){alert("لا يمكن حذف هذا الرول لأنه يحتوي على سجل حركات. حفاظاً على سجل المخزون، اتركه كما هو.");return;}
     var balance=skRollStockMap()[m.id+"|"+rid]||0;
     if(Math.abs(fnum(balance))>0.0001){alert("لا يمكن حذف رول يحتوي على رصيد ("+fmoney(balance)+" م). صفّر رصيده بالجرد أولاً.");return;}
-    twoStep("هل تريد حذف "+(roll.name||"هذا الرول")+"؟","سيتم حذف الرول الفارغ فقط، ولن تتأثر بقية الرولات أو فواتير المبيعات.",function(){
+    var hasMovements=skMov.some(function(v){return String(v.mid)===String(m.id)&&String(v.rid)===String(rid);});
+    twoStep("هل تريد حذف "+(roll.name||"هذا الرول")+"؟",hasMovements?"رصيد الرول صفر ولا توجد عليه مبيعات. سيتم حذف الرول مع إبقاء سجلات الحركات التاريخية محفوظة في سجل المادة.":"سيتم حذف الرول الفارغ فقط، ولن تتأثر بقية الرولات أو فواتير المبيعات.",function(){
       var at=rolls.indexOf(roll);if(at<0)return;
       rolls.splice(at,1);ledSave(LED.stk);skRender();
     });
