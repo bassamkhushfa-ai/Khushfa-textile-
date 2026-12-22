@@ -51,8 +51,12 @@ test("sale is committed with lines, aggregated roll deductions, events and recei
   assert.equal(result.rolls,2);
   assert.equal(fake.store.get("workspaces/ws1/inventory/fabric-1/rolls/roll-1").quantity,5);
   assert.equal(fake.store.get("workspaces/ws1/inventory/fabric-2/rolls/roll-2").quantity,3);
-  assert.equal(fake.store.get("workspaces/ws1/stockEvents/sale_op-1_1").quantityDelta,-5);
-  assert.equal(fake.store.get("workspaces/ws1/stockEvents/sale_op-1_2").quantityDelta,-1);
+  const event=fake.store.get("workspaces/ws1/stockEvents/sale_op-1");
+  assert.equal(event.kind,"sale");
+  assert.deepEqual(event.changes,[
+    {itemId:"fabric-1",rollId:"roll-1",quantityDelta:-5},
+    {itemId:"fabric-2",rollId:"roll-2",quantityDelta:-1}
+  ]);
   const header=fake.store.get("workspaces/ws1/sales/sale-1");
   assert.equal(header.lines[3].external,true);
   assert.equal(fake.store.has("workspaces/ws1/sales/sale-1/lines/l4"),false);
@@ -96,7 +100,7 @@ test("sale without inventory lines is supported without roll deductions",async()
   const result=await sale.apply(req);
   assert.equal(result.status,"applied");
   assert.equal(result.rolls,0);
-  assert.equal(fake.store.has("workspaces/ws1/stockEvents/sale_op-1_1"),false);
+  assert.equal(fake.store.has("workspaces/ws1/stockEvents/sale_op-1"),false);
   assert.equal(fake.store.get("workspaces/ws1/sales/sale-1").total,14);
 });
 
