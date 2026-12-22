@@ -79,6 +79,14 @@ test("active employee reads only allowlisted item and roll projections", async (
   await assertFails(getDoc(doc(db, "workspaces/ws1/inventory/unsafe/rolls/r1")));
 });
 
+test("workspace catch-all remains owner-only for unmodeled collections", async () => {
+  const employeeDb = env.authenticatedContext("employee1").firestore();
+  const ownerDb = env.authenticatedContext("owner1").firestore();
+  const ref = "workspaces/ws1/auditArchive/record1";
+  await assertFails(setDoc(doc(employeeDb, ref), { value: "employee" }));
+  await assertSucceeds(setDoc(doc(ownerDb, ref), { value: "owner" }));
+});
+
 test("employee stock change and immutable event must commit atomically", async () => {
   const db = env.authenticatedContext("employee1").firestore();
   const rollRef = doc(db, "workspaces/ws1/inventory/item1/rolls/roll1");
