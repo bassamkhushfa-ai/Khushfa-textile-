@@ -116,6 +116,9 @@
     var eventRefs=p.rolls.map(function(r){
       return {roll:r,ref:sdk.doc(db,"workspaces",p.workspaceId,"stockEvents",r.eventId)};
     });
+    var lineRefs=p.lines.map(function(line){
+      return {line:line,ref:sdk.doc(db,"workspaces",p.workspaceId,"sales",p.saleId,"lines",line.lineId)};
+    });
 
     return sdk.runTransaction(db,async function(tx){
       var receiptSnap=await tx.get(receiptRef);
