@@ -2278,9 +2278,20 @@
     var existing=skAccountRows().filter(function(x){return x.key===key;})[0];
     if(existing){alert("يوجد حساب مسجل لهذا الزبون بالفعل. لكل زبون حساب واحد فقط.");stkGo("account",{key:key});return;}
     var ts=Date.now();
+    var keptAccounts=skSal.filter(function(s){return !(s&&s.type==="customerAccountDeleted"&&(s.customerKey||invNorm(s.cust||""))===key);});skSal.length=0;keptAccounts.forEach(function(s){skSal.push(s);});
     skSal.push({id:ledNewId(),type:"customerAccount",customerKey:key,cust:name,phone:phone,d:date,ts:ts});
     if(opening>0)skSal.push({id:ledNewId(),type:"customerOpeningBalance",currency:"USD",customerKey:key,cust:name,phone:phone,amount:String(r2(opening)),d:date,note:note,ts:ts+1});
     ledSave(LED.sal);stkGo("account",{key:key});alert("تم إنشاء حساب الزبون وحفظ رصيد أول المدة.");
+  }
+
+  function skAccountDelete(){
+    var key=skArg&&skArg.key,a=skAccountRows().filter(function(x){return x.key===key;})[0];
+    if(!a){alert("حساب الزبون غير موجود.");return;}
+    twoStep("هل تريد حذف حساب "+esc(a.name)+"؟","سيُحذف الحساب ورصيد أول المدة وجميع الدفعات المسجلة عليه. ستبقى فواتير المبيعات محفوظة ولن تُحذف.",function(){
+      var keptSales=skSal.filter(function(s){return !(s&&(s.type==="customerAccount"||s.type==="customerOpeningBalance"||s.type==="customerPayment")&&(s.customerKey||invNorm(s.cust||""))===key);});skSal.length=0;keptSales.forEach(function(s){skSal.push(s);});
+      skSal.push({id:ledNewId(),type:"customerAccountDeleted",customerKey:key,cust:a.name,phone:a.phone||"",d:ftoday(),ts:Date.now()});
+      ledSave(LED.sal);stkGo("accounts");alert("تم حذف حساب الزبون مع الاحتفاظ بجميع فواتير المبيعات.");
+    });
   }
 
   function skAccountSavePayment(){
@@ -2336,6 +2347,7 @@
     else if(a==="accountsave"){skAccountSaveNew();}
     else if(a==="accountopen"){stkGo("account",{key:id});}
     else if(a==="accountpay"){skAccountSavePayment();}
+    else if(a==="accountdelete"){skAccountDelete();}
     else if(a==="accountprint"){window.print();}
     else if(a==="rep"){stkGo("rep");}
     else if(a==="newsale"){
