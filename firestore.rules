@@ -99,6 +99,7 @@ service cloud.firestore {
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['quantity', 'updatedAt', 'updatedBy', 'lastEventId'])
+        && !exists(eventPath(workspaceId, eventId))
         && existsAfter(eventPath(workspaceId, eventId))
         && eventDoc.actorUid == request.auth.uid
         && request.resource.data.quantity >= 0
