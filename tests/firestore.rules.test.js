@@ -192,45 +192,17 @@ test("employee fully-paid sale commits four lines, two roll deductions, events a
       gross: 45, discount: 0, paid: 45, total: 45,
       actorUid: "employee1", createdAt: serverTimestamp(),
       operationId: "sale-op-1", payloadHash: "sale-hash-1",
-      lineCount: 4, lineIds: ["line1", "line2", "line3", "line4"],
-      eventIds: ["sale-event-1", "sale-event-2"]
-    });
-    tx.set(doc(sale, "lines", "line1"), {
-      itemName: "Fabric sample", quantity: 2, unitPrice: 10, lineTotal: 20,
-      external: false, actorUid: "employee1", itemId: "item1",
-      rollId: "roll1", eventId: "sale-event-1"
-    });
-    tx.set(doc(sale, "lines", "line2"), {
-      itemName: "Fabric sample", quantity: 1, unitPrice: 10, lineTotal: 10,
-      external: false, actorUid: "employee1", itemId: "item1",
-      rollId: "roll1", eventId: "sale-event-1"
-    });
-    tx.set(doc(sale, "lines", "line3"), {
-      itemName: "Upholstery", quantity: 1, unitPrice: 10, lineTotal: 10,
-      external: false, actorUid: "employee1", itemId: "item2",
-      rollId: "roll2", eventId: "sale-event-2"
-    });
-    tx.set(doc(sale, "lines", "line4"), {
-      itemName: "External accessory", quantity: 1, unitPrice: 5, lineTotal: 5,
-      external: true, actorUid: "employee1"
-    });
-    tx.update(roll1, {
-      quantity: roll1Snap.data().quantity - 3,
-      updatedBy: "employee1", updatedAt: serverTimestamp(), lastEventId: "sale-event-1"
-    });
-    tx.update(roll2, {
-      quantity: roll2Snap.data().quantity - 1,
-      updatedBy: "employee1", updatedAt: serverTimestamp(), lastEventId: "sale-event-2"
-    });
-    tx.set(event1, {
-      itemId: "item1", rollId: "roll1", kind: "sale",
-      quantityDelta: -3, occurredAt: serverTimestamp(), actorUid: "employee1",
-      saleId: "sale-employee-1", operationId: "sale-op-1", lineIds: ["line1", "line2"]
-    });
-    tx.set(event2, {
-      itemId: "item2", rollId: "roll2", kind: "sale",
-      quantityDelta: -1, occurredAt: serverTimestamp(), actorUid: "employee1",
-      saleId: "sale-employee-1", operationId: "sale-op-1", lineIds: ["line3"]
+      lineCount: 4, eventIds: ["sale-event-1", "sale-event-2"],
+      lines: [
+        { lineId: "line1", itemName: "Fabric sample", quantity: 2, unitPrice: 10, lineTotal: 20,
+          external: false, itemId: "item1", rollId: "roll1", eventId: "sale-event-1" },
+        { lineId: "line2", itemName: "Fabric sample", quantity: 1, unitPrice: 10, lineTotal: 10,
+          external: false, itemId: "item1", rollId: "roll1", eventId: "sale-event-1" },
+        { lineId: "line3", itemName: "Upholstery", quantity: 1, unitPrice: 10, lineTotal: 10,
+          external: false, itemId: "item2", rollId: "roll2", eventId: "sale-event-2" },
+        { lineId: "line4", itemName: "External accessory", quantity: 1, unitPrice: 5, lineTotal: 5,
+          external: true }
+      ]
     });
     tx.set(receipt, {
       operationId: "sale-op-1", saleId: "sale-employee-1",
