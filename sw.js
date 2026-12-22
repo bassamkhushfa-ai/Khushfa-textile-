@@ -1,4 +1,4 @@
-var CACHE="khushfa-measure-v96";
+var CACHE="khushfa-measure-v97";
 var FILES=["./","./index.html","./styles.css","./js/photo-store.js","./js/measurement-utils.js","./js/customer-accounts.js","./js/inventory-core.js","./js/sales-core.js","./js/currency-settings.js","./js/customer-accounts-ui.js","./js/measurement-app.js","./js/firebase-sync.js","./js/service-worker-register.js","./js/emoji-compat.js","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./apple-touch-icon.png"];
 self.addEventListener("install",function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(FILES);}).then(function(){return self.skipWaiting();}));
