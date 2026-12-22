@@ -67,7 +67,7 @@ test("purchase cannot receive stock into a warehouse different from the selected
 test("duplicate line IDs and invalid purchase fields are rejected",()=>{
  const f=fakeSdk(seed()),req=request(f);req.purchase.lines[1].lineId="l1";
  assert.throws(()=>purchase.prepare(req),{code:"duplicate-line-id"});
- const bad=request(f,{purchase:Object.assign({},req.purchase,{invoiceNo:""})});
+ const bad=request(f,{purchase:Object.assign({},clean.purchase,{invoiceNo:""})});
  assert.throws(()=>purchase.prepare(bad),{code:"invalid-header"});
 });
 test("purchase line data contains unit cost but header and stock events do not",()=>{
