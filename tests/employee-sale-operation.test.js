@@ -138,7 +138,7 @@ test("sale protocol caps invoices at four lines for Rules-backed validation",()=
 test("sale payload hash includes all invoice values and line data",()=>{
   const fake=fakeSdk({});
   const original=sale.prepare(input(fake));
-  const changed=input(fake,{sale:Object.assign({},input(fake).sale,{discount:4})});
+  const changed=input(fake,{sale:Object.assign({},input(fake).sale,{discount:4,paid:66})});
   const revised=sale.prepare(changed);
   assert.notEqual(original.payloadHash,revised.payloadHash);
   assert.equal(original.gross,70);
