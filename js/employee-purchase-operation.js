@@ -14,7 +14,7 @@
     var workspaceId=id(input.workspaceId,"workspace-id"),purchaseId=id(input.purchaseId,"purchase-id"),operationId=id(input.operationId,"operation-id"),actorUid=String(input.actorUid||"").trim();
     if(!actorUid)throw fail("invalid-actor","Authenticated employee UID is required.");
     var src=input.purchase||{},srcLines=Array.isArray(src.lines)?src.lines:[];
-    if(!srcLines.length||srcLines.length>100)throw fail("invalid-lines","A purchase must contain 1 to 100 lines.");
+    if(!srcLines.length||srcLines.length>8)throw fail("invalid-lines","A purchase must contain 1 to 8 lines.");
     var lines=[],rolls={},seen={},gross=0;
     srcLines.forEach(function(line,i){
       var lineId=id(line.lineId||("line_"+(i+1)),"line-id");
