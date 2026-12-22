@@ -1667,15 +1667,19 @@
     var m=skMatBy(l.mid);return m?skPrice(m,kind):0;
   }
   function skSaleProfit(s){
-    var t=skSaleTotals(s),cost=0,hasExternal=false;
+    var t=skSaleTotals(s),costUsd=0,hasExternal=false;
     (s.lines||[]).forEach(function(l){
       var m=skMatBy(l.mid);
       if(l.external||(m&&m.external)){hasExternal=true;return;}
       var r=m&&(m.rolls||[]).filter(function(x){return String(x.id)===String(l.rid);})[0];
       var unit=(l.c!=null&&l.c!=="")?l.c:(r&&r.buy!=null&&r.buy!==""?r.buy:(m?m.buy:0));
-      cost+=fnum(l.q)*fnum(unit);
+      costUsd+=fnum(l.q)*fnum(unit);
     });
-    return {value:r2(t.net-cost),cost:r2(cost),hasExternal:hasExternal};
+    /* Purchase costs are stored in USD; invoice revenue is in new SYP.
+       Use the exchange rate saved with this sale invoice for a consistent profit snapshot. */
+    var fx=fnum(s.accountFxRate)>0?fnum(s.accountFxRate):skRate();
+    var costSyp=r2(costUsd*fx);
+    return {value:r2(t.net-costSyp),cost:costSyp,costUsd:r2(costUsd),hasExternal:hasExternal};
   }
   function skEnsureRolls(){
     var groups={};
