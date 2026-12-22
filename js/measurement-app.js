@@ -1648,7 +1648,10 @@
   function skUsdToSyp(v){return skCurrency.usdToSyp(v);}
   /* Migrate legacy opening balances and account payments from SYP to USD once. */
   var skAccountCurrencyMigrated=false;
-  skSal.forEach(function(x){if(!x)return;if((x.type==="customerOpeningBalance"||x.type==="customerPayment")&&x.currency!=="USD"){x.amount=String(r2(fnum(x.amount)/skRate()));x.currency="USD";skAccountCurrencyMigrated=true;}});
+  skSal.forEach(function(x){if(!x)return;
+    if((x.type==="customerOpeningBalance"||x.type==="customerPayment")&&x.currency!=="USD"){x.amount=String(r2(fnum(x.amount)/skRate()));x.currency="USD";skAccountCurrencyMigrated=true;}
+    else if(x.type!=="customerAccount"&&x.type!=="customerOpeningBalance"&&x.type!=="customerPayment"&&Array.isArray(x.lines)&&!(fnum(x.accountFxRate)>0)){x.accountFxRate=String(skRate());skAccountCurrencyMigrated=true;}
+  });
   if(skAccountCurrencyMigrated)ledSave(LED.sal);
   function skCash(v){return fmoney(v)+" ل.س جديدة";}
   function skById(arr,id){for(var i=0;i<arr.length;i++)if(arr[i].id===id)return arr[i];return null;}
