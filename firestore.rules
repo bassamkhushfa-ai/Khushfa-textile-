@@ -202,12 +202,22 @@ service cloud.firestore {
 
     function validSaleEventLineRef(workspaceId, saleId, eventId, lineId, eventData) {
       let lp = saleLinePath(workspaceId, saleId, lineId);
+      let hp = salePath(workspaceId, saleId);
       return existsAfter(lp)
+        && lineId in getAfter(hp).data.lineIds
         && getAfter(lp).data.external == false
         && getAfter(lp).data.actorUid == request.auth.uid
         && getAfter(lp).data.itemId == eventData.itemId
         && getAfter(lp).data.rollId == eventData.rollId
         && getAfter(lp).data.eventId == eventId;
+    }
+
+    function saleEventQuantity(workspaceId, saleId, eventData) {
+      let a = getAfter(saleLinePath(workspaceId, saleId, eventData.lineIds[0])).data.quantity;
+      let b = eventData.lineIds.size() > 1 ? getAfter(saleLinePath(workspaceId, saleId, eventData.lineIds[1])).data.quantity : 0;
+      let c = eventData.lineIds.size() > 2 ? getAfter(saleLinePath(workspaceId, saleId, eventData.lineIds[2])).data.quantity : 0;
+      let d = eventData.lineIds.size() > 3 ? getAfter(saleLinePath(workspaceId, saleId, eventData.lineIds[3])).data.quantity : 0;
+      return a + b + c + d;
     }
 
     function validEmployeeSaleEvent(workspaceId, eventId, data) {
@@ -232,6 +242,8 @@ service cloud.firestore {
         && (data.lineIds.size() < 2 || validSaleEventLineRef(workspaceId, data.saleId, eventId, data.lineIds[1], data))
         && (data.lineIds.size() < 3 || validSaleEventLineRef(workspaceId, data.saleId, eventId, data.lineIds[2], data))
         && (data.lineIds.size() < 4 || validSaleEventLineRef(workspaceId, data.saleId, eventId, data.lineIds[3], data))
+        && -data.quantityDelta <= saleEventQuantity(workspaceId, data.saleId, data) + 0.001
+        && -data.quantityDelta >= saleEventQuantity(workspaceId, data.saleId, data) - 0.001
         && exists(rp) && existsAfter(rp)
         && get(rp).data.quantity is number
         && getAfter(rp).data.lastEventId == eventId
