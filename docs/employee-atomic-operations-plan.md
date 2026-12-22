@@ -73,3 +73,6 @@ Files:
 The prototype commits the purchase header, write-only cost lines, grouped roll quantity increases, matching purchase stock events, and an operation receipt in one Firestore transaction. Purchase events must reference the matching purchase header and line IDs; line documents must match their event and invoice. Employees cannot read purchase headers, lines, or the stock-event ledger. The owner retains read access. The operation response deliberately omits purchase cost totals.
 
 The initial supported limit is eight purchase lines per transaction to stay conservative with Firestore Rules document-access limits. Only existing rolls can be received; creating new inventory records remains owner-only. Purchase rules and the adapter are not connected to the production app and must pass emulator tests before further integration.
+
+
+Purchase intake guardrail: the adapter and Firestore Rules both enforce a maximum of eight lines per transaction. This is intentionally conservative for Firestore Rules document-access limits; larger invoices must be split into separate approved transactions or handled by a separately designed trusted backend, not by weakening the Rules.
