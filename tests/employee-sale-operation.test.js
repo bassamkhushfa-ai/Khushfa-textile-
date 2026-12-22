@@ -55,6 +55,7 @@ test("sale is committed with lines, aggregated roll deductions, events and recei
   assert.equal(fake.store.get("workspaces/ws1/stockEvents/sale_op-1_2").quantityDelta,-1);
   assert.equal(fake.store.get("workspaces/ws1/sales/sale-1/lines/l4").external,true);
   const header=fake.store.get("workspaces/ws1/sales/sale-1");
+  assert.equal(header.gross,70);
   assert.equal(header.total,65);
   assert.equal(header.actorUid,"employee-1");
   assert.equal("cost" in header,false);
@@ -121,4 +122,24 @@ test("sale header and line documents do not include purchase cost or profit fiel
   assert.equal(prepared.lines.some(x=>"buy" in x),false);
   assert.equal("cost" in prepared,false);
   assert.equal("profit" in prepared,false);
+});
+
+
+test("sale protocol caps invoices at eight lines for Rules-backed validation",()=>{
+  const fake=fakeSdk({});
+  const req=input(fake);
+  req.sale.lines=Array.from({length:9},(_,i)=>({
+    lineId:"line-"+i,itemName:"External "+i,quantity:1,unitPrice:1,external:true
+  }));
+  assert.throws(()=>sale.prepare(req),{code:"invalid-lines"});
+});
+
+test("sale payload hash includes all invoice values and line data",()=>{
+  const fake=fakeSdk({});
+  const original=sale.prepare(input(fake));
+  const changed=input(fake,{sale:Object.assign({},input(fake).sale,{discount:4})});
+  const revised=sale.prepare(changed);
+  assert.notEqual(original.payloadHash,revised.payloadHash);
+  assert.equal(original.gross,70);
+  assert.equal(original.total,65);
 });
