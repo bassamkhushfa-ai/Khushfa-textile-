@@ -143,3 +143,20 @@ test("sale payload hash includes all invoice values and line data",()=>{
   assert.equal(original.gross,70);
   assert.equal(original.total,65);
 });
+
+
+test("external sale lines never reference inventory rolls or create stock events",async()=>{
+  const fake=fakeSdk({});
+  const req=input(fake,{sale:{
+    saleNo:"103",date:"2026-12-22",kind:"rt",
+    lines:[{lineId:"external-only",itemName:"Made-to-order",quantity:1.25,unitPrice:3.333,external:true}]
+  }});
+  const prepared=sale.prepare(req);
+  assert.equal(prepared.lines[0].lineTotal,4.17);
+  assert.equal("itemId" in prepared.lines[0],false);
+  assert.equal("rollId" in prepared.lines[0],false);
+  assert.equal(prepared.rolls.length,0);
+  const result=await sale.apply(req);
+  assert.equal(result.rolls,0);
+  assert.equal(fake.store.get("workspaces/ws1/sales/sale-1").gross,4.17);
+});
