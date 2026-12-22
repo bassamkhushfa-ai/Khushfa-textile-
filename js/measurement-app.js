@@ -1785,6 +1785,7 @@
     skSal.forEach(function(s){
       if(!s||s.void||s.d!==td)return;
       if(s.type==="customerPayment"){receipts+=fnum(s.amount);return;}
+      if(s.type==="customerAccount"||s.type==="customerOpeningBalance")return;
       var t=skSaleTotals(s);today.push({sale:s,total:t});net+=t.net;paid+=t.paid;remaining+=Math.max(0,t.rem);
       if(s.ts){var hr=new Date(s.ts).getHours(),bucket=Math.max(0,Math.min(7,Math.floor((hr-6)/2)));byHour[bucket]+=t.net;}
       (s.lines||[]).forEach(function(l){var k=l.mid||l.name||"item",o=byItem[k]=byItem[k]||{name:l.name||"مادة",q:0};o.q+=fnum(l.q);});
@@ -1814,7 +1815,7 @@
       +'<div class="sk-overview">'
       +'<div class="sk-stat"><small>الأقسام الرئيسية</small><b>2</b><span>المخزون والمبيعات</span></div>'
       +'<div class="sk-stat"><small>المواد المسجلة</small><b>'+skNum(skMat.length)+'</b><span>مادة في قاعدة البيانات</span></div>'
-      +'<div class="sk-stat"><small>الفواتير المسجلة</small><b>'+skNum(skSal.filter(function(s){return s.type!=="customerPayment"&&!s.void;}).length)+'</b><span>فاتورة غير ملغاة</span></div>'
+      +'<div class="sk-stat"><small>الفواتير المسجلة</small><b>'+skNum(skSal.filter(function(s){return s.type!=="customerPayment"&&s.type!=="customerAccount"&&s.type!=="customerOpeningBalance"&&!s.void;}).length)+'</b><span>فاتورة غير ملغاة</span></div>'
       +'</div>'
       +'<section class="sk-module-group"><h3>اختر القسم</h3><div class="sk-module-grid">'
       +'<button type="button" class="sk-module primary" data-act="inventoryHome"><span class="sk-module-icon">📦</span><b>المخزون</b><small>المواد والرولات والمستودعات والجرد</small></button>'
@@ -1839,13 +1840,13 @@
   }
   function skHtmlSalesHome(){
     var td=ftoday(),tn=0,tc=0,receipts=0;
-    skSal.forEach(function(s){if(s.type==="customerPayment"&&!s.void){if(s.d===td)receipts+=fnum(s.amount);return;}if(!s.void&&s.d===td){tn+=skSaleTotals(s).net;tc++;}});
+    skSal.forEach(function(s){if(s.type==="customerPayment"&&!s.void){if(s.d===td)receipts+=fnum(s.amount);return;}if(s.type==="customerAccount"||s.type==="customerOpeningBalance")return;if(!s.void&&s.d===td){tn+=skSaleTotals(s).net;tc++;}});
     return skTop("المبيعات")
       +'<div class="sk-home-hero sales"><span class="hero-icon">🧾</span><div><h3>إدارة المبيعات</h3><p>إصدار الفواتير ومتابعة المبيعات الخارجية وحسابات الزبائن والدفعات.</p></div></div>'
       +'<div class="sk-overview">'
       +'<div class="sk-stat"><small>مبيعات اليوم</small><b>'+skCash(tn)+'</b><span>'+tc+' فاتورة</span></div>'
       +'<div class="sk-stat"><small>الدفعات المستلمة اليوم</small><b>'+skCash(receipts)+'</b><span>مقبوضات</span></div>'
-      +'<div class="sk-stat"><small>إجمالي الفواتير</small><b>'+skNum(skSal.filter(function(s){return s.type!=="customerPayment"&&!s.void;}).length)+'</b><span>فاتورة غير ملغاة</span></div>'
+      +'<div class="sk-stat"><small>إجمالي الفواتير</small><b>'+skNum(skSal.filter(function(s){return s.type!=="customerPayment"&&s.type!=="customerAccount"&&s.type!=="customerOpeningBalance"&&!s.void;}).length)+'</b><span>فاتورة غير ملغاة</span></div>'
       +'</div>'
       +'<section class="sk-module-group"><h3>عمليات المبيعات</h3><div class="sk-module-grid">'
       +'<button type="button" class="sk-module primary" data-act="newsale"><span class="sk-module-icon">➕</span><b>فاتورة بيع جديدة</b><small>بيع من المستودع أو طلب خارجي</small></button>'
@@ -2226,7 +2227,7 @@
   function skSalesList(q){
     var el=document.getElementById("skSl");if(!el)return;
     q=invNorm(q);
-    var arr=skSal.filter(function(s){return s.type!=="customerPayment"&&(!q||invNorm(s.cust).indexOf(q)>-1||String(s.no)===q||invNorm(s.phone).indexOf(q)>-1);});
+    var arr=skSal.filter(function(s){return s.type!=="customerPayment"&&s.type!=="customerAccount"&&s.type!=="customerOpeningBalance"&&(!q||invNorm(s.cust).indexOf(q)>-1||String(s.no)===q||invNorm(s.phone).indexOf(q)>-1);});
     arr.sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:(b.ts||0)-(a.ts||0);});
     var lim=q?arr.length:Math.min(arr.length,300),h="",last=null,dn={},dc={};
     arr.slice(0,lim).forEach(function(s){if(!s.void){dn[s.d]=(dn[s.d]||0)+skSaleTotals(s).net;}dc[s.d]=(dc[s.d]||0)+1;});
@@ -2287,7 +2288,7 @@
   /* ---------- reports ---------- */
   function skHtmlRep(){
     var td=ftoday(),mp=skStockMap();
-    var sales=skSal.filter(function(s){return s.type!=="customerPayment"&&!s.void&&(skPeriod==="all"||(skPeriod==="day"?s.d===td:String(s.d).slice(0,7)===td.slice(0,7)));});
+    var sales=skSal.filter(function(s){return s.type!=="customerPayment"&&s.type!=="customerAccount"&&s.type!=="customerOpeningBalance"&&!s.void&&(skPeriod==="all"||(skPeriod==="day"?s.d===td:String(s.d).slice(0,7)===td.slice(0,7)));});
     var g=0,dc=0,net=0,paid=0,cost=0,by={};
     sales.forEach(function(s){
       var t=skSaleTotals(s);g+=t.gross;dc+=t.disc;net+=t.net;paid+=t.paid;
