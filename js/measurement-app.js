@@ -1936,28 +1936,13 @@
     var savedMaterialId=m?m.id:"",savedRollId="";
     if(m){for(var k in o)if(k!=="open")m[k]=o[k];}
     else{
-      /* Reuse an existing material with the same normalized name in the selected group.
-         Keep each physical roll separate so its balance and movements remain traceable. */
-      var same=skMat.filter(function(x){
-        return x&&!x.external&&String(x.gid)===String(gid)&&invNorm(x.name)===invNorm(name);
-      })[0];
-      if(same){
-        same.rolls=Array.isArray(same.rolls)?same.rolls:[];
-        savedMaterialId=same.id;
-        savedRollId="r"+ledNewId();
-        same.rolls.push({id:savedRollId,name:"رول "+(same.rolls.length+1),open:String(o.open||"0"),warehouse:String(o.warehouse||"1")});
-        if(!same.num&&o.num)same.num=o.num;
-        if(!same.buy&&o.buy)same.buy=o.buy;
-        if(!same.ws&&o.ws)same.ws=o.ws;
-        if(!same.rt&&o.rt)same.rt=o.rt;
-        if(!same.min&&o.min)same.min=o.min;
-      }else{
-        o.id=ledNewId();
-        o.gid=String(gid);
-        o.rolls=[{id:"r"+o.id,name:"رول 1",open:String(o.open||"0"),warehouse:String(o.warehouse||"1")}];
-        skMat.push(o);
-        savedMaterialId=o.id;
-      }
+      /* A new-material form always creates a distinct material record.
+         Adding rolls to an existing material is handled by the dedicated add-roll action. */
+      o.id=ledNewId();
+      o.gid=String(gid);
+      o.rolls=[{id:"r"+o.id,name:"رول 1",open:String(o.open||"0"),warehouse:String(o.warehouse||"1")}];
+      skMat.push(o);
+      savedMaterialId=o.id;
     }
     try{
       ledSave(LED.stk);
