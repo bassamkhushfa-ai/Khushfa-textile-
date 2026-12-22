@@ -221,7 +221,14 @@ test("employee purchase invoice, cost lines and stock receipt must commit atomic
       quantityDelta: 10, occurredAt: serverTimestamp(), actorUid: "employee1",
       purchaseId: "p1", lineIds: ["line1"]
     });
+    tx.set(doc(db, "workspaces/ws1/operationReceipts/purchase-op-1"), {
+      operationId: "purchase-op-1", purchaseId: "p1",
+      actorUid: "employee1", payloadHash: "hash-1",
+      createdAt: serverTimestamp(), lineCount: 1
+    });
   }));
+  await assertSucceeds(getDoc(doc(db, "workspaces/ws1/operationReceipts/purchase-op-1")));
+  await assertFails(getDoc(doc(env.authenticatedContext("employee2").firestore(), "workspaces/ws1/operationReceipts/purchase-op-1")));
   await assertFails(getDoc(purchase));
   await assertFails(getDoc(line));
   await assertFails(getDoc(event));
