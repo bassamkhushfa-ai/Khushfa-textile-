@@ -426,3 +426,95 @@ test("employees cannot create or modify memberships", async () => {
     active: false, updatedAt: serverTimestamp(), updatedBy: "employee1"
   }));
 });
+
+
+test("V2 employee sale commits one canonical invoice and all roll updates atomically", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const sale = doc(db, "workspaces/ws1/sales/sale-v2-employee-1");
+  const receipt = doc(db, "workspaces/ws1/operationReceipts/sale-v2-op-1");
+  const roll1 = doc(db, "workspaces/ws1/inventory/item1/rolls/roll1");
+  const roll2 = doc(db, "workspaces/ws1/inventory/item2/rolls/roll2");
+  await assertSucceeds(runTransaction(db, async (tx) => {
+    const [r1, r2] = await Promise.all([tx.get(roll1), tx.get(roll2)]);
+    tx.set(sale, {
+      schemaVersion: 2, saleNo: "S-V2-001", date: "2026-12-22", kind: "rt",
+      customerName: "Walk-in", customerPhone: "", note: "",
+      gross: 45, discount: 0, paid: 45, total: 45,
+      actorUid: "employee1", createdAt: serverTimestamp(),
+      operationId: "sale-v2-op-1", payloadHash: "v2-hash-1", lineCount: 4,
+      lines: [
+        {lineId:"v2-line1",itemName:"Fabric sample",quantity:2,unitPrice:10,lineTotal:20,external:false,itemId:"item1",rollId:"roll1"},
+        {lineId:"v2-line2",itemName:"Fabric sample",quantity:1,unitPrice:10,lineTotal:10,external:false,itemId:"item1",rollId:"roll1"},
+        {lineId:"v2-line3",itemName:"Upholstery",quantity:1,unitPrice:10,lineTotal:10,external:false,itemId:"item2",rollId:"roll2"},
+        {lineId:"v2-line4",itemName:"External accessory",quantity:1,unitPrice:5,lineTotal:5,external:true}
+      ],
+      stockChanges: [
+        {itemId:"item1",rollId:"roll1",quantityDelta:-3},
+        {itemId:"item2",rollId:"roll2",quantityDelta:-1}
+      ]
+    });
+    tx.update(roll1,{quantity:r1.data().quantity-3,updatedBy:"employee1",updatedAt:serverTimestamp(),lastOperationId:"sale-v2-employee-1"});
+    tx.update(roll2,{quantity:r2.data().quantity-1,updatedBy:"employee1",updatedAt:serverTimestamp(),lastOperationId:"sale-v2-employee-1"});
+    tx.set(receipt,{
+      operationId:"sale-v2-op-1",saleId:"sale-v2-employee-1",
+      actorUid:"employee1",payloadHash:"v2-hash-1",
+      createdAt:serverTimestamp(),lineCount:4
+    });
+  }));
+  assert.equal((await getDoc(roll1)).data().quantity,2);
+  assert.equal((await getDoc(roll2)).data().quantity,4);
+  await assertFails(getDoc(sale));
+  await assertSucceeds(getDoc(receipt));
+  const ownerDb=env.authenticatedContext("owner1").firestore();
+  const saved=await getDoc(doc(ownerDb,"workspaces/ws1/sales/sale-v2-employee-1"));
+  assert.equal(saved.data().schemaVersion,2);
+  assert.equal(saved.data().stockChanges.length,2);
+});
+
+test("V2 employee cannot create a sale without every declared roll update", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const sale = doc(db, "workspaces/ws1/sales/sale-v2-missing-roll");
+  const receipt = doc(db, "workspaces/ws1/operationReceipts/sale-v2-missing-op");
+  const roll1 = doc(db, "workspaces/ws1/inventory/item1/rolls/roll1");
+  const roll2 = doc(db, "workspaces/ws1/inventory/item2/rolls/roll2");
+  await assertFails(runTransaction(db, async (tx) => {
+    const r1=await tx.get(roll1);
+    tx.set(sale,{
+      schemaVersion:2,saleNo:"S-V2-MISSING",date:"2026-12-22",kind:"rt",
+      customerName:"Walk-in",customerPhone:"",note:"",
+      gross:30,discount:0,paid:30,total:30,
+      actorUid:"employee1",createdAt:serverTimestamp(),
+      operationId:"sale-v2-missing-op",payloadHash:"v2-missing-hash",lineCount:2,
+      lines:[
+        {lineId:"missing-1",itemName:"Fabric sample",quantity:2,unitPrice:10,lineTotal:20,external:false,itemId:"item1",rollId:"roll1"},
+        {lineId:"missing-2",itemName:"Upholstery",quantity:1,unitPrice:10,lineTotal:10,external:false,itemId:"item2",rollId:"roll2"}
+      ],
+      stockChanges:[
+        {itemId:"item1",rollId:"roll1",quantityDelta:-2},
+        {itemId:"item2",rollId:"roll2",quantityDelta:-1}
+      ]
+    });
+    tx.update(roll1,{quantity:r1.data().quantity-2,updatedBy:"employee1",updatedAt:serverTimestamp(),lastOperationId:"sale-v2-missing-roll"});
+    tx.set(receipt,{operationId:"sale-v2-missing-op",saleId:"sale-v2-missing-roll",actorUid:"employee1",payloadHash:"v2-missing-hash",createdAt:serverTimestamp(),lineCount:2});
+  }));
+  const ownerDb=env.authenticatedContext("owner1").firestore();
+  await assert.equal((await getDoc(doc(ownerDb,"workspaces/ws1/inventory/item1/rolls/roll1"))).data().quantity,5);
+  await assert.equal((await getDoc(doc(ownerDb,"workspaces/ws1/inventory/item2/rolls/roll2"))).data().quantity,5);
+});
+
+test("V2 employee cannot write undeclared roll changes or private invoice fields", async () => {
+  const db=env.authenticatedContext("employee1").firestore();
+  const roll=doc(db,"workspaces/ws1/inventory/item1/rolls/roll1");
+  await assertFails(updateDoc(roll,{
+    quantity:4,updatedBy:"employee1",updatedAt:serverTimestamp(),lastOperationId:"not-a-sale"
+  }));
+  await assertFails(setDoc(doc(db,"workspaces/ws1/sales/v2-private-field"),{
+    schemaVersion:2,saleNo:"PRIVATE",date:"2026-12-22",kind:"rt",
+    customerName:"Walk-in",customerPhone:"",note:"",
+    gross:10,discount:0,paid:10,total:10,cost:4,profit:6,
+    actorUid:"employee1",createdAt:serverTimestamp(),
+    operationId:"v2-private-op",payloadHash:"v2-private-hash",lineCount:1,
+    lines:[{lineId:"private-line",itemName:"External",quantity:1,unitPrice:10,lineTotal:10,external:true}],
+    stockChanges:[]
+  }));
+});
