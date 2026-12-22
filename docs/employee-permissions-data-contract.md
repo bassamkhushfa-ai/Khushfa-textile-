@@ -36,8 +36,12 @@ The final paths and exact field lists must be reflected in Rules and tests befor
 7. Do not copy complete legacy records into workspace collections. Build explicit allowlisted projections; never serialize an entire legacy inventory, sale, or purchase object into an employee-readable document.
 8. Owner-only private records remain in the owner's existing UID namespace during the first rollout. No migration or deletion is authorized.
 
+## Development repository adapter (not connected)
+
+`js/employee-workspace-repository.js` is a dormant, dependency-injected repository prototype. It subscribes to workspace inventory item documents and their roll subcollections, then returns only an explicit safe client projection. It exposes separate methods that delegate incoming stock and sale commands to the transaction adapters. It is not imported by the production application, does not discover or assign a workspace, does not create memberships, and does not migrate or write legacy data. The caller must supply a verified workspace ID and authenticated UID; Firestore Rules remain the authority for access.
+
 ## Open engineering gates
-- Decide the concurrency-safe sale/stock transaction shape and implement it with the existing Firebase plan, without requiring Cloud Functions or a Blaze upgrade.
+- Review and finish the sale/stock transaction protocol and corresponding Firestore Rules; sale writes remain denied until the exact schema and complete-invoice checks are verified.
 - Add workspace bootstrap for the owner without allowing self-assigned owner roles.
 - Add an employee-safe projection builder with an explicit field allowlist and tests proving `buy`, `c`, profit, and credit balances are absent.
 - Extend Emulator tests for employee inventory reads, append-only stock events, create-only sales, write-only purchase intake, actor UID enforcement, and denial of every private finance read.
