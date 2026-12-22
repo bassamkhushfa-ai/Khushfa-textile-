@@ -1,0 +1,117 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const sale=require("../js/employee-sale-operation.js");
+
+function fakeSdk(initial){
+  const store=new Map(Object.entries(initial||{}));
+  const sdk={
+    doc:function(db){return Array.prototype.slice.call(arguments,1).join("/");},
+    serverTimestamp:function(){return "SERVER_TIME";},
+    runTransaction:async function(db,callback){
+      const staged=new Map();
+      const tx={
+        get:async function(ref){const value=staged.has(ref)?staged.get(ref):store.get(ref);return {exists:()=>value!==undefined,data:()=>value};},
+        update:function(ref,patch){const old=staged.has(ref)?staged.get(ref):store.get(ref);if(!old)throw new Error("missing");staged.set(ref,Object.assign({},old,patch));},
+        set:function(ref,value){staged.set(ref,value);}
+      };
+      const result=await callback(tx);
+      staged.forEach((v,k)=>store.set(k,v));
+      return result;
+    }
+  };
+  return {sdk:sdk,store:store};
+}
+function input(fake,overrides){
+  return Object.assign({
+    db:{},sdk:fake.sdk,workspaceId:"ws1",saleId:"sale-1",
+    operationId:"op-1",actorUid:"employee-1",
+    sale:{
+      saleNo:"101",date:"2026-12-22",kind:"rt",
+      customerName:"Walk-in",discount:5,paid:20,
+      lines:[
+        {lineId:"l1",itemId:"fabric-1",rollId:"roll-1",itemName:"Curtain fabric",quantity:3,unitPrice:10},
+        {lineId:"l2",itemId:"fabric-1",rollId:"roll-1",itemName:"Curtain fabric",quantity:2,unitPrice:10},
+        {lineId:"l3",itemId:"fabric-2",rollId:"roll-2",itemName:"Upholstery",quantity:1,unitPrice:15},
+        {lineId:"l4",itemName:"External accessory",quantity:1,unitPrice:5,external:true}
+      ]
+    }
+  },overrides||{});
+}
+
+test("sale is committed with lines, aggregated roll deductions, events and receipt",async()=>{
+  const fake=fakeSdk({
+    "workspaces/ws1/inventory/fabric-1/rolls/roll-1":{quantity:10},
+    "workspaces/ws1/inventory/fabric-2/rolls/roll-2":{quantity:4}
+  });
+  const result=await sale.apply(input(fake));
+  assert.equal(result.status,"applied");
+  assert.equal(result.total,60);
+  assert.equal(result.lines,4);
+  assert.equal(result.rolls,2);
+  assert.equal(fake.store.get("workspaces/ws1/inventory/fabric-1/rolls/roll-1").quantity,5);
+  assert.equal(fake.store.get("workspaces/ws1/inventory/fabric-2/rolls/roll-2").quantity,3);
+  assert.equal(fake.store.get("workspaces/ws1/stockEvents/sale_op-1_1").quantityDelta,-5);
+  assert.equal(fake.store.get("workspaces/ws1/stockEvents/sale_op-1_2").quantityDelta,-1);
+  assert.equal(fake.store.get("workspaces/ws1/sales/sale-1/lines/l4").external,true);
+  const header=fake.store.get("workspaces/ws1/sales/sale-1");
+  assert.equal(header.total,60);
+  assert.equal(header.actorUid,"employee-1");
+  assert.equal("cost" in header,false);
+  assert.equal("profit" in header,false);
+  assert.equal(fake.store.get("workspaces/ws1/operationReceipts/op-1").payloadHash.length>0,true);
+});
+
+test("retry with identical operation ID and payload does not deduct stock twice",async()=>{
+  const fake=fakeSdk({"workspaces/ws1/inventory/fabric-1/rolls/roll-1":{quantity:10},"workspaces/ws1/inventory/fabric-2/rolls/roll-2":{quantity:4}});
+  const req=input(fake);
+  await sale.apply(req);
+  const retry=await sale.apply(req);
+  assert.equal(retry.status,"already-applied");
+  assert.equal(fake.store.get("workspaces/ws1/inventory/fabric-1/rolls/roll-1").quantity,5);
+  assert.equal(fake.store.get("workspaces/ws1/inventory/fabric-2/rolls/roll-2").quantity,3);
+});
+
+test("reusing operation ID with changed invoice payload is rejected",async()=>{
+  const fake=fakeSdk({"workspaces/ws1/inventory/fabric-1/rolls/roll-1":{quantity:10},"workspaces/ws1/inventory/fabric-2/rolls/roll-2":{quantity:4}});
+  const req=input(fake);
+  await sale.apply(req);
+  const changed=input(fake,{sale:Object.assign({},req.sale,{paid:21})});
+  await assert.rejects(()=>sale.apply(changed),{code:"operation-id-conflict"});
+});
+
+test("insufficient stock rejects the whole invoice without partial writes",async()=>{
+  const fake=fakeSdk({"workspaces/ws1/inventory/fabric-1/rolls/roll-1":{quantity:4},"workspaces/ws1/inventory/fabric-2/rolls/roll-2":{quantity:4}});
+  await assert.rejects(()=>sale.apply(input(fake)),{code:"insufficient-stock"});
+  assert.equal(fake.store.get("workspaces/ws1/inventory/fabric-1/rolls/roll-1").quantity,4);
+  assert.equal(fake.store.has("workspaces/ws1/sales/sale-1"),false);
+  assert.equal(fake.store.has("workspaces/ws1/operationReceipts/op-1"),false);
+});
+
+test("sale without inventory lines is supported without roll deductions",async()=>{
+  const fake=fakeSdk({});
+  const req=input(fake,{sale:{saleNo:"102",date:"2026-12-22",kind:"rt",lines:[{lineId:"external-1",itemName:"Made-to-order",quantity:2,unitPrice:7,external:true}]}});
+  const result=await sale.apply(req);
+  assert.equal(result.status,"applied");
+  assert.equal(result.rolls,0);
+  assert.equal(fake.store.has("workspaces/ws1/stockEvents/sale_op-1_1"),false);
+  assert.equal(fake.store.get("workspaces/ws1/sales/sale-1").total,14);
+});
+
+test("invalid discounts, negative payments and invalid line totals are rejected",async()=>{
+  const fake=fakeSdk({"workspaces/ws1/inventory/fabric-1/rolls/roll-1":{quantity:10},"workspaces/ws1/inventory/fabric-2/rolls/roll-2":{quantity:4}});
+  await assert.rejects(()=>sale.apply(input(fake,{sale:Object.assign({},input(fake).sale,{discount:999})})),{code:"invalid-discount"});
+  await assert.rejects(()=>sale.apply(input(fake,{sale:Object.assign({},input(fake).sale,{paid:-1})})),{code:"invalid-paid"});
+  const bad= input(fake);
+  bad.sale.lines[0].lineTotal=999;
+  await assert.rejects(()=>sale.apply(bad),{code:"invalid-line-total"});
+});
+
+test("sale header and line documents do not include purchase cost or profit fields",()=>{
+  const fake=fakeSdk({});
+  const prepared=sale.prepare(input(fake));
+  assert.equal(prepared.lines.some(x=>"cost" in x),false);
+  assert.equal(prepared.lines.some(x=>"buy" in x),false);
+  assert.equal("cost" in prepared,false);
+  assert.equal("profit" in prepared,false);
+});
