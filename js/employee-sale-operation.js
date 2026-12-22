@@ -73,9 +73,10 @@
     var date=String(source.date||source.d||"").trim();
     if(!date)throw fail("invalid-date","Invoice date is required.");
     var keys=Object.keys(rolls).sort();
-    keys.forEach(function(key,index){rolls[key].eventId="sale_"+operationId+"_"+(index+1);});
+    var saleEventId=keys.length?"sale_"+operationId:"";
+    keys.forEach(function(key){rolls[key].eventId=saleEventId;});
     lines.forEach(function(line){
-      if(!line.external)line.eventId=rolls[line.itemId+"|"+line.rollId].eventId;
+      if(!line.external)line.eventId=saleEventId;
     });
     var payload={
       saleId:saleId,operationId:operationId,actorUid:actorUid,
@@ -96,7 +97,7 @@
       customerName:payload.customerName,customerPhone:payload.customerPhone,
       gross:gross,discount:discount,paid:paid,total:total,note:payload.note,
       lines:lines,rolls:keys.map(function(key){return rolls[key];}),
-      eventIds:keys.map(function(key){return rolls[key].eventId;}),
+      eventIds:keys.length?[saleEventId]:[],
       payloadHash:hash(payload)
     };
   }
@@ -108,9 +109,9 @@
     var rollRefs=p.rolls.map(function(r){
       return {roll:r,ref:sdk.doc(db,"workspaces",p.workspaceId,"inventory",r.itemId,"rolls",r.rollId)};
     });
-    var eventRefs=p.rolls.map(function(r){
-      return {roll:r,ref:sdk.doc(db,"workspaces",p.workspaceId,"stockEvents",r.eventId)};
-    });
+    var eventRef=p.rolls.length
+      ?sdk.doc(db,"workspaces",p.workspaceId,"stockEvents",p.eventIds[0])
+      :null;
     return sdk.runTransaction(db,async function(tx){
       var receiptSnap=await tx.get(receiptRef);
       if(receiptSnap.exists()){
@@ -120,14 +121,14 @@
         throw fail("operation-id-conflict","This operation ID is already assigned to a different invoice.");
       }
       var reads=await Promise.all(rollRefs.map(function(x){return tx.get(x.ref);}));
-      var eventReads=await Promise.all(eventRefs.map(function(x){return tx.get(x.ref);}));
+      var eventSnap=eventRef?await tx.get(eventRef):null;
       for(var i=0;i<reads.length;i++){
         if(!reads[i].exists())throw fail("roll-not-found","A selected roll no longer exists.");
         var current=Number(reads[i].data().quantity),next=current-p.rolls[i].quantity;
         if(!Number.isFinite(current)||current<0)throw fail("invalid-stock","A roll has an invalid current balance.");
         if(next< -0.0001)throw fail("insufficient-stock","A roll no longer has enough quantity.");
-        if(eventReads[i].exists())throw fail("event-id-conflict","A stock event ID is already in use.");
       }
+      if(eventSnap&&eventSnap.exists())throw fail("event-id-conflict","A stock event ID is already in use.");
 
       // Firestore Rules make the sale header, events, and receipt create-only.
       // All invoice lines are embedded in the header to avoid cross-document rule reads.
@@ -154,13 +155,17 @@
           quantity:Math.max(0,after),updatedAt:createdAt,
           updatedBy:p.actorUid,lastEventId:roll.eventId
         });
-        tx.set(eventRefs[index].ref,{
-          itemId:roll.itemId,rollId:roll.rollId,kind:"sale",
-          quantityDelta:-roll.quantity,occurredAt:createdAt,
-          actorUid:p.actorUid,saleId:p.saleId,
-          operationId:p.operationId
-        });
       });
+      if(eventRef){
+        tx.set(eventRef,{
+          kind:"sale",occurredAt:createdAt,
+          actorUid:p.actorUid,saleId:p.saleId,
+          operationId:p.operationId,
+          changes:p.rolls.map(function(roll){
+            return {itemId:roll.itemId,rollId:roll.rollId,quantityDelta:-roll.quantity};
+          })
+        });
+      }
       tx.set(receiptRef,{
         operationId:p.operationId,saleId:p.saleId,
         actorUid:p.actorUid,payloadHash:p.payloadHash,
