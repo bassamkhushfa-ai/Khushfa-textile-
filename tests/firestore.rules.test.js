@@ -136,6 +136,23 @@ test("employee cannot create a standalone, mismatched, or forged stock event", a
   }));
 });
 
+test("employee cannot use stock receipts to bypass the blocked sales workflow", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  await assertFails(runTransaction(db, async (tx) => {
+    const rollRef = doc(db, "workspaces/ws1/inventory/item1/rolls/roll1");
+    const eventRef = doc(db, "workspaces/ws1/stockEvents/unaudited-sale");
+    const snap = await tx.get(rollRef);
+    tx.update(rollRef, {
+      quantity: snap.data().quantity - 1,
+      updatedBy: "employee1", updatedAt: serverTimestamp(), lastEventId: "unaudited-sale"
+    });
+    tx.set(eventRef, {
+      itemId: "item1", rollId: "roll1", kind: "sale",
+      quantityDelta: -1, occurredAt: serverTimestamp(), actorUid: "employee1"
+    });
+  }));
+});
+
 test("employee cannot change roll metadata or add cost fields", async () => {
   const db = env.authenticatedContext("employee1").firestore();
   await assertFails(updateDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1"), {
