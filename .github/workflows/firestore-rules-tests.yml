@@ -1,5 +1,9 @@
 name: Firestore rules tests
 
+concurrency:
+  group: employee-permissions-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
