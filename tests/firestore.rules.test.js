@@ -204,6 +204,24 @@ test("employee fully-paid sale commits four lines, two roll deductions, events a
           external: true }
       ]
     });
+    tx.update(roll1, {
+      quantity: roll1Snap.data().quantity - 3,
+      updatedBy: "employee1", updatedAt: serverTimestamp(), lastEventId: "sale-event-1"
+    });
+    tx.update(roll2, {
+      quantity: roll2Snap.data().quantity - 1,
+      updatedBy: "employee1", updatedAt: serverTimestamp(), lastEventId: "sale-event-2"
+    });
+    tx.set(event1, {
+      itemId: "item1", rollId: "roll1", kind: "sale",
+      quantityDelta: -3, occurredAt: serverTimestamp(), actorUid: "employee1",
+      saleId: "sale-employee-1", operationId: "sale-op-1"
+    });
+    tx.set(event2, {
+      itemId: "item2", rollId: "roll2", kind: "sale",
+      quantityDelta: -1, occurredAt: serverTimestamp(), actorUid: "employee1",
+      saleId: "sale-employee-1", operationId: "sale-op-1"
+    });
     tx.set(receipt, {
       operationId: "sale-op-1", saleId: "sale-employee-1",
       actorUid: "employee1", payloadHash: "sale-hash-1",
@@ -222,8 +240,8 @@ test("employee fully-paid sale commits four lines, two roll deductions, events a
   await assertFails(deleteDoc(sale));
 
   const ownerDb = env.authenticatedContext("owner1").firestore();
-  await assertSucceeds(getDoc(doc(ownerDb, "workspaces/ws1/sales/sale-employee-1")));
-  await assertSucceeds(getDoc(doc(ownerDb, "workspaces/ws1/sales/sale-employee-1/lines/line1")));
+  const ownerSale = await getDoc(doc(ownerDb, "workspaces/ws1/sales/sale-employee-1"));
+  assert.equal(ownerSale.data().lines.length, 4);
 });
 
 test("employee sale rejects partial payment and any private cost or profit fields", async () => {
