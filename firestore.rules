@@ -172,9 +172,9 @@ service cloud.firestore {
 
     function saleEventQuantity(header, eventId, itemId, rollId) {
       let a = header.lines[0];
-      let b = header.lineCount > 1 ? header.lines[1] : {};
-      let c = header.lineCount > 2 ? header.lines[2] : {};
-      let d = header.lineCount > 3 ? header.lines[3] : {};
+      let b = header.lineCount > 1 ? header.lines[1] : header.lines[0];
+      let c = header.lineCount > 2 ? header.lines[2] : header.lines[0];
+      let d = header.lineCount > 3 ? header.lines[3] : header.lines[0];
       return ( !a.external && a.eventId == eventId && a.itemId == itemId && a.rollId == rollId ? a.quantity : 0 )
         + ( header.lineCount > 1 && !b.external && b.eventId == eventId && b.itemId == itemId && b.rollId == rollId ? b.quantity : 0 )
         + ( header.lineCount > 2 && !c.external && c.eventId == eventId && c.itemId == itemId && c.rollId == rollId ? c.quantity : 0 )
