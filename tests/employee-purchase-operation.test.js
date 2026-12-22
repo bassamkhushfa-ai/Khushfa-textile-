@@ -67,3 +67,12 @@ test("purchase line data contains unit cost but header and stock events do not",
  const f=fakeSdk(seed()),p=purchase.prepare(request(f));
  assert.equal("unitCost" in p.lines[0],true);assert.equal("unitCost" in p,false);assert.equal("cost" in p,false);assert.equal("profit" in p,false);
 });
+
+test("purchase transaction rejects more than eight lines",()=>{
+ const f=fakeSdk(seed()),req=request(f);
+ req.purchase.lines=Array.from({length:9},(_,i)=>({
+  lineId:"line"+i,itemId:"fabric-1",rollId:"roll-1",
+  itemName:"Curtain fabric",quantity:1,unitCost:1,warehouse:"1"
+ }));
+ assert.throws(()=>purchase.prepare(req),{code:"invalid-lines"});
+});
