@@ -1933,17 +1933,19 @@
     var o={gid:gid,name:name,num:g("mNum").value.trim(),warehouse:g("mWarehouse").value,open:g("mOpen").value,buy:g("mBuy").value,ws:g("mWs").value,rt:g("mRt").value,min:g("mMin").value},bad=false;
     ["open","buy","ws","rt","min"].forEach(function(k){if(o[k]!==""&&fnum(o[k])<0)bad=true;});
     if(bad){alert("القيم يجب ألا تكون سالبة");return;}
+    var savedMaterialId=m?m.id:"",savedRollId="";
     if(m){for(var k in o)if(k!=="open")m[k]=o[k];}
     else{
       /* Reuse an existing material with the same normalized name in the selected group.
          Keep each physical roll separate so its balance and movements remain traceable. */
       var same=skMat.filter(function(x){
-        return x&&!x.external&&x.gid===gid&&invNorm(x.name)===invNorm(name);
+        return x&&!x.external&&String(x.gid)===String(gid)&&invNorm(x.name)===invNorm(name);
       })[0];
       if(same){
-        same.rolls=same.rolls||[];
-        var rid="r"+ledNewId();
-        same.rolls.push({id:rid,name:"رول "+(same.rolls.length+1),open:String(o.open||"0"),warehouse:String(o.warehouse||"1")});
+        same.rolls=Array.isArray(same.rolls)?same.rolls:[];
+        savedMaterialId=same.id;
+        savedRollId="r"+ledNewId();
+        same.rolls.push({id:savedRollId,name:"رول "+(same.rolls.length+1),open:String(o.open||"0"),warehouse:String(o.warehouse||"1")});
         if(!same.num&&o.num)same.num=o.num;
         if(!same.buy&&o.buy)same.buy=o.buy;
         if(!same.ws&&o.ws)same.ws=o.ws;
@@ -1951,11 +1953,24 @@
         if(!same.min&&o.min)same.min=o.min;
       }else{
         o.id=ledNewId();
+        o.gid=String(gid);
         o.rolls=[{id:"r"+o.id,name:"رول 1",open:String(o.open||"0"),warehouse:String(o.warehouse||"1")}];
         skMat.push(o);
+        savedMaterialId=o.id;
       }
     }
-    ledSave(LED.stk);
+    try{
+      ledSave(LED.stk);
+      var stored=JSON.parse(localStorage.getItem(SKM)||"[]");
+      var persisted=stored.some(function(x){
+        if(!x||String(x.id)!==String(savedMaterialId)||String(x.gid)!==String(gid))return false;
+        return !savedRollId||(Array.isArray(x.rolls)&&x.rolls.some(function(r){return r&&String(r.id)===String(savedRollId);}));
+      });
+      if(!persisted)throw new Error("لم يتم العثور على المادة في البيانات المحفوظة");
+    }catch(saveError){
+      alert("لم يتم حفظ المادة فعلياً. لم أعرض رسالة نجاح. السبب: "+(saveError&&saveError.message?saveError.message:"تعذر الوصول إلى التخزين"));
+      return;
+    }
     stkGo("mats",gid);
     alert(m?"تم حفظ تعديلات المادة.":"تمت إضافة المادة إلى المجموعة بنجاح.");
   }
