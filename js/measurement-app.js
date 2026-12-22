@@ -1996,9 +1996,9 @@
     for(var i=0;i<lines.length;i++){if(!lines[i].name||!(lines[i].q>0)||lines[i].buy<0||["1","2","3"].indexOf(lines[i].warehouse)<0){alert("تحقق من اسم المادة والكمية وسعر الشراء ورقم المستودع في جميع الأسطر.");return;}}
     var group=skGrp.filter(function(x){return invNorm(x.name)==="موادخارجية";})[0],createdGroup=false;
     if(!group){group={id:ledNewId(),name:"مواد خارجية"};skGrp.push(group);createdGroup=true;}
-    var invNo=d.no||String(skPur.length+1),savedLines=[],now=Date.now();
+    var invNo=d.no||("PUR-"+Date.now()),savedLines=[],now=Date.now();
     lines.forEach(function(l){
-      var m=skMat.filter(function(x){return String(x.gid)===String(group.id)&&invNorm(x.name)===invNorm(l.name);})[0];
+      var m=skMat.filter(function(x){return !x.external&&String(x.gid)===String(group.id)&&invNorm(x.name)===invNorm(l.name);})[0];
       if(!m){m={id:ledNewId(),gid:String(group.id),name:l.name,num:"",warehouse:l.warehouse,open:"0",buy:String(l.buy),ws:"",rt:"",min:"",rolls:[]};skMat.push(m);}
       else m.buy=String(l.buy);
       m.rolls=Array.isArray(m.rolls)?m.rolls:[];
@@ -2505,6 +2505,7 @@
   });
   stkView.addEventListener("change",function(e){
     var t=e.target;
+    if(skScreen==="purchase"&&skPurchaseDraft&&t.hasAttribute("data-pi")){var pl=skPurchaseDraft.lines[+t.getAttribute("data-pi")],pk=t.getAttribute("data-pk");if(pl&&pk)pl[pk]=t.value;return;}
     var it=t.closest?t.closest(".fitem[data-i]"):null;
     /* يتم اعتماد الأمتار واختيار الرول من زر واضح داخل السطر. */
     if(t.getAttribute&&t.getAttribute("data-sf")==="cust"&&skDraft){
