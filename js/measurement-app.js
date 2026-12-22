@@ -1666,6 +1666,17 @@
     if(l.p!=null&&String(l.p)!=="")return fnum(l.p);
     var m=skMatBy(l.mid);return m?skPrice(m,kind):0;
   }
+  function skSaleProfit(s){
+    var t=skSaleTotals(s),cost=0,hasExternal=false;
+    (s.lines||[]).forEach(function(l){
+      var m=skMatBy(l.mid);
+      if(l.external||(m&&m.external)){hasExternal=true;return;}
+      var r=m&&(m.rolls||[]).filter(function(x){return String(x.id)===String(l.rid);})[0];
+      var unit=(l.c!=null&&l.c!=="")?l.c:(r&&r.buy!=null&&r.buy!==""?r.buy:(m?m.buy:0));
+      cost+=fnum(l.q)*fnum(unit);
+    });
+    return {value:r2(t.net-cost),cost:r2(cost),hasExternal:hasExternal};
+  }
   function skEnsureRolls(){
     var groups={};
     skMat.forEach(function(m,i){
@@ -2192,7 +2203,7 @@
       +'<div><label>التاريخ</label><input data-sf="d" type="date" value="'+esc(s.d)+'"></div></div></section>';
     h+='<div id="skLines">'+s.lines.map(function(l,i){return skLineHtml(l,i,mp);}).join("")+'</div>';
     h+='<div class="bar noprint" style="margin:8px 0"><button type="button" class="primary" data-act="lnadd">+ مادة من المستودع</button><button type="button" data-act="lnexternal">+ مادة خارجية (Order)</button></div>';
-    h+='<section class="job"><div class="fgrid"><div><label>الحسم (ليرة سورية جديدة)</label><input data-sf="disc" type="number" inputmode="decimal" step="any" min="0" value="'+esc(s.disc)+'"></div><div><label>المدفوع (ليرة سورية جديدة)</label><input data-sf="paid" type="number" inputmode="decimal" step="any" min="0" value="'+esc(s.paid)+'"></div><div class="full"><label>ملاحظات</label><input data-sf="note" value="'+esc(s.note)+'"></div></div><div class="calc" id="skTot"></div></section>';
+    h+='<section class="job"><div class="fgrid"><div><label>الحسم (ليرة سورية جديدة)</label><input data-sf="disc" type="number" inputmode="decimal" step="any" min="0" value="'+esc(s.disc)+'"></div><div><label>المدفوع (ليرة سورية جديدة)</label><input data-sf="paid" type="number" inputmode="decimal" step="any" min="0" value="'+esc(s.paid)+'"></div><div class="full"><label>ملاحظات</label><input data-sf="note" value="'+esc(s.note)+'"></div></div><div class="calc" id="skTot"></div><div class="calc" id="skProfit"></div></section>';
     h+='<div class="bar" style="margin-bottom:8px">'+(s.void?'':'<button type="button" class="primary" data-act="salesave">💾 حفظ الفاتورة</button>')+'</div>';
     if(s.id){
       h+='<div class="bar noprint" style="margin-bottom:8px"><button type="button" class="rcptbtn" data-act="saleprint">🖨️ طباعة 80 مم</button><button type="button" class="phonebtn" data-act="salesend">💻 إرسال للابتوب</button></div>';
@@ -2212,6 +2223,8 @@
     });
     var t=skSaleTotals(s),b=document.getElementById("skTot");
     if(b)b.innerHTML='الإجمالي: <b>'+skCash(t.gross)+'</b>'+(t.disc?' — الحسم: '+skCash(t.disc):'')+' — الصافي: <b>'+skCash(t.net)+'</b><br>المتبقي على الزبون: <b>'+skCash(t.rem)+'</b>';
+    var pb=document.getElementById("skProfit"),pr=skSaleProfit(s);
+    if(pb)pb.innerHTML='ربح الفاتورة: <b>'+skCash(pr.value)+'</b>'+(pr.hasExternal?'<br><small>لا يشمل تكلفة المواد الخارجية لعدم تسجيل تكلفة شرائها.</small>':'');
   }
   function skShort(s){
     var mp=skRollStockMap(s.id),need={},bad=[];
