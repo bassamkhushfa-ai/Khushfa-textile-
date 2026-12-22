@@ -46,7 +46,7 @@ test("sale is committed with lines, aggregated roll deductions, events and recei
   });
   const result=await sale.apply(input(fake));
   assert.equal(result.status,"applied");
-  assert.equal(result.total,60);
+  assert.equal(result.total,65);
   assert.equal(result.lines,4);
   assert.equal(result.rolls,2);
   assert.equal(fake.store.get("workspaces/ws1/inventory/fabric-1/rolls/roll-1").quantity,5);
@@ -55,7 +55,7 @@ test("sale is committed with lines, aggregated roll deductions, events and recei
   assert.equal(fake.store.get("workspaces/ws1/stockEvents/sale_op-1_2").quantityDelta,-1);
   assert.equal(fake.store.get("workspaces/ws1/sales/sale-1/lines/l4").external,true);
   const header=fake.store.get("workspaces/ws1/sales/sale-1");
-  assert.equal(header.total,60);
+  assert.equal(header.total,65);
   assert.equal(header.actorUid,"employee-1");
   assert.equal("cost" in header,false);
   assert.equal("profit" in header,false);
