@@ -35,7 +35,7 @@
     var invoiceNo=String(src.invoiceNo||"").trim(),supplier=String(src.supplier||"").trim(),date=String(src.date||"").trim();
     if(!invoiceNo||!supplier||!date)throw fail("invalid-header","Invoice number, supplier and date are required.");
     var payload={purchaseId:purchaseId,operationId:operationId,actorUid:actorUid,invoiceNo:invoiceNo,supplier:supplier,date:date,note:String(src.note||"").trim(),lines:lines};
-    return {workspaceId:workspaceId,purchaseId:purchaseId,operationId:operationId,actorUid:actorUid,invoiceNo:invoiceNo,supplier:supplier,date:date,note:payload.note,lines:lines,rolls:keys.map(function(k){return rolls[k];}),payloadHash:hash(payload),total:round2(gross)};
+    return {workspaceId:workspaceId,purchaseId:purchaseId,operationId:operationId,actorUid:actorUid,invoiceNo:invoiceNo,supplier:supplier,date:date,note:payload.note,lines:lines,rolls:keys.map(function(k){return rolls[k];}) ,payloadHash:hash(payload)};
   }
   function apply(input){
     var p=prepare(input),sdk=input.sdk,db=input.db;
@@ -72,7 +72,7 @@
         tx.set(eventRefs[i].ref,{itemId:r.itemId,rollId:r.rollId,kind:"purchase",quantityDelta:r.quantity,occurredAt:now,actorUid:p.actorUid,purchaseId:p.purchaseId,lineIds:r.lineIds});
       });
       tx.set(receiptRef,{operationId:p.operationId,purchaseId:p.purchaseId,actorUid:p.actorUid,payloadHash:p.payloadHash,createdAt:now,lineCount:p.lines.length});
-      return {status:"applied",purchaseId:p.purchaseId,operationId:p.operationId,lines:p.lines.length,rolls:p.rolls.length,total:p.total};
+      return {status:"applied",purchaseId:p.purchaseId,operationId:p.operationId,lines:p.lines.length,rolls:p.rolls.length};
     });
   }
   return {prepare:prepare,apply:apply};
