@@ -43,13 +43,15 @@ service cloud.firestore {
 
     function safeRoll(data) {
       return data.keys().hasOnly([
-          'name', 'warehouse', 'quantity', 'updatedAt', 'updatedBy', 'lastEventId'
+          'name', 'warehouse', 'quantity', 'updatedAt', 'updatedBy',
+          'lastEventId', 'lastOperationId'
         ])
         && data.name is string
         && data.warehouse is string
         && data.quantity is number
         && data.quantity >= 0
-        && (!('lastEventId' in data) || data.lastEventId is string);
+        && (!('lastEventId' in data) || data.lastEventId is string)
+        && (!('lastOperationId' in data) || data.lastOperationId is string);
     }
 
     function validStockEvent(data) {
@@ -323,6 +325,186 @@ service cloud.firestore {
 
 
 
+    // V2 sale protocol: the sale document is the canonical invoice and stock ledger.
+    function saleV2LineQuantity(data, itemId, rollId) {
+      let a = data.lines[0];
+      let b = data.lineCount > 1 ? data.lines[1] : data.lines[0];
+      let c = data.lineCount > 2 ? data.lines[2] : data.lines[0];
+      let d = data.lineCount > 3 ? data.lines[3] : data.lines[0];
+      return (!a.external && a.itemId == itemId && a.rollId == rollId ? a.quantity : 0)
+        + (data.lineCount > 1 && !b.external && b.itemId == itemId && b.rollId == rollId ? b.quantity : 0)
+        + (data.lineCount > 2 && !c.external && c.itemId == itemId && c.rollId == rollId ? c.quantity : 0)
+        + (data.lineCount > 3 && !d.external && d.itemId == itemId && d.rollId == rollId ? d.quantity : 0);
+    }
+
+    function saleV2ChangeDelta(data, itemId, rollId) {
+      let a = data.stockChanges.size() > 0 ? data.stockChanges[0] : {};
+      let b = data.stockChanges.size() > 1 ? data.stockChanges[1] : {};
+      let c = data.stockChanges.size() > 2 ? data.stockChanges[2] : {};
+      let d = data.stockChanges.size() > 3 ? data.stockChanges[3] : {};
+      return (data.stockChanges.size() > 0 && a.itemId == itemId && a.rollId == rollId ? a.quantityDelta : 0)
+        + (data.stockChanges.size() > 1 && b.itemId == itemId && b.rollId == rollId ? b.quantityDelta : 0)
+        + (data.stockChanges.size() > 2 && c.itemId == itemId && c.rollId == rollId ? c.quantityDelta : 0)
+        + (data.stockChanges.size() > 3 && d.itemId == itemId && d.rollId == rollId ? d.quantityDelta : 0);
+    }
+
+    function validSaleV2Change(data, change) {
+      let expected = saleV2LineQuantity(data, change.itemId, change.rollId);
+      return change.keys().hasOnly(['itemId', 'rollId', 'quantityDelta'])
+        && change.itemId is string && change.rollId is string
+        && change.quantityDelta is number && change.quantityDelta < 0
+        && expected > 0
+        && change.quantityDelta == -expected;
+    }
+
+    function validSaleV2RollAfter(workspaceId, saleId, data, change) {
+      let rp = rollPath(workspaceId, change.itemId, change.rollId);
+      return exists(rp) && existsAfter(rp)
+        && get(rp).data.quantity is number
+        && getAfter(rp).data.quantity is number
+        && getAfter(rp).data.quantity == get(rp).data.quantity + change.quantityDelta
+        && getAfter(rp).data.lastOperationId == saleId
+        && getAfter(rp).data.updatedBy == request.auth.uid;
+    }
+
+    function validSaleV2Header(workspaceId, saleId, data) {
+      let receipt = receiptPath(workspaceId, data.operationId);
+      return data.keys().hasOnly([
+          'schemaVersion', 'saleNo', 'date', 'kind', 'customerName', 'customerPhone',
+          'note', 'gross', 'discount', 'paid', 'total', 'actorUid', 'createdAt',
+          'operationId', 'payloadHash', 'lineCount', 'lines', 'stockChanges'
+        ])
+        && data.schemaVersion == 2
+        && data.saleNo is string && data.saleNo.size() > 0
+        && data.date is string && data.date.size() > 0
+        && data.kind in ['rt', 'ws']
+        && data.customerName is string && data.customerPhone is string && data.note is string
+        && data.gross is number && data.gross >= 0
+        && data.discount is number && data.discount >= 0 && data.discount <= data.gross
+        && data.total is number && data.total == data.gross - data.discount
+        && data.paid is number && data.paid == data.total
+        && data.actorUid == request.auth.uid && data.createdAt is timestamp
+        && data.operationId is string && data.operationId.size() > 0
+        && data.payloadHash is string && data.payloadHash.size() > 0
+        && data.lineCount is int && data.lineCount >= 1 && data.lineCount <= 4
+        && data.lines is list && data.lines.size() == data.lineCount
+        && data.stockChanges is list && data.stockChanges.size() <= 4
+        && data.lines[0].lineId is string && data.lines[0].quantity is number
+        && data.lines[0].quantity > 0 && data.lines[0].unitPrice is number
+        && data.lines[0].lineTotal is number
+        && data.lines[0].lineTotal >= 0
+        && data.lines[0].lineTotal <= data.lines[0].quantity * data.lines[0].unitPrice + 0.01
+        && data.lines[0].lineTotal >= data.lines[0].quantity * data.lines[0].unitPrice - 0.01
+        && data.lines[0].external is bool
+        && (data.lineCount < 2 || (data.lines[1].lineId is string
+          && data.lines[1].quantity is number && data.lines[1].quantity > 0
+          && data.lines[1].unitPrice is number && data.lines[1].lineTotal is number
+          && data.lines[1].lineTotal >= 0
+          && data.lines[1].lineTotal <= data.lines[1].quantity * data.lines[1].unitPrice + 0.01
+          && data.lines[1].lineTotal >= data.lines[1].quantity * data.lines[1].unitPrice - 0.01
+          && data.lines[1].external is bool))
+        && (data.lineCount < 3 || (data.lines[2].lineId is string
+          && data.lines[2].quantity is number && data.lines[2].quantity > 0
+          && data.lines[2].unitPrice is number && data.lines[2].lineTotal is number
+          && data.lines[2].lineTotal >= 0
+          && data.lines[2].lineTotal <= data.lines[2].quantity * data.lines[2].unitPrice + 0.01
+          && data.lines[2].lineTotal >= data.lines[2].quantity * data.lines[2].unitPrice - 0.01
+          && data.lines[2].external is bool))
+        && (data.lineCount < 4 || (data.lines[3].lineId is string
+          && data.lines[3].quantity is number && data.lines[3].quantity > 0
+          && data.lines[3].unitPrice is number && data.lines[3].lineTotal is number
+          && data.lines[3].lineTotal >= 0
+          && data.lines[3].lineTotal <= data.lines[3].quantity * data.lines[3].unitPrice + 0.01
+          && data.lines[3].lineTotal >= data.lines[3].quantity * data.lines[3].unitPrice - 0.01
+          && data.lines[3].external is bool))
+        && data.gross == data.lines[0].lineTotal
+          + (data.lineCount > 1 ? data.lines[1].lineTotal : 0)
+          + (data.lineCount > 2 ? data.lines[2].lineTotal : 0)
+          + (data.lineCount > 3 ? data.lines[3].lineTotal : 0)
+        && (data.lines[0].external
+          ? (!('itemId' in data.lines[0]) && !('rollId' in data.lines[0]))
+          : (data.lines[0].itemId is string && data.lines[0].rollId is string
+            && saleV2LineQuantity(data, data.lines[0].itemId, data.lines[0].rollId) > 0))
+        && (data.lineCount < 2 || (data.lines[1].external
+          ? (!('itemId' in data.lines[1]) && !('rollId' in data.lines[1]))
+          : (data.lines[1].itemId is string && data.lines[1].rollId is string
+            && saleV2LineQuantity(data, data.lines[1].itemId, data.lines[1].rollId) > 0)))
+        && (data.lineCount < 3 || (data.lines[2].external
+          ? (!('itemId' in data.lines[2]) && !('rollId' in data.lines[2]))
+          : (data.lines[2].itemId is string && data.lines[2].rollId is string
+            && saleV2LineQuantity(data, data.lines[2].itemId, data.lines[2].rollId) > 0)))
+        && (data.lineCount < 4 || (data.lines[3].external
+          ? (!('itemId' in data.lines[3]) && !('rollId' in data.lines[3]))
+          : (data.lines[3].itemId is string && data.lines[3].rollId is string
+            && saleV2LineQuantity(data, data.lines[3].itemId, data.lines[3].rollId) > 0)))
+        && (data.stockChanges.size() < 1 || validSaleV2Change(data, data.stockChanges[0]))
+        && (data.stockChanges.size() < 2 || validSaleV2Change(data, data.stockChanges[1]))
+        && (data.stockChanges.size() < 3 || validSaleV2Change(data, data.stockChanges[2]))
+        && (data.stockChanges.size() < 4 || validSaleV2Change(data, data.stockChanges[3]))
+        && (data.stockChanges.size() < 2 || data.stockChanges[0].itemId != data.stockChanges[1].itemId
+          || data.stockChanges[0].rollId != data.stockChanges[1].rollId)
+        && (data.stockChanges.size() < 3 || (data.stockChanges[0].itemId != data.stockChanges[2].itemId
+          || data.stockChanges[0].rollId != data.stockChanges[2].rollId))
+        && (data.stockChanges.size() < 3 || (data.stockChanges[1].itemId != data.stockChanges[2].itemId
+          || data.stockChanges[1].rollId != data.stockChanges[2].rollId))
+        && (data.stockChanges.size() < 4 || (data.stockChanges[0].itemId != data.stockChanges[3].itemId
+          || data.stockChanges[0].rollId != data.stockChanges[3].rollId))
+        && (data.stockChanges.size() < 4 || (data.stockChanges[1].itemId != data.stockChanges[3].itemId
+          || data.stockChanges[1].rollId != data.stockChanges[3].rollId))
+        && (data.stockChanges.size() < 4 || (data.stockChanges[2].itemId != data.stockChanges[3].itemId
+          || data.stockChanges[2].rollId != data.stockChanges[3].rollId))
+        && (data.stockChanges.size() == 0
+          ? (data.lines[0].external
+            && (data.lineCount < 2 || data.lines[1].external)
+            && (data.lineCount < 3 || data.lines[2].external)
+            && (data.lineCount < 4 || data.lines[3].external))
+          : true)
+        && (data.stockChanges.size() < 1 || validSaleV2RollAfter(workspaceId, saleId, data, data.stockChanges[0]))
+        && (data.stockChanges.size() < 2 || validSaleV2RollAfter(workspaceId, saleId, data, data.stockChanges[1]))
+        && (data.stockChanges.size() < 3 || validSaleV2RollAfter(workspaceId, saleId, data, data.stockChanges[2]))
+        && (data.stockChanges.size() < 4 || validSaleV2RollAfter(workspaceId, saleId, data, data.stockChanges[3]))
+        && existsAfter(receipt)
+        && getAfter(receipt).data.saleId == saleId
+        && getAfter(receipt).data.actorUid == request.auth.uid
+        && getAfter(receipt).data.payloadHash == data.payloadHash;
+    }
+
+    function employeeSaleV2RollUpdate(workspaceId, itemId, rollId) {
+      let saleId = request.resource.data.lastOperationId;
+      let sp = salePath(workspaceId, saleId);
+      let sale = getAfter(sp).data;
+      let delta = saleV2ChangeDelta(sale, itemId, rollId);
+      return employee(workspaceId)
+        && existsAfter(sp)
+        && sale.schemaVersion == 2
+        && sale.actorUid == request.auth.uid
+        && delta < 0
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.quantity == resource.data.quantity + delta
+        && request.resource.data.quantity >= 0
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['quantity', 'updatedAt', 'updatedBy', 'lastOperationId'])
+        && safeRoll(request.resource.data);
+    }
+
+    function validSaleV2Receipt(workspaceId, operationId, data) {
+      let sp = salePath(workspaceId, data.saleId);
+      let sale = getAfter(sp).data;
+      return data.keys().hasOnly([
+          'operationId', 'saleId', 'actorUid', 'payloadHash', 'createdAt', 'lineCount'
+        ])
+        && data.operationId == operationId && data.saleId is string
+        && data.actorUid == request.auth.uid && data.payloadHash is string
+        && data.createdAt is timestamp && data.lineCount is int
+        && existsAfter(sp)
+        && sale.schemaVersion == 2
+        && sale.operationId == operationId
+        && sale.actorUid == request.auth.uid
+        && sale.payloadHash == data.payloadHash
+        && sale.lineCount == data.lineCount;
+    }
+
     function purchaseLinePath(workspaceId, purchaseId, lineId) {
       return /databases/$(database)/documents/workspaces/$(workspaceId)/purchaseIntake/$(purchaseId)/lines/$(lineId);
     }
@@ -406,6 +588,7 @@ service cloud.firestore {
         || (employee(workspaceId) && safeRoll(resource.data));
       allow create, delete: if owner(workspaceId);
       allow update: if owner(workspaceId)
+        || employeeSaleV2RollUpdate(workspaceId, itemId, rollId)
         || employeeRollQuantityUpdate(workspaceId, itemId, rollId);
     }
 
@@ -430,14 +613,16 @@ service cloud.firestore {
       allow list: if owner(workspaceId);
       allow create: if employee(workspaceId)
         && (validPurchaseReceipt(workspaceId, operationId, request.resource.data)
-          || validSaleReceipt(workspaceId, operationId, request.resource.data));
+          || validSaleReceipt(workspaceId, operationId, request.resource.data)
+          || validSaleV2Receipt(workspaceId, operationId, request.resource.data));
       allow update, delete: if owner(workspaceId);
     }
 
     match /workspaces/{workspaceId}/sales/{saleId} {
       allow read: if owner(workspaceId);
       allow create: if employee(workspaceId)
-        && validSaleHeader(workspaceId, saleId, request.resource.data);
+        && (validSaleHeader(workspaceId, saleId, request.resource.data)
+          || validSaleV2Header(workspaceId, saleId, request.resource.data));
       allow update, delete: if owner(workspaceId);
 
     }
