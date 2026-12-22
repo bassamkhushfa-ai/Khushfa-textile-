@@ -28,7 +28,7 @@ function fixture(){
     signOut:async function(auth){}
   };
   const input={
-    db:{},sdk:sdk,ownerAuth:{currentUser:{uid:"owner-1"}},
+    db:{},sdk:sdk,workspaceId:"workspace-1",ownerAuth:{currentUser:{uid:"owner-1"}},
     authSdk:authSdk,firebaseConfig:{projectId:"demo"},
     crypto:{getRandomValues:function(bytes){for(let i=0;i<bytes.length;i++)bytes[i]=i+1;return bytes;}}
   };

@@ -1,8 +1,8 @@
 (function(root,factory){
-  var api=factory();
+  var api=factory(root);
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   if(root)root.KhushfaEmployeeWorkspaceRepository=api;
-})(typeof globalThis!=="undefined"?globalThis:this,function(){
+})(typeof globalThis!=="undefined"?globalThis:this,function(root){
   "use strict";
 
   function fail(code,message){var e=new Error(message);e.code=code;return e;}
@@ -99,15 +99,15 @@
     }
     function receiveStock(operation){
       if(disposed)throw fail("disposed","Repository has been disposed.");
-      if(!root.KhushfaEmployeeStockOperation)throw fail("stock-adapter-unavailable","The stock transaction adapter is not loaded.");
-      return root.KhushfaEmployeeStockOperation.apply(Object.assign({},operation,{
+      if(!stockOperation||typeof stockOperation.apply!=="function")throw fail("stock-adapter-unavailable","The stock transaction adapter is not loaded.");
+      return stockOperation.apply(Object.assign({},operation,{
         db:db,sdk:sdk,workspaceId:workspaceId,actorUid:uid
       }));
     }
     function createSale(operation){
       if(disposed)throw fail("disposed","Repository has been disposed.");
-      if(!root.KhushfaEmployeeSaleOperation)throw fail("sale-adapter-unavailable","The sale transaction adapter is not loaded.");
-      return root.KhushfaEmployeeSaleOperation.apply(Object.assign({},operation,{
+      if(!saleOperation||typeof saleOperation.apply!=="function")throw fail("sale-adapter-unavailable","The sale transaction adapter is not loaded.");
+      return saleOperation.apply(Object.assign({},operation,{
         db:db,sdk:sdk,workspaceId:workspaceId,actorUid:uid
       }));
     }

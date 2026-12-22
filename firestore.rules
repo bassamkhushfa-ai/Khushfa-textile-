@@ -234,7 +234,7 @@ service cloud.firestore {
     }
 
     match /workspaces/{workspaceId}/{collection}/{document=**} {
-      allow read, write: if owner(workspaceId);
+      allow read, write: if owner(workspaceId) && collection != 'members';
     }
 
     match /{document=**} {
