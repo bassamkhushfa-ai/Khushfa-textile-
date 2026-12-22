@@ -242,6 +242,8 @@ test("employee purchase invoice, cost lines and stock receipt must commit atomic
   const ownerDb = env.authenticatedContext("owner1").firestore();
   await assertSucceeds(getDoc(doc(ownerDb, "workspaces/ws1/purchaseIntake/p1")));
   await assertSucceeds(getDoc(doc(ownerDb, "workspaces/ws1/purchaseIntake/p1/lines/line1")));
+  await assertSucceeds(getDoc(doc(ownerDb, "workspaces/ws1/stockEvents/purchase-event-1")));
+  await assertSucceeds(getDoc(doc(ownerDb, "workspaces/ws1/operationReceipts/purchase-op-1")));
 });
 
 test("employee cannot read another employee's event, owner finance, sales, or legacy private data", async () => {
