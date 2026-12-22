@@ -2,9 +2,9 @@
 
 ## Current safety gate
 
-The incoming-stock-only transaction protocol is implemented on this development branch and is being verified by Firestore Emulator tests. It is not connected to the production app. Employee sale headers and sale lines remain denied.
+The incoming-stock receipt and purchase-intake transaction prototypes are implemented on this development branch and are being verified by Firestore Emulator tests. It is not connected to the production app. Employee sale headers and sale lines remain denied.
 
-Employee purchase-intake submission remains a separate write-only path. It does not update inventory and must not be described as a completed employee purchase workflow.
+An atomic employee purchase-intake prototype now links its header, private cost lines, roll quantity increases, purchase stock events, and idempotency receipt in one transaction. It remains a development prototype and is not connected to the app.
 
 ## Implemented stock operation prototype
 
@@ -29,7 +29,7 @@ Firestore Rules now require the roll update and matching stock event to be commi
 ## Still blocked
 
 - Employee sale headers and sale lines remain denied.
-- Employee purchase intake does not yet update stock.
+- Employee purchase intake has a transaction prototype, but is not yet enabled in the app or production Rules.
 - Employee roll quantity writes are only available through the transaction protocol; the app has not yet been wired to call it.
 - Owner workspace bootstrap, membership lifecycle, and workspace data repository are not implemented.
 - The legacy app continues syncing complete records under `users/{uid}`; no migration or shared workspace connection exists.
@@ -61,4 +61,15 @@ The production app currently syncs existing collections beneath `users/{uid}` us
 
 ## Current status
 
-The incoming-stock transaction and sale transaction are development-branch prototypes. The sale adapter has unit tests in the same Node test suite, pending CI verification. Neither is connected to the production app; employee sale writes remain denied. This is not a completed employee feature. No production app, production Firestore rules, or existing user data has been changed.
+The incoming-stock, purchase-intake, and sale transactions are development-branch prototypes. The sale adapter has unit tests in the same Node test suite, pending CI verification. Neither is connected to the production app; employee sale writes remain denied. This is not a completed employee feature. No production app, production Firestore rules, or existing user data has been changed.
+
+
+## Purchase transaction prototype (not enabled)
+
+Files:
+- `js/employee-purchase-operation.js`: injected-SDK transaction adapter for purchase intake.
+- `tests/employee-purchase-operation.test.js`: unit tests for multi-line/multi-roll stock increases, idempotent retry, collisions, and rollback on a missing roll.
+
+The prototype commits the purchase header, write-only cost lines, grouped roll quantity increases, matching purchase stock events, and an operation receipt in one Firestore transaction. Purchase events must reference the matching purchase header and line IDs; line documents must match their event and invoice. Employees cannot read purchase headers, lines, or the stock-event ledger. The owner retains read access. The operation response deliberately omits purchase cost totals.
+
+The initial supported limit is eight purchase lines per transaction to stay conservative with Firestore Rules document-access limits. Only existing rolls can be received; creating new inventory records remains owner-only. Purchase rules and the adapter are not connected to the production app and must pass emulator tests before further integration.
