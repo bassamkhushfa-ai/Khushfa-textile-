@@ -1,21 +1,21 @@
 # Employee sale Firestore Rules contract (design draft)
 
-Status: design only. This document does not enable employee sale writes and does not change production Firebase.
+Status: implemented in development-branch Firestore Rules; Emulator verification is pending. Nothing has been deployed to production Firebase or connected to the production app.
 
 ## Existing blockers confirmed by source review
 
-The current sale adapter writes:
+The sale adapter and the development Rules now share this contract:
 - sale kinds `rt` and `ws`;
 - a header with `gross`, `discount`, `paid`, `total`, `operationId`, `payloadHash`, `lineCount`, `lineIds`, and `eventIds`;
 - line documents that may be external (no item/roll/event reference);
 - stock events with `kind: "sale"` and a negative `quantityDelta`;
 - an operation receipt keyed by `operationId` and containing `saleId`.
 
-The current rules instead expect `retail`/`wholesale`, a different header and line schema, positive `in`/`purchase` stock events, and a purchase-only receipt shape. Employee sales remain denied. Do not solve this by widening existing purchase rules or allowing arbitrary employee writes.
+The current rules instead expect `retail`/`wholesale`, a different header and line schema, positive `in`/`purchase` stock events, and a purchase-only receipt shape. The earlier placeholder validators did not match the adapter. The development branch now has separate sale-specific validators; purchase rules remain separate.
 
 ## Proposed exact employee sale schemas
 
-These are proposed allowlists to implement and test, not live permissions.
+These are the implemented development-branch allowlists; production permissions remain unchanged.
 
 ### Sale header: `workspaces/{workspaceId}/sales/{saleId}`
 
@@ -84,7 +84,7 @@ One transaction must create the header, every line, all matching stock events, e
 7. Sale headers, sale lines, and the event ledger remain owner-readable only. Employees may only get a known operation receipt or event belonging to their UID, for idempotent retry handling.
 8. No employee rule may grant read access to legacy `users/{ownerUid}` data, customer-credit records, or private finance data.
 
-## Critical test plan before any rule is enabled
+## Critical test plan for the development-branch rule implementation
 
 - A valid inventory sale with one line and one roll commits all documents and deducts stock exactly once.
 - A multi-line sale using the same roll aggregates the deduction and event line IDs correctly.
@@ -109,4 +109,4 @@ Before integration, separately design:
 - safe customer-account identity and atomic credit/partial-payment ledger handling, without exposing balances to employees;
 - invoice numbering, cancellation/voiding, reports, and legacy record mapping.
 
-Until those designs and Emulator tests pass, employee credit/partial-account sales must remain unavailable and employee sale writes must remain denied.
+Until those designs and Emulator tests pass, employee credit/partial-account sales remain unavailable. The development Rules currently allow only the fully-paid, four-line atomic sale protocol; production remains unchanged.
