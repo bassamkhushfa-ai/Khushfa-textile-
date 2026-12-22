@@ -197,6 +197,11 @@ test("employee purchase invoice, cost lines and stock receipt must commit atomic
     invoiceNo: "P-001", supplier: "Supplier", date: "2026-12-22",
     actorUid: "employee1", createdAt: serverTimestamp()
   }));
+  await assertFails(setDoc(doc(db, "workspaces/ws1/stockEvents/unlinked-purchase"), {
+    itemId: "item1", rollId: "roll1", kind: "purchase",
+    quantityDelta: 1, occurredAt: serverTimestamp(), actorUid: "employee1",
+    purchaseId: "missing-purchase", lineIds: ["line1"]
+  }));
   await assertSucceeds(runTransaction(db, async (tx) => {
     const [rollSnap, eventSnap] = await Promise.all([tx.get(roll), tx.get(event)]);
     assert.equal(eventSnap.exists(), false);
