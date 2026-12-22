@@ -1923,7 +1923,27 @@
     ["open","buy","ws","rt","min"].forEach(function(k){if(o[k]!==""&&fnum(o[k])<0)bad=true;});
     if(bad){alert("القيم يجب ألا تكون سالبة");return;}
     if(m){for(var k in o)if(k!=="open")m[k]=o[k];}
-    else{o.id=ledNewId();o.rolls=[{id:"r"+o.id,name:"رول 1",open:String(o.open||"0"),warehouse:String(o.warehouse||"1")}];skMat.push(o);}
+    else{
+      /* Reuse an existing material with the same normalized name in the selected group.
+         Keep each physical roll separate so its balance and movements remain traceable. */
+      var same=skMat.filter(function(x){
+        return x&&!x.external&&x.gid===gid&&invNorm(x.name)===invNorm(name);
+      })[0];
+      if(same){
+        same.rolls=same.rolls||[];
+        var rid="r"+ledNewId();
+        same.rolls.push({id:rid,name:"رول "+(same.rolls.length+1),open:String(o.open||"0"),warehouse:String(o.warehouse||"1")});
+        if(!same.num&&o.num)same.num=o.num;
+        if(!same.buy&&o.buy)same.buy=o.buy;
+        if(!same.ws&&o.ws)same.ws=o.ws;
+        if(!same.rt&&o.rt)same.rt=o.rt;
+        if(!same.min&&o.min)same.min=o.min;
+      }else{
+        o.id=ledNewId();
+        o.rolls=[{id:"r"+o.id,name:"رول 1",open:String(o.open||"0"),warehouse:String(o.warehouse||"1")}];
+        skMat.push(o);
+      }
+    }
     ledSave(LED.stk);
     history.back();
   }
