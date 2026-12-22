@@ -2287,6 +2287,23 @@
     ledSave(LED.sal);stkGo("account",{key:key});alert("تم إنشاء حساب الزبون وحفظ رصيد أول المدة.");
   }
 
+  function skAccountSaveOpening(){
+    var key=skArg&&skArg.key,a=skAccountRows().filter(function(x){return x.key===key;})[0];
+    if(!a){alert("حساب الزبون غير موجود.");return;}
+    var input=document.getElementById("skOpeningAmount"),dateInput=document.getElementById("skOpeningDate"),noteInput=document.getElementById("skOpeningNote");
+    if(!input||!dateInput||!noteInput)return;
+    var amount=skN(input.value),date=dateInput.value||ftoday(),note=noteInput.value.trim();
+    if(amount<0){alert("رصيد أول المدة لا يمكن أن يكون سالباً.");return;}
+    var rows=skSal.filter(function(x){return x&&!x.void&&x.type==="customerOpeningBalance"&&(x.customerKey||invNorm(x.cust||""))===key;}).sort(function(x,y){return (y.ts||0)-(x.ts||0);});
+    if(rows.length){
+      rows[0].amount=String(r2(amount));rows[0].currency="USD";rows[0].d=date;rows[0].note=note;rows[0].ts=Date.now();
+      rows.slice(1).forEach(function(x){x.void=true;});
+    }else if(amount>0){
+      skSal.push({id:ledNewId(),type:"customerOpeningBalance",currency:"USD",customerKey:a.key,cust:a.name,phone:a.phone,amount:String(r2(amount)),d:date,note:note,ts:Date.now()});
+    }
+    ledSave(LED.sal);skRender();alert("تم تحديث رصيد أول المدة بالدولار دون التأثير على الفواتير أو الدفعات.");
+  }
+
   function skAccountDelete(){
     var key=skArg&&skArg.key,a=skAccountRows().filter(function(x){return x.key===key;})[0];
     if(!a){alert("حساب الزبون غير موجود.");return;}
@@ -2350,6 +2367,7 @@
     else if(a==="accountsave"){skAccountSaveNew();}
     else if(a==="accountopen"){stkGo("account",{key:id});}
     else if(a==="accountpay"){skAccountSavePayment();}
+    else if(a==="accountopening"){skAccountSaveOpening();}
     else if(a==="accountdelete"){skAccountDelete();}
     else if(a==="accountprint"){window.print();}
     else if(a==="rep"){stkGo("rep");}
