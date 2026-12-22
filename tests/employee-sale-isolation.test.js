@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const { initializeTestEnvironment, assertSucceeds } = require("@firebase/rules-unit-testing");
-const { doc, setDoc, updateDoc, serverTimestamp } = require("firebase/firestore");
+const { doc, setDoc, runTransaction, serverTimestamp } = require("firebase/firestore");
 
 const PROJECT_ID = "demo-khushfa-sale-isolation-v2";
 let env;
@@ -65,10 +65,17 @@ test("isolated sale-receipt create rule", async () => {
   const db = env.authenticatedContext("employee1").firestore();
   await assertSucceeds(setDoc(doc(db, "workspaces/ws1/operationReceipts/op-receipt"), receipt("receipt")));
 });
-test("isolated roll-update rule linked to a sale", async () => {
-  await seed("roll");
+test("isolated event plus roll-update pair with linked header already present", async () => {
+  await seed("roll", { header: true, stockEvent: false, operationReceipt: true });
   const db = env.authenticatedContext("employee1").firestore();
-  await assertSucceeds(updateDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1"), {
-    quantity: 3, updatedBy: "employee1", updatedAt: serverTimestamp(), lastEventId: "event-roll"
+  const roll = doc(db, "workspaces/ws1/inventory/item1/rolls/roll1");
+  const stockEvent = doc(db, "workspaces/ws1/stockEvents/event-roll");
+  await assertSucceeds(runTransaction(db, async (tx) => {
+    const current = await tx.get(roll);
+    tx.update(roll, {
+      quantity: current.data().quantity - 2,
+      updatedBy: "employee1", updatedAt: serverTimestamp(), lastEventId: "event-roll"
+    });
+    tx.set(stockEvent, event("roll"));
   }));
 });
