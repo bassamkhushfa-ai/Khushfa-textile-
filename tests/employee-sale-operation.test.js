@@ -100,11 +100,11 @@ test("sale without inventory lines is supported without roll deductions",async()
 
 test("invalid discounts, negative payments and invalid line totals are rejected",async()=>{
   const fake=fakeSdk({"workspaces/ws1/inventory/fabric-1/rolls/roll-1":{quantity:10},"workspaces/ws1/inventory/fabric-2/rolls/roll-2":{quantity:4}});
-  await assert.rejects(()=>sale.apply(input(fake,{sale:Object.assign({},input(fake).sale,{discount:999})})),{code:"invalid-discount"});
-  await assert.rejects(()=>sale.apply(input(fake,{sale:Object.assign({},input(fake).sale,{paid:-1})})),{code:"invalid-paid"});
+  assert.throws(()=>sale.apply(input(fake,{sale:Object.assign({},input(fake).sale,{discount:999})})),{code:"invalid-discount"});
+  assert.throws(()=>sale.apply(input(fake,{sale:Object.assign({},input(fake).sale,{paid:-1})})),{code:"invalid-paid"});
   const bad= input(fake);
   bad.sale.lines[0].lineTotal=999;
-  await assert.rejects(()=>sale.apply(bad),{code:"invalid-line-total"});
+  assert.throws(()=>sale.apply(bad),{code:"invalid-line-total"});
 });
 
 test("sale header and line documents do not include purchase cost or profit fields",()=>{
