@@ -28,9 +28,9 @@ Required fields:
 - `actorUid`: authenticated UID
 - `createdAt`: timestamp
 - `operationId`, `payloadHash`: strings
-- `lineCount`: integer from 1 to 8
+- `lineCount`: integer from 1 to 4
 - `lineIds`: unique list, length exactly `lineCount`
-- `eventIds`: unique list, length 0 to 8 (empty only when all lines are external)
+- `eventIds`: unique list, length 0 to 4 (empty only when all lines are external)
 
 No purchase cost, cost-per-line, profit, margin, customer-account balance, or private credit ledger fields may be present.
 
@@ -67,6 +67,8 @@ The event must reference the sale header created in the same transaction, and ev
 Sale receipt fields:
 - `operationId`, `saleId`, `actorUid`, `payloadHash`, `createdAt`, `lineCount`.
 
+For the initial employee release, `paid` must equal `total`; unpaid, partial, and customer-account sales remain blocked until the private credit ledger is designed.
+
 The receipt is create-only for employees and readable only by its owner for a known-ID retry. It must not be made listable by employees. Purchase receipts retain their separate purchase schema; do not merge the two schemas into a permissive catch-all.
 
 ## Atomic invariants required in Rules
@@ -96,7 +98,7 @@ One transaction must create the header, every line, all matching stock events, e
 - Employees cannot read sales, lines, event lists, other employees' receipts/events, customer balances, costs, or profit.
 - Owners retain access to all workspace records.
 - Disabled members and unauthenticated users are denied.
-- Test the maximum eight-line case against Firestore Rules document-access limits. The per-operation and aggregate transaction access-call limits must be measured in Emulator; if eight lines exceed limits, lower the cap or redesign the contract rather than weakening checks.
+- Test the maximum four-line case against Firestore Rules document-access limits. The per-operation and aggregate transaction access-call limits must be measured in Emulator; if four lines exceed limits, lower the cap or redesign the contract rather than weakening checks.
 
 ## Legacy invoice and customer-credit compatibility
 
