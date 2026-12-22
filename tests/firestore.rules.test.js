@@ -36,6 +36,12 @@ test.before(async () => {
     await setDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1"), {
       name: "Roll 1", warehouse: "1", quantity: 5, updatedBy: "owner1"
     });
+    await setDoc(doc(db, "workspaces/ws1/inventory/item2"), {
+      name: "Upholstery sample", groupId: "upholstery", sku: "U-1"
+    });
+    await setDoc(doc(db, "workspaces/ws1/inventory/item2/rolls/roll2"), {
+      name: "Roll 2", warehouse: "1", quantity: 5, updatedBy: "owner1"
+    });
     await setDoc(doc(db, "workspaces/ws1/sales/invoice1"), {
       saleNo: "S-001", total: 100, cost: 60, profit: 40
     });
@@ -164,25 +170,107 @@ test("employee cannot change roll metadata or add cost fields", async () => {
   }));
 });
 
-test("employee sale writes remain blocked until full invoice protocol exists", async () => {
+test("employee fully-paid sale commits four lines, two roll deductions, events and receipt atomically", async () => {
   const db = env.authenticatedContext("employee1").firestore();
-  const sale = doc(db, "workspaces/ws1/sales/new-sale");
-  await assertFails(setDoc(sale, {
-    saleNo: "S-002", date: "2026-12-22", kind: "retail",
-    paymentType: "cash", total: 50, actorUid: "employee1",
-    createdAt: serverTimestamp(), customerName: "Walk-in"
+  const sale = doc(db, "workspaces/ws1/sales/sale-employee-1");
+  const receipt = doc(db, "workspaces/ws1/operationReceipts/sale-op-1");
+  const roll1 = doc(db, "workspaces/ws1/inventory/item1/rolls/roll1");
+  const roll2 = doc(db, "workspaces/ws1/inventory/item2/rolls/roll2");
+  const event1 = doc(db, "workspaces/ws1/stockEvents/sale-event-1");
+  const event2 = doc(db, "workspaces/ws1/stockEvents/sale-event-2");
+
+  await assertSucceeds(runTransaction(db, async (tx) => {
+    const [receiptSnap, roll1Snap, roll2Snap, event1Snap, event2Snap] = await Promise.all([
+      tx.get(receipt), tx.get(roll1), tx.get(roll2), tx.get(event1), tx.get(event2)
+    ]);
+    assert.equal(receiptSnap.exists(), false);
+    assert.equal(event1Snap.exists(), false);
+    assert.equal(event2Snap.exists(), false);
+    tx.set(sale, {
+      saleNo: "S-EMP-001", date: "2026-12-22", kind: "rt",
+      customerName: "Walk-in", customerPhone: "", note: "",
+      gross: 45, discount: 0, paid: 45, total: 45,
+      actorUid: "employee1", createdAt: serverTimestamp(),
+      operationId: "sale-op-1", payloadHash: "sale-hash-1",
+      lineCount: 4, lineIds: ["line1", "line2", "line3", "line4"],
+      eventIds: ["sale-event-1", "sale-event-2"]
+    });
+    tx.set(doc(sale, "lines", "line1"), {
+      itemName: "Fabric sample", quantity: 2, unitPrice: 10, lineTotal: 20,
+      external: false, actorUid: "employee1", itemId: "item1",
+      rollId: "roll1", eventId: "sale-event-1"
+    });
+    tx.set(doc(sale, "lines", "line2"), {
+      itemName: "Fabric sample", quantity: 1, unitPrice: 10, lineTotal: 10,
+      external: false, actorUid: "employee1", itemId: "item1",
+      rollId: "roll1", eventId: "sale-event-1"
+    });
+    tx.set(doc(sale, "lines", "line3"), {
+      itemName: "Upholstery", quantity: 1, unitPrice: 10, lineTotal: 10,
+      external: false, actorUid: "employee1", itemId: "item2",
+      rollId: "roll2", eventId: "sale-event-2"
+    });
+    tx.set(doc(sale, "lines", "line4"), {
+      itemName: "External accessory", quantity: 1, unitPrice: 5, lineTotal: 5,
+      external: true, actorUid: "employee1"
+    });
+    tx.update(roll1, {
+      quantity: roll1Snap.data().quantity - 3,
+      updatedBy: "employee1", updatedAt: serverTimestamp(), lastEventId: "sale-event-1"
+    });
+    tx.update(roll2, {
+      quantity: roll2Snap.data().quantity - 1,
+      updatedBy: "employee1", updatedAt: serverTimestamp(), lastEventId: "sale-event-2"
+    });
+    tx.set(event1, {
+      itemId: "item1", rollId: "roll1", kind: "sale",
+      quantityDelta: -3, occurredAt: serverTimestamp(), actorUid: "employee1",
+      saleId: "sale-employee-1", operationId: "sale-op-1", lineIds: ["line1", "line2"]
+    });
+    tx.set(event2, {
+      itemId: "item2", rollId: "roll2", kind: "sale",
+      quantityDelta: -1, occurredAt: serverTimestamp(), actorUid: "employee1",
+      saleId: "sale-employee-1", operationId: "sale-op-1", lineIds: ["line3"]
+    });
+    tx.set(receipt, {
+      operationId: "sale-op-1", saleId: "sale-employee-1",
+      actorUid: "employee1", payloadHash: "sale-hash-1",
+      createdAt: serverTimestamp(), lineCount: 4
+    });
   }));
-  await assertFails(setDoc(doc(sale, "lines", "line1"), {
-    itemId: "item1", rollId: "roll1", itemName: "Fabric sample",
-    quantity: 2, unitPrice: 25, lineTotal: 50, actorUid: "employee1"
-  }));
+
+  assert.equal((await getDoc(roll1)).data().quantity, 2);
+  assert.equal((await getDoc(roll2)).data().quantity, 4);
+  await assertSucceeds(getDoc(event1));
+  await assertSucceeds(getDoc(receipt));
   await assertFails(getDoc(sale));
+  await assertFails(getDoc(doc(sale, "lines", "line1")));
+  await assertFails(getDocs(collection(db, "workspaces/ws1/stockEvents")));
   await assertFails(updateDoc(sale, { total: 1 }));
   await assertFails(deleteDoc(sale));
-  await assertFails(setDoc(doc(db, "workspaces/ws1/sales/bad-sale"), {
-    saleNo: "S-003", date: "2026-12-22", kind: "retail",
-    paymentType: "cash", total: 50, cost: 10, actorUid: "employee1",
-    createdAt: serverTimestamp()
+
+  const ownerDb = env.authenticatedContext("owner1").firestore();
+  await assertSucceeds(getDoc(doc(ownerDb, "workspaces/ws1/sales/sale-employee-1")));
+  await assertSucceeds(getDoc(doc(ownerDb, "workspaces/ws1/sales/sale-employee-1/lines/line1")));
+});
+
+test("employee sale rejects partial payment and any private cost or profit fields", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  await assertFails(setDoc(doc(db, "workspaces/ws1/sales/partial-sale"), {
+    saleNo: "S-PARTIAL", date: "2026-12-22", kind: "rt",
+    customerName: "Walk-in", customerPhone: "", note: "",
+    gross: 50, discount: 0, paid: 20, total: 50,
+    actorUid: "employee1", createdAt: serverTimestamp(),
+    operationId: "partial-op", payloadHash: "partial-hash",
+    lineCount: 1, lineIds: ["external-line"], eventIds: []
+  }));
+  await assertFails(setDoc(doc(db, "workspaces/ws1/sales/private-field-sale"), {
+    saleNo: "S-COST", date: "2026-12-22", kind: "rt",
+    customerName: "Walk-in", customerPhone: "", note: "",
+    gross: 50, discount: 0, paid: 50, total: 50, cost: 10, profit: 40,
+    actorUid: "employee1", createdAt: serverTimestamp(),
+    operationId: "private-op", payloadHash: "private-hash",
+    lineCount: 1, lineIds: ["external-line"], eventIds: []
   }));
 });
 
