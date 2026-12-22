@@ -44,7 +44,9 @@
         itemId=id(line.itemId!=null?line.itemId:line.mid,"item-id");
         rollId=id(line.rollId!=null?line.rollId:line.rid,"roll-id");
       }
-      var lineId=id(line.lineId||("line_"+(index+1)),"line-id");\n      if(seenLineIds[lineId])throw fail("duplicate-line-id","Sale line IDs must be unique within an invoice.");\n      seenLineIds[lineId]=true;
+      var lineId=id(line.lineId||("line_"+(index+1)),"line-id");
+      if(seenLineIds[lineId])throw fail("duplicate-line-id","Sale line IDs must be unique within an invoice.");
+      seenLineIds[lineId]=true;
       var clean={
         itemName:String(line.itemName||line.name||"").trim(),
         quantity:quantity,
@@ -114,9 +116,6 @@
     var eventRefs=p.rolls.map(function(r){
       return {roll:r,ref:sdk.doc(db,"workspaces",p.workspaceId,"stockEvents",r.eventId)};
     });
-    var lineRefs=p.lines.map(function(line){
-      return {line:line,ref:sdk.doc(db,"workspaces",p.workspaceId,"sales",p.saleId,"lines",line.lineId)};
-    });
 
     return sdk.runTransaction(db,async function(tx){
       var receiptSnap=await tx.get(receiptRef);
@@ -128,7 +127,6 @@
       }
       var reads=await Promise.all(rollRefs.map(function(x){return tx.get(x.ref);}));
       var eventReads=await Promise.all(eventRefs.map(function(x){return tx.get(x.ref);}));
-      var lineReads=await Promise.all(lineRefs.map(function(x){return tx.get(x.ref);}));
       for(var i=0;i<reads.length;i++){
         if(!reads[i].exists())throw fail("roll-not-found","A selected roll no longer exists.");
         var current=Number(reads[i].data().quantity),next=current-p.rolls[i].quantity;
@@ -136,7 +134,6 @@
         if(next< -0.0001)throw fail("insufficient-stock","A roll no longer has enough quantity.");
         if(eventReads[i].exists())throw fail("event-id-conflict","A stock event ID is already in use.");
       }
-      for(var j=0;j<lineReads.length;j++)if(lineReads[j].exists())throw fail("line-id-conflict","A sale line ID is already in use.");
 
       var createdAt=sdk.serverTimestamp();
       var header={
