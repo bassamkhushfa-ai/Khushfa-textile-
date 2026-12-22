@@ -1929,7 +1929,7 @@
   function skMatSave(){
     var a=skArg||{},m=a.id?skMatBy(a.id):null,g=function(i){return document.getElementById(i);};
     var name=g("mName").value.trim();if(!name){alert("اكتب اسم المادة");return;}if(invNorm(name)==="بالمن1")name="بالمن 1";
-    var gid=g("mGrp")?g("mGrp").value:"";if(!gid||!skGrpBy(gid)){alert("أنشئ مجموعة أولاً ثم اختر المجموعة");return;}
+    var gid=g("mGrp")?g("mGrp").value:"";if(!gid&&a.gid)gid=a.gid;if(!gid||!skGrpBy(gid)){alert("تعذر تحديد المجموعة. ارجع إلى مجموعات المستودع وتأكد من وجود مجموعة ثم حاول مجدداً.");return;}
     var o={gid:gid,name:name,num:g("mNum").value.trim(),warehouse:g("mWarehouse").value,open:g("mOpen").value,buy:g("mBuy").value,ws:g("mWs").value,rt:g("mRt").value,min:g("mMin").value},bad=false;
     ["open","buy","ws","rt","min"].forEach(function(k){if(o[k]!==""&&fnum(o[k])<0)bad=true;});
     if(bad){alert("القيم يجب ألا تكون سالبة");return;}
@@ -1956,7 +1956,8 @@
       }
     }
     ledSave(LED.stk);
-    history.back();
+    stkGo("mats",gid);
+    alert(m?"تم حفظ تعديلات المادة.":"تمت إضافة المادة إلى المجموعة بنجاح.");
   }
   function skAddMov(mid,t,q,note,rid){
     skMov.push({id:ledNewId(),mid:mid,rid:rid||"",t:t,q:String(q),ts:Date.now(),d:ftoday(),note:note||""});
@@ -2394,7 +2395,7 @@
       twoStep("هل تريد حذف المجموعة؟","ستُحذف المجموعة الفارغة نهائياً.",function(){skGrp.splice(skGrp.indexOf(g3),1);ledSave(LED.stkg);skRender();});
     }
     else if(a==="imp"){skImport();}
-    else if(a==="matnew"){if(!skGrp.length){alert("أنشئ مجموعة أولاً");return;}stkGo("mat",{gid:skArg});}
+    else if(a==="matnew"){var currentGroup=skScreen==="mats"&&typeof skArg==="string"?skArg:"";if(!skGrp.length){alert("أنشئ مجموعة أولاً");return;}if(!currentGroup||!skGrpBy(currentGroup)){alert("تعذر تحديد المجموعة. ارجع إلى مجموعات المستودع وافتح المجموعة المطلوبة ثم اضغط مادة جديدة.");return;}stkGo("mat",{gid:currentGroup});}
     else if(a==="mat"){stkGo("mat",{id:id});}
     else if(a==="matsave"){skMatSave();}
     else if(a==="matdel"&&cur){skMatDel(cur);}
