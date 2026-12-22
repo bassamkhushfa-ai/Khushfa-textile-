@@ -1702,6 +1702,34 @@
     ledSave(LED.stk);ledSave(LED.mov);ledSave(LED.sal);
   }
   skEnsureRolls();
+  /* Preserve purchase cost per roll and snapshot it on each sale line.
+     Existing invoice costs are never overwritten; legacy missing costs are
+     backfilled from the matching purchase line, then the material default. */
+  function skEnsureRollCosts(){
+    var changedStock=false,changedSales=false;
+    skPur.forEach(function(p){
+      (p.lines||[]).forEach(function(l){
+        if(!l||!l.mid||!l.rid||l.buy==null||l.buy==="")return;
+        var m=skMatBy(l.mid),r=m&&(m.rolls||[]).filter(function(x){return String(x.id)===String(l.rid);})[0];
+        if(r&&(r.buy==null||r.buy==="")){r.buy=String(l.buy);changedStock=true;}
+      });
+    });
+    skMat.forEach(function(m){
+      (m.rolls||[]).forEach(function(r){
+        if(r.buy==null||r.buy===""){r.buy=String(m.buy==null?"0":m.buy);changedStock=true;}
+      });
+    });
+    skSal.forEach(function(s){
+      (s.lines||[]).forEach(function(l){
+        if(!l||l.external||l.c!=null&&l.c!=="")return;
+        var m=skMatBy(l.mid),r=m&&(m.rolls||[]).filter(function(x){return String(x.id)===String(l.rid);})[0];
+        if(m){l.c=String(r&&r.buy!=null&&r.buy!==""?r.buy:(m.buy||"0"));changedSales=true;}
+      });
+    });
+    if(changedStock)ledSave(LED.stk);
+    if(changedSales)ledSave(LED.sal);
+  }
+  skEnsureRollCosts();
   window.__skMigrateRolls=skEnsureRolls;
   /* Safe local fallbacks: keep startup working if a split core script is unavailable. */
   var inventoryFactory=window.KhushfaInventory||function(deps){
@@ -2002,7 +2030,7 @@
       if(!m){m={id:ledNewId(),gid:String(group.id),name:l.name,num:"",warehouse:l.warehouse,open:"0",buy:String(l.buy),ws:"",rt:"",min:"",rolls:[]};skMat.push(m);}
       else m.buy=String(l.buy);
       m.rolls=Array.isArray(m.rolls)?m.rolls:[];
-      var rid="r"+ledNewId();m.rolls.push({id:rid,name:"رول "+(m.rolls.length+1),open:"0",warehouse:l.warehouse});
+      var rid="r"+ledNewId();m.rolls.push({id:rid,name:"رول "+(m.rolls.length+1),open:"0",warehouse:l.warehouse,buy:String(l.buy)});
       skMov.push({id:ledNewId(),mid:m.id,rid:rid,t:"in",q:String(l.q),ts:now,d:d.d,note:"فاتورة شراء #"+invNo+(d.supplier?" — "+d.supplier:"")});
       savedLines.push({mid:m.id,rid:rid,name:l.name,q:String(l.q),buy:String(l.buy),warehouse:l.warehouse});
     });
@@ -2020,8 +2048,9 @@
     var a=prompt("كم متراً في الرول الجديد من «"+m.name+"»؟","");if(a===null)return;
     var q=skN(a);if(!(q>0)){alert("اكتب عدد أمتار أكبر من صفر");return;}
     var p=prompt("سعر الشراء الجديد للمتر بالدولار ($) — اتركه كما هو إذا لم يتغيّر",m.buy||"");
-    if(p!==null&&skN(p)>0&&skN(p)!==fnum(m.buy)){m.buy=String(skN(p));ledSave(LED.stk);}
-    var wh=prompt("في أي مستودع تريد وضع الرول الجديد؟ أدخل 1 أو 2 أو 3",String(m.warehouse||"1"));if(wh===null)return;wh=String(wh).trim();if(["1","2","3"].indexOf(wh)<0){alert("رقم المستودع يجب أن يكون 1 أو 2 أو 3");return;}var rid="r"+ledNewId();m.rolls=m.rolls||[];m.rolls.push({id:rid,name:"رول "+(m.rolls.length+1),open:"0",warehouse:wh});ledSave(LED.stk);
+    var rollBuy=fnum(m.buy);
+    if(p!==null&&skN(p)>0){rollBuy=skN(p);if(rollBuy!==fnum(m.buy)){m.buy=String(rollBuy);ledSave(LED.stk);}}
+    var wh=prompt("في أي مستودع تريد وضع الرول الجديد؟ أدخل 1 أو 2 أو 3",String(m.warehouse||"1"));if(wh===null)return;wh=String(wh).trim();if(["1","2","3"].indexOf(wh)<0){alert("رقم المستودع يجب أن يكون 1 أو 2 أو 3");return;}var rid="r"+ledNewId();m.rolls=m.rolls||[];m.rolls.push({id:rid,name:"رول "+(m.rolls.length+1),open:"0",warehouse:wh,buy:String(rollBuy)});ledSave(LED.stk);
     skAddMov(m.id,"in",q,"وارد — رول جديد",rid);skRender();
   }
   function skOut(m){
@@ -2201,7 +2230,12 @@
     if(np.length&&!confirm("هذه المواد بدون سعر بيع:\n"+np.join("\n")+"\nمتابعة؟"))return;
     var ex=s.id?skSalBy(s.id):null;
     var rec={d:s.d||ftoday(),cust:(s.cust||"").trim(),phone:(s.phone||"").trim(),kind:s.kind,disc:s.disc,paid:s.paid,note:s.note||"",void:!!s.void,accountFxRate:String((ex&&fnum(ex.accountFxRate)>0)?ex.accountFxRate:skRate()),
-      lines:lines.map(function(l){var m=skMatBy(l.mid),r=(m.rolls||[]).filter(function(x){return x.id===l.rid;})[0];return {mid:l.mid,rid:l.rid||"",name:m.name,num:m.num||"",roll:r?r.name:"",external:!!(l.external||m.external),q:String(skNum(l.q)),p:String(l.p!=null&&l.p!==""?l.p:skPrice(m,s.kind)),c:(l.c!=null&&l.c!=="")?l.c:(m.external?"":String(fnum(m.buy)))};})};
+      lines:lines.map(function(l){
+        var m=skMatBy(l.mid),r=(m.rolls||[]).filter(function(x){return String(x.id)===String(l.rid);})[0];
+        var prior=ex&&(ex.lines||[]).filter(function(x){return String(x.mid)===String(l.mid)&&String(x.rid||"")===String(l.rid||"");})[0];
+        var cost=(l.c!=null&&l.c!=="")?l.c:(prior&&prior.c!=null&&prior.c!==""?prior.c:(m.external?"":String(r&&r.buy!=null&&r.buy!==""?r.buy:fnum(m.buy))));
+        return {mid:l.mid,rid:l.rid||"",name:m.name,num:m.num||"",roll:r?r.name:"",external:!!(l.external||m.external),q:String(skNum(l.q)),p:String(l.p!=null&&l.p!==""?l.p:skPrice(m,s.kind)),c:cost};
+      })};
     if(ex){for(var k in rec)ex[k]=rec[k];}
     else{rec.id=ledNewId();rec.no=skNextNo();rec.ts=Date.now();skSal.push(rec);ex=rec;}
     ledSave(LED.sal);
@@ -2398,15 +2432,26 @@
   function skHtmlRep(){
     var td=ftoday(),mp=skStockMap();
     var sales=skSal.filter(function(s){return s.type!=="customerPayment"&&s.type!=="customerAccount"&&s.type!=="customerOpeningBalance"&&!s.void&&(skPeriod==="all"||(skPeriod==="day"?s.d===td:String(s.d).slice(0,7)===td.slice(0,7)));});
-    var g=0,dc=0,net=0,paid=0,cost=0,by={};
+    var g=0,dc=0,net=0,paid=0,cost=0,by={},rollBalances=skRollStockMap();
     sales.forEach(function(s){
       var t=skSaleTotals(s);g+=t.gross;dc+=t.disc;net+=t.net;paid+=t.paid;
-      s.lines.forEach(function(l){var lm=skMatBy(l.mid),lc=(l.external&&(l.c==null||l.c===""))?(lm?lm.buy:0):l.c;cost+=fnum(l.q)*fnum(lc);var o=by[l.mid]=by[l.mid]||{name:l.name,num:l.num,q:0,v:0};o.q+=fnum(l.q);o.v+=fnum(l.q)*skLinePrice(l,s.kind);});
+      s.lines.forEach(function(l){
+        var lm=skMatBy(l.mid),rr=lm&&(lm.rolls||[]).filter(function(x){return String(x.id)===String(l.rid);})[0];
+        var lc=(l.c!=null&&l.c!=="")?l.c:(rr&&rr.buy!=null&&rr.buy!==""?rr.buy:(lm?lm.buy:0));
+        if(!l.external&&!(lm&&lm.external))cost+=fnum(l.q)*fnum(lc);
+        var o=by[l.mid]=by[l.mid]||{name:l.name,num:l.num,q:0,v:0};o.q+=fnum(l.q);o.v+=fnum(l.q)*skLinePrice(l,s.kind);
+      });
     });
     var top=Object.keys(by).map(function(k){return by[k];}).sort(function(a,b){return b.q-a.q;}).slice(0,8);
     var dl=skAccountRows().filter(function(a){return a.balance>0;}).map(function(a){return {n:a.name,p:a.phone,v:a.balance};});
     var low=skMat.filter(function(m){return skIsLow(m,mp);}).sort(skByName),sv=0,sr=0;
-    skMat.forEach(function(m){var q=Math.max(0,mp[m.id]);sv+=q*fnum(m.buy);sr+=q*skPriceUsd(m,"rt");});
+    skMat.forEach(function(m){
+      var q=Math.max(0,mp[m.id]);sr+=q*skPriceUsd(m,"rt");
+      (m.rolls||[]).forEach(function(r){
+        var rq=Math.max(0,fnum(rollBalances[m.id+"|"+r.id]));
+        sv+=rq*fnum(r.buy!=null&&r.buy!==""?r.buy:m.buy);
+      });
+    });
     function kv(a,b){return '<div class="kv"><span>'+a+'</span><b>'+b+'</b></div>';}
     function pbtn(k,t){return '<button type="button" data-act="per" data-k="'+k+'"'+(skPeriod===k?' class="primary"':'')+'>'+t+'</button>';}
     var h=skTop("📊 التقارير والنواقص");
