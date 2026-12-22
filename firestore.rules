@@ -38,14 +38,9 @@ service cloud.firestore {
     }
 
     function employeeRollQuantityUpdate(workspaceId) {
-      return employee(workspaceId)
-        && resource.data.keys().hasOnly(['name', 'warehouse', 'quantity', 'updatedAt', 'updatedBy'])
-        && request.resource.data.keys().hasOnly(['name', 'warehouse', 'quantity', 'updatedAt', 'updatedBy'])
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['quantity', 'updatedAt', 'updatedBy'])
-        && request.resource.data.quantity is number
-        && request.resource.data.quantity >= 0
-        && request.resource.data.updatedBy == request.auth.uid;
+      // Temporarily deny employee quantity writes until roll updates and
+      // matching stock events can be enforced as one atomic operation.
+      return false;
     }
 
     function validStockEvent(data) {
@@ -139,7 +134,7 @@ service cloud.firestore {
     // the event ledger; owners retain full audit access.
     match /workspaces/{workspaceId}/stockEvents/{eventId} {
       allow read: if owner(workspaceId);
-      allow create: if employee(workspaceId) && validStockEvent(request.resource.data);
+      allow create: if false; // Re-enable only with atomic roll/event validation.
       allow update, delete: if owner(workspaceId);
     }
 
@@ -147,12 +142,12 @@ service cloud.firestore {
     // subdocuments so each line has a strict, auditable field allowlist.
     match /workspaces/{workspaceId}/sales/{saleId} {
       allow read: if owner(workspaceId);
-      allow create: if employee(workspaceId) && validSaleHeader(request.resource.data);
+      allow create: if false; // Re-enable only with atomic sale/stock validation.
       allow update, delete: if owner(workspaceId);
 
       match /lines/{lineId} {
         allow read: if owner(workspaceId);
-        allow create: if employee(workspaceId) && validSaleLine(request.resource.data);
+        allow create: if false; // Re-enable only with atomic sale/stock validation.
         allow update, delete: if owner(workspaceId);
       }
     }
