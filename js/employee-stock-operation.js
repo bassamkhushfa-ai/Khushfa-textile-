@@ -13,9 +13,8 @@
     });
     var delta=Number(input.quantityDelta);
     if(!Number.isFinite(delta)||delta===0)throw fail("invalid-quantity","A non-zero quantity delta is required.");
-    if(["in","purchase"].indexOf(input.kind)>=0&&delta<=0)throw fail("invalid-quantity","Incoming quantity must be positive.");
-    if(["out","sale"].indexOf(input.kind)>=0&&delta>=0)throw fail("invalid-quantity","Outgoing quantity must be negative.");
-    if(["in","out","adjustment","sale","purchase"].indexOf(input.kind)<0)throw fail("invalid-kind","Unsupported stock operation.");
+    if(["in","purchase"].indexOf(input.kind)<0)throw fail("invalid-kind","Only incoming stock operations are enabled for employees.");
+    if(delta<=0)throw fail("invalid-quantity","Incoming quantity must be positive.");
     return delta;
   }
 
