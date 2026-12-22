@@ -90,7 +90,7 @@ service cloud.firestore {
     function employeeRollQuantityUpdate(workspaceId, itemId, rollId) {
       let eventId = request.resource.data.lastEventId;
       let eventDoc = getAfter(eventPath(workspaceId, eventId)).data;
-      let saleDelta = saleEventRollDelta(eventDoc, itemId, rollId);
+      let saleDelta = eventDoc.kind == 'sale' ? saleEventRollDelta(eventDoc, itemId, rollId) : 0;
       return employee(workspaceId)
         && safeRoll(request.resource.data)
         && resource.data.quantity is number
