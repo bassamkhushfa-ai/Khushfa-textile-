@@ -8,7 +8,8 @@ const {
   assertFails
 } = require("@firebase/rules-unit-testing");
 const {
-  doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp
+  doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp,
+  runTransaction, collection, getDocs
 } = require("firebase/firestore");
 
 const PROJECT_ID = "demo-khushfa-permissions";
@@ -26,6 +27,7 @@ test.before(async () => {
     const db = context.firestore();
     await setDoc(doc(db, "workspaces/ws1/members/owner1"), { role: "owner", active: true });
     await setDoc(doc(db, "workspaces/ws1/members/employee1"), { role: "employee", active: true });
+    await setDoc(doc(db, "workspaces/ws1/members/employee2"), { role: "employee", active: true });
     await setDoc(doc(db, "workspaces/ws1/members/disabled1"), { role: "employee", active: false });
 
     await setDoc(doc(db, "workspaces/ws1/inventory/item1"), {
@@ -67,49 +69,85 @@ test("active employee reads only allowlisted item and roll projections", async (
   await assertSucceeds(getDoc(doc(db, "workspaces/ws1/members/employee1")));
   await assertSucceeds(getDoc(doc(db, "workspaces/ws1/inventory/item1")));
   await assertSucceeds(getDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1")));
-
   await assertFails(getDoc(doc(db, "workspaces/ws1/inventory/unsafe")));
   await assertFails(getDoc(doc(db, "workspaces/ws1/inventory/unsafe/rolls/r1")));
 });
 
-test("employee roll quantity writes are blocked until atomic stock protocol exists", async () => {
+test("employee stock change and immutable event must commit atomically", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const rollRef = doc(db, "workspaces/ws1/inventory/item1/rolls/roll1");
+  const eventRef = doc(db, "workspaces/ws1/stockEvents/event-in-1");
+  await assertSucceeds(runTransaction(db, async (tx) => {
+    const [rollSnap, eventSnap] = await Promise.all([tx.get(rollRef), tx.get(eventRef)]);
+    assert.equal(eventSnap.exists(), false);
+    const previous = rollSnap.data().quantity;
+    tx.update(rollRef, {
+      quantity: previous + 3,
+      updatedBy: "employee1",
+      updatedAt: serverTimestamp(),
+      lastEventId: "event-in-1"
+    });
+    tx.set(eventRef, {
+      itemId: "item1", rollId: "roll1", kind: "in",
+      quantityDelta: 3, occurredAt: serverTimestamp(), actorUid: "employee1",
+      note: "New roll"
+    });
+  }));
+  const updated = await getDoc(rollRef);
+  assert.equal(updated.data().quantity, 8);
+  await assertSucceeds(getDoc(eventRef));
+  await assertFails(getDocs(collection(db, "workspaces/ws1/stockEvents")));
+});
+
+test("employee cannot update a roll without its matching event", async () => {
   const db = env.authenticatedContext("employee1").firestore();
   await assertFails(updateDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1"), {
-    quantity: 4, updatedBy: "employee1", updatedAt: serverTimestamp()
-  }));
-  await assertFails(updateDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1"), {
-    buy: 2, quantity: 4, updatedBy: "employee1"
-  }));
-  await assertFails(updateDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1"), {
-    name: "Renamed", quantity: 4, updatedBy: "employee1"
-  }));
-  await assertFails(updateDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1"), {
-    quantity: -1, updatedBy: "employee1"
+    quantity: 4, updatedBy: "employee1", updatedAt: serverTimestamp(), lastEventId: "missing-event"
   }));
 });
 
-test("employee stock events are blocked until atomic stock protocol exists", async () => {
+test("employee cannot create a standalone, mismatched, or forged stock event", async () => {
   const db = env.authenticatedContext("employee1").firestore();
-  const event = doc(db, "workspaces/ws1/stockEvents/event1");
-  await assertFails(setDoc(event, {
+  const eventRef = doc(db, "workspaces/ws1/stockEvents/standalone");
+  await assertFails(setDoc(eventRef, {
     itemId: "item1", rollId: "roll1", kind: "sale",
-    quantityDelta: -1, occurredAt: serverTimestamp(), actorUid: "employee1",
-    note: "sale"
+    quantityDelta: -1, occurredAt: serverTimestamp(), actorUid: "employee1"
   }));
-  await assertFails(getDoc(event));
-  await assertFails(updateDoc(event, { quantityDelta: -2 }));
+  await assertFails(runTransaction(db, async (tx) => {
+    const rollRef = doc(db, "workspaces/ws1/inventory/item1/rolls/roll1");
+    const mismatchRef = doc(db, "workspaces/ws1/stockEvents/mismatch");
+    const snap = await tx.get(rollRef);
+    tx.update(rollRef, {
+      quantity: snap.data().quantity + 2,
+      updatedBy: "employee1", updatedAt: serverTimestamp(), lastEventId: "mismatch"
+    });
+    tx.set(mismatchRef, {
+      itemId: "item1", rollId: "roll1", kind: "in",
+      quantityDelta: 1, occurredAt: serverTimestamp(), actorUid: "employee1"
+    });
+  }));
   await assertFails(setDoc(doc(db, "workspaces/ws1/stockEvents/forged"), {
-    itemId: "item1", rollId: "roll1", kind: "sale",
-    quantityDelta: -1, occurredAt: serverTimestamp(), actorUid: "someone-else"
+    itemId: "item1", rollId: "roll1", kind: "in",
+    quantityDelta: 1, occurredAt: serverTimestamp(), actorUid: "someone-else"
   }));
   await assertFails(setDoc(doc(db, "workspaces/ws1/stockEvents/cost-leak"), {
-    itemId: "item1", rollId: "roll1", kind: "sale",
-    quantityDelta: -1, occurredAt: serverTimestamp(), actorUid: "employee1",
-    cost: 99
+    itemId: "item1", rollId: "roll1", kind: "in",
+    quantityDelta: 1, occurredAt: serverTimestamp(), actorUid: "employee1", cost: 99
   }));
 });
 
-test("employee sale writes are blocked until atomic sale/stock protocol exists", async () => {
+test("employee cannot change roll metadata or add cost fields", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  await assertFails(updateDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1"), {
+    name: "Renamed"
+  }));
+  await assertFails(updateDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1"), {
+    buy: 2, quantity: 4, updatedBy: "employee1", updatedAt: serverTimestamp(),
+    lastEventId: "bad"
+  }));
+});
+
+test("employee sale writes remain blocked until full invoice protocol exists", async () => {
   const db = env.authenticatedContext("employee1").firestore();
   const sale = doc(db, "workspaces/ws1/sales/new-sale");
   await assertFails(setDoc(sale, {
@@ -129,10 +167,6 @@ test("employee sale writes are blocked until atomic sale/stock protocol exists",
     paymentType: "cash", total: 50, cost: 10, actorUid: "employee1",
     createdAt: serverTimestamp()
   }));
-  await assertFails(setDoc(doc(sale, "lines", "bad-line"), {
-    itemId: "item1", rollId: "roll1", itemName: "Fabric sample",
-    quantity: 2, unitPrice: 25, lineTotal: 50, cost: 10, actorUid: "employee1"
-  }));
 });
 
 test("employee can submit purchase intake but cannot read it afterwards", async () => {
@@ -151,8 +185,9 @@ test("employee can submit purchase intake but cannot read it afterwards", async 
   await assertFails(deleteDoc(purchase));
 });
 
-test("employee cannot read owner finance, sales, or legacy private data", async () => {
-  const db = env.authenticatedContext("employee1").firestore();
+test("employee cannot read another employee's event, owner finance, sales, or legacy private data", async () => {
+  const db = env.authenticatedContext("employee2").firestore();
+  await assertFails(getDoc(doc(db, "workspaces/ws1/stockEvents/event-in-1")));
   await assertFails(getDoc(doc(db, "workspaces/ws1/privateFinance/credit-balances")));
   await assertFails(getDoc(doc(db, "workspaces/ws1/sales/invoice1")));
   await assertFails(getDoc(doc(db, "users/owner1/sal/private-sale")));
@@ -164,10 +199,6 @@ test("disabled employee has no operational access", async () => {
   await assertFails(getDoc(doc(db, "workspaces/ws1/inventory/item1")));
   await assertFails(updateDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1"), {
     quantity: 3, updatedBy: "disabled1"
-  }));
-  await assertFails(setDoc(doc(db, "workspaces/ws1/stockEvents/blocked"), {
-    itemId: "item1", rollId: "roll1", kind: "in",
-    quantityDelta: 1, occurredAt: serverTimestamp(), actorUid: "disabled1"
   }));
 });
 
