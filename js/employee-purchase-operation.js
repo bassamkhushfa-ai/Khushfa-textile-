@@ -51,11 +51,11 @@
         if(old.operationId===p.operationId&&old.purchaseId===p.purchaseId&&old.actorUid===p.actorUid&&old.payloadHash===p.payloadHash)return {status:"already-applied",purchaseId:p.purchaseId,operationId:p.operationId};
         throw fail("operation-id-conflict","This operation ID is already assigned to another purchase.");
       }
-      var existing=await tx.get(purchaseRef);
-      if(existing.exists())throw fail("purchase-id-conflict","This purchase invoice ID already exists.");
+      // Purchase headers and cost lines are intentionally unreadable to employees.
+      // Do not probe them for collisions: create-only Firestore Rules reject any
+      // attempt to set an existing header or line as an update.
       var rollSnaps=await Promise.all(rollRefs.map(function(x){return tx.get(x.ref);}));
       var eventSnaps=await Promise.all(eventRefs.map(function(x){return tx.get(x.ref);}));
-      var lineSnaps=await Promise.all(lineRefs.map(function(x){return tx.get(x.ref);}));
       for(var i=0;i<rollSnaps.length;i++){
         if(!rollSnaps[i].exists())throw fail("roll-not-found","A selected roll does not exist. New rolls must first be created by the owner.");
         var rollData=rollSnaps[i].data(),q=Number(rollData.quantity);
@@ -65,7 +65,6 @@
         if(matchingLines.some(function(line){return String(line.warehouse)!==String(rollData.warehouse);}))
           throw fail("warehouse-mismatch","The purchase line warehouse must match the selected roll warehouse.");
       }
-      for(var j=0;j<lineSnaps.length;j++)if(lineSnaps[j].exists())throw fail("line-id-conflict","A purchase line ID is already in use.");
       var now=sdk.serverTimestamp(),eventIds=p.rolls.map(function(r){return r.eventId;}),lineIds=p.lines.map(function(l){return l.lineId;});
       tx.set(purchaseRef,{invoiceNo:p.invoiceNo,supplier:p.supplier,date:p.date,note:p.note,actorUid:p.actorUid,createdAt:now,operationId:p.operationId,payloadHash:p.payloadHash,lineIds:lineIds,eventIds:eventIds,lineCount:p.lines.length});
       p.lines.forEach(function(l,i){tx.set(lineRefs[i].ref,{itemId:l.itemId,rollId:l.rollId,itemName:l.itemName,quantity:l.quantity,unitCost:l.unitCost,warehouse:l.warehouse,actorUid:p.actorUid,eventId:l.eventId});});
