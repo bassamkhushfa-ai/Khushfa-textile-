@@ -1747,6 +1747,7 @@
     else if(skScreen==="settings")h=skHtmlSettings();
     else if(skScreen==="sales")h=skHtmlSales();
     else if(skScreen==="accounts")h=skHtmlAccounts();
+    else if(skScreen==="accountnew")h=skHtmlAccountNew();
     else if(skScreen==="account")h=skHtmlAccount();
     else if(skScreen==="rep")h=skHtmlRep();
     else h=skHtmlHome();
@@ -1773,7 +1774,7 @@
   }
   window.__skRefresh=function(){
     if(stkView.hidden)return;
-    if(["home","inventoryHome","salesHome","grp","mats","sales","accounts","account","rep","log","settings"].indexOf(skScreen)<0)return;
+    if(["home","inventoryHome","salesHome","grp","mats","sales","accounts","accountnew","account","rep","log","settings"].indexOf(skScreen)<0)return;
     var a=document.activeElement;if(a&&a.tagName==="INPUT"&&stkView.contains(a))return;
     skRender();
   };
@@ -1805,7 +1806,9 @@
       +'<section class="kh-dash-panel"><div class="kh-panel-head"><div><h2>أحدث فواتير اليوم</h2><p>آخر ثلاث فواتير مسجلة</p></div><button type="button" class="kh-text-btn" data-dash="sales">عرض الكل</button></div>'+(recent||'<div class="kh-chart-empty">لا توجد مبيعات مسجلة لهذا اليوم حتى الآن.</div>')+'</section>';
   }
   /* ---------- home ---------- */
-  function skHtmlSettings(){return skTop("⚙️ الإعدادات") + '<section class="job"><h3>إعدادات العملة</h3><p style="color:var(--mute)">سعر الصرف مخفي عن شاشة العمل والفواتير، ويمكن تغييره من هنا فقط.</p><div class="kv"><span>السعر الحالي</span><b>1 دولار = '+fmoney(skRate())+' ليرة سورية جديدة</b></div><button type="button" class="primary" data-act="fx">تعديل سعر الصرف</button></section>';}
+  function skHtmlSettings(){return skTop("المزيد")
+      +'<section class="sk-module-group"><h3>إدارة الزبائن</h3><div class="sk-module-grid"><button type="button" class="sk-module primary" data-act="accounts"><span class="sk-module-icon">💳</span><b>بطاقة حساب</b><small>إنشاء حسابات البيع الآجل وإدخال رصيد أول المدة ومتابعة الدفعات</small></button></div></section>'
+      +'<section class="job"><h3>إعدادات العملة</h3><p style="color:var(--mute)">سعر الصرف مخفي عن شاشة العمل والفواتير، ويمكن تغييره من هنا فقط.</p><div class="kv"><span>السعر الحالي</span><b>1 دولار = '+fmoney(skRate())+' ليرة سورية جديدة</b></div><button type="button" class="primary" data-act="fx">تعديل سعر الصرف</button></section>';}
   function skHtmlHome(){
     return skTop("مركز إدارة خشفة")
       +'<div class="sk-overview">'
@@ -2249,8 +2252,26 @@
     top:skTop,getArg:function(){return skArg;},today:ftoday,saleTotals:skSaleTotals
   });
   var skHtmlAccounts=skAccountUI.htmlAccounts;
+  var skHtmlAccountNew=skAccountUI.htmlAccountNew;
   var skAccountsList=skAccountUI.accountsList;
   var skHtmlAccount=skAccountUI.htmlAccount;
+
+  function skAccountSaveNew(){
+    var name=(document.getElementById("skNewAccountName").value||"").trim();
+    var phone=(document.getElementById("skNewAccountPhone").value||"").trim();
+    var opening=skN(document.getElementById("skNewAccountOpening").value);
+    var date=document.getElementById("skNewAccountDate").value||ftoday();
+    var note=(document.getElementById("skNewAccountNote").value||"").trim();
+    var key=invNorm(name);
+    if(!name||!key){alert("أدخل اسم الزبون.");return;}
+    if(opening<0){alert("رصيد أول المدة لا يمكن أن يكون سالباً.");return;}
+    var existing=skAccountRows().filter(function(x){return x.key===key;})[0];
+    if(existing){alert("يوجد حساب مسجل لهذا الزبون بالفعل. لكل زبون حساب واحد فقط.");stkGo("account",{key:key});return;}
+    var ts=Date.now();
+    skSal.push({id:ledNewId(),type:"customerAccount",customerKey:key,cust:name,phone:phone,d:date,ts:ts});
+    if(opening>0)skSal.push({id:ledNewId(),type:"customerOpeningBalance",customerKey:key,cust:name,phone:phone,amount:String(r2(opening)),d:date,note:note,ts:ts+1});
+    ledSave(LED.sal);stkGo("account",{key:key});alert("تم إنشاء حساب الزبون وحفظ رصيد أول المدة.");
+  }
 
   function skAccountSavePayment(){
     var key=skArg&&skArg.key,a=skAccountRows().filter(function(x){return x.key===key;})[0];
@@ -2301,6 +2322,8 @@
     else if(a==="wh"){stkGo("grp");}
     else if(a==="sales"){stkGo("sales");}
     else if(a==="accounts"){stkGo("accounts");}
+    else if(a==="accountnew"){stkGo("accountnew");}
+    else if(a==="accountsave"){skAccountSaveNew();}
     else if(a==="accountopen"){stkGo("account",{key:id});}
     else if(a==="accountpay"){skAccountSavePayment();}
     else if(a==="accountprint"){window.print();}
