@@ -102,6 +102,10 @@ service cloud.firestore {
       return /databases/$(database)/documents/workspaces/$(workspaceId)/sales/$(saleId);
     }
 
+    function receiptPath(workspaceId, operationId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/operationReceipts/$(operationId);
+    }
+
     function validSaleLineData(workspaceId, saleId, line, data) {
       return line.keys().hasOnly([
           'lineId', 'itemName', 'quantity', 'unitPrice', 'lineTotal',
