@@ -348,6 +348,26 @@ service cloud.firestore {
         + (data.stockChanges.size() > 3 && d.itemId == itemId && d.rollId == rollId ? d.quantityDelta : 0);
     }
 
+    function validSaleV2Line(data, line) {
+      return line.keys().hasOnly([
+          'lineId', 'itemName', 'quantity', 'unitPrice', 'lineTotal',
+          'external', 'itemId', 'rollId'
+        ])
+        && line.lineId is string && line.lineId.size() > 0
+        && line.itemName is string && line.itemName.size() > 0
+        && line.quantity is number && line.quantity > 0
+        && line.unitPrice is number && line.unitPrice >= 0
+        && line.lineTotal is number && line.lineTotal >= 0
+        && line.lineTotal <= line.quantity * line.unitPrice + 0.01
+        && line.lineTotal >= line.quantity * line.unitPrice - 0.01
+        && line.external is bool
+        && (line.external
+          ? (!('itemId' in line) && !('rollId' in line))
+          : (line.itemId is string && line.rollId is string
+            && saleV2LineQuantity(data, line.itemId, line.rollId) > 0
+            && saleV2ChangeDelta(data, line.itemId, line.rollId) < 0));
+    }
+
     function validSaleV2Change(data, change) {
       let expected = saleV2LineQuantity(data, change.itemId, change.rollId);
       return change.keys().hasOnly(['itemId', 'rollId', 'quantityDelta'])
@@ -396,27 +416,31 @@ service cloud.firestore {
         && data.lines[0].lineTotal <= data.lines[0].quantity * data.lines[0].unitPrice + 0.01
         && data.lines[0].lineTotal >= data.lines[0].quantity * data.lines[0].unitPrice - 0.01
         && data.lines[0].external is bool
+        && validSaleV2Line(data, data.lines[0])
         && (data.lineCount < 2 || (data.lines[1].lineId is string
           && data.lines[1].quantity is number && data.lines[1].quantity > 0
           && data.lines[1].unitPrice is number && data.lines[1].lineTotal is number
           && data.lines[1].lineTotal >= 0
           && data.lines[1].lineTotal <= data.lines[1].quantity * data.lines[1].unitPrice + 0.01
           && data.lines[1].lineTotal >= data.lines[1].quantity * data.lines[1].unitPrice - 0.01
-          && data.lines[1].external is bool))
+          && data.lines[1].external is bool
+          && validSaleV2Line(data, data.lines[1]))
         && (data.lineCount < 3 || (data.lines[2].lineId is string
           && data.lines[2].quantity is number && data.lines[2].quantity > 0
           && data.lines[2].unitPrice is number && data.lines[2].lineTotal is number
           && data.lines[2].lineTotal >= 0
           && data.lines[2].lineTotal <= data.lines[2].quantity * data.lines[2].unitPrice + 0.01
           && data.lines[2].lineTotal >= data.lines[2].quantity * data.lines[2].unitPrice - 0.01
-          && data.lines[2].external is bool))
+          && data.lines[2].external is bool
+          && validSaleV2Line(data, data.lines[2]))
         && (data.lineCount < 4 || (data.lines[3].lineId is string
           && data.lines[3].quantity is number && data.lines[3].quantity > 0
           && data.lines[3].unitPrice is number && data.lines[3].lineTotal is number
           && data.lines[3].lineTotal >= 0
           && data.lines[3].lineTotal <= data.lines[3].quantity * data.lines[3].unitPrice + 0.01
           && data.lines[3].lineTotal >= data.lines[3].quantity * data.lines[3].unitPrice - 0.01
-          && data.lines[3].external is bool))
+          && data.lines[3].external is bool
+          && validSaleV2Line(data, data.lines[3]))
         && data.gross == data.lines[0].lineTotal
           + (data.lineCount > 1 ? data.lines[1].lineTotal : 0)
           + (data.lineCount > 2 ? data.lines[2].lineTotal : 0)
