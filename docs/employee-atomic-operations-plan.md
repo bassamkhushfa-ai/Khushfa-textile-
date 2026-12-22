@@ -36,7 +36,7 @@ Firestore Rules now require the roll update and matching stock event to be commi
 
 ## Sale transaction prototype (not enabled)
 
-The development branch contains a client-side transaction prototype that stages a safe sale header, line documents, one aggregated stock deduction/event per affected roll, and a private operation receipt in a single Firestore transaction. Repeated lines for the same roll are aggregated before the stock update. External lines are recorded without a stock deduction. The prototype rejects insufficient stock, invalid totals/payments/discounts, duplicate line IDs, and operation-ID reuse with a changed payload. Its invoice schema deliberately excludes purchase cost and profit fields. The adapter now caps an invoice at eight lines as an initial conservative bound and records the gross amount separately from discount, paid amount, and net total.
+The development branch contains a client-side transaction prototype that stages a safe sale header, line documents, one aggregated stock deduction/event per affected roll, and a private operation receipt in a single Firestore transaction. Repeated lines for the same roll are aggregated before the stock update. External lines are recorded without a stock deduction. The prototype rejects insufficient stock, invalid totals/payments/discounts, duplicate line IDs, and operation-ID reuse with a changed payload. Its invoice schema deliberately excludes purchase cost and profit fields. The adapter now caps an invoice at four lines as an initial conservative bound and records the gross amount separately from discount, paid amount, and net total.
 
 This prototype is not yet a usable employee feature: Firestore Rules continue to deny employee sale header and line writes, and the application does not call this module. The receipt and sale authorization model still needs a reviewed Rules contract, including safe retry semantics, employee visibility limits, and complete-invoice guarantees. A source audit found that the adapter and the existing placeholder sale schema are not yet compatible: the adapter uses `rt`/`ws` sale kinds while the placeholder expects `retail`/`wholesale`; the adapter emits negative `sale` stock events while the current stock-event validator accepts only positive `in`/`purchase`; and the adapter's header/line fields differ from the placeholder validator. These are contract mismatches, not reasons to loosen the rules. The sales deny rules remain in place.
 
@@ -88,7 +88,7 @@ The latest code review deliberately leaves employee sale writes denied. Before a
 - Verify the invoice arithmetic from line totals, gross, discount, net total, and paid amount.
 - Keep saved sales and sale lines owner-readable only; employees may read only their own known operation receipt and their own known event ID for safe retries.
 - Keep employee creates create-only. Existing sale IDs, line IDs, event IDs, and receipt IDs must never be overwritten by employee retries or collisions.
-- Check Firestore Rules document-access call limits for the maximum invoice size. The adapter's current eight-line limit is provisional until the exact contract passes Emulator tests.
+- Check Firestore Rules document-access call limits for the maximum four-line invoice size. The adapter's current four-line limit is provisional until the exact contract passes Emulator tests.
 
 No production rules, production app code, workspace membership, or existing user data has been changed.
 
@@ -97,7 +97,7 @@ No production rules, production app code, workspace membership, or existing user
 
 The production app's current sale records use the legacy fields `d`, `cust`, `kind` (`rt`/`ws`), `disc`, `paid`, `accountFxRate`, and line fields such as `mid`, `rid`, `name`, `q`, `p`, and `c`. The employee sale prototype uses a separate workspace header/line schema and is not yet mapped to that record format. In particular:
 - The legacy invoice stores the exchange rate used to convert USD purchase cost into SYP profit reporting. The employee-safe sale payload must not expose or accept purchase cost, so owner-side cost/profit reconstruction needs its own private, reviewed design.
-- The prototype currently has no customer-account identifier or atomic customer-credit ledger update. It must not be used for credit/partial-account sales until that workflow is designed without exposing customer balances to employees.
+- The prototype currently has no customer-account identifier or atomic customer-credit ledger update. Employee invoices are therefore restricted to fully paid transactions (`paid == total`); unpaid, partial, and customer-account sales are rejected until that workflow is designed without exposing customer balances to employees.
 - Invoice numbering, date/name mapping, cancellation state, and owner reporting compatibility still need an explicit adapter contract.
 
 These are blockers for application integration even after the Firestore sale Rules contract passes. Do not copy the legacy `c` cost field into employee-visible sale documents.
