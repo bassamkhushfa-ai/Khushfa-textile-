@@ -45,7 +45,7 @@ function receipt(s) {
     createdAt: new Date(), lineCount: 1 };
 }
 async function seed(s, { header = true, stockEvent = true, operationReceipt = true } = {}) {
-  await env.withSecurityRulesDisabled(async ({ firestore: db }) => {
+  await env.withSecurityRulesDisabled(async (context) => {\n    const db = context.firestore();
     if (header) await setDoc(doc(db, "workspaces/ws1/sales/sale-" + s), sale(s));
     if (stockEvent) await setDoc(doc(db, "workspaces/ws1/stockEvents/event-" + s), event(s));
     if (operationReceipt) await setDoc(doc(db, "workspaces/ws1/operationReceipts/op-" + s), receipt(s));
