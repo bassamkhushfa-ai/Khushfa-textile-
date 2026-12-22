@@ -2,7 +2,7 @@
 
 ## Current safety gate
 
-The stock-only transaction protocol is implemented on this development branch and is being verified by Firestore Emulator tests. It is not connected to the production app. Employee sale headers and sale lines remain denied.
+The incoming-stock-only transaction protocol is implemented on this development branch and is being verified by Firestore Emulator tests. It is not connected to the production app. Employee sale headers and sale lines remain denied.
 
 Employee purchase-intake submission remains a separate write-only path. It does not update inventory and must not be described as a completed employee purchase workflow.
 
@@ -14,7 +14,7 @@ Files:
 - `tests/employee-stock-operation.test.js`: adapter unit tests.
 - `tests/firestore.rules.test.js`: emulator tests for matching roll/event writes.
 
-The stock adapter performs one Firestore transaction:
+The stock adapter currently permits only incoming receipts (`in` and `purchase`) for employees. Sales, manual stock-outs, and adjustments remain blocked until their complete business workflows are implemented. The adapter performs one Firestore transaction:
 1. Reads the known event ID and selected roll.
 2. Returns `already-applied` when the same event already exists with the same actor, item, roll, kind, and quantity delta.
 3. Rejects an event-ID collision with different operation data.
