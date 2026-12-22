@@ -58,7 +58,7 @@
       h+=invoices.length?invoices.map(function(s){var t=d.saleTotals(s),fx=Number(s.accountFxRate)||d.rate()||1;return '<div class="fitem"><b>فاتورة رقم '+d.escape(s.no)+'</b><div class="fitem-v">التاريخ: '+d.escape(s.d||"-")+' — الصافي: <b>'+d.cashUsd(t.net/fx)+'</b> <small>('+d.cashSyp(t.net)+')</small><br>المدفوع عند إصدار الفاتورة: '+d.cashUsd(t.paid/fx)+' — المتبقي عند الإصدار: '+d.cashUsd(t.rem/fx)+'</div></div>';}).join(""):'<p>لا توجد فواتير.</p>';
       h+='</section><section class="job"><h2>سجل الدفعات</h2>';
       h+=payments.length?payments.map(function(p){return '<div class="fitem"><b>'+d.cashUsd(p.amount)+'</b><div class="fitem-v">'+d.escape(p.d||"-")+(p.note?' — '+d.escape(p.note):'')+'</div></div>';}).join(""):'<p>لم تُسجل دفعات على الحساب بعد.</p>';
-      h+='</section><div class="bar noprint"><button type="button" data-act="accountprint">🖨️ طباعة كشف الحساب</button></div>';
+      h+='</section><div class="bar noprint"><button type="button" data-act="accountprint">🖨️ طباعة كشف الحساب</button><button type="button" class="del" data-act="accountdelete">🗑️ حذف حساب الزبون</button></div>';
       return h;
     }
     return {htmlAccounts:htmlAccounts,htmlAccountNew:htmlAccountNew,accountsList:accountsList,htmlAccount:htmlAccount};
