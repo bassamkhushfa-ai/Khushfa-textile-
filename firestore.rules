@@ -1,10 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    function signedIn() {
-      return request.auth != null;
-    }
+    function signedIn() { return request.auth != null; }
 
     function memberPath(workspaceId, uid) {
       return /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(uid);
@@ -26,14 +23,96 @@ service cloud.firestore {
         && get(memberPath(workspaceId, request.auth.uid)).data.role == 'employee';
     }
 
-    // Legacy private data: a signed-in account can access only its own
-    // existing namespace. Employees must never be granted the owner's UID.
+    function safeInventoryItem(data) {
+      return data.keys().hasOnly(['name', 'groupId', 'sku', 'updatedAt'])
+        && data.name is string
+        && data.groupId is string;
+    }
+
+    function safeRoll(data) {
+      return data.keys().hasOnly(['name', 'warehouse', 'quantity', 'updatedAt', 'updatedBy'])
+        && data.name is string
+        && data.warehouse is string
+        && data.quantity is number
+        && data.quantity >= 0;
+    }
+
+    function employeeRollQuantityUpdate() {
+      return employee(workspaceId)
+        && resource.data.keys().hasOnly(['name', 'warehouse', 'quantity', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(['name', 'warehouse', 'quantity', 'updatedAt', 'updatedBy'])
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['quantity', 'updatedAt', 'updatedBy'])
+        && request.resource.data.quantity is number
+        && request.resource.data.quantity >= 0
+        && request.resource.data.updatedBy == request.auth.uid;
+    }
+
+    function validStockEvent(data) {
+      return data.keys().hasOnly([
+          'itemId', 'rollId', 'kind', 'quantityDelta', 'occurredAt',
+          'actorUid', 'note'
+        ])
+        && data.itemId is string
+        && data.rollId is string
+        && data.kind in ['in', 'out', 'adjustment', 'sale', 'purchase']
+        && data.quantityDelta is number
+        && data.quantityDelta != 0
+        && data.actorUid == request.auth.uid
+        && data.occurredAt is timestamp
+        && (!('note' in data) || data.note is string);
+    }
+
+    function validSaleHeader(data) {
+      return data.keys().hasOnly([
+          'saleNo', 'date', 'kind', 'customerName', 'customerPhone',
+          'paymentType', 'total', 'actorUid', 'createdAt'
+        ])
+        && data.saleNo is string
+        && data.date is string
+        && data.kind in ['retail', 'wholesale']
+        && data.paymentType in ['cash', 'credit', 'partial']
+        && data.total is number
+        && data.total >= 0
+        && data.actorUid == request.auth.uid
+        && data.createdAt is timestamp
+        && (!('customerName' in data) || data.customerName is string)
+        && (!('customerPhone' in data) || data.customerPhone is string);
+    }
+
+    function validSaleLine(data) {
+      return data.keys().hasOnly([
+          'itemId', 'rollId', 'itemName', 'quantity', 'unitPrice',
+          'lineTotal', 'actorUid'
+        ])
+        && data.itemId is string
+        && data.rollId is string
+        && data.itemName is string
+        && data.quantity is number
+        && data.quantity > 0
+        && data.unitPrice is number
+        && data.unitPrice >= 0
+        && data.lineTotal is number
+        && data.lineTotal >= 0
+        && data.actorUid == request.auth.uid;
+    }
+
+    function validPurchaseIntake(data) {
+      return data.keys().hasOnly([
+          'invoiceNo', 'supplier', 'date', 'actorUid', 'createdAt'
+        ])
+        && data.invoiceNo is string
+        && data.supplier is string
+        && data.date is string
+        && data.actorUid == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    // Existing account data remains private to its own authenticated UID.
     match /users/{userId}/{document=**} {
       allow read, write: if signedIn() && request.auth.uid == userId;
     }
 
-    // Workspace membership records. A user can inspect only their own
-    // membership record; only an active owner can manage membership.
     match /workspaces/{workspaceId}/members/{memberUid} {
       allow get: if signedIn()
         && (request.auth.uid == memberUid || owner(workspaceId));
@@ -41,14 +120,73 @@ service cloud.firestore {
       allow create, update, delete: if owner(workspaceId);
     }
 
-    // Owner-only workspace data by default. Employee-safe projections
-    // are intentionally not enabled until their exact schemas are defined,
-    // reviewed, and covered by Rules Emulator tests.
+    // Employee-readable projection: strict allowlists ensure no cost fields
+    // can be hidden in documents that employees are permitted to read.
+    match /workspaces/{workspaceId}/inventory/{itemId} {
+      allow read: if owner(workspaceId)
+        || (employee(workspaceId) && safeInventoryItem(resource.data));
+      allow create, update, delete: if owner(workspaceId);
+    }
+
+    match /workspaces/{workspaceId}/inventory/{itemId}/rolls/{rollId} {
+      allow read: if owner(workspaceId)
+        || (employee(workspaceId) && safeRoll(resource.data));
+      allow create, delete: if owner(workspaceId);
+      allow update: if owner(workspaceId) || employeeRollQuantityUpdate();
+    }
+
+    // Append-only employee operational events. Employees cannot read or alter
+    // the event ledger; owners retain full audit access.
+    match /workspaces/{workspaceId}/stockEvents/{eventId} {
+      allow read: if owner(workspaceId);
+      allow create: if employee(workspaceId) && validStockEvent(request.resource.data);
+      allow update, delete: if owner(workspaceId);
+    }
+
+    // Sales are write-only for employees after creation. Split lines into
+    // subdocuments so each line has a strict, auditable field allowlist.
+    match /workspaces/{workspaceId}/sales/{saleId} {
+      allow read: if owner(workspaceId);
+      allow create: if employee(workspaceId) && validSaleHeader(request.resource.data);
+      allow update, delete: if owner(workspaceId);
+
+      match /lines/{lineId} {
+        allow read: if owner(workspaceId);
+        allow create: if employee(workspaceId) && validSaleLine(request.resource.data);
+        allow update, delete: if owner(workspaceId);
+      }
+    }
+
+    // Purchase intake is create-only/write-only for employees because the
+    // submitted purchase prices must not become readable to them later.
+    match /workspaces/{workspaceId}/purchaseIntake/{purchaseId} {
+      allow read: if owner(workspaceId);
+      allow create: if employee(workspaceId) && validPurchaseIntake(request.resource.data);
+      allow update, delete: if owner(workspaceId);
+
+      match /lines/{lineId} {
+        allow read: if owner(workspaceId);
+        allow create: if employee(workspaceId)
+          && request.resource.data.keys().hasOnly([
+            'itemName', 'quantity', 'unitCost', 'warehouse', 'actorUid'
+          ])
+          && request.resource.data.itemName is string
+          && request.resource.data.quantity is number
+          && request.resource.data.quantity > 0
+          && request.resource.data.unitCost is number
+          && request.resource.data.unitCost >= 0
+          && request.resource.data.warehouse is string
+          && request.resource.data.actorUid == request.auth.uid;
+        allow update, delete: if owner(workspaceId);
+      }
+    }
+
+    // Financial records, customer credit balances, and all unspecified
+    // workspace collections remain owner-only.
     match /workspaces/{workspaceId}/{collection}/{document=**} {
       allow read, write: if owner(workspaceId);
     }
 
-    // Deny every path not explicitly covered above.
     match /{document=**} {
       allow read, write: if false;
     }
