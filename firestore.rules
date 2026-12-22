@@ -77,10 +77,10 @@ service cloud.firestore {
 
     function saleEventRollDelta(eventDoc, itemId, rollId) {
       let changes = eventDoc.changes;
-      let a = changes.size() > 0 ? changes[0] : {};
-      let b = changes.size() > 1 ? changes[1] : {};
-      let c = changes.size() > 2 ? changes[2] : {};
-      let d = changes.size() > 3 ? changes[3] : {};
+      let a = changes[0];
+      let b = changes.size() > 1 ? changes[1] : changes[0];
+      let c = changes.size() > 2 ? changes[2] : changes[0];
+      let d = changes.size() > 3 ? changes[3] : changes[0];
       return (changes.size() > 0 && a.itemId == itemId && a.rollId == rollId ? a.quantityDelta : 0)
         + (changes.size() > 1 && b.itemId == itemId && b.rollId == rollId ? b.quantityDelta : 0)
         + (changes.size() > 2 && c.itemId == itemId && c.rollId == rollId ? c.quantityDelta : 0)
@@ -195,10 +195,10 @@ service cloud.firestore {
     }
 
     function saleEventHasRoll(data, itemId, rollId) {
-      let a = data.changes.size() > 0 ? data.changes[0] : {};
-      let b = data.changes.size() > 1 ? data.changes[1] : {};
-      let c = data.changes.size() > 2 ? data.changes[2] : {};
-      let d = data.changes.size() > 3 ? data.changes[3] : {};
+      let a = data.changes[0];
+      let b = data.changes.size() > 1 ? data.changes[1] : data.changes[0];
+      let c = data.changes.size() > 2 ? data.changes[2] : data.changes[0];
+      let d = data.changes.size() > 3 ? data.changes[3] : data.changes[0];
       return (data.changes.size() > 0 && a.itemId == itemId && a.rollId == rollId)
         || (data.changes.size() > 1 && b.itemId == itemId && b.rollId == rollId)
         || (data.changes.size() > 2 && c.itemId == itemId && c.rollId == rollId)
