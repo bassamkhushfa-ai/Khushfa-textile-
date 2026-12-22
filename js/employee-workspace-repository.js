@@ -80,6 +80,7 @@
         var incoming={};
         snapshot.forEach(function(doc){
           incoming[doc.id]=cleanItem(doc.id,doc.data()||{});
+        if(items[doc.id])incoming[doc.id].rolls=items[doc.id].rolls.slice();
         });
         Object.keys(items).forEach(function(id){
           if(!incoming[id])stopRoll(id);
