@@ -175,8 +175,6 @@ service cloud.firestore {
     function validSaleLine(workspaceId, saleId, lineId, data) {
       let hp = salePath(workspaceId, saleId);
       let header = getAfter(hp).data;
-      let ep = eventPath(workspaceId, data.eventId);
-      let eventData = getAfter(ep).data;
       return employee(workspaceId)
         && data.keys().hasOnly([
           'itemName', 'quantity', 'unitPrice', 'lineTotal', 'external', 'actorUid',
@@ -196,12 +194,12 @@ service cloud.firestore {
           ? (!('itemId' in data) && !('rollId' in data) && !('eventId' in data))
           : (data.itemId is string && data.rollId is string && data.eventId is string
             && data.eventId in header.eventIds
-            && existsAfter(ep)
-            && eventData.kind == 'sale'
-            && eventData.saleId == saleId
-            && eventData.itemId == data.itemId
-            && eventData.rollId == data.rollId
-            && lineId in eventData.lineIds));
+            && existsAfter(eventPath(workspaceId, data.eventId))
+            && getAfter(eventPath(workspaceId, data.eventId)).data.kind == 'sale'
+            && getAfter(eventPath(workspaceId, data.eventId)).data.saleId == saleId
+            && getAfter(eventPath(workspaceId, data.eventId)).data.itemId == data.itemId
+            && getAfter(eventPath(workspaceId, data.eventId)).data.rollId == data.rollId
+            && lineId in getAfter(eventPath(workspaceId, data.eventId)).data.lineIds));
     }
 
     function validSaleEventLineRef(workspaceId, saleId, eventId, lineId, eventData) {
