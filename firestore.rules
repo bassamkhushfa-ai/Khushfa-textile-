@@ -147,6 +147,18 @@ service cloud.firestore {
         && data.actorUid == request.auth.uid;
     }
 
+    function purchaseLinePath(workspaceId, purchaseId, lineId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/purchaseIntake/$(purchaseId)/lines/$(lineId);
+    }
+
+    function validPurchaseLineRef(workspaceId, purchaseId, lineId, data) {
+      let lp = purchaseLinePath(workspaceId, purchaseId, lineId);
+      return existsAfter(lp)
+        && getAfter(lp).data.actorUid == request.auth.uid
+        && getAfter(lp).data.eventId is string
+        && getAfter(lp).data.eventId in data.eventIds;
+    }
+
     function validPurchaseIntake(workspaceId, purchaseId, data) {
       return data.keys().hasOnly([
           'invoiceNo', 'supplier', 'date', 'note', 'actorUid', 'createdAt',
@@ -161,11 +173,20 @@ service cloud.firestore {
         && data.operationId is string
         && data.payloadHash is string
         && data.lineIds is list && data.lineIds.size() > 0 && data.lineIds.size() <= 8
+        && data.lineIds.toSet().size() == data.lineIds.size()
         && data.eventIds is list && data.eventIds.size() > 0 && data.eventIds.size() <= 8
+        && data.eventIds.toSet().size() == data.eventIds.size()
         && data.lineCount is number && data.lineCount == data.lineIds.size()
-        && existsAfter(eventPath(workspaceId, data.eventIds[0]))
-        && getAfter(eventPath(workspaceId, data.eventIds[0])).data.purchaseId == purchaseId
-        && getAfter(eventPath(workspaceId, data.eventIds[0])).data.actorUid == request.auth.uid;
+        // Every declared invoice line must exist in the same atomic transaction.
+        // Each line's own rule validates its matching purchase event and roll.
+        && (data.lineIds.size() < 1 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[0], data))
+        && (data.lineIds.size() < 2 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[1], data))
+        && (data.lineIds.size() < 3 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[2], data))
+        && (data.lineIds.size() < 4 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[3], data))
+        && (data.lineIds.size() < 5 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[4], data))
+        && (data.lineIds.size() < 6 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[5], data))
+        && (data.lineIds.size() < 7 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[6], data))
+        && (data.lineIds.size() < 8 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[7], data));
     }
 
     match /users/{userId}/{document=**} {
