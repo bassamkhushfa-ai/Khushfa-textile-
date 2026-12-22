@@ -35,7 +35,7 @@ test("stock operation applies roll update and event together",async()=>{
 
 test("retry with the same operation ID is idempotent",async()=>{
   const fake=fakeSdk({"workspaces/ws/inventory/item/rolls/roll":{quantity:8}});
-  const input={db:{},sdk:fake.sdk,workspaceId:"ws",itemId:"item",rollId:"roll",eventId:"op-1",actorUid:"employee",kind:"out",quantityDelta:-3};
+  const input={db:{},sdk:fake.sdk,workspaceId:"ws",itemId:"item",rollId:"roll",eventId:"op-1",actorUid:"employee",kind:"in",quantityDelta:3};
   await stock.apply(input);
   const retry=await stock.apply(input);
   assert.equal(retry.status,"already-applied");
@@ -49,9 +49,9 @@ test("reusing an operation ID for a different change is rejected",async()=>{
   await assert.rejects(stock.apply(Object.assign({},base,{quantityDelta:-2})),{code:"operation-id-conflict"});
 });
 
-test("outgoing stock cannot make a roll negative",async()=>{
+test("employee cannot use the receipt adapter for outgoing stock",async()=>{
   const fake=fakeSdk({"workspaces/ws/inventory/item/rolls/roll":{quantity:2}});
-  const input={db:{},sdk:fake.sdk,workspaceId:"ws",itemId:"item",rollId:"roll",eventId:"op-1",actorUid:"employee",kind:"purchase",quantityDelta:3};
+  const input={db:{},sdk:fake.sdk,workspaceId:"ws",itemId:"item",rollId:"roll",eventId:"op-1",actorUid:"employee",kind:"out",quantityDelta:-3};
   await assert.rejects(stock.apply(input),{code:"invalid-kind"});
   assert.equal(fake.store.get("workspaces/ws/inventory/item/rolls/roll").quantity,2);
 });
