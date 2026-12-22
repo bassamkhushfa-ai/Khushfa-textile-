@@ -1912,7 +1912,7 @@
       +skF("mNum","رقم المادة",m.num)
       +'<div><label for="mWarehouse">رقم المستودع</label><select id="mWarehouse"><option value="1"'+(String(m.warehouse||"1")==="1"?" selected":"")+'>1</option><option value="2"'+(String(m.warehouse||"1")==="2"?" selected":"")+'>2</option><option value="3"'+(String(m.warehouse||"1")==="3"?" selected":"")+'>3</option></select></div>'
       +'<div><label for="mGrp">المجموعة</label><select id="mGrp">'+skGrp.slice().sort(skByName).map(function(g){return '<option value="'+esc(g.id)+'"'+(String(g.id)===String(m.gid)?' selected':'')+'>'+esc(g.name)+'</option>';}).join("")+'</select></div>'
-      +(isNew?skF("mOpen","الكمية الموجودة الآن (م)",m.open,{t:"number",im:"decimal"}):'<div class="full"><label>الرولات</label>'+(m.rolls||[]).map(function(r){return '<div class="kv"><span>'+esc(r.name||"رول")+' — مستودع '+esc(String(r.warehouse||m.warehouse||"1"))+' <button type="button" data-act="rollwh" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">تغيير</button></span><b>'+fmoney(skRollStockMap()[m.id+"|"+r.id]||0)+' م</b></div>';}).join("")+'</div>')
+      +(isNew?skF("mOpen","الكمية الموجودة الآن (م)",m.open,{t:"number",im:"decimal"}):'<div class="full"><label>الرولات</label>'+(m.rolls||[]).map(function(r){return '<div class="kv"><span>'+esc(r.name||"رول")+' — مستودع '+esc(String(r.warehouse||m.warehouse||"1"))+' <button type="button" data-act="rollwh" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">تغيير</button> <button type="button" class="del" data-act="rolldel" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">حذف الرول</button></span><b>'+fmoney(skRollStockMap()[m.id+"|"+r.id]||0)+' م</b></div>';}).join("")+'</div>')
       +skF("mBuy","سعر الشراء / متر (دولار $)",m.buy,{t:"number",im:"decimal"})
       +skF("mWs","سعر البيع جملة / متر (دولار $)",m.ws,{t:"number",im:"decimal"})
       +skF("mRt","سعر البيع مفرق / متر (دولار $)",m.rt,{t:"number",im:"decimal"})
@@ -1988,6 +1988,22 @@
     var act=skN(a);if(act<0){alert("الكمية لا يمكن أن تكون سالبة");return;}
     var d=r2(act-chosen.q);if(d===0){alert("الكمية مطابقة، لا حاجة لتصحيح.");return;}
     skAddMov(m.id,"adj",d,"جرد: الفعلي "+fmoney(act)+" م",chosen.r.id);skRender();
+  }
+  function skRollDel(m,rid){
+    if(!m||!rid)return;
+    var rolls=Array.isArray(m.rolls)?m.rolls:[],roll=rolls.filter(function(r){return r&&String(r.id)===String(rid);})[0];
+    if(!roll){alert("لم يتم العثور على الرول.");return;}
+    if(rolls.length<=1){alert("لا يمكن حذف آخر رول في المادة. يجب أن يبقى رول واحد على الأقل.");return;}
+    var usedInSales=skSal.some(function(s){return !s.void&&(s.lines||[]).some(function(l){return String(l.mid)===String(m.id)&&String(l.rid)===String(rid);});});
+    if(usedInSales){alert("لا يمكن حذف هذا الرول لأنه مرتبط بفواتير مبيعات. حفاظاً على سجل الفواتير، اتركه كما هو.");return;}
+    var hasMovements=skMov.some(function(v){return String(v.mid)===String(m.id)&&String(v.rid)===String(rid);});
+    if(hasMovements){alert("لا يمكن حذف هذا الرول لأنه يحتوي على سجل حركات. حفاظاً على سجل المخزون، اتركه كما هو.");return;}
+    var balance=skRollStockMap()[m.id+"|"+rid]||0;
+    if(Math.abs(fnum(balance))>0.0001){alert("لا يمكن حذف رول يحتوي على رصيد ("+fmoney(balance)+" م). صفّر رصيده بالجرد أولاً.");return;}
+    twoStep("هل تريد حذف "+(roll.name||"هذا الرول")+"؟","سيتم حذف الرول الفارغ فقط، ولن تتأثر بقية الرولات أو فواتير المبيعات.",function(){
+      var at=rolls.indexOf(roll);if(at<0)return;
+      rolls.splice(at,1);ledSave(LED.stk);skRender();
+    });
   }
   function skMatDel(m){
     var used=skSal.some(function(s){return (s.lines||[]).some(function(l){return l.mid===m.id;});});
@@ -2399,6 +2415,7 @@
     else if(a==="mat"){stkGo("mat",{id:id});}
     else if(a==="matsave"){skMatSave();}
     else if(a==="matdel"&&cur){skMatDel(cur);}
+    else if(a==="rolldel"&&cur){skRollDel(cur,b.getAttribute("data-rid"));}
     else if(a==="rollwh"&&cur){var rid=b.getAttribute("data-rid"),rr=(cur.rolls||[]).filter(function(x){return x.id===rid;})[0];if(rr){var nw=prompt("رقم المستودع لهذا الرول (1 أو 2 أو 3)",String(rr.warehouse||cur.warehouse||"1"));if(nw!==null){nw=String(nw).trim();if(["1","2","3"].indexOf(nw)<0){alert("رقم المستودع يجب أن يكون 1 أو 2 أو 3");return;}rr.warehouse=nw;ledSave(LED.stk);skRender();}}}
     else if(a==="in"&&cur){skIn(cur);}
     else if(a==="out"&&cur){skOut(cur);}
