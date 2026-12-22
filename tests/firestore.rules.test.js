@@ -103,6 +103,13 @@ test("employee stock change and immutable event must commit atomically", async (
   assert.equal(updated.data().quantity, 8);
   await assertSucceeds(getDoc(eventRef));
   await assertFails(getDocs(collection(db, "workspaces/ws1/stockEvents")));
+  await assertFails(runTransaction(db, async (tx) => {
+    const current = await tx.get(rollRef);
+    tx.update(rollRef, {
+      quantity: current.data().quantity + 1,
+      updatedBy: "employee1", updatedAt: serverTimestamp(), lastEventId: "event-in-1"
+    });
+  }));
 });
 
 test("employee cannot update a roll without its matching event", async () => {
