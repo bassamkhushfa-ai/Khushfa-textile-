@@ -123,11 +123,8 @@ service cloud.firestore {
           ? (!('itemId' in line) && !('rollId' in line) && !('eventId' in line))
           : (line.itemId is string && line.rollId is string
             && line.eventId is string && line.eventId in data.eventIds
-            && existsAfter(eventPath(workspaceId, line.eventId))
-            && getAfter(eventPath(workspaceId, line.eventId)).data.kind == 'sale'
-            && getAfter(eventPath(workspaceId, line.eventId)).data.saleId == saleId
-            && getAfter(eventPath(workspaceId, line.eventId)).data.itemId == line.itemId
-            && getAfter(eventPath(workspaceId, line.eventId)).data.rollId == line.rollId));
+            // Event create rules validate full header/roll linkage; header requires event existence.
+            && existsAfter(eventPath(workspaceId, line.eventId))));
     }
 
     function validSaleHeader(workspaceId, saleId, data) {
@@ -166,12 +163,7 @@ service cloud.firestore {
           + (data.lineCount > 1 ? data.lines[1].lineTotal : 0)
           + (data.lineCount > 2 ? data.lines[2].lineTotal : 0)
           + (data.lineCount > 3 ? data.lines[3].lineTotal : 0)
-        && existsAfter(receipt)
-        && getAfter(receipt).data.operationId == data.operationId
-        && getAfter(receipt).data.saleId == saleId
-        && getAfter(receipt).data.actorUid == request.auth.uid
-        && getAfter(receipt).data.payloadHash == data.payloadHash
-        && getAfter(receipt).data.lineCount == data.lineCount;
+        && existsAfter(receipt); // Receipt rule validates reciprocal fields.
     }
 
     function saleEventQuantity(header, eventId, itemId, rollId) {
