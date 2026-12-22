@@ -1654,7 +1654,7 @@
   });
   if(skAccountCurrencyMigrated)ledSave(LED.sal);
   function skCash(v){return fmoney(v)+" ل.س جديدة";}
-  function skById(arr,id){for(var i=0;i<arr.length;i++)if(arr[i].id===id)return arr[i];return null;}
+  function skById(arr,id){for(var i=0;i<arr.length;i++)if(arr[i]&&String(arr[i].id)===String(id))return arr[i];return null;}
   function skMatBy(id){return skById(skMat,id);}
   function skGrpBy(id){return skById(skGrp,id);}
   function skSalBy(id){return skById(skSal,id);}
@@ -1911,7 +1911,7 @@
       +skF("mName","اسم المادة",m.name,{full:1,ph:"مثال: بالمن 1"})
       +skF("mNum","رقم المادة",m.num)
       +'<div><label for="mWarehouse">رقم المستودع</label><select id="mWarehouse"><option value="1"'+(String(m.warehouse||"1")==="1"?" selected":"")+'>1</option><option value="2"'+(String(m.warehouse||"1")==="2"?" selected":"")+'>2</option><option value="3"'+(String(m.warehouse||"1")==="3"?" selected":"")+'>3</option></select></div>'
-      +'<div><label for="mGrp">المجموعة</label><select id="mGrp">'+skGrp.slice().sort(skByName).map(function(g){return '<option value="'+esc(g.id)+'"'+(g.id===m.gid?' selected':'')+'>'+esc(g.name)+'</option>';}).join("")+'</select></div>'
+      +'<div><label for="mGrp">المجموعة</label><select id="mGrp">'+skGrp.slice().sort(skByName).map(function(g){return '<option value="'+esc(g.id)+'"'+(String(g.id)===String(m.gid)?' selected':'')+'>'+esc(g.name)+'</option>';}).join("")+'</select></div>'
       +(isNew?skF("mOpen","الكمية الموجودة الآن (م)",m.open,{t:"number",im:"decimal"}):'<div class="full"><label>الرولات</label>'+(m.rolls||[]).map(function(r){return '<div class="kv"><span>'+esc(r.name||"رول")+' — مستودع '+esc(String(r.warehouse||m.warehouse||"1"))+' <button type="button" data-act="rollwh" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">تغيير</button></span><b>'+fmoney(skRollStockMap()[m.id+"|"+r.id]||0)+' م</b></div>';}).join("")+'</div>')
       +skF("mBuy","سعر الشراء / متر (دولار $)",m.buy,{t:"number",im:"decimal"})
       +skF("mWs","سعر البيع جملة / متر (دولار $)",m.ws,{t:"number",im:"decimal"})
