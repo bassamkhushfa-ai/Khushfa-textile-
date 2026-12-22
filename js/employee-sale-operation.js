@@ -32,7 +32,7 @@
     var source=input.sale||{},sourceLines=Array.isArray(source.lines)?source.lines:[];
     if(!sourceLines.length||sourceLines.length>100)throw fail("invalid-lines","A sale must contain between 1 and 100 lines.");
     if(["rt","ws"].indexOf(source.kind)<0)throw fail("invalid-kind","Sale kind must be rt or ws.");
-    var lines=[],rolls={},gross=0;
+    var lines=[],rolls={},gross=0,seenLineIds={};
     sourceLines.forEach(function(line,index){
       var quantity=num(line.quantity!=null?line.quantity:line.q,"quantity",false);
       var unitPrice=num(line.unitPrice!=null?line.unitPrice:line.p,"unit-price",true);
@@ -44,7 +44,7 @@
         itemId=id(line.itemId!=null?line.itemId:line.mid,"item-id");
         rollId=id(line.rollId!=null?line.rollId:line.rid,"roll-id");
       }
-      var lineId=id(line.lineId||("line_"+(index+1)),"line-id");
+      var lineId=id(line.lineId||("line_"+(index+1)),"line-id");\n      if(seenLineIds[lineId])throw fail("duplicate-line-id","Sale line IDs must be unique within an invoice.");\n      seenLineIds[lineId]=true;
       var clean={
         itemName:String(line.itemName||line.name||"").trim(),
         quantity:quantity,
@@ -145,7 +145,7 @@
         discount:p.discount,paid:p.paid,total:p.total,note:p.note,
         actorUid:p.actorUid,createdAt:createdAt,
         operationId:p.operationId,payloadHash:p.payloadHash,
-        lineCount:p.lines.length,eventIds:p.eventIds
+        lineCount:p.lines.length,lineIds:p.lines.map(function(line){return line.lineId;}),eventIds:p.eventIds
       };
       tx.set(saleRef,header);
       p.lines.forEach(function(line,index){
