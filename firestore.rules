@@ -185,6 +185,12 @@ service cloud.firestore {
         && (data.lineCount < 2 || data.lines[1].lineId != (data.lineCount > 2 ? data.lines[2].lineId : ''))
         && (data.lineCount < 2 || data.lines[1].lineId != (data.lineCount > 3 ? data.lines[3].lineId : ''))
         && (data.lineCount < 3 || data.lines[2].lineId != (data.lineCount > 3 ? data.lines[3].lineId : ''))
+        && data.lines[0].lineId != (data.lineCount > 1 ? data.lines[1].lineId : '')
+        && data.lines[0].lineId != (data.lineCount > 2 ? data.lines[2].lineId : '')
+        && data.lines[0].lineId != (data.lineCount > 3 ? data.lines[3].lineId : '')
+        && (data.lineCount < 2 || data.lines[1].lineId != (data.lineCount > 2 ? data.lines[2].lineId : ''))
+        && (data.lineCount < 2 || data.lines[1].lineId != (data.lineCount > 3 ? data.lines[3].lineId : ''))
+        && (data.lineCount < 3 || data.lines[2].lineId != (data.lineCount > 3 ? data.lines[3].lineId : ''))
         && data.gross == data.lines[0].lineTotal
           + (data.lineCount > 1 ? data.lines[1].lineTotal : 0)
           + (data.lineCount > 2 ? data.lines[2].lineTotal : 0)
