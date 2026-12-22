@@ -32,7 +32,7 @@ function request(fake,overrides){
 function seed(){return {"workspaces/ws1/inventory/fabric-1/rolls/roll-1":{quantity:5,name:"Roll 1",warehouse:"1"},"workspaces/ws1/inventory/fabric-2/rolls/roll-2":{quantity:2,name:"Roll 2",warehouse:"2"}};}
 test("purchase header, private lines, roll increases, events and receipt commit together",async()=>{
  const f=fakeSdk(seed()),result=await purchase.apply(request(f));
- assert.equal(result.status,"applied");assert.equal(result.lines,3);assert.equal(result.rolls,2);assert.equal(result.total,26.5);
+ assert.equal(result.status,"applied");assert.equal(result.lines,3);assert.equal(result.rolls,2);assert.equal("total" in result,false);
  assert.equal(f.store.get("workspaces/ws1/inventory/fabric-1/rolls/roll-1").quantity,10);
  assert.equal(f.store.get("workspaces/ws1/inventory/fabric-2/rolls/roll-2").quantity,6);
  const header=f.store.get("workspaces/ws1/purchaseIntake/purchase-1");
