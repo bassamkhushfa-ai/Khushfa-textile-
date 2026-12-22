@@ -28,7 +28,7 @@ function input(fake,overrides){
     operationId:"op-1",actorUid:"employee-1",
     sale:{
       saleNo:"101",date:"2026-12-22",kind:"rt",
-      customerName:"Walk-in",discount:5,paid:20,
+      customerName:"Walk-in",discount:5,paid:65,
       lines:[
         {lineId:"l1",itemId:"fabric-1",rollId:"roll-1",itemName:"Curtain fabric",quantity:3,unitPrice:10},
         {lineId:"l2",itemId:"fabric-1",rollId:"roll-1",itemName:"Curtain fabric",quantity:2,unitPrice:10},
@@ -77,7 +77,7 @@ test("reusing operation ID with changed invoice payload is rejected",async()=>{
   const fake=fakeSdk({"workspaces/ws1/inventory/fabric-1/rolls/roll-1":{quantity:10},"workspaces/ws1/inventory/fabric-2/rolls/roll-2":{quantity:4}});
   const req=input(fake);
   await sale.apply(req);
-  const changed=input(fake,{sale:Object.assign({},req.sale,{paid:21})});
+  const changed=input(fake,{sale:Object.assign({},req.sale,{discount:4,paid:66})});
   await assert.rejects(()=>sale.apply(changed),{code:"operation-id-conflict"});
 });
 
@@ -91,7 +91,7 @@ test("insufficient stock rejects the whole invoice without partial writes",async
 
 test("sale without inventory lines is supported without roll deductions",async()=>{
   const fake=fakeSdk({});
-  const req=input(fake,{sale:{saleNo:"102",date:"2026-12-22",kind:"rt",lines:[{lineId:"external-1",itemName:"Made-to-order",quantity:2,unitPrice:7,external:true}]}});
+  const req=input(fake,{sale:{saleNo:"102",date:"2026-12-22",kind:"rt",paid:14,lines:[{lineId:"external-1",itemName:"Made-to-order",quantity:2,unitPrice:7,external:true}]}});
   const result=await sale.apply(req);
   assert.equal(result.status,"applied");
   assert.equal(result.rolls,0);
@@ -103,6 +103,7 @@ test("invalid discounts, negative payments and invalid line totals are rejected"
   const fake=fakeSdk({"workspaces/ws1/inventory/fabric-1/rolls/roll-1":{quantity:10},"workspaces/ws1/inventory/fabric-2/rolls/roll-2":{quantity:4}});
   assert.throws(()=>sale.apply(input(fake,{sale:Object.assign({},input(fake).sale,{discount:999})})),{code:"invalid-discount"});
   assert.throws(()=>sale.apply(input(fake,{sale:Object.assign({},input(fake).sale,{paid:-1})})),{code:"invalid-paid"});
+  assert.throws(()=>sale.apply(input(fake,{sale:Object.assign({},input(fake).sale,{paid:64})})),{code:"employee-credit-unavailable"});
   const bad= input(fake);
   bad.sale.lines[0].lineTotal=999;
   assert.throws(()=>sale.apply(bad),{code:"invalid-line-total"});
@@ -125,10 +126,10 @@ test("sale header and line documents do not include purchase cost or profit fiel
 });
 
 
-test("sale protocol caps invoices at eight lines for Rules-backed validation",()=>{
+test("sale protocol caps invoices at four lines for Rules-backed validation",()=>{
   const fake=fakeSdk({});
   const req=input(fake);
-  req.sale.lines=Array.from({length:9},(_,i)=>({
+  req.sale.lines=Array.from({length:5},(_,i)=>({
     lineId:"line-"+i,itemName:"External "+i,quantity:1,unitPrice:1,external:true
   }));
   assert.throws(()=>sale.prepare(req),{code:"invalid-lines"});
@@ -148,7 +149,7 @@ test("sale payload hash includes all invoice values and line data",()=>{
 test("external sale lines never reference inventory rolls or create stock events",async()=>{
   const fake=fakeSdk({});
   const req=input(fake,{sale:{
-    saleNo:"103",date:"2026-12-22",kind:"rt",
+    saleNo:"103",date:"2026-12-22",kind:"rt",paid:4.17,
     lines:[{lineId:"external-only",itemName:"Made-to-order",quantity:1.25,unitPrice:3.333,external:true}]
   }});
   const prepared=sale.prepare(req);
