@@ -107,6 +107,13 @@ test("invalid discounts, negative payments and invalid line totals are rejected"
   assert.throws(()=>sale.apply(bad),{code:"invalid-line-total"});
 });
 
+test("duplicate line IDs inside one invoice are rejected",()=>{
+  const fake=fakeSdk({});
+  const req=input(fake);
+  req.sale.lines[1].lineId=req.sale.lines[0].lineId;
+  assert.throws(()=>sale.prepare(req),{code:"duplicate-line-id"});
+});
+
 test("sale header and line documents do not include purchase cost or profit fields",()=>{
   const fake=fakeSdk({});
   const prepared=sale.prepare(input(fake));
