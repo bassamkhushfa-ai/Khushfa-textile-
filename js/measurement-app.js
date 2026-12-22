@@ -2084,9 +2084,12 @@
     if(!skDraft)skDraft=skNewDraft();
     var s=skDraft,mp=skStockMap(s.id);
     var h=skTop(s.id?"🧾 فاتورة رقم "+esc(s.no)+(s.void?" (ملغاة)":""):"🧾 فاتورة بيع جديدة");
+    var creditAccounts=skAccountRows().slice().sort(function(a,b){return String(a.name||"").localeCompare(String(b.name||""),"ar");});
+    var accountOptions='<option value="">اختر حساب الزبون</option>'+creditAccounts.map(function(a){return '<option value="'+esc(a.name)+'"'+(invNorm(a.name)===invNorm(s.cust)?' selected':'')+'>'+esc(a.name)+(a.phone?' — '+esc(a.phone):'')+'</option>';}).join("");
+    if(s.kind==="ws"&&s.cust&&!creditAccounts.some(function(a){return invNorm(a.name)===invNorm(s.cust);}))accountOptions+='<option value="'+esc(s.cust)+'" selected>'+esc(s.cust)+' (اسم محفوظ في الفاتورة)</option>';
     if(s.void)h+='<div class="calc" style="border-color:var(--danger);color:var(--danger)">هذه الفاتورة ملغاة، ولا تُحسب في المبيعات والمستودع.</div>';
     h+='<section class="job"><div class="bar" style="margin-bottom:10px"><button type="button" data-act="kind" data-k="rt"'+(s.kind==="rt"?' class="primary"':'')+'>مفرق</button><button type="button" data-act="kind" data-k="ws"'+(s.kind==="ws"?' class="primary"':'')+'>جملة</button></div>'
-      +'<div class="fgrid"><div class="full"><label>اسم الزبون</label><input data-sf="cust" list="skCL" value="'+esc(s.cust)+'"><datalist id="skCL">'+skCustNames().map(function(n){return '<option value="'+esc(n)+'">';}).join("")+'</datalist></div>'
+      +'<div class="fgrid"><div class="full"><label>'+(s.kind==="ws"?"اسم الحساب":"اسم الزبون")+'</label>'+(s.kind==="ws"?'<select data-sf="cust" style="width:100%;min-height:44px">'+accountOptions+'</select>':'<input data-sf="cust" list="skCL" value="'+esc(s.cust)+'"><datalist id="skCL">'+skCustNames().map(function(n){return '<option value="'+esc(n)+'">';}).join("")+'</datalist>')+'</div>'
       +'<div><label>رقم الهاتف</label><input data-sf="phone" type="tel" inputmode="tel" value="'+esc(s.phone)+'"></div>'
       +'<div><label>التاريخ</label><input data-sf="d" type="date" value="'+esc(s.d)+'"></div></div></section>';
     h+='<div id="skLines">'+s.lines.map(function(l,i){return skLineHtml(l,i,mp);}).join("")+'</div>';
@@ -2409,14 +2412,23 @@
     var t=e.target;
     var it=t.closest?t.closest(".fitem[data-i]"):null;
     /* يتم اعتماد الأمتار واختيار الرول من زر واضح داخل السطر. */
-    if(t.getAttribute&&t.getAttribute("data-sf")==="cust"&&skDraft&&!skDraft.id){
-      var nm=t.value.trim(),last=null,ph="";
-      skSal.forEach(function(s){if(s.cust===nm&&(!last||(s.ts||0)>(last.ts||0)))last=s;});
-      if(last)ph=last.phone||"";else fabs.forEach(function(f){if((f.cust||"").trim()===nm&&f.phone)ph=f.phone;});
-      var changed=false;
-      if(ph&&!skDraft.phone){skDraft.phone=ph;changed=true;}
-      if(last&&!skDraft.lines.length&&last.kind!==skDraft.kind){skDraft.kind=last.kind;changed=true;}
-      if(changed)skRender();
+    if(t.getAttribute&&t.getAttribute("data-sf")==="cust"&&skDraft){
+      var nm=t.value.trim(),account=skAccountRows().filter(function(a){return invNorm(a.name)===invNorm(nm);})[0];
+      if(skDraft.kind==="ws"&&account){
+        skDraft.cust=account.name;
+        if(account.phone){skDraft.phone=account.phone;var phoneEl=stkView.querySelector('[data-sf="phone"]');if(phoneEl)phoneEl.value=account.phone;}
+      }
+      if(!skDraft.id){
+        var last=null,ph="";
+        skSal.forEach(function(s){if(s.cust===nm&&(!last||(s.ts||0)>(last.ts||0)))last=s;});
+        if(account&&account.phone)ph=account.phone;
+        else if(last)ph=last.phone||"";
+        else fabs.forEach(function(f){if((f.cust||"").trim()===nm&&f.phone)ph=f.phone;});
+        var changed=false;
+        if(ph&&!skDraft.phone){skDraft.phone=ph;changed=true;}
+        if(last&&!skDraft.lines.length&&last.kind!==skDraft.kind){skDraft.kind=last.kind;changed=true;}
+        if(changed)skRender();
+      }
     }
   });
 
