@@ -9,7 +9,9 @@ Employee purchase-intake submission remains a separate write-only path. It does 
 ## Implemented stock operation prototype
 
 Files:
-- `js/employee-stock-operation.js`: injected-SDK transaction adapter.
+- `js/employee-stock-operation.js`: injected-SDK transaction adapter for incoming stock only.
+- `js/employee-sale-operation.js`: injected-SDK atomic sale transaction prototype; not yet enabled by Firestore Rules or connected to the app.
+- `tests/employee-sale-operation.test.js`: unit tests for multi-line/multi-roll invoice writes, external lines, idempotent retry, payload collisions, and insufficient stock.
 - `js/employee-projections.js`: explicit employee-safe inventory and roll projections.
 - `tests/employee-stock-operation.test.js`: adapter unit tests.
 - `tests/firestore.rules.test.js`: emulator tests for matching roll/event writes.
@@ -32,6 +34,12 @@ Firestore Rules now require the roll update and matching stock event to be commi
 - Owner workspace bootstrap, membership lifecycle, and workspace data repository are not implemented.
 - The legacy app continues syncing complete records under `users/{uid}`; no migration or shared workspace connection exists.
 
+## Sale transaction prototype (not enabled)
+
+The development branch now contains a client-side transaction prototype that stages a safe sale header, line documents, one aggregated stock deduction/event per affected roll, and a private operation receipt in a single Firestore transaction. Repeated lines for the same roll are aggregated before the stock update. External lines are recorded without a stock deduction. The prototype rejects insufficient stock, invalid totals/payments/discounts, duplicate line IDs, and operation-ID reuse with a changed payload. Its invoice schema deliberately excludes purchase cost and profit fields.
+
+This prototype is not yet a usable employee feature: Firestore Rules continue to deny employee sale header and line writes, and the application does not call this module. The receipt and sale authorization model still needs a reviewed Rules contract, including safe retry semantics, employee visibility limits, and complete-invoice guarantees. Do not loosen the current deny rules merely to make this prototype run.
+
 ## Required sale operation contract
 
 A sale operation must be one atomic transaction/batch containing:
@@ -53,4 +61,4 @@ The production app currently syncs existing collections beneath `users/{uid}` us
 
 ## Current status
 
-The stock transaction is a development-branch prototype, pending emulator CI verification and later app integration. This is not a completed employee feature. No production app, production Firestore rules, or existing user data has been changed.
+The incoming-stock transaction and sale transaction are development-branch prototypes. The sale adapter has unit tests in the same Node test suite, pending CI verification. Neither is connected to the production app; employee sale writes remain denied. This is not a completed employee feature. No production app, production Firestore rules, or existing user data has been changed.
