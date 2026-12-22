@@ -286,6 +286,7 @@ service cloud.firestore {
           && getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.purchaseId == purchaseId
           && getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.itemId == request.resource.data.itemId
           && getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.rollId == request.resource.data.rollId
+          && getAfter(rollPath(workspaceId, request.resource.data.itemId, request.resource.data.rollId)).data.warehouse == request.resource.data.warehouse
           && lineId in getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.lineIds
           && existsAfter(purchasePath(workspaceId, purchaseId))
           && lineId in getAfter(purchasePath(workspaceId, purchaseId)).data.lineIds
