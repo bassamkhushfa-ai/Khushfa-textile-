@@ -225,3 +225,34 @@ test("unauthenticated users cannot read workspace or legacy data", async () => {
   await assertFails(getDoc(doc(db, "workspaces/ws1/members/owner1")));
   await assertFails(getDoc(doc(db, "users/owner1/sal/private-sale")));
 });
+
+test("owner can create and disable employee memberships but cannot grant owner role", async () => {
+  const db = env.authenticatedContext("owner1").firestore();
+  const memberRef = doc(db, "workspaces/ws1/members/new-employee");
+  await assertSucceeds(setDoc(memberRef, {
+    role: "employee", active: true, email: "staff@example.com",
+    createdAt: serverTimestamp(), createdBy: "owner1"
+  }));
+  await assertSucceeds(updateDoc(memberRef, {
+    active: false, updatedAt: serverTimestamp(), updatedBy: "owner1"
+  }));
+  await assertFails(updateDoc(memberRef, {
+    role: "owner", active: true, updatedAt: serverTimestamp(), updatedBy: "owner1"
+  }));
+  await assertFails(deleteDoc(memberRef));
+  await assertFails(setDoc(doc(db, "workspaces/ws1/members/owner1"), {
+    role: "employee", active: false, email: "owner@example.com",
+    createdAt: serverTimestamp(), createdBy: "owner1"
+  }));
+});
+
+test("employees cannot create or modify memberships", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  await assertFails(setDoc(doc(db, "workspaces/ws1/members/forged"), {
+    role: "owner", active: true, email: "attacker@example.com",
+    createdAt: serverTimestamp(), createdBy: "employee1"
+  }));
+  await assertFails(updateDoc(doc(db, "workspaces/ws1/members/employee1"), {
+    active: false, updatedAt: serverTimestamp(), updatedBy: "employee1"
+  }));
+});
