@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberPath(workspaceId, uid) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(uid);
+    }
+
+    function activeMember(workspaceId) {
+      return signedIn()
+        && exists(memberPath(workspaceId, request.auth.uid))
+        && get(memberPath(workspaceId, request.auth.uid)).data.active == true;
+    }
+
+    function owner(workspaceId) {
+      return activeMember(workspaceId)
+        && get(memberPath(workspaceId, request.auth.uid)).data.role == 'owner';
+    }
+
+    function employee(workspaceId) {
+      return activeMember(workspaceId)
+        && get(memberPath(workspaceId, request.auth.uid)).data.role == 'employee';
+    }
+
+    // Legacy private data: a signed-in account can access only its own
+    // existing namespace. Employees must never be granted the owner's UID.
+    match /users/{userId}/{document=**} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+
+    // Workspace membership records. A user can inspect only their own
+    // membership record; only an active owner can manage membership.
+    match /workspaces/{workspaceId}/members/{memberUid} {
+      allow get: if signedIn()
+        && (request.auth.uid == memberUid || owner(workspaceId));
+      allow list: if owner(workspaceId);
+      allow create, update, delete: if owner(workspaceId);
+    }
+
+    // Owner-only workspace data by default. Employee-safe projections
+    // are intentionally not enabled until their exact schemas are defined,
+    // reviewed, and covered by Rules Emulator tests.
+    match /workspaces/{workspaceId}/{collection}/{document=**} {
+      allow read, write: if owner(workspaceId);
+    }
+
+    // Deny every path not explicitly covered above.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
