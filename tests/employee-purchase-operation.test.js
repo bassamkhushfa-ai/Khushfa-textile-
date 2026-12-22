@@ -2,7 +2,8 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const purchase=require("../js/employee-purchase-operation.js");
-function fakeSdk(initial){
+function fakeSdk(initial,options){
+ options=options||{};
  const store=new Map(Object.entries(initial||{}));
  const sdk={
   doc:function(db){return Array.prototype.slice.call(arguments,1).join("/");},
@@ -10,7 +11,12 @@ function fakeSdk(initial){
   runTransaction:async function(db,callback){
    const staged=new Map();
    const tx={
-    get:async function(ref){const v=staged.has(ref)?staged.get(ref):store.get(ref);return {exists:()=>v!==undefined,data:()=>v};},
+    get:async function(ref){
+     if(options.denyPrivatePurchaseReads&&String(ref).indexOf("/purchaseIntake/")!==-1)
+      throw Object.assign(new Error("Employee cannot read private purchase records"),{code:"permission-denied"});
+     const v=staged.has(ref)?staged.get(ref):store.get(ref);
+     return {exists:()=>v!==undefined,data:()=>v};
+    },
     update:function(ref,patch){const old=staged.has(ref)?staged.get(ref):store.get(ref);if(!old)throw new Error("missing");staged.set(ref,Object.assign({},old,patch));},
     set:function(ref,value){staged.set(ref,value);}
    };
@@ -82,4 +88,12 @@ test("purchase transaction rejects more than eight lines",()=>{
   itemName:"Curtain fabric",quantity:1,unitCost:1,warehouse:"1"
  }));
  assert.throws(()=>purchase.prepare(req),{code:"invalid-lines"});
+});
+
+test("purchase adapter never reads private purchase headers or cost lines",async()=>{
+ const f=fakeSdk(seed(),{denyPrivatePurchaseReads:true});
+ const result=await purchase.apply(request(f));
+ assert.equal(result.status,"applied");
+ assert.equal(f.store.get("workspaces/ws1/purchaseIntake/purchase-1").actorUid,"employee-1");
+ assert.equal(f.store.get("workspaces/ws1/purchaseIntake/purchase-1/lines/l1").unitCost,2.5);
 });
