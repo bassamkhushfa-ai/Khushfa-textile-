@@ -90,3 +90,13 @@ The latest code review deliberately leaves employee sale writes denied. Before a
 - Check Firestore Rules document-access call limits for the maximum invoice size. The adapter's current eight-line limit is provisional until the exact contract passes Emulator tests.
 
 No production rules, production app code, workspace membership, or existing user data has been changed.
+
+
+## Existing invoice compatibility gap
+
+The production app's current sale records use the legacy fields `d`, `cust`, `kind` (`rt`/`ws`), `disc`, `paid`, `accountFxRate`, and line fields such as `mid`, `rid`, `name`, `q`, `p`, and `c`. The employee sale prototype uses a separate workspace header/line schema and is not yet mapped to that record format. In particular:
+- The legacy invoice stores the exchange rate used to convert USD purchase cost into SYP profit reporting. The employee-safe sale payload must not expose or accept purchase cost, so owner-side cost/profit reconstruction needs its own private, reviewed design.
+- The prototype currently has no customer-account identifier or atomic customer-credit ledger update. It must not be used for credit/partial-account sales until that workflow is designed without exposing customer balances to employees.
+- Invoice numbering, date/name mapping, cancellation state, and owner reporting compatibility still need an explicit adapter contract.
+
+These are blockers for application integration even after the Firestore sale Rules contract passes. Do not copy the legacy `c` cost field into employee-visible sale documents.
