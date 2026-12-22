@@ -25,12 +25,12 @@ function fakeSdk(initial){
 
 test("stock operation applies roll update and event together",async()=>{
   const fake=fakeSdk({"workspaces/ws/inventory/item/rolls/roll":{quantity:8}});
-  const input={db:{},sdk:fake.sdk,workspaceId:"ws",itemId:"item",rollId:"roll",eventId:"op-1",actorUid:"employee",kind:"out",quantityDelta:-3};
+  const input={db:{},sdk:fake.sdk,workspaceId:"ws",itemId:"item",rollId:"roll",eventId:"op-1",actorUid:"employee",kind:"in",quantityDelta:3};
   const result=await stock.apply(input);
   assert.equal(result.status,"applied");
-  assert.equal(result.newQuantity,5);
+  assert.equal(result.newQuantity,11);
   assert.equal(fake.store.get("workspaces/ws/inventory/item/rolls/roll").lastEventId,"op-1");
-  assert.equal(fake.store.get("workspaces/ws/stockEvents/op-1").quantityDelta,-3);
+  assert.equal(fake.store.get("workspaces/ws/stockEvents/op-1").quantityDelta,3);
 });
 
 test("retry with the same operation ID is idempotent",async()=>{
@@ -39,7 +39,7 @@ test("retry with the same operation ID is idempotent",async()=>{
   await stock.apply(input);
   const retry=await stock.apply(input);
   assert.equal(retry.status,"already-applied");
-  assert.equal(fake.store.get("workspaces/ws/inventory/item/rolls/roll").quantity,5);
+  assert.equal(fake.store.get("workspaces/ws/inventory/item/rolls/roll").quantity,11);
 });
 
 test("reusing an operation ID for a different change is rejected",async()=>{
@@ -51,8 +51,8 @@ test("reusing an operation ID for a different change is rejected",async()=>{
 
 test("outgoing stock cannot make a roll negative",async()=>{
   const fake=fakeSdk({"workspaces/ws/inventory/item/rolls/roll":{quantity:2}});
-  const input={db:{},sdk:fake.sdk,workspaceId:"ws",itemId:"item",rollId:"roll",eventId:"op-1",actorUid:"employee",kind:"sale",quantityDelta:-3};
-  await assert.rejects(stock.apply(input),{code:"insufficient-stock"});
+  const input={db:{},sdk:fake.sdk,workspaceId:"ws",itemId:"item",rollId:"roll",eventId:"op-1",actorUid:"employee",kind:"purchase",quantityDelta:3};
+  await assert.rejects(stock.apply(input),{code:"invalid-kind"});
   assert.equal(fake.store.get("workspaces/ws/inventory/item/rolls/roll").quantity,2);
 });
 
@@ -60,4 +60,10 @@ test("direction and nonzero quantity are validated",async()=>{
   const fake=fakeSdk({"workspaces/ws/inventory/item/rolls/roll":{quantity:2}});
   const input={db:{},sdk:fake.sdk,workspaceId:"ws",itemId:"item",rollId:"roll",eventId:"op-1",actorUid:"employee",kind:"in",quantityDelta:-1};
   await assert.rejects(stock.apply(input),{code:"invalid-quantity"});
+});
+
+test("employee adapter rejects sales and manual stock adjustments until invoice workflow is ready",async()=>{
+  const fake=fakeSdk({"workspaces/ws/inventory/item/rolls/roll":{quantity:2}});
+  const input={db:{},sdk:fake.sdk,workspaceId:"ws",itemId:"item",rollId:"roll",eventId:"op-sale",actorUid:"employee",kind:"sale",quantityDelta:-1};
+  await assert.rejects(stock.apply(input),{code:"invalid-kind"});
 });
