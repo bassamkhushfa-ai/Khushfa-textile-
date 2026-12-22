@@ -1930,7 +1930,7 @@
     var a=skArg||{},m=a.id?skMatBy(a.id):null,g=function(i){return document.getElementById(i);};
     var name=g("mName").value.trim();if(!name){alert("اكتب اسم المادة");return;}if(invNorm(name)==="بالمن1")name="بالمن 1";
     var gid=g("mGrp")?g("mGrp").value:"";if(!gid&&a.gid)gid=a.gid;if(!gid||!skGrpBy(gid)){alert("تعذر تحديد المجموعة. ارجع إلى مجموعات المستودع وتأكد من وجود مجموعة ثم حاول مجدداً.");return;}
-    var o={gid:gid,name:name,num:g("mNum").value.trim(),warehouse:g("mWarehouse").value,open:g("mOpen").value,buy:g("mBuy").value,ws:g("mWs").value,rt:g("mRt").value,min:g("mMin").value},bad=false;
+    var o={gid:gid,name:name,num:g("mNum").value.trim(),warehouse:g("mWarehouse").value,open:g("mOpen")?g("mOpen").value:(m?String(m.open||""):""),buy:g("mBuy").value,ws:g("mWs").value,rt:g("mRt").value,min:g("mMin").value},bad=false;
     ["open","buy","ws","rt","min"].forEach(function(k){if(o[k]!==""&&fnum(o[k])<0)bad=true;});
     if(bad){alert("القيم يجب ألا تكون سالبة");return;}
     var savedMaterialId=m?m.id:"",savedRollId="";
