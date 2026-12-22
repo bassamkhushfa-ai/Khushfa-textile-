@@ -236,7 +236,8 @@ test("employee purchase invoice, cost lines and stock receipt must commit atomic
   await assertFails(getDoc(doc(env.authenticatedContext("employee2").firestore(), "workspaces/ws1/operationReceipts/purchase-op-1")));
   await assertFails(getDoc(purchase));
   await assertFails(getDoc(line));
-  await assertFails(getDoc(event));
+  await assertSucceeds(getDoc(event)); // Own event is visible for safe transaction retry checks.
+  await assertFails(getDocs(collection(db, "workspaces/ws1/stockEvents")));
   await assertFails(updateDoc(purchase, { supplier: "Changed" }));
   await assertFails(deleteDoc(purchase));
   const ownerDb = env.authenticatedContext("owner1").firestore();
