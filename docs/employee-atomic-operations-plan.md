@@ -2,7 +2,7 @@
 
 ## Current safety gate
 
-The incoming-stock receipt and purchase-intake transaction prototypes are implemented on this development branch and are being verified by Firestore Emulator tests. It is not connected to the production app. Employee sale headers and sale lines remain denied.
+The incoming-stock receipt and purchase-intake transaction prototypes are implemented on this development branch and are being verified by Firestore Emulator tests. It is not connected to the production app. Employee sale headers and lines now have a strict development-branch Rules contract; its Emulator run is pending, and the production app/rules remain unchanged.
 
 An atomic employee purchase-intake prototype now links its header, private cost lines, roll quantity increases, purchase stock events, and idempotency receipt in one transaction. It remains a development prototype and is not connected to the app.
 
@@ -28,7 +28,7 @@ Firestore Rules now require the roll update and matching stock event to be commi
 
 ## Still blocked
 
-- Employee sale headers and sale lines remain denied.
+- Employee sale writes are limited to the four-line, fully-paid atomic protocol on the development branch only; not connected to the app.
 - Employee purchase intake has a transaction prototype, but is not yet enabled in the app or production Rules.
 - Employee roll quantity writes are only available through the transaction protocol; the app has not yet been wired to call it.
 - Owner workspace bootstrap, membership lifecycle, and workspace data repository are not implemented.
@@ -38,7 +38,7 @@ Firestore Rules now require the roll update and matching stock event to be commi
 
 The development branch contains a client-side transaction prototype that stages a safe sale header, line documents, one aggregated stock deduction/event per affected roll, and a private operation receipt in a single Firestore transaction. Repeated lines for the same roll are aggregated before the stock update. External lines are recorded without a stock deduction. The prototype rejects insufficient stock, invalid totals/payments/discounts, duplicate line IDs, and operation-ID reuse with a changed payload. Its invoice schema deliberately excludes purchase cost and profit fields. The adapter now caps an invoice at four lines as an initial conservative bound and records the gross amount separately from discount, paid amount, and net total.
 
-This prototype is not yet a usable employee feature: Firestore Rules continue to deny employee sale header and line writes, and the application does not call this module. The receipt and sale authorization model still needs a reviewed Rules contract, including safe retry semantics, employee visibility limits, and complete-invoice guarantees. A source audit found that the adapter and the existing placeholder sale schema are not yet compatible: the adapter uses `rt`/`ws` sale kinds while the placeholder expects `retail`/`wholesale`; the adapter emits negative `sale` stock events while the current stock-event validator accepts only positive `in`/`purchase`; and the adapter's header/line fields differ from the placeholder validator. These are contract mismatches, not reasons to loosen the rules. The sales deny rules remain in place.
+This prototype is not yet a usable employee feature: the development Rules now contain the sale protocol but Emulator verification is pending, and the application does not call this module. The receipt and sale authorization model still needs a reviewed Rules contract, including safe retry semantics, employee visibility limits, and complete-invoice guarantees. A source audit found that the adapter and the existing placeholder sale schema are not yet compatible: the adapter uses `rt`/`ws` sale kinds while the placeholder expects `retail`/`wholesale`; the adapter emits negative `sale` stock events while the current stock-event validator accepts only positive `in`/`purchase`; and the adapter's header/line fields differ from the placeholder validator. These are contract mismatches, not reasons to loosen the rules. The sales deny rules remain in place.
 
 ## Required sale operation contract
 
@@ -49,7 +49,7 @@ A sale operation must be one atomic transaction/batch containing:
 4. One resulting roll update per affected roll, with a matching event ID or operation ID.
 5. Create-only semantics for employee sale headers, lines, events, and receipts so a reused sale/line ID cannot overwrite an existing invoice. The employee must not gain read access to saved invoice contents merely to detect collisions; Firestore Rules must reject writes that resolve to updates.
 
-Rules must verify each line's item/roll references, quantity totals, actor UID, and matching after-state roll/event changes. Employees must remain unable to read sale headers, lines, costs, profit, customer credit balances, or purchase costs after submission. Do not enable employee sale writes until the entire invoice contract is implemented and tested for multi-line and multi-roll invoices.
+Rules must verify each line's item/roll references, quantity totals, actor UID, and matching after-state roll/event changes. Employees must remain unable to read sale headers, lines, costs, profit, customer credit balances, or purchase costs after submission. Do not connect or deploy employee sale writes until the entire invoice contract passes Emulator tests for multi-line and multi-roll invoices.
 
 ## Compatibility and migration constraints
 
@@ -103,4 +103,4 @@ The production app's current sale records use the legacy fields `d`, `cust`, `ki
 These are blockers for application integration even after the Firestore sale Rules contract passes. Do not copy the legacy `c` cost field into employee-visible sale documents.
 
 
-Latest verification: CI run `51116200444` completed successfully for the sale adapter unit tests. This verifies the prototype's local transaction behavior only; it does not verify Firestore authorization for sales, because the rules intentionally still deny employee sale header and line creation.
+Latest verification: CI run `51116200444` completed successfully for the sale adapter unit tests. This verifies the prototype's local transaction behavior only; it predates the new sale Rules implementation; the new Firestore authorization tests are pending in CI run `51122832121`.
