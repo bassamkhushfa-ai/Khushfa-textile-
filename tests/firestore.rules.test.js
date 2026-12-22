@@ -176,30 +176,28 @@ test("employee fully-paid sale commits four lines, two roll deductions, events a
   const receipt = doc(db, "workspaces/ws1/operationReceipts/sale-op-1");
   const roll1 = doc(db, "workspaces/ws1/inventory/item1/rolls/roll1");
   const roll2 = doc(db, "workspaces/ws1/inventory/item2/rolls/roll2");
-  const event1 = doc(db, "workspaces/ws1/stockEvents/sale-event-1");
-  const event2 = doc(db, "workspaces/ws1/stockEvents/sale-event-2");
+  const event = doc(db, "workspaces/ws1/stockEvents/sale-event-1");
 
   await assertSucceeds(runTransaction(db, async (tx) => {
-    const [receiptSnap, roll1Snap, roll2Snap, event1Snap, event2Snap] = await Promise.all([
-      tx.get(receipt), tx.get(roll1), tx.get(roll2), tx.get(event1), tx.get(event2)
+    const [receiptSnap, roll1Snap, roll2Snap, eventSnap] = await Promise.all([
+      tx.get(receipt), tx.get(roll1), tx.get(roll2), tx.get(event)
     ]);
     assert.equal(receiptSnap.exists(), false);
-    assert.equal(event1Snap.exists(), false);
-    assert.equal(event2Snap.exists(), false);
+    assert.equal(eventSnap.exists(), false);
     tx.set(sale, {
       saleNo: "S-EMP-001", date: "2026-12-22", kind: "rt",
       customerName: "Walk-in", customerPhone: "", note: "",
       gross: 45, discount: 0, paid: 45, total: 45,
       actorUid: "employee1", createdAt: serverTimestamp(),
       operationId: "sale-op-1", payloadHash: "sale-hash-1",
-      lineCount: 4, eventIds: ["sale-event-1", "sale-event-2"],
+      lineCount: 4, eventIds: ["sale-event-1"],
       lines: [
         { lineId: "line1", itemName: "Fabric sample", quantity: 2, unitPrice: 10, lineTotal: 20,
           external: false, itemId: "item1", rollId: "roll1", eventId: "sale-event-1" },
         { lineId: "line2", itemName: "Fabric sample", quantity: 1, unitPrice: 10, lineTotal: 10,
           external: false, itemId: "item1", rollId: "roll1", eventId: "sale-event-1" },
         { lineId: "line3", itemName: "Upholstery", quantity: 1, unitPrice: 10, lineTotal: 10,
-          external: false, itemId: "item2", rollId: "roll2", eventId: "sale-event-2" },
+          external: false, itemId: "item2", rollId: "roll2", eventId: "sale-event-1" },
         { lineId: "line4", itemName: "External accessory", quantity: 1, unitPrice: 5, lineTotal: 5,
           external: true }
       ]
@@ -210,17 +208,15 @@ test("employee fully-paid sale commits four lines, two roll deductions, events a
     });
     tx.update(roll2, {
       quantity: roll2Snap.data().quantity - 1,
-      updatedBy: "employee1", updatedAt: serverTimestamp(), lastEventId: "sale-event-2"
+      updatedBy: "employee1", updatedAt: serverTimestamp(), lastEventId: "sale-event-1"
     });
-    tx.set(event1, {
-      itemId: "item1", rollId: "roll1", kind: "sale",
-      quantityDelta: -3, occurredAt: serverTimestamp(), actorUid: "employee1",
-      saleId: "sale-employee-1", operationId: "sale-op-1"
-    });
-    tx.set(event2, {
-      itemId: "item2", rollId: "roll2", kind: "sale",
-      quantityDelta: -1, occurredAt: serverTimestamp(), actorUid: "employee1",
-      saleId: "sale-employee-1", operationId: "sale-op-1"
+    tx.set(event, {
+      kind: "sale", occurredAt: serverTimestamp(), actorUid: "employee1",
+      saleId: "sale-employee-1", operationId: "sale-op-1",
+      changes: [
+        { itemId: "item1", rollId: "roll1", quantityDelta: -3 },
+        { itemId: "item2", rollId: "roll2", quantityDelta: -1 }
+      ]
     });
     tx.set(receipt, {
       operationId: "sale-op-1", saleId: "sale-employee-1",
@@ -231,7 +227,7 @@ test("employee fully-paid sale commits four lines, two roll deductions, events a
 
   assert.equal((await getDoc(roll1)).data().quantity, 2);
   assert.equal((await getDoc(roll2)).data().quantity, 4);
-  await assertSucceeds(getDoc(event1));
+  await assertSucceeds(getDoc(event));
   await assertSucceeds(getDoc(receipt));
   await assertFails(getDoc(sale));
   await assertFails(getDoc(doc(sale, "lines", "line1")));
