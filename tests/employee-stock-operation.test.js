@@ -44,9 +44,9 @@ test("retry with the same operation ID is idempotent",async()=>{
 
 test("reusing an operation ID for a different change is rejected",async()=>{
   const fake=fakeSdk({"workspaces/ws/inventory/item/rolls/roll":{quantity:8}});
-  const base={db:{},sdk:fake.sdk,workspaceId:"ws",itemId:"item",rollId:"roll",eventId:"op-1",actorUid:"employee",kind:"out",quantityDelta:-3};
+  const base={db:{},sdk:fake.sdk,workspaceId:"ws",itemId:"item",rollId:"roll",eventId:"op-1",actorUid:"employee",kind:"in",quantityDelta:3};
   await stock.apply(base);
-  await assert.rejects(stock.apply(Object.assign({},base,{quantityDelta:-2})),{code:"operation-id-conflict"});
+  await assert.rejects(()=>stock.apply(Object.assign({},base,{quantityDelta:2})),{code:"operation-id-conflict"});
 });
 
 test("employee cannot use the receipt adapter for outgoing stock",async()=>{
