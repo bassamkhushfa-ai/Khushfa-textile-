@@ -1349,7 +1349,7 @@
   function doBackup(){
     persist();fabPersist();
     allPhotos().then(function(ph){
-      var data={app:"khushfa-measure",version:1,date:new Date().toISOString(),store:store,fabs:fabs,cats:cats,whs:whs,whf:whf,inv:invs,invg:invg,stk:skMat,stkg:skGrp,mov:skMov,sal:skSal,photos:ph};
+      var data={app:"khushfa-measure",version:1,date:new Date().toISOString(),store:store,fabs:fabs,cats:cats,whs:whs,whf:whf,inv:invs,invg:invg,stk:skMat,stkg:skGrp,mov:skMov,sal:skSal,pur:skPur,photos:ph};
       var blob=new Blob([JSON.stringify(data)],{type:"application/json"});
       var name="khushfa-backup-"+ftoday()+".json";
       try{localStorage.setItem(BKKEY,ftoday());}catch(e){}
@@ -1381,7 +1381,7 @@
       if(!data||data.app!=="khushfa-measure"||!data.store||!data.store.jobs||typeof data.store.jobs!=="object"||Array.isArray(data.store.jobs)||
          (data.fabs!==undefined&&!Array.isArray(data.fabs))||
          (data.photos!==undefined&&(!data.photos||typeof data.photos!=="object"||Array.isArray(data.photos)))||
-         ["cats","whs","whf","inv","invg","stk","stkg","mov","sal"].some(function(k){return data[k]!==undefined&&!Array.isArray(data[k]);})){
+         ["cats","whs","whf","inv","invg","stk","stkg","mov","sal","pur"].some(function(k){return data[k]!==undefined&&!Array.isArray(data[k]);})){
         alert("ملف النسخة الاحتياطية غير صالح أو غير مكتمل.");return;
       }
       var nj=Object.keys(data.store.jobs).length,nf=(data.fabs||[]).length;
@@ -1394,7 +1394,7 @@
         });
         var have={};fabs.forEach(function(f){have[f.id]=1;});
         (data.fabs||[]).forEach(function(f){if(f&&!have[f.id])fabs.push(f);});
-        [["cat",data.cats],["wh",data.whs],["whf",data.whf],["inv",data.inv],["invg",data.invg],["stk",data.stk],["stkg",data.stkg],["mov",data.mov],["sal",data.sal]].forEach(function(p){
+        [["cat",data.cats],["wh",data.whs],["whf",data.whf],["inv",data.inv],["invg",data.invg],["stk",data.stk],["stkg",data.stkg],["mov",data.mov],["sal",data.sal],["pur",data.pur]].forEach(function(p){
           var c=LED[p[0]],h={};c.arr.forEach(function(x){h[x.id]=1;});
           (p[1]||[]).forEach(function(x){if(x&&typeof x==="object"&&!h[x.id])c.arr.push(x);});
           ledSave(c);
@@ -1416,7 +1416,7 @@
   window.KAPP={
     onPrint:function(id,x){try{pqIn(id,x);}catch(e){}},
     isEmpty:function(j){try{return isEmpty(j);}catch(e){return false;}},
-    snap:function(){return {jobs:store.jobs,fabs:fabs,cats:cats,whs:whs,whf:whf,inv:invs,invg:invg,stk:skMat,stkg:skGrp,mov:skMov,sal:skSal,open:{job:(formView.hidden?null:(isSplit()&&!formView.contains(document.activeElement)?null:(state&&state.id))),fab:(document.getElementById("fabForm").hidden?null:(fabEdit==null?null:String(fabEdit)))}};},
+    snap:function(){return {jobs:store.jobs,fabs:fabs,cats:cats,whs:whs,whf:whf,inv:invs,invg:invg,stk:skMat,stkg:skGrp,mov:skMov,sal:skSal,pur:skPur,open:{job:(formView.hidden?null:(isSplit()&&!formView.contains(document.activeElement)?null:(state&&state.id))),fab:(document.getElementById("fabForm").hidden?null:(fabEdit==null?null:String(fabEdit)))}};},
     applyRemote:function(ch){
       window.__ksApplying=true;
       try{
@@ -1441,7 +1441,7 @@
           });
           fabPersist();
         }
-        [["cat","cats"],["wh","whs"],["whf","whf"],["inv","inv"],["invg","invg"],["stk","stk"],["stkg","stkg"],["mov","mov"],["sal","sal"]].forEach(function(p){
+        [["cat","cats"],["wh","whs"],["whf","whf"],["inv","inv"],["invg","invg"],["stk","stk"],["stkg","stkg"],["mov","mov"],["sal","sal"],["pur","pur"]].forEach(function(p){
           var c=LED[p[0]],m=ch[p[1]]||{},ks=Object.keys(m);if(!ks.length)return;
           ks.forEach(function(id){
             if(p[0]==="whf"&&m[id]&&isFabLike(m[id]))return;
@@ -1633,11 +1633,11 @@
 
   /* ---------- المستودع والمبيعات: مواد ضمن مجموعات، وفواتير بيع تخصم من المستودع ---------- */
   /* الرصيد لا يُخزَّن: يُحسب = الكمية الافتتاحية + الوارد - الإخراج +/- الجرد - مبيعات الفواتير غير الملغاة */
-  var SKM="khushfa-skm-v1",SKG="khushfa-skg-v1",SKV="khushfa-skv-v1",SKS="khushfa-sks-v1";
+  var SKM="khushfa-skm-v1",SKG="khushfa-skg-v1",SKV="khushfa-skv-v1",SKS="khushfa-sks-v1",SKP="khushfa-skp-v1";
   function skLoad(k){try{var a=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(a)?a:[];}catch(e){return [];}}
-  var skMat=skLoad(SKM).filter(function(x){return x&&typeof x==="object";}),skGrp=skLoad(SKG).filter(function(x){return x&&typeof x==="object";}),skMov=skLoad(SKV).filter(function(x){return x&&typeof x==="object";}),skSal=skLoad(SKS).filter(function(x){return x&&typeof x==="object";});skSal.forEach(function(s){s.lines=Array.isArray(s.lines)?s.lines.filter(function(x){return x&&typeof x==="object";}):[];});
-  LED.stk={key:SKM,arr:skMat,f:[]};LED.stkg={key:SKG,arr:skGrp,f:[]};LED.mov={key:SKV,arr:skMov,f:[]};LED.sal={key:SKS,arr:skSal,f:[]};
-  var skScreen="home",skArg=null,skDraft=null,skPeriod="day",skQ="",skAlloc=null;
+  var skMat=skLoad(SKM).filter(function(x){return x&&typeof x==="object";}),skGrp=skLoad(SKG).filter(function(x){return x&&typeof x==="object";}),skMov=skLoad(SKV).filter(function(x){return x&&typeof x==="object";}),skSal=skLoad(SKS).filter(function(x){return x&&typeof x==="object";}),skPur=skLoad(SKP).filter(function(x){return x&&typeof x==="object";});skSal.forEach(function(s){s.lines=Array.isArray(s.lines)?s.lines.filter(function(x){return x&&typeof x==="object";}):[];});skPur.forEach(function(p){p.lines=Array.isArray(p.lines)?p.lines.filter(function(x){return x&&typeof x==="object";}):[];});
+  LED.stk={key:SKM,arr:skMat,f:[]};LED.stkg={key:SKG,arr:skGrp,f:[]};LED.mov={key:SKV,arr:skMov,f:[]};LED.sal={key:SKS,arr:skSal,f:[]};LED.pur={key:SKP,arr:skPur,f:[]};
+  var skScreen="home",skArg=null,skDraft=null,skPeriod="day",skQ="",skAlloc=null,skPurchaseDraft=null;
 
   function r2(x){return Math.round(x*100)/100;}
   function skN(v){var n=arNum(v);return isFinite(n)?n:0;}
@@ -1754,6 +1754,8 @@
     else if(skScreen==="settings")h=skHtmlSettings();
     else if(skScreen==="sales")h=skHtmlSales();
     else if(skScreen==="accounts")h=skHtmlAccounts();
+    else if(skScreen==="purchase")h=skHtmlPurchase();
+    else if(skScreen==="purchaseview")h=skHtmlPurchaseView(skArg&&skArg.id);
     else if(skScreen==="accountnew")h=skHtmlAccountNew();
     else if(skScreen==="account")h=skHtmlAccount();
     else if(skScreen==="rep")h=skHtmlRep();
@@ -1781,7 +1783,7 @@
   }
   window.__skRefresh=function(){
     if(stkView.hidden)return;
-    if(["home","inventoryHome","salesHome","grp","mats","sales","accounts","accountnew","account","rep","log","settings"].indexOf(skScreen)<0)return;
+    if(["home","inventoryHome","salesHome","grp","mats","sales","accounts","purchase","purchaseview","accountnew","account","rep","log","settings"].indexOf(skScreen)<0)return;
     var a=document.activeElement;if(a&&a.tagName==="INPUT"&&stkView.contains(a))return;
     skRender();
   };
@@ -1816,6 +1818,7 @@
   /* ---------- home ---------- */
   function skHtmlSettings(){return skTop("المزيد")
       +'<section class="sk-module-group"><h3>إدارة الزبائن</h3><div class="sk-module-grid"><button type="button" class="sk-module primary" data-act="accounts"><span class="sk-module-icon">💳</span><b>بطاقة حساب</b><small>إنشاء حسابات البيع الآجل وإدخال رصيد أول المدة ومتابعة الدفعات</small></button></div></section>'
+      +'<section class="sk-module-group"><h3>المشتريات</h3><div class="sk-module-grid"><button type="button" class="sk-module primary" data-act="purchase"><span class="sk-module-icon">🛒</span><b>فاتورة شراء</b><small>إدخال المشتريات وإضافة الرولات إلى مجموعة مواد خارجية</small></button></div></section>'
       +'<section class="job"><h3>إعدادات العملة</h3><p style="color:var(--mute)">سعر الصرف مخفي عن شاشة العمل والفواتير، ويمكن تغييره من هنا فقط.</p><div class="kv"><span>السعر الحالي</span><b>1 دولار = '+fmoney(skRate())+' ليرة سورية جديدة</b></div><button type="button" class="primary" data-act="fx">تعديل سعر الصرف</button></section>';}
   function skHtmlHome(){
     return skTop("مركز إدارة خشفة")
@@ -1958,6 +1961,56 @@
     }
     stkGo("mats",gid);
     alert(m?"تم حفظ تعديلات المادة.":"تمت إضافة المادة إلى المجموعة بنجاح.");
+  }
+  function skBlankPurchaseLine(){return {name:"",q:"",buy:"",warehouse:"1"};}
+  function skNewPurchaseDraft(){return {supplier:"",no:"",d:ftoday(),notes:"",lines:[skBlankPurchaseLine()]};}
+  function skHtmlPurchase(){
+    var d=skPurchaseDraft||skNewPurchaseDraft();
+    var rows=d.lines.map(function(l,i){return '<div class="job" data-pi="'+i+'" style="margin:8px 0"><div class="fgrid">'
+      +'<div class="full"><label>اسم المادة</label><input data-pi="'+i+'" data-pk="name" value="'+esc(l.name)+'" placeholder="اسم المادة"></div>'
+      +'<div><label>الكمية (متر)</label><input type="number" min="0" step="any" inputmode="decimal" data-pi="'+i+'" data-pk="q" value="'+esc(l.q)+'"></div>'
+      +'<div><label>سعر الشراء للمتر ($)</label><input type="number" min="0" step="any" inputmode="decimal" data-pi="'+i+'" data-pk="buy" value="'+esc(l.buy)+'"></div>'
+      +'<div><label>رقم المستودع</label><select data-pi="'+i+'" data-pk="warehouse"><option value="1"'+(String(l.warehouse)==="1"?" selected":"")+'>1</option><option value="2"'+(String(l.warehouse)==="2"?" selected":"")+'>2</option><option value="3"'+(String(l.warehouse)==="3"?" selected":"")+'>3</option></select></div>'
+      +'<div class="full"><button type="button" class="del" data-act="purchaseremoverow">حذف هذا السطر</button></div></div></div>';}).join("");
+    var hist=skPur.slice().sort(function(a,b){return (b.ts||0)-(a.ts||0);}).map(function(p){return '<button type="button" class="job" data-act="purchaseopen" data-id="'+esc(p.id)+'" style="display:block;width:100%;text-align:right;margin:7px 0"><b>فاتورة #'+esc(p.no||"—")+'</b><div>'+esc(p.supplier||"مورد غير محدد")+' · '+esc(p.d||"") +'</div><small>'+(p.lines||[]).length+' مادة · إجمالي '+fmoney((p.lines||[]).reduce(function(t,x){return t+fnum(x.q)*fnum(x.buy);},0))+' $</small></button>';}).join("");
+    return skTop("🛒 فاتورة شراء")
+      +'<section class="job"><h3>بيانات الفاتورة</h3><div class="fgrid">'
+      +'<div class="full"><label>اسم المورد</label><input id="pSupplier" value="'+esc(d.supplier)+'"></div>'
+      +'<div><label>رقم الفاتورة</label><input id="pNo" value="'+esc(d.no)+'" placeholder="اختياري"></div>'
+      +'<div><label>تاريخ الفاتورة</label><input id="pDate" type="date" value="'+esc(d.d||ftoday())+'"></div>'
+      +'<div class="full"><label>ملاحظات</label><textarea id="pNotes">'+esc(d.notes)+'</textarea></div></div></section>'
+      +'<h3>مواد الفاتورة</h3>'+rows
+      +'<div class="bar"><button type="button" data-act="purchaseaddrow">＋ إضافة مادة</button><button type="button" class="primary" data-act="purchasesave">💾 حفظ الفاتورة وإدخال المواد للمخزون</button></div>'
+      +'<section class="job"><h3>فواتير الشراء السابقة</h3>'+(hist||'<p style="color:var(--mute)">لا توجد فواتير شراء مسجلة بعد.</p>')+'</section>';
+  }
+  function skHtmlPurchaseView(id){
+    var p=skById(skPur,id);if(!p)return skTop("فاتورة الشراء")+'<p>لم يتم العثور على الفاتورة.</p>';
+    var total=0,rows=(p.lines||[]).map(function(l){var v=fnum(l.q)*fnum(l.buy);total+=v;return '<div class="kv"><span>'+esc(l.name)+' — '+fmoney(l.q)+' م × '+fmoney(l.buy)+' $</span><b>'+fmoney(v)+' $</b></div>';}).join("");
+    return skTop("فاتورة شراء #"+esc(p.no||"—"))+'<section class="job"><div class="kv"><span>المورد</span><b>'+esc(p.supplier||"—")+'</b></div><div class="kv"><span>التاريخ</span><b>'+esc(p.d||"—")+'</b></div><div class="kv"><span>المجموعة</span><b>مواد خارجية</b></div>'+rows+'<div class="tot">الإجمالي: '+fmoney(total)+' $</div><p>'+esc(p.notes||"")+'</p><button type="button" class="primary" data-act="purchaseprint">🖨 طباعة الفاتورة</button></section>';
+  }
+  function skPurchaseSave(){
+    var d=skPurchaseDraft||skNewPurchaseDraft(),g=function(id){return document.getElementById(id);};
+    d.supplier=(g("pSupplier").value||"").trim();d.no=(g("pNo").value||"").trim();d.d=g("pDate").value||ftoday();d.notes=(g("pNotes").value||"").trim();
+    var lines=d.lines.map(function(l){return {name:String(l.name||"").trim(),q:skN(l.q),buy:skN(l.buy),warehouse:String(l.warehouse||"1")};}).filter(function(l){return l.name||l.q||l.buy;});
+    if(!lines.length){alert("أضف مادة واحدة على الأقل إلى الفاتورة.");return;}
+    for(var i=0;i<lines.length;i++){if(!lines[i].name||!(lines[i].q>0)||lines[i].buy<0||["1","2","3"].indexOf(lines[i].warehouse)<0){alert("تحقق من اسم المادة والكمية وسعر الشراء ورقم المستودع في جميع الأسطر.");return;}}
+    var group=skGrp.filter(function(x){return invNorm(x.name)==="موادخارجية";})[0],createdGroup=false;
+    if(!group){group={id:ledNewId(),name:"مواد خارجية"};skGrp.push(group);createdGroup=true;}
+    var invNo=d.no||String(skPur.length+1),savedLines=[],now=Date.now();
+    lines.forEach(function(l){
+      var m=skMat.filter(function(x){return String(x.gid)===String(group.id)&&invNorm(x.name)===invNorm(l.name);})[0];
+      if(!m){m={id:ledNewId(),gid:String(group.id),name:l.name,num:"",warehouse:l.warehouse,open:"0",buy:String(l.buy),ws:"",rt:"",min:"",rolls:[]};skMat.push(m);}
+      else m.buy=String(l.buy);
+      m.rolls=Array.isArray(m.rolls)?m.rolls:[];
+      var rid="r"+ledNewId();m.rolls.push({id:rid,name:"رول "+(m.rolls.length+1),open:"0",warehouse:l.warehouse});
+      skMov.push({id:ledNewId(),mid:m.id,rid:rid,t:"in",q:String(l.q),ts:now,d:d.d,note:"فاتورة شراء #"+invNo+(d.supplier?" — "+d.supplier:"")});
+      savedLines.push({mid:m.id,rid:rid,name:l.name,q:String(l.q),buy:String(l.buy),warehouse:l.warehouse});
+    });
+    var p={id:ledNewId(),no:invNo,supplier:d.supplier,d:d.d,notes:d.notes,ts:now,lines:savedLines};
+    skPur.push(p);
+    try{if(createdGroup)ledSave(LED.stkg);ledSave(LED.stk);ledSave(LED.mov);ledSave(LED.pur);}
+    catch(e){alert("حدث خطأ أثناء حفظ الفاتورة. تحقق من التخزين قبل إعادة المحاولة.");return;}
+    skPurchaseDraft=skNewPurchaseDraft();stkGo("purchaseview",{id:p.id});alert("تم حفظ فاتورة الشراء وإضافة "+savedLines.length+" رول إلى مجموعة مواد خارجية.");
   }
   function skAddMov(mid,t,q,note,rid){
     skMov.push({id:ledNewId(),mid:mid,rid:rid||"",t:t,q:String(q),ts:Date.now(),d:ftoday(),note:note||""});
@@ -2379,6 +2432,12 @@
     else if(a==="wh"){stkGo("grp");}
     else if(a==="sales"){stkGo("sales");}
     else if(a==="accounts"){stkGo("accounts");}
+    else if(a==="purchase"){skPurchaseDraft=skNewPurchaseDraft();stkGo("purchase");}
+    else if(a==="purchaseaddrow"){if(skPurchaseDraft){skPurchaseDraft.lines.push(skBlankPurchaseLine());skRender();}}
+    else if(a==="purchaseremoverow"){if(skPurchaseDraft){var pr=b.closest("[data-pi]");if(pr)skPurchaseDraft.lines.splice(+pr.getAttribute("data-pi"),1);if(!skPurchaseDraft.lines.length)skPurchaseDraft.lines.push(skBlankPurchaseLine());skRender();}}
+    else if(a==="purchasesave"){skPurchaseSave();}
+    else if(a==="purchaseopen"){stkGo("purchaseview",{id:id});}
+    else if(a==="purchaseprint"){window.print();}
     else if(a==="accountnew"){stkGo("accountnew");}
     else if(a==="accountsave"){skAccountSaveNew();}
     else if(a==="accountopen"){stkGo("account",{key:id});}
@@ -2439,6 +2498,7 @@
     if(t.id==="skQ"){skQ=t.value;skSearch(skQ);return;}
     if(t.id==="skSq"){skSalesList(t.value);return;}
     if(t.id==="skAq"){skAccountsList(t.value);return;}
+    if(skScreen==="purchase"&&t.hasAttribute("data-pi")&&skPurchaseDraft){var pli=skPurchaseDraft.lines[+t.getAttribute("data-pi")],pk=t.getAttribute("data-pk");if(pli&&pk)pli[pk]=t.value;return;}
     if(t.hasAttribute("data-sf")&&skDraft){skDraft[t.getAttribute("data-sf")]=t.value;skSaleUpd();return;}
     var it=t.closest?t.closest(".fitem[data-i]"):null;
     if(it&&t.hasAttribute("data-ln")&&skDraft){var l=skDraft.lines[+it.getAttribute("data-i")];if(l){l[t.getAttribute("data-ln")]=t.value;skSaleUpd();}}
