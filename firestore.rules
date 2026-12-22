@@ -160,7 +160,7 @@ service cloud.firestore {
         && data.createdAt is timestamp
         && data.operationId is string
         && data.payloadHash is string
-        && data.lineIds is list && data.lineIds.size() > 0 && data.lineIds.size() <= 100
+        && data.lineIds is list && data.lineIds.size() > 0 && data.lineIds.size() <= 8
         && data.eventIds is list && data.eventIds.size() > 0 && data.eventIds.size() <= 8
         && data.lineCount is number && data.lineCount == data.lineIds.size()
         && existsAfter(eventPath(workspaceId, data.eventIds[0]))
