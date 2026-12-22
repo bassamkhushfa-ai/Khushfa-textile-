@@ -72,9 +72,9 @@ test("active employee reads only allowlisted item and roll projections", async (
   await assertFails(getDoc(doc(db, "workspaces/ws1/inventory/unsafe/rolls/r1")));
 });
 
-test("employee can change only roll quantity, not identity or financial fields", async () => {
+test("employee roll quantity writes are blocked until atomic stock protocol exists", async () => {
   const db = env.authenticatedContext("employee1").firestore();
-  await assertSucceeds(updateDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1"), {
+  await assertFails(updateDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1"), {
     quantity: 4, updatedBy: "employee1", updatedAt: serverTimestamp()
   }));
   await assertFails(updateDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1"), {
@@ -88,10 +88,10 @@ test("employee can change only roll quantity, not identity or financial fields",
   }));
 });
 
-test("employee can append attributable stock events but cannot read or change them", async () => {
+test("employee stock events are blocked until atomic stock protocol exists", async () => {
   const db = env.authenticatedContext("employee1").firestore();
   const event = doc(db, "workspaces/ws1/stockEvents/event1");
-  await assertSucceeds(setDoc(event, {
+  await assertFails(setDoc(event, {
     itemId: "item1", rollId: "roll1", kind: "sale",
     quantityDelta: -1, occurredAt: serverTimestamp(), actorUid: "employee1",
     note: "sale"
@@ -109,15 +109,15 @@ test("employee can append attributable stock events but cannot read or change th
   }));
 });
 
-test("employee can create sales and lines but cannot read, edit, or delete saved sales", async () => {
+test("employee sale writes are blocked until atomic sale/stock protocol exists", async () => {
   const db = env.authenticatedContext("employee1").firestore();
   const sale = doc(db, "workspaces/ws1/sales/new-sale");
-  await assertSucceeds(setDoc(sale, {
+  await assertFails(setDoc(sale, {
     saleNo: "S-002", date: "2026-12-22", kind: "retail",
     paymentType: "cash", total: 50, actorUid: "employee1",
     createdAt: serverTimestamp(), customerName: "Walk-in"
   }));
-  await assertSucceeds(setDoc(doc(sale, "lines", "line1"), {
+  await assertFails(setDoc(doc(sale, "lines", "line1"), {
     itemId: "item1", rollId: "roll1", itemName: "Fabric sample",
     quantity: 2, unitPrice: 25, lineTotal: 50, actorUid: "employee1"
   }));
