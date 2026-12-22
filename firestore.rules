@@ -430,7 +430,7 @@ service cloud.firestore {
           && data.lines[1].lineTotal <= data.lines[1].quantity * data.lines[1].unitPrice + 0.01
           && data.lines[1].lineTotal >= data.lines[1].quantity * data.lines[1].unitPrice - 0.01
           && data.lines[1].external is bool
-          && validSaleV2Line(data, data.lines[1]))
+          && validSaleV2Line(data, data.lines[1])))
         && (data.lineCount < 3 || (data.lines[2].lineId is string
           && data.lines[2].quantity is number && data.lines[2].quantity > 0
           && data.lines[2].unitPrice is number && data.lines[2].lineTotal is number
@@ -438,7 +438,7 @@ service cloud.firestore {
           && data.lines[2].lineTotal <= data.lines[2].quantity * data.lines[2].unitPrice + 0.01
           && data.lines[2].lineTotal >= data.lines[2].quantity * data.lines[2].unitPrice - 0.01
           && data.lines[2].external is bool
-          && validSaleV2Line(data, data.lines[2]))
+          && validSaleV2Line(data, data.lines[2])))
         && (data.lineCount < 4 || (data.lines[3].lineId is string
           && data.lines[3].quantity is number && data.lines[3].quantity > 0
           && data.lines[3].unitPrice is number && data.lines[3].lineTotal is number
@@ -446,7 +446,7 @@ service cloud.firestore {
           && data.lines[3].lineTotal <= data.lines[3].quantity * data.lines[3].unitPrice + 0.01
           && data.lines[3].lineTotal >= data.lines[3].quantity * data.lines[3].unitPrice - 0.01
           && data.lines[3].external is bool
-          && validSaleV2Line(data, data.lines[3]))
+          && validSaleV2Line(data, data.lines[3])))
         && data.gross == data.lines[0].lineTotal
           + (data.lineCount > 1 ? data.lines[1].lineTotal : 0)
           + (data.lineCount > 2 ? data.lines[2].lineTotal : 0)
