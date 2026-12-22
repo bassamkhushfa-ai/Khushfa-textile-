@@ -199,6 +199,26 @@ service cloud.firestore {
       allow update, delete: if owner(workspaceId);
     }
 
+    match /workspaces/{workspaceId}/operationReceipts/{operationId} {
+      // Employees may inspect only a known receipt belonging to themselves for idempotent retries.
+      allow get: if owner(workspaceId)
+        || (employee(workspaceId)
+          && (!exists(/databases/$(database)/documents/workspaces/$(workspaceId)/operationReceipts/$(operationId))
+            || resource.data.actorUid == request.auth.uid));
+      allow list: if owner(workspaceId);
+      allow create: if employee(workspaceId)
+        && request.resource.data.keys().hasOnly([
+          'operationId', 'purchaseId', 'actorUid', 'payloadHash', 'createdAt', 'lineCount'
+        ])
+        && request.resource.data.operationId == operationId
+        && request.resource.data.purchaseId is string
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.payloadHash is string
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.lineCount is number;
+      allow update, delete: if owner(workspaceId);
+    }
+
     match /workspaces/{workspaceId}/sales/{saleId} {
       allow read: if owner(workspaceId);
       allow create: if false; // Sale writes remain blocked until full invoice protocol is verified.
