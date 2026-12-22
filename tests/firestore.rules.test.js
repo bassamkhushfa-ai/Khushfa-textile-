@@ -40,6 +40,12 @@ test.before(async () => {
     await setDoc(doc(db, "users/owner1/sal/private-sale"), {
       d: JSON.stringify({ total: 100, cost: 60, profit: 40 })
     });
+    await setDoc(doc(db, "workspaces/ws1/inventory/unsafe"), {
+      name: "Unsafe", groupId: "g", buy: 12
+    });
+    await setDoc(doc(db, "workspaces/ws1/inventory/unsafe/rolls/r1"), {
+      name: "Unsafe roll", warehouse: "1", quantity: 2, buy: 4
+    });
   });
 });
 
@@ -62,14 +68,6 @@ test("active employee reads only allowlisted item and roll projections", async (
   await assertSucceeds(getDoc(doc(db, "workspaces/ws1/inventory/item1")));
   await assertSucceeds(getDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1")));
 
-  await env.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "workspaces/ws1/inventory/unsafe"), {
-      name: "Unsafe", groupId: "g", buy: 12
-    });
-    await setDoc(doc(context.firestore(), "workspaces/ws1/inventory/unsafe/rolls/r1"), {
-      name: "Unsafe roll", warehouse: "1", quantity: 2, buy: 4
-    });
-  });
   await assertFails(getDoc(doc(db, "workspaces/ws1/inventory/unsafe")));
   await assertFails(getDoc(doc(db, "workspaces/ws1/inventory/unsafe/rolls/r1")));
 });
