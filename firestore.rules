@@ -23,6 +23,14 @@ service cloud.firestore {
         && get(memberPath(workspaceId, request.auth.uid)).data.role == 'employee';
     }
 
+    function rollPath(workspaceId, itemId, rollId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/inventory/$(itemId)/rolls/$(rollId);
+    }
+
+    function eventPath(workspaceId, eventId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/stockEvents/$(eventId);
+    }
+
     function safeInventoryItem(data) {
       return data.keys().hasOnly(['name', 'groupId', 'sku', 'updatedAt'])
         && data.name is string
@@ -30,17 +38,14 @@ service cloud.firestore {
     }
 
     function safeRoll(data) {
-      return data.keys().hasOnly(['name', 'warehouse', 'quantity', 'updatedAt', 'updatedBy'])
+      return data.keys().hasOnly([
+          'name', 'warehouse', 'quantity', 'updatedAt', 'updatedBy', 'lastEventId'
+        ])
         && data.name is string
         && data.warehouse is string
         && data.quantity is number
-        && data.quantity >= 0;
-    }
-
-    function employeeRollQuantityUpdate(workspaceId) {
-      // Temporarily deny employee quantity writes until roll updates and
-      // matching stock events can be enforced as one atomic operation.
-      return false;
+        && data.quantity >= 0
+        && (!('lastEventId' in data) || data.lastEventId is string);
     }
 
     function validStockEvent(data) {
@@ -55,7 +60,44 @@ service cloud.firestore {
         && data.quantityDelta != 0
         && data.actorUid == request.auth.uid
         && data.occurredAt is timestamp
-        && (!('note' in data) || data.note is string);
+        && (!('note' in data) || data.note is string)
+        && ((data.kind in ['in', 'purchase'] && data.quantityDelta > 0)
+          || (data.kind in ['out', 'sale'] && data.quantityDelta < 0)
+          || data.kind == 'adjustment');
+    }
+
+    function employeeRollQuantityUpdate(workspaceId, itemId, rollId) {
+      let eventId = request.resource.data.lastEventId;
+      let eventDoc = getAfter(eventPath(workspaceId, eventId)).data;
+      return employee(workspaceId)
+        && safeRoll(request.resource.data)
+        && resource.data.quantity is number
+        && request.resource.data.lastEventId is string
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['quantity', 'updatedAt', 'updatedBy', 'lastEventId'])
+        && existsAfter(eventPath(workspaceId, eventId))
+        && eventDoc.actorUid == request.auth.uid
+        && eventDoc.itemId == itemId
+        && eventDoc.rollId == rollId
+        && eventDoc.quantityDelta is number
+        && request.resource.data.quantity
+          == resource.data.quantity + eventDoc.quantityDelta;
+    }
+
+    function validEmployeeStockEvent(workspaceId, eventId, data) {
+      let rp = rollPath(workspaceId, data.itemId, data.rollId);
+      return employee(workspaceId)
+        && validStockEvent(data)
+        && exists(rp)
+        && existsAfter(rp)
+        && getAfter(rp).data.lastEventId == eventId
+        && getAfter(rp).data.updatedBy == request.auth.uid
+        && getAfter(rp).data.updatedAt is timestamp
+        && get(rp).data.quantity is number
+        && getAfter(rp).data.quantity
+          == get(rp).data.quantity + data.quantityDelta;
     }
 
     function validSaleHeader(data) {
@@ -103,7 +145,6 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
-    // Existing account data remains private to its own authenticated UID.
     match /users/{userId}/{document=**} {
       allow read, write: if signedIn() && request.auth.uid == userId;
     }
@@ -115,8 +156,6 @@ service cloud.firestore {
       allow create, update, delete: if owner(workspaceId);
     }
 
-    // Employee-readable projection: strict allowlists ensure no cost fields
-    // can be hidden in documents that employees are permitted to read.
     match /workspaces/{workspaceId}/inventory/{itemId} {
       allow read: if owner(workspaceId)
         || (employee(workspaceId) && safeInventoryItem(resource.data));
@@ -127,33 +166,34 @@ service cloud.firestore {
       allow read: if owner(workspaceId)
         || (employee(workspaceId) && safeRoll(resource.data));
       allow create, delete: if owner(workspaceId);
-      allow update: if owner(workspaceId) || employeeRollQuantityUpdate(workspaceId);
+      allow update: if owner(workspaceId)
+        || employeeRollQuantityUpdate(workspaceId, itemId, rollId);
     }
 
-    // Append-only employee operational events. Employees cannot read or alter
-    // the event ledger; owners retain full audit access.
     match /workspaces/{workspaceId}/stockEvents/{eventId} {
-      allow read: if owner(workspaceId);
-      allow create: if false; // Re-enable only with atomic roll/event validation.
+      // Employees can get only their own known event ID for safe transaction retries.
+      // They cannot list the ledger or read another employee's events.
+      allow get: if owner(workspaceId)
+        || (employee(workspaceId)
+          && (!exists(eventPath(workspaceId, eventId))
+            || resource.data.actorUid == request.auth.uid));
+      allow list: if owner(workspaceId);
+      allow create: if validEmployeeStockEvent(workspaceId, eventId, request.resource.data);
       allow update, delete: if owner(workspaceId);
     }
 
-    // Sales are write-only for employees after creation. Split lines into
-    // subdocuments so each line has a strict, auditable field allowlist.
     match /workspaces/{workspaceId}/sales/{saleId} {
       allow read: if owner(workspaceId);
-      allow create: if false; // Re-enable only with atomic sale/stock validation.
+      allow create: if false; // Sale writes remain blocked until full invoice protocol is verified.
       allow update, delete: if owner(workspaceId);
 
       match /lines/{lineId} {
         allow read: if owner(workspaceId);
-        allow create: if false; // Re-enable only with atomic sale/stock validation.
+        allow create: if false;
         allow update, delete: if owner(workspaceId);
       }
     }
 
-    // Purchase intake is create-only/write-only for employees because the
-    // submitted purchase prices must not become readable to them later.
     match /workspaces/{workspaceId}/purchaseIntake/{purchaseId} {
       allow read: if owner(workspaceId);
       allow create: if employee(workspaceId) && validPurchaseIntake(request.resource.data);
@@ -176,9 +216,7 @@ service cloud.firestore {
       }
     }
 
-    // Financial records, customer credit balances, and all unspecified
-    // workspace collections remain owner-only.
-    match /workspaces/{workspaceId}/{collection}/{document=**} {
+    match /workspaces/$(workspaceId)/{collection}/{document=**} {
       allow read, write: if owner(workspaceId);
     }
 
