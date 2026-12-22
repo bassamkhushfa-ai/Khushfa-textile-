@@ -54,6 +54,12 @@
         +'<button type="button" class="primary" data-act="accountpay">حفظ الدفعة</button></section>';
       h+='<section class="job"><h2>رصيد أول المدة</h2>';
       h+=openings.length?openings.map(function(p){return '<div class="fitem"><b>'+d.cashUsd(p.amount)+'</b><div class="fitem-v">'+d.escape(p.d||"-")+(p.note?' — '+d.escape(p.note):'')+'</div></div>';}).join(""):'<p>لا يوجد رصيد افتتاحي مسجل.</p>';
+      var openingLatest=openings.length?openings[0]:null;
+      h+='<div class="noprint" style="margin-top:12px"><div class="fgrid">'
+        +'<div><label for="skOpeningAmount">قيمة رصيد أول المدة الجديدة ($)</label><input id="skOpeningAmount" type="number" min="0" step="any" inputmode="decimal" value="'+d.escape(String(a.openingBalance))+'"></div>'
+        +'<div><label for="skOpeningDate">تاريخ الرصيد</label><input id="skOpeningDate" type="date" value="'+d.escape(openingLatest&&openingLatest.d?openingLatest.d:d.today())+'"></div>'
+        +'<div class="full"><label for="skOpeningNote">ملاحظات</label><input id="skOpeningNote" type="text" value="'+d.escape(openingLatest&&openingLatest.note?openingLatest.note:"")+'" placeholder="اختياري"></div>'
+        +'</div><button type="button" class="primary" data-act="accountopening">حفظ تعديل رصيد أول المدة</button></div>';
       h+='</section><section class="job"><h2>الفواتير</h2>';
       h+=invoices.length?invoices.map(function(s){var t=d.saleTotals(s),fx=Number(s.accountFxRate)||d.rate()||1;return '<div class="fitem"><b>فاتورة رقم '+d.escape(s.no)+'</b><div class="fitem-v">التاريخ: '+d.escape(s.d||"-")+' — الصافي: <b>'+d.cashUsd(t.net/fx)+'</b> <small>('+d.cashSyp(t.net)+')</small><br>المدفوع عند إصدار الفاتورة: '+d.cashUsd(t.paid/fx)+' — المتبقي عند الإصدار: '+d.cashUsd(t.rem/fx)+'</div></div>';}).join(""):'<p>لا توجد فواتير.</p>';
       h+='</section><section class="job"><h2>سجل الدفعات</h2>';
