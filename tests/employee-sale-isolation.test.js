@@ -11,7 +11,8 @@ test.before(async () => {
     projectId: PROJECT_ID,
     firestore: { rules: fs.readFileSync(path.join(__dirname, "..", "firestore.rules"), "utf8") }
   });
-  await env.withSecurityRulesDisabled(async ({ firestore: db }) => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
     await setDoc(doc(db, "workspaces/ws1/members/employee1"), { role: "employee", active: true });
     await setDoc(doc(db, "workspaces/ws1/inventory/item1/rolls/roll1"), {
       name: "Roll 1", warehouse: "1", quantity: 5, updatedBy: "owner1"
