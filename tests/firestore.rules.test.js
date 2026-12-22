@@ -247,6 +247,42 @@ test("employee purchase invoice, cost lines and stock receipt must commit atomic
   await assertSucceeds(getDoc(doc(ownerDb, "workspaces/ws1/operationReceipts/purchase-op-1")));
 });
 
+
+test("employee cannot commit a purchase invoice with a missing declared line", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const purchase = doc(db, "workspaces/ws1/purchaseIntake/incomplete-purchase");
+  const roll = doc(db, "workspaces/ws1/inventory/item1/rolls/roll1");
+  const event = doc(db, "workspaces/ws1/stockEvents/incomplete-event");
+  const line = doc(purchase, "lines", "line1");
+  await assertFails(runTransaction(db, async (tx) => {
+    const rollSnap = await tx.get(roll);
+    tx.set(purchase, {
+      invoiceNo: "P-INCOMPLETE", supplier: "Supplier", date: "2026-12-22",
+      note: "", actorUid: "employee1", createdAt: serverTimestamp(),
+      operationId: "incomplete-op", payloadHash: "hash-incomplete",
+      lineIds: ["line1", "line2"], eventIds: ["incomplete-event"], lineCount: 2
+    });
+    tx.set(line, {
+      itemId: "item1", rollId: "roll1", itemName: "Fabric", quantity: 1,
+      unitCost: 2, warehouse: "1", actorUid: "employee1", eventId: "incomplete-event"
+    });
+    tx.update(roll, {
+      quantity: rollSnap.data().quantity + 1, updatedBy: "employee1",
+      updatedAt: serverTimestamp(), lastEventId: "incomplete-event"
+    });
+    tx.set(event, {
+      itemId: "item1", rollId: "roll1", kind: "purchase", quantityDelta: 1,
+      occurredAt: serverTimestamp(), actorUid: "employee1",
+      purchaseId: "incomplete-purchase", lineIds: ["line1"]
+    });
+    tx.set(doc(db, "workspaces/ws1/operationReceipts/incomplete-op"), {
+      operationId: "incomplete-op", purchaseId: "incomplete-purchase",
+      actorUid: "employee1", payloadHash: "hash-incomplete",
+      createdAt: serverTimestamp(), lineCount: 2
+    });
+  }));
+});
+
 test("employee cannot read another employee's event, owner finance, sales, or legacy private data", async () => {
   const db = env.authenticatedContext("employee2").firestore();
   await assertFails(getDoc(doc(db, "workspaces/ws1/stockEvents/event-in-1")));
