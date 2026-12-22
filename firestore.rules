@@ -31,6 +31,10 @@ service cloud.firestore {
       return /databases/$(database)/documents/workspaces/$(workspaceId)/stockEvents/$(eventId);
     }
 
+    function purchasePath(workspaceId, purchaseId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/purchaseIntake/$(purchaseId);
+    }
+
     function safeInventoryItem(data) {
       return data.keys().hasOnly(['name', 'groupId', 'sku', 'updatedAt'])
         && data.name is string
@@ -49,19 +53,26 @@ service cloud.firestore {
     }
 
     function validStockEvent(data) {
-      return data.keys().hasOnly([
-          'itemId', 'rollId', 'kind', 'quantityDelta', 'occurredAt',
-          'actorUid', 'note'
-        ])
-        && data.itemId is string
+      return data.itemId is string
         && data.rollId is string
         && data.kind in ['in', 'purchase']
         && data.quantityDelta is number
-        && data.quantityDelta != 0
+        && data.quantityDelta > 0
         && data.actorUid == request.auth.uid
         && data.occurredAt is timestamp
-        && (!('note' in data) || data.note is string)
-        && data.quantityDelta > 0;
+        && (data.kind == 'in'
+          ? data.keys().hasOnly([
+              'itemId', 'rollId', 'kind', 'quantityDelta', 'occurredAt',
+              'actorUid', 'note'
+            ]) && (!('note' in data) || data.note is string)
+          : data.keys().hasOnly([
+              'itemId', 'rollId', 'kind', 'quantityDelta', 'occurredAt',
+              'actorUid', 'purchaseId', 'lineIds'
+            ])
+            && data.purchaseId is string
+            && data.lineIds is list
+            && data.lineIds.size() > 0
+            && data.lineIds.size() <= 100);
     }
 
     function employeeRollQuantityUpdate(workspaceId, itemId, rollId) {
@@ -95,7 +106,11 @@ service cloud.firestore {
         && getAfter(rp).data.updatedAt is timestamp
         && get(rp).data.quantity is number
         && getAfter(rp).data.quantity
-          == get(rp).data.quantity + data.quantityDelta;
+          == get(rp).data.quantity + data.quantityDelta
+        && (data.kind != 'purchase'
+          || (existsAfter(purchasePath(workspaceId, data.purchaseId))
+            && getAfter(purchasePath(workspaceId, data.purchaseId)).data.actorUid == request.auth.uid
+            && eventId in getAfter(purchasePath(workspaceId, data.purchaseId)).data.eventIds));
     }
 
     function validSaleHeader(data) {
@@ -132,15 +147,25 @@ service cloud.firestore {
         && data.actorUid == request.auth.uid;
     }
 
-    function validPurchaseIntake(data) {
+    function validPurchaseIntake(workspaceId, purchaseId, data) {
       return data.keys().hasOnly([
-          'invoiceNo', 'supplier', 'date', 'actorUid', 'createdAt'
+          'invoiceNo', 'supplier', 'date', 'note', 'actorUid', 'createdAt',
+          'operationId', 'payloadHash', 'lineIds', 'eventIds', 'lineCount'
         ])
         && data.invoiceNo is string
         && data.supplier is string
         && data.date is string
+        && (!('note' in data) || data.note is string)
         && data.actorUid == request.auth.uid
-        && data.createdAt is timestamp;
+        && data.createdAt is timestamp
+        && data.operationId is string
+        && data.payloadHash is string
+        && data.lineIds is list && data.lineIds.size() > 0 && data.lineIds.size() <= 100
+        && data.eventIds is list && data.eventIds.size() > 0 && data.eventIds.size() <= 100
+        && data.lineCount is number && data.lineCount == data.lineIds.size()
+        && existsAfter(eventPath(workspaceId, data.eventIds[0]))
+        && getAfter(eventPath(workspaceId, data.eventIds[0])).data.purchaseId == purchaseId
+        && getAfter(eventPath(workspaceId, data.eventIds[0])).data.actorUid == request.auth.uid;
     }
 
     match /users/{userId}/{document=**} {
@@ -215,7 +240,11 @@ service cloud.firestore {
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.payloadHash is string
         && request.resource.data.createdAt is timestamp
-        && request.resource.data.lineCount is number;
+        && request.resource.data.lineCount is number
+        && existsAfter(purchasePath(workspaceId, request.resource.data.purchaseId))
+        && getAfter(purchasePath(workspaceId, request.resource.data.purchaseId)).data.operationId == operationId
+        && getAfter(purchasePath(workspaceId, request.resource.data.purchaseId)).data.actorUid == request.auth.uid
+        && getAfter(purchasePath(workspaceId, request.resource.data.purchaseId)).data.payloadHash == request.resource.data.payloadHash;
       allow update, delete: if owner(workspaceId);
     }
 
@@ -257,7 +286,10 @@ service cloud.firestore {
           && getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.purchaseId == purchaseId
           && getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.itemId == request.resource.data.itemId
           && getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.rollId == request.resource.data.rollId
-          && lineId in getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.lineIds;
+          && lineId in getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.lineIds
+          && existsAfter(purchasePath(workspaceId, purchaseId))
+          && lineId in getAfter(purchasePath(workspaceId, purchaseId)).data.lineIds
+          && getAfter(purchasePath(workspaceId, purchaseId)).data.actorUid == request.auth.uid;
         allow update, delete: if owner(workspaceId);
       }
     }
