@@ -63,7 +63,7 @@ test("transport failures fail closed", async () => {
   });
   await assert.rejects(() => send({
     token: "token",
-    request: { idempotencyKey: "manager_op_12345678", operation: "sale.create", payload: { changes: [] } }
+    request: { idempotencyKey: "manager_op_12345678", operation: "sale.create", payload: { expectedRevision: 1, changes: [{ collection: "mov", id: "move_1", record: { q: 1 } }] } }
   }), { code: "gateway_transport_unavailable", status: 503 });
 });
 
@@ -77,7 +77,7 @@ test("rejects insecure endpoints, invalid tokens and malformed operation payload
   });
   await assert.rejects(() => send({
     token: "",
-    request: { idempotencyKey: "manager_op_12345678", operation: "sale.create", payload: {} }
+    request: { idempotencyKey: "manager_op_12345678", operation: "sale.create", payload: { expectedRevision: 1, changes: [{ collection: "mov", id: "move_1", record: { q: 1 } }] } }
   }), { code: "manager_auth_required" });
   await assert.rejects(() => send({
     token: "token",
