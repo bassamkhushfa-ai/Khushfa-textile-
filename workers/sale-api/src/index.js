@@ -126,6 +126,19 @@ export function validateCatalogPrices(lines, inventoryById) {
   }
   return true;
 }
+export function validateRollOwnership(lines, rollByKey, partitionById) {
+  for (const line of lines) {
+    const key = line.itemId + "/" + line.rollId;
+    const roll = rollByKey[key];
+    const partition = partitionById[line.partitionId];
+    if (!roll) fail("inventory_roll_missing", 409);
+    if (!partition) fail("stock_partition_missing", 409);
+    if (String(roll.warehouse || "1") !== String(partition.warehouse || "")) {
+      fail("roll_warehouse_mismatch", 403);
+    }
+  }
+  return true;
+}
 function cleanId(value, code) {
   const id = String(value || "");
   if (!/^[A-Za-z0-9_-]{1,120}$/.test(id)) fail(code);
@@ -264,6 +277,21 @@ async function commitSale(sale, uid, env) {
   }
   validateCatalogPrices(sale.lines, inventoryById);
 
+  const rollByKey = {};
+  for (const line of sale.lines) {
+    const key = line.itemId + "/" + line.rollId;
+    if (!rollByKey[key]) {
+      const roll = await readInTransaction(
+        projectId,
+        `workspaces/${sale.workspaceId}/inventory/${line.itemId}/rolls/${line.rollId}`,
+        transaction,
+        accessToken
+      );
+      if (!roll.exists) fail("inventory_roll_missing", 409);
+      rollByKey[key] = roll.data;
+    }
+  }
+
   const partitionIds = [...new Set(sale.deductions.map(x => x.partitionId))];
   const partitions = new Map();
   for (const partitionId of partitionIds) {
@@ -272,6 +300,8 @@ async function commitSale(sale, uid, env) {
     if (!partition.exists || !partition.data.balances || typeof partition.data.balances !== "object") fail("stock_partition_missing", 409);
     partitions.set(partitionId, partition);
   }
+  const partitionById = Object.fromEntries([...partitions.entries()].map(([id, value]) => [id, value.data]));
+  validateRollOwnership(sale.lines, rollByKey, partitionById);
 
   for (const change of sale.deductions) {
     const partition = partitions.get(change.partitionId);
