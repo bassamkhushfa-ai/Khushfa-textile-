@@ -19,6 +19,7 @@ service cloud.firestore {
     function validChange(change, before, after) {
       return change is map
         && change.keys().hasOnly(['rollId', 'quantity'])
+        && change.keys().hasAll(['rollId', 'quantity'])
         && change.rollId is string
         && change.quantity is number && change.quantity > 0
         && before[change.rollId] is number
@@ -30,7 +31,10 @@ service cloud.firestore {
       let before = resource.data.balances;
       let after = request.resource.data.balances;
       let changes = sale.changes;
-      return sale.actorUid == request.auth.uid
+      return request.resource.data.keys().hasOnly(['balances', 'lastSaleId'])
+        && request.resource.data.keys().hasAll(['balances', 'lastSaleId'])
+        && request.resource.data.lastSaleId == saleId
+        && sale.actorUid == request.auth.uid
         && sale.partitionId == partitionId
         && sale.changes is list
         && changes.size() > 0 && changes.size() <= 4
@@ -46,11 +50,24 @@ service cloud.firestore {
           && changes[1].rollId != changes[3].rollId
           && changes[2].rollId != changes[3].rollId));
     }
+    function validLine(line) {
+      return line is map
+        && line.keys().hasOnly(['itemId', 'rollId', 'quantity', 'price'])
+        && line.keys().hasAll(['itemId', 'rollId', 'quantity', 'price'])
+        && line.itemId is string && line.itemId.size() > 0
+        && line.rollId is string && line.rollId.size() > 0
+        && line.quantity is number && line.quantity > 0
+        && line.price is number && line.price >= 0;
+    }
     function validSale(ws, saleId, data) {
       let pp = partitionPath(ws, data.partitionId);
       let after = getAfter(pp).data.balances;
       let before = get(pp).data.balances;
       return data.keys().hasOnly([
+          'saleNo', 'actorUid', 'partitionId', 'createdAt', 'gross',
+          'discount', 'total', 'lineCount', 'lines', 'changes'
+        ])
+        && data.keys().hasAll([
           'saleNo', 'actorUid', 'partitionId', 'createdAt', 'gross',
           'discount', 'total', 'lineCount', 'lines', 'changes'
         ])
@@ -63,8 +80,13 @@ service cloud.firestore {
         && data.total == data.gross - data.discount
         && data.lineCount is int && data.lineCount >= 1 && data.lineCount <= 4
         && data.lines is list && data.lines.size() == data.lineCount
+        && (data.lineCount < 1 || validLine(data.lines[0]))
+        && (data.lineCount < 2 || validLine(data.lines[1]))
+        && (data.lineCount < 3 || validLine(data.lines[2]))
+        && (data.lineCount < 4 || validLine(data.lines[3]))
         && data.changes is list && data.changes.size() > 0 && data.changes.size() <= 4
         && exists(pp) && existsAfter(pp)
+        && getAfter(pp).data.lastSaleId == saleId
         && after.diff(before).affectedKeys().size() == data.changes.size()
         && (data.changes.size() < 1 || validChange(data.changes[0], before, after))
         && (data.changes.size() < 2 || validChange(data.changes[1], before, after))
