@@ -1,3 +1,4 @@
+// Currency audit coverage: use each invoice snapshot rate; never substitute the current rate.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildLegacyInventoryPreview } from "../src/legacy-migration-preview.js";
