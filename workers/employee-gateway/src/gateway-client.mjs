@@ -317,7 +317,7 @@ export function createEmployeeSalePriceEditor({
       if (!edit || typeof edit !== "object" || Array.isArray(edit) ||
           !Number.isSafeInteger(edit.lineIndex) || edit.lineIndex < 0) fail("invalid_price_edit", 400);
       const raw = String(edit.newPrice == null ? "" : edit.newPrice).trim();
-      if (!/^(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(raw)) fail("invalid_unit_price", 400);
+      if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)) fail("invalid_unit_price", 400);
       const newPrice = Number(raw);
       if (!Number.isFinite(newPrice) || newPrice <= 0) fail("invalid_unit_price", 400);
       return { lineIndex: edit.lineIndex, newPrice: Math.round((newPrice + Number.EPSILON) * 100) / 100 };
