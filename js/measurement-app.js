@@ -1458,7 +1458,7 @@
         saveRestoreValue(KEY2,store);
         saveRestoreValue(FKEY,fabs);
         if(window.__ks)window.__ks();
-        alert("اكتمل الدمج الآمن بعد التحقق من حفظ البيانات.\\nأُضيف: "+(report.jobsAdded+report.fabsAdded+report.itemsAdded+report.photosAdded)+" سجل/صورة.\\nتُرك دون تغيير لتطابق المعرّف: "+(report.jobsSkipped+report.fabsSkipped+report.itemsSkipped+report.photosSkipped)+".\\nلم يتم استبدال أي سجل أو صورة موجودة.");
+        alert("اكتمل الدمج الآمن بعد التحقق من حفظ البيانات.\nأُضيف: "+(report.jobsAdded+report.fabsAdded+report.itemsAdded+report.photosAdded)+" سجل/صورة.\nتُرك دون تغيير لتطابق المعرّف: "+(report.jobsSkipped+report.fabsSkipped+report.itemsSkipped+report.photosSkipped)+".\nلم يتم استبدال أي سجل أو صورة موجودة.");
         location.reload();
       }).catch(function(e){
         alert("تعذّر إكمال الاسترجاع والتحقق من الحفظ. لم يتم حذف البيانات الموجودة، لكن قد تكون بعض الإضافات قد حُفظت قبل الخطأ. يمكنك إعادة استيراد الملف نفسه؛ ستُتجاوز المعرّفات الموجودة دون استبدالها.\n"+((e&&e.message)||""));
