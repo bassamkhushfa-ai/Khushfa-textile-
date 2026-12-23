@@ -453,11 +453,6 @@ test("V2 employee sale commits one canonical invoice and all roll updates atomic
     });
     tx.update(roll1,{quantity:r1.data().quantity-3,updatedBy:"employee1",updatedAt:serverTimestamp(),lastOperationId:"sale-v2-op-1"});
     tx.update(roll2,{quantity:r2.data().quantity-1,updatedBy:"employee1",updatedAt:serverTimestamp(),lastOperationId:"sale-v2-op-1"});
-    tx.set(receipt,{
-      schemaVersion:2,operationId:"sale-v2-op-1",saleId:"sale-v2-employee-1",
-      actorUid:"employee1",payloadHash:"v2-hash-1",
-      createdAt:serverTimestamp(),lineCount:4
-    });
   }));
   assert.equal((await getDoc(roll1)).data().quantity,2);
   assert.equal((await getDoc(roll2)).data().quantity,4);
