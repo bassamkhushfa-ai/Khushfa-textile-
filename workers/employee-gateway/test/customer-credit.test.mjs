@@ -9,10 +9,10 @@ test("normalizes Arabic customer names the same way as the installed app", () =>
 
 test("calculates credit balances in USD using each invoice's saved exchange rate", () => {
   const rows = buildCustomerCreditSnapshot([
-    { id: "account1", type: "customerAccount", customerKey: "cust1", cust: "Customer", phone: "123" },
-    { id: "opening1", type: "customerOpeningBalance", currency: "USD", customerKey: "cust1", cust: "Customer", amount: "100" },
+    { id: "account1", type: "customerAccount", customerKey: "customer", cust: "Customer", phone: "123" },
+    { id: "opening1", type: "customerOpeningBalance", currency: "USD", customerKey: "customer", cust: "Customer", amount: "100" },
     { id: "sale1", cust: "Customer", accountFxRate: "150", disc: "150", paid: "300", lines: [{ q: "2", p: "1500" }] },
-    { id: "pay1", type: "customerPayment", currency: "USD", customerKey: "cust1", cust: "Customer", amount: "25" }
+    { id: "pay1", type: "customerPayment", currency: "USD", customerKey: "customer", cust: "Customer", amount: "25" }
   ], 200);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].gross, 20);
@@ -24,11 +24,11 @@ test("calculates credit balances in USD using each invoice's saved exchange rate
 
 test("ignores void invoices/payments and hides deleted customer accounts", () => {
   const rows = buildCustomerCreditSnapshot([
-    { id: "a", type: "customerAccount", customerKey: "cust1", cust: "Customer" },
+    { id: "a", type: "customerAccount", customerKey: "customer", cust: "Customer" },
     { id: "s", cust: "Customer", accountFxRate: "150", lines: [{ q: "1", p: "1500" }] },
     { id: "sv", void: true, cust: "Customer", accountFxRate: "150", lines: [{ q: "10", p: "1500" }] },
-    { id: "p", type: "customerPayment", customerKey: "cust1", cust: "Customer", amount: "2", void: true },
-    { id: "del", type: "customerAccountDeleted", customerKey: "cust1", cust: "Customer" }
+    { id: "p", type: "customerPayment", customerKey: "customer", cust: "Customer", amount: "2", void: true },
+    { id: "del", type: "customerAccountDeleted", customerKey: "customer", cust: "Customer" }
   ]);
   assert.equal(rows.length, 0);
 });
