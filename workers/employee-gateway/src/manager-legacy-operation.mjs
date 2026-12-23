@@ -1,5 +1,4 @@
 import { buildLegacyStockProjection } from "./legacy-stock.mjs";
-import { nextLegacyInvoiceNumber } from "./legacy-sale-write.mjs";
 import { nextStockRevision, requireOnlineRequest } from "./online-mode.mjs";
 
 const COLLECTIONS = new Set(["stk", "stkg", "mov", "sal", "pur"]);
