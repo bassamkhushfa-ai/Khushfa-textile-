@@ -17,7 +17,7 @@ const materials = [{
 }];
 const settings = {
   employeeGatewayEnabled: true, onlineOnly: true, ownerDeviceOnline: true,
-  lastSuccessfulSyncAt: 100000, pendingWrites: 0, stockRevision: 7, usdToSypRate: 150
+  lastSuccessfulSyncAt: 100000, pendingWrites: 0, stockRevision: 7, nextInvoiceNumber: 1, usdToSypRate: 150
 };
 const sale = {
   idempotencyKey: opId, date: "2026-12-23", kind: "ws", customerName: "Cash Customer",
@@ -101,6 +101,17 @@ test("fails closed when the owner device is offline or sync lease is stale", asy
   await assert.rejects(() => createEmployeeLegacySale({ db: staleDb, ownerUid: owner, workspaceId: workspace, actorUid: employee, sale, now: 120000 }), { code: "manager_sync_lease_expired" });
   assert.equal(offlineDb.writes.length, 0);
   assert.equal(staleDb.writes.length, 0);
+});
+
+test("fails closed when the shared invoice counter is missing or exhausted", async () => {
+  for (const nextInvoiceNumber of [undefined, 0, -1, "bad", Number.MAX_SAFE_INTEGER]) {
+    const setting = { ...settings };
+    if (nextInvoiceNumber === undefined) delete setting.nextInvoiceNumber;
+    else setting.nextInvoiceNumber = nextInvoiceNumber;
+    const db = fakeDb({ setting, records: { stk: materials, mov: [], sal: [] } });
+    await assert.rejects(() => createEmployeeLegacySale({ db, ownerUid: owner, workspaceId: workspace, actorUid: employee, sale, now: 120000 }), { code: "invoice_counter_missing" });
+    assert.equal(db.writes.length, 0);
+  }
 });
 
 test("rejects inactive employees and insufficient stock without writes", async () => {
