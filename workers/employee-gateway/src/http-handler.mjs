@@ -151,7 +151,8 @@ export function createEmployeeGatewayHandler({
 export default {
   fetch: createEmployeeGatewayHandler({
     createDb: options => createFirestoreRestClient(options),
-    createSale: createEmployeeLegacySale,\n    editSalePrices: editEmployeeSalePrices,
+    createSale: createEmployeeLegacySale,
+    editSalePrices: editEmployeeSalePrices,
     readCatalog: readEmployeeCatalog,
     createManagerOperation: applyManagerLegacyOperation
   })
