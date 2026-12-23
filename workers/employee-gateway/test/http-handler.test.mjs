@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createEmployeeGatewayHandler } from "../src/http-handler.mjs";
 
+// HTTP route tests inject both identity lookup and service-token exchange; no real secrets are used.
 const env = {
   APP_ORIGIN: "https://khushfa.example",
   FIREBASE_PROJECT_ID: "khushfa-test",
