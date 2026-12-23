@@ -28,6 +28,7 @@ function setup(overrides = {}) {
     getServiceToken: async () => { calls.push(["service-token"]); return "google-access-token"; },
     createSale: async args => { calls.push(["sale", args]); return { status: "committed", saleId: "emp_op_1", total: 123 }; },
     createManagerOperation: async args => { calls.push(["manager", args]); return { status: "committed", revision: 5 }; },
+    getManagerState: async args => { calls.push(["manager-state", args]); return { enabled: true, onlineOnly: true, stockRevision: 7, nextInvoiceNumber: 23 }; },
     now: () => 123456,
     ...overrides
   });
@@ -170,6 +171,29 @@ test("employee identity cannot administer memberships through the owner endpoint
     path: "/api/manager/employees",
     body: { employeeUid: "another_employee", active: false }
   }), env);
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { ok: false, error: "manager_owner_required" });
+});
+
+test("manager state route returns the authoritative owner revision and is read-only", async () => {
+  const { handler, calls } = setup();
+  const response = await handler(req({ method: "GET", path: "/api/manager/state" }), env);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.deepEqual((await response.json()).state, {
+    enabled: true, onlineOnly: true, stockRevision: 7, nextInvoiceNumber: 23
+  });
+  const args = calls.find(row => row[0] === "manager-state")[1];
+  assert.equal(args.actorUid, "employee-from-token");
+  assert.equal(args.ownerUid, "configured-owner");
+  assert.equal((await handler(req({ method: "POST", path: "/api/manager/state", body: {} }), env)).status, 405);
+});
+
+test("manager state route fails closed for non-owner identity", async () => {
+  const { handler } = setup({ getManagerState: async () => {
+    throw Object.assign(new Error("owner required"), { code: "manager_owner_required", status: 403 });
+  } });
+  const response = await handler(req({ method: "GET", path: "/api/manager/state" }), env);
   assert.equal(response.status, 403);
   assert.deepEqual(await response.json(), { ok: false, error: "manager_owner_required" });
 });
