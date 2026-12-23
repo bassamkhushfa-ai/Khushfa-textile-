@@ -1,4 +1,5 @@
 "use strict";
+// Regression run after fixing Firestore rules syntax.
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
