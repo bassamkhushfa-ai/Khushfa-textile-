@@ -74,6 +74,28 @@ service cloud.firestore {
         + (data.lineCount < 3 ? 0 : lineGross(data.lines[2]))
         + (data.lineCount < 4 ? 0 : lineGross(data.lines[3]));
     }
+    function lineQuantityForRoll(data, rollId) {
+      return (data.lines[0].rollId == rollId ? data.lines[0].quantity : 0)
+        + (data.lineCount < 2 || data.lines[1].rollId != rollId ? 0 : data.lines[1].quantity)
+        + (data.lineCount < 3 || data.lines[2].rollId != rollId ? 0 : data.lines[2].quantity)
+        + (data.lineCount < 4 || data.lines[3].rollId != rollId ? 0 : data.lines[3].quantity);
+    }
+    function changeMatchesLines(change, data) {
+      return change.quantity == lineQuantityForRoll(data, change.rollId)
+        && lineQuantityForRoll(data, change.rollId) > 0;
+    }
+    function hasDeclaredChange(data, rollId) {
+      return (data.changes.size() > 0 && data.changes[0].rollId == rollId)
+        || (data.changes.size() > 1 && data.changes[1].rollId == rollId)
+        || (data.changes.size() > 2 && data.changes[2].rollId == rollId)
+        || (data.changes.size() > 3 && data.changes[3].rollId == rollId)
+        || (data.keys().hasAny(['changes2']) && (
+          (data.changes2.size() > 0 && data.changes2[0].rollId == rollId)
+          || (data.changes2.size() > 1 && data.changes2[1].rollId == rollId)
+          || (data.changes2.size() > 2 && data.changes2[2].rollId == rollId)
+          || (data.changes2.size() > 3 && data.changes2[3].rollId == rollId)
+        ));
+    }
     function validSecondPartition(ws, saleId, data) {
       let pp2 = partitionPath(ws, data.partitionId2);
       return data.partitionId2 is string
@@ -81,7 +103,11 @@ service cloud.firestore {
         && data.changes2 is list
         && data.changes2.size() > 0 && data.changes2.size() <= 4
         && exists(pp2) && existsAfter(pp2)
-        && getAfter(pp2).data.lastSaleId == saleId;
+        && getAfter(pp2).data.lastSaleId == saleId
+        && (data.changes2.size() < 1 || changeMatchesLines(data.changes2[0], data))
+        && (data.changes2.size() < 2 || changeMatchesLines(data.changes2[1], data))
+        && (data.changes2.size() < 3 || changeMatchesLines(data.changes2[2], data))
+        && (data.changes2.size() < 4 || changeMatchesLines(data.changes2[3], data));
     }
     function validSale(ws, saleId, data) {
       let pp = partitionPath(ws, data.partitionId);
@@ -116,6 +142,14 @@ service cloud.firestore {
         && (!data.keys().hasAny(['partitionId2', 'changes2'])
           || (data.keys().hasAll(['partitionId2', 'changes2'])
             && validSecondPartition(ws, saleId, data)))
+        && (data.changes.size() < 1 || changeMatchesLines(data.changes[0], data))
+        && (data.changes.size() < 2 || changeMatchesLines(data.changes[1], data))
+        && (data.changes.size() < 3 || changeMatchesLines(data.changes[2], data))
+        && (data.changes.size() < 4 || changeMatchesLines(data.changes[3], data))
+        && hasDeclaredChange(data, data.lines[0].rollId)
+        && (data.lineCount < 2 || hasDeclaredChange(data, data.lines[1].rollId))
+        && (data.lineCount < 3 || hasDeclaredChange(data, data.lines[2].rollId))
+        && (data.lineCount < 4 || hasDeclaredChange(data, data.lines[3].rollId))
         && after.diff(before).affectedKeys().size() == data.changes.size()
         && (data.changes.size() < 1 || validChange(data.changes[0], before, after))
         && (data.changes.size() < 2 || validChange(data.changes[1], before, after))
