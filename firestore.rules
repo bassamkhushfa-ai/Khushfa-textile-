@@ -1,0 +1,495 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+
+    function memberPath(workspaceId, uid) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(uid);
+    }
+
+    function activeMember(workspaceId) {
+      return signedIn()
+        && exists(memberPath(workspaceId, request.auth.uid))
+        && get(memberPath(workspaceId, request.auth.uid)).data.active == true;
+    }
+
+    function owner(workspaceId) {
+      return activeMember(workspaceId)
+        && get(memberPath(workspaceId, request.auth.uid)).data.role == 'owner';
+    }
+
+    function employee(workspaceId) {
+      return activeMember(workspaceId)
+        && get(memberPath(workspaceId, request.auth.uid)).data.role == 'employee';
+    }
+
+    function rollPath(workspaceId, itemId, rollId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/inventory/$(itemId)/rolls/$(rollId);
+    }
+
+    function eventPath(workspaceId, eventId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/stockEvents/$(eventId);
+    }
+
+    function purchasePath(workspaceId, purchaseId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/purchaseIntake/$(purchaseId);
+    }
+
+    function safeInventoryItem(data) {
+      return data.keys().hasOnly([
+          'name', 'groupId', 'sku', 'wholesalePrice', 'retailPrice', 'updatedAt'
+        ])
+        && data.name is string
+        && data.groupId is string
+        && (!('wholesalePrice' in data)
+          || data.wholesalePrice is string || data.wholesalePrice is number)
+        && (!('retailPrice' in data)
+          || data.retailPrice is string || data.retailPrice is number);
+    }
+
+    function safeRoll(data) {
+      return data.keys().hasOnly([
+          'name', 'warehouse', 'quantity', 'updatedAt', 'updatedBy', 'lastEventId'
+        ])
+        && data.name is string
+        && data.warehouse is string
+        && data.quantity is number
+        && data.quantity >= 0
+        && (!('lastEventId' in data) || data.lastEventId is string);
+    }
+
+    function validStockEvent(data) {
+      return data.itemId is string
+        && data.rollId is string
+        && data.kind in ['in', 'purchase']
+        && data.quantityDelta is number
+        && data.quantityDelta > 0
+        && data.actorUid == request.auth.uid
+        && data.occurredAt is timestamp
+        && (data.kind == 'in'
+          ? data.keys().hasOnly([
+              'itemId', 'rollId', 'kind', 'quantityDelta', 'occurredAt',
+              'actorUid', 'note'
+            ]) && (!('note' in data) || data.note is string)
+          : data.keys().hasOnly([
+              'itemId', 'rollId', 'kind', 'quantityDelta', 'occurredAt',
+              'actorUid', 'purchaseId', 'lineIds'
+            ])
+            && data.purchaseId is string
+            && data.lineIds is list
+            && data.lineIds.size() > 0
+            && data.lineIds.size() <= 8);
+    }
+
+    function saleEventRollDelta(eventDoc, itemId, rollId) {
+      let changes = eventDoc.changes;
+      let a = changes[0];
+      let b = changes.size() > 1 ? changes[1] : changes[0];
+      let c = changes.size() > 2 ? changes[2] : changes[0];
+      let d = changes.size() > 3 ? changes[3] : changes[0];
+      return (changes.size() > 0 && a.itemId == itemId && a.rollId == rollId ? a.quantityDelta : 0)
+        + (changes.size() > 1 && b.itemId == itemId && b.rollId == rollId ? b.quantityDelta : 0)
+        + (changes.size() > 2 && c.itemId == itemId && c.rollId == rollId ? c.quantityDelta : 0)
+        + (changes.size() > 3 && d.itemId == itemId && d.rollId == rollId ? d.quantityDelta : 0);
+    }
+
+    function employeeRollQuantityUpdate(workspaceId, itemId, rollId) {
+      let eventId = request.resource.data.lastEventId;
+      let eventDoc = getAfter(eventPath(workspaceId, eventId)).data;
+      // The sale event is independently validated against its complete header
+      // in validEmployeeSaleEvent. Re-reading and re-validating the header here
+      // for every affected roll multiplied expression evaluations per invoice.
+      let saleDelta = eventDoc.kind == 'sale' ? saleEventRollDelta(eventDoc, itemId, rollId) : 0;
+      return employee(workspaceId)
+        && safeRoll(request.resource.data)
+        && resource.data.quantity is number
+        && request.resource.data.lastEventId is string
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['quantity', 'updatedAt', 'updatedBy', 'lastEventId'])
+        && !exists(eventPath(workspaceId, eventId))
+        && existsAfter(eventPath(workspaceId, eventId))
+        && eventDoc.actorUid == request.auth.uid
+        && request.resource.data.quantity >= 0
+        && (eventDoc.kind == 'sale'
+          ? (saleDelta < 0
+            && request.resource.data.quantity == resource.data.quantity + saleDelta)
+          : (eventDoc.itemId == itemId
+            && eventDoc.rollId == rollId
+            && eventDoc.quantityDelta is number
+            && eventDoc.quantityDelta > 0
+            && request.resource.data.quantity == resource.data.quantity + eventDoc.quantityDelta));
+    }
+
+
+
+    function salePath(workspaceId, saleId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/sales/$(saleId);
+    }
+
+    function receiptPath(workspaceId, operationId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/operationReceipts/$(operationId);
+    }
+
+    function validSaleLineData(line, data) {
+      return line.keys().hasOnly([
+          'lineId', 'itemName', 'quantity', 'unitPrice', 'lineTotal',
+          'external', 'itemId', 'rollId', 'eventId'
+        ])
+        && line.lineId is string && line.lineId.size() > 0
+        && line.itemName is string && line.itemName.size() > 0
+        && line.quantity is number && line.quantity > 0
+        && line.unitPrice is number && line.unitPrice >= 0
+        && line.lineTotal is number && line.lineTotal >= 0
+        && line.lineTotal <= line.quantity * line.unitPrice + 0.01
+        && line.lineTotal >= line.quantity * line.unitPrice - 0.01
+        && line.external is bool
+        && (line.external
+          ? (!('itemId' in line) && !('rollId' in line) && !('eventId' in line))
+          : (line.itemId is string && line.rollId is string
+            && data.eventIds.size() == 1
+            && line.eventId is string && line.eventId == data.eventIds[0]));
+    }
+
+    function validSaleHeader(workspaceId, saleId, data) {
+      let receipt = receiptPath(workspaceId, data.operationId);
+      return data.keys().hasOnly([
+          'saleNo', 'date', 'kind', 'customerName', 'customerPhone', 'note',
+          'gross', 'discount', 'paid', 'total', 'actorUid', 'createdAt',
+          'operationId', 'payloadHash', 'lineCount', 'lines', 'eventIds'
+        ])
+        && data.saleNo is string && data.saleNo.size() > 0
+        && data.date is string && data.date.size() > 0
+        && data.kind in ['rt', 'ws']
+        && data.customerName is string && data.customerPhone is string && data.note is string
+        && data.gross is number && data.gross >= 0
+        && data.discount is number && data.discount >= 0 && data.discount <= data.gross
+        && data.total is number && data.total == data.gross - data.discount
+        && data.paid is number && data.paid == data.total
+        && data.actorUid == request.auth.uid && data.createdAt is timestamp
+        && data.operationId is string && data.operationId.size() > 0
+        && data.payloadHash is string && data.payloadHash.size() > 0
+        && data.lineCount is int && data.lineCount >= 1 && data.lineCount <= 4
+        && data.lines is list && data.lines.size() == data.lineCount
+        && data.eventIds is list && data.eventIds.size() <= 1
+        && validSaleLineData(data.lines[0], data)
+        && (data.lineCount < 2 || validSaleLineData(data.lines[1], data))
+        && (data.lineCount < 3 || validSaleLineData(data.lines[2], data))
+        && (data.lineCount < 4 || validSaleLineData(data.lines[3], data))
+        && data.lines[0].lineId != (data.lineCount > 1 ? data.lines[1].lineId : '')
+        && data.lines[0].lineId != (data.lineCount > 2 ? data.lines[2].lineId : '')
+        && data.lines[0].lineId != (data.lineCount > 3 ? data.lines[3].lineId : '')
+        && (data.lineCount < 2 || data.lines[1].lineId != (data.lineCount > 2 ? data.lines[2].lineId : ''))
+        && (data.lineCount < 2 || data.lines[1].lineId != (data.lineCount > 3 ? data.lines[3].lineId : ''))
+        && (data.lineCount < 3 || data.lines[2].lineId != (data.lineCount > 3 ? data.lines[3].lineId : ''))
+        && data.gross == data.lines[0].lineTotal
+          + (data.lineCount > 1 ? data.lines[1].lineTotal : 0)
+          + (data.lineCount > 2 ? data.lines[2].lineTotal : 0)
+          + (data.lineCount > 3 ? data.lines[3].lineTotal : 0)
+        && existsAfter(receipt)
+        && (data.eventIds.size() == 0
+          || existsAfter(eventPath(workspaceId, data.eventIds[0])));
+    }
+
+    function saleEventQuantity(header, itemId, rollId) {
+      let a = header.lines[0];
+      let b = header.lineCount > 1 ? header.lines[1] : header.lines[0];
+      let c = header.lineCount > 2 ? header.lines[2] : header.lines[0];
+      let d = header.lineCount > 3 ? header.lines[3] : header.lines[0];
+      return (!a.external && a.itemId == itemId && a.rollId == rollId ? a.quantity : 0)
+        + (header.lineCount > 1 && !b.external && b.itemId == itemId && b.rollId == rollId ? b.quantity : 0)
+        + (header.lineCount > 2 && !c.external && c.itemId == itemId && c.rollId == rollId ? c.quantity : 0)
+        + (header.lineCount > 3 && !d.external && d.itemId == itemId && d.rollId == rollId ? d.quantity : 0);
+    }
+
+    function saleEventHasRoll(data, itemId, rollId) {
+      let a = data.changes[0];
+      let b = data.changes.size() > 1 ? data.changes[1] : data.changes[0];
+      let c = data.changes.size() > 2 ? data.changes[2] : data.changes[0];
+      let d = data.changes.size() > 3 ? data.changes[3] : data.changes[0];
+      return (data.changes.size() > 0 && a.itemId == itemId && a.rollId == rollId)
+        || (data.changes.size() > 1 && b.itemId == itemId && b.rollId == rollId)
+        || (data.changes.size() > 2 && c.itemId == itemId && c.rollId == rollId)
+        || (data.changes.size() > 3 && d.itemId == itemId && d.rollId == rollId);
+    }
+
+    function validSaleEventChangeData(header, change) {
+      let quantity = saleEventQuantity(header, change.itemId, change.rollId);
+      return change.keys().hasOnly(['itemId', 'rollId', 'quantityDelta'])
+        && change.itemId is string && change.rollId is string
+        && change.quantityDelta is number && change.quantityDelta < 0
+        && quantity > 0
+        && -change.quantityDelta <= quantity + 0.001
+        && -change.quantityDelta >= quantity - 0.001;
+    }
+
+    function validEmployeeSaleEvent(workspaceId, eventId, data) {
+      let hp = salePath(workspaceId, data.saleId);
+      let header = getAfter(hp).data;
+      return employee(workspaceId)
+        && data.keys().hasOnly([
+          'kind', 'occurredAt', 'actorUid', 'saleId', 'operationId', 'changes'
+        ])
+        && data.kind == 'sale' && data.occurredAt is timestamp
+        && data.actorUid == request.auth.uid
+        && data.saleId is string && data.operationId is string
+        && data.changes is list && data.changes.size() > 0 && data.changes.size() <= 4
+        && existsAfter(hp)
+        && header.actorUid == request.auth.uid
+        && header.operationId == data.operationId
+        && header.eventIds.size() == 1 && header.eventIds[0] == eventId
+        && (header.lines[0].external
+          || saleEventHasRoll(data, header.lines[0].itemId, header.lines[0].rollId))
+        && (header.lineCount < 2 || header.lines[1].external
+          || saleEventHasRoll(data, header.lines[1].itemId, header.lines[1].rollId))
+        && (header.lineCount < 3 || header.lines[2].external
+          || saleEventHasRoll(data, header.lines[2].itemId, header.lines[2].rollId))
+        && (header.lineCount < 4 || header.lines[3].external
+          || saleEventHasRoll(data, header.lines[3].itemId, header.lines[3].rollId))
+        && validSaleEventChangeData(header, data.changes[0])
+        && (data.changes.size() < 2
+          || validSaleEventChangeData(header, data.changes[1]))
+        && (data.changes.size() < 3
+          || validSaleEventChangeData(header, data.changes[2]))
+        && (data.changes.size() < 4
+          || validSaleEventChangeData(header, data.changes[3]))
+        && (data.changes.size() < 2
+          || data.changes[0].itemId != data.changes[1].itemId
+          || data.changes[0].rollId != data.changes[1].rollId)
+        && (data.changes.size() < 3
+          || (data.changes[0].itemId != data.changes[2].itemId
+            || data.changes[0].rollId != data.changes[2].rollId))
+        && (data.changes.size() < 3
+          || (data.changes[1].itemId != data.changes[2].itemId
+            || data.changes[1].rollId != data.changes[2].rollId))
+        && (data.changes.size() < 4
+          || (data.changes[0].itemId != data.changes[3].itemId
+            || data.changes[0].rollId != data.changes[3].rollId))
+        && (data.changes.size() < 4
+          || (data.changes[1].itemId != data.changes[3].itemId
+            || data.changes[1].rollId != data.changes[3].rollId))
+        && (data.changes.size() < 4
+          || (data.changes[2].itemId != data.changes[3].itemId
+            || data.changes[2].rollId != data.changes[3].rollId));
+    }
+
+    function validEmployeeStockEvent(workspaceId, eventId, data) {
+      let rp = rollPath(workspaceId, data.itemId, data.rollId);
+      return data.kind == 'sale'
+        ? validEmployeeSaleEvent(workspaceId, eventId, data)
+        : (employee(workspaceId) && validStockEvent(data)
+          && exists(rp) && existsAfter(rp)
+          && getAfter(rp).data.lastEventId == eventId
+          && getAfter(rp).data.updatedBy == request.auth.uid
+          && getAfter(rp).data.updatedAt is timestamp
+          && get(rp).data.quantity is number
+          && getAfter(rp).data.quantity == get(rp).data.quantity + data.quantityDelta
+          && (data.kind != 'purchase'
+            || (existsAfter(purchasePath(workspaceId, data.purchaseId))
+              && getAfter(purchasePath(workspaceId, data.purchaseId)).data.actorUid == request.auth.uid
+              && eventId in getAfter(purchasePath(workspaceId, data.purchaseId)).data.eventIds)));
+    }
+
+    function validPurchaseReceipt(workspaceId, operationId, data) {
+      return data.keys().hasOnly([
+          'operationId', 'purchaseId', 'actorUid', 'payloadHash', 'createdAt', 'lineCount'
+        ])
+        && data.operationId == operationId && data.purchaseId is string
+        && data.actorUid == request.auth.uid && data.payloadHash is string
+        && data.createdAt is timestamp && data.lineCount is number
+        && existsAfter(purchasePath(workspaceId, data.purchaseId))
+        && getAfter(purchasePath(workspaceId, data.purchaseId)).data.operationId == operationId
+        && getAfter(purchasePath(workspaceId, data.purchaseId)).data.actorUid == request.auth.uid
+        && getAfter(purchasePath(workspaceId, data.purchaseId)).data.payloadHash == data.payloadHash;
+    }
+
+    function validSaleReceipt(workspaceId, operationId, data) {
+      let hp = salePath(workspaceId, data.saleId);
+      let header = getAfter(hp).data;
+      return data.keys().hasOnly([
+          'operationId', 'saleId', 'actorUid', 'payloadHash', 'createdAt', 'lineCount'
+        ])
+        && data.operationId == operationId && data.saleId is string
+        && data.actorUid == request.auth.uid && data.payloadHash is string
+        && data.createdAt is timestamp
+        && data.lineCount is int && data.lineCount >= 1 && data.lineCount <= 4
+        && existsAfter(hp)
+        && header.operationId == operationId
+        && header.actorUid == request.auth.uid
+        && header.payloadHash == data.payloadHash
+        && header.lineCount == data.lineCount;
+    }
+
+
+
+    function purchaseLinePath(workspaceId, purchaseId, lineId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/purchaseIntake/$(purchaseId)/lines/$(lineId);
+    }
+
+    function validPurchaseLineRef(workspaceId, purchaseId, lineId, data) {
+      let lp = purchaseLinePath(workspaceId, purchaseId, lineId);
+      return existsAfter(lp)
+        && getAfter(lp).data.actorUid == request.auth.uid
+        && getAfter(lp).data.eventId is string
+        && getAfter(lp).data.eventId in data.eventIds;
+    }
+
+    function validPurchaseIntake(workspaceId, purchaseId, data) {
+      return data.keys().hasOnly([
+          'invoiceNo', 'supplier', 'date', 'note', 'actorUid', 'createdAt',
+          'operationId', 'payloadHash', 'lineIds', 'eventIds', 'lineCount'
+        ])
+        && data.invoiceNo is string
+        && data.supplier is string
+        && data.date is string
+        && (!('note' in data) || data.note is string)
+        && data.actorUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.operationId is string
+        && data.payloadHash is string
+        && data.lineIds is list && data.lineIds.size() > 0 && data.lineIds.size() <= 8
+        && data.lineIds.toSet().size() == data.lineIds.size()
+        && data.eventIds is list && data.eventIds.size() > 0 && data.eventIds.size() <= 8
+        && data.eventIds.toSet().size() == data.eventIds.size()
+        && data.lineCount is number && data.lineCount == data.lineIds.size()
+        // Every declared invoice line must exist in the same atomic transaction.
+        // Each line's own rule validates its matching purchase event and roll.
+        && (data.lineIds.size() < 1 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[0], data))
+        && (data.lineIds.size() < 2 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[1], data))
+        && (data.lineIds.size() < 3 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[2], data))
+        && (data.lineIds.size() < 4 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[3], data))
+        && (data.lineIds.size() < 5 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[4], data))
+        && (data.lineIds.size() < 6 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[5], data))
+        && (data.lineIds.size() < 7 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[6], data))
+        && (data.lineIds.size() < 8 || validPurchaseLineRef(workspaceId, purchaseId, data.lineIds[7], data));
+    }
+
+    match /users/{userId}/{document=**} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /workspaces/{workspaceId}/members/{memberUid} {
+      allow get: if signedIn()
+        && (request.auth.uid == memberUid || owner(workspaceId));
+      allow list: if owner(workspaceId);
+      allow create: if owner(workspaceId)
+        && memberUid != request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'role', 'active', 'email', 'createdAt', 'createdBy'
+        ])
+        && request.resource.data.role == 'employee'
+        && request.resource.data.active == true
+        && request.resource.data.email is string
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if owner(workspaceId)
+        && memberUid != request.auth.uid
+        && resource.data.role == 'employee'
+        && request.resource.data.role == 'employee'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['active', 'updatedAt', 'updatedBy'])
+        && request.resource.data.active is bool
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /workspaces/{workspaceId}/inventory/{itemId} {
+      allow read: if owner(workspaceId)
+        || (employee(workspaceId) && safeInventoryItem(resource.data));
+      allow create, update, delete: if owner(workspaceId);
+    }
+
+    match /workspaces/{workspaceId}/inventory/{itemId}/rolls/{rollId} {
+      allow read: if owner(workspaceId)
+        || (employee(workspaceId) && safeRoll(resource.data));
+      allow create, delete: if owner(workspaceId);
+      allow update: if owner(workspaceId)
+        || employeeRollQuantityUpdate(workspaceId, itemId, rollId);
+    }
+
+    match /workspaces/{workspaceId}/stockEvents/{eventId} {
+      // Employees can get only their own known event ID for safe transaction retries.
+      // They cannot list the ledger or read another employee's events.
+      allow get: if owner(workspaceId)
+        || (employee(workspaceId)
+          && (!exists(eventPath(workspaceId, eventId))
+            || resource.data.actorUid == request.auth.uid));
+      allow list: if owner(workspaceId);
+      allow create: if validEmployeeStockEvent(workspaceId, eventId, request.resource.data);
+      allow update, delete: if owner(workspaceId);
+    }
+
+    match /workspaces/{workspaceId}/operationReceipts/{operationId} {
+      // Employees may inspect only a known receipt belonging to themselves for idempotent retries.
+      allow get: if owner(workspaceId)
+        || (employee(workspaceId)
+          && (!exists(/databases/$(database)/documents/workspaces/$(workspaceId)/operationReceipts/$(operationId))
+            || resource.data.actorUid == request.auth.uid));
+      allow list: if owner(workspaceId);
+      allow create: if employee(workspaceId)
+        && (validPurchaseReceipt(workspaceId, operationId, request.resource.data)
+          || validSaleReceipt(workspaceId, operationId, request.resource.data));
+      allow update, delete: if owner(workspaceId);
+    }
+
+    match /workspaces/{workspaceId}/sales/{saleId} {
+      allow read: if owner(workspaceId);
+      allow create: if employee(workspaceId)
+        && validSaleHeader(workspaceId, saleId, request.resource.data);
+      allow update, delete: if owner(workspaceId);
+
+    }
+
+    match /workspaces/{workspaceId}/purchaseIntake/{purchaseId} {
+      allow read: if owner(workspaceId);
+      allow create: if employee(workspaceId) && validPurchaseIntake(workspaceId, purchaseId, request.resource.data);
+      allow update, delete: if owner(workspaceId);
+
+      match /lines/{lineId} {
+        allow read: if owner(workspaceId);
+        allow create: if employee(workspaceId)
+          && request.resource.data.keys().hasOnly([
+            'itemId', 'rollId', 'itemName', 'quantity', 'unitCost',
+            'warehouse', 'actorUid', 'eventId'
+          ])
+          && request.resource.data.itemId is string
+          && request.resource.data.rollId is string
+          && request.resource.data.itemName is string
+          && request.resource.data.quantity is number
+          && request.resource.data.quantity > 0
+          && request.resource.data.unitCost is number
+          && request.resource.data.unitCost >= 0
+          && request.resource.data.warehouse is string
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.eventId is string
+          && existsAfter(eventPath(workspaceId, request.resource.data.eventId))
+          && getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.purchaseId == purchaseId
+          && getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.itemId == request.resource.data.itemId
+          && getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.rollId == request.resource.data.rollId
+          && getAfter(rollPath(workspaceId, request.resource.data.itemId, request.resource.data.rollId)).data.warehouse == request.resource.data.warehouse
+          && lineId in getAfter(eventPath(workspaceId, request.resource.data.eventId)).data.lineIds
+          && existsAfter(purchasePath(workspaceId, purchaseId))
+          && lineId in getAfter(purchasePath(workspaceId, purchaseId)).data.lineIds
+          && getAfter(purchasePath(workspaceId, purchaseId)).data.actorUid == request.auth.uid;
+        allow update, delete: if owner(workspaceId);
+      }
+    }
+
+    match /workspaces/{workspaceId}/{collection}/{document=**} {
+      // Explicitly governed collections have their own rules above. Excluding them
+      // avoids re-evaluating the owner membership path for every employee write.
+      // Unknown workspace collections remain owner-only.
+      allow read, write: if owner(workspaceId)
+        && !(collection in [
+          'members', 'inventory', 'stockEvents', 'operationReceipts',
+          'sales', 'purchaseIntake'
+        ]);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
