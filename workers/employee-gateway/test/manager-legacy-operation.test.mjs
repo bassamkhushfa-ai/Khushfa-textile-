@@ -108,6 +108,14 @@ test("rejects non-owner, unsupported collections and incomplete purchases", asyn
     ...common, db, operationType: "purchase.receive",
     changes: [{ collection: "stk", id: "m2", record: { id: "m2" } }]
   }), { code: "incomplete_purchase_operation" });
+  await assert.rejects(() => applyManagerLegacyOperation({
+    ...common, db, operationType: "purchase.receive",
+    changes: [
+      { collection: "stk", id: "m2", record: { id: "m2" } },
+      { collection: "mov", id: "move_m2", record: { id: "move_m2" } },
+      { collection: "pur", id: "purchase_1", record: { id: "purchase_1" } }
+    ]
+  }), { code: "incomplete_purchase_operation" });
   assert.equal(db.writes.length, 0);
 });
 
