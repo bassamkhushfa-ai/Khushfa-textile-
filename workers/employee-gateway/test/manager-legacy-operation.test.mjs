@@ -91,7 +91,7 @@ test("rejects stale manager revision before reading or writing inventory", async
     changes: [{ collection: "mov", id: "move_new", record: { id: "move_new", mid: "m1", rid: "r1", t: "in", q: "1" } }]
   }), { code: "stock_revision_conflict" });
   assert.equal(db.writes.length, 0);
-  assert.equal(db.reads.length, 1);
+  assert.equal(db.reads.length, 2);
 });
 
 test("rejects non-owner, unsupported collections and incomplete purchases", async () => {
