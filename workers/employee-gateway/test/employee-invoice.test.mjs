@@ -24,3 +24,11 @@ test("rounds the invoice gross once after summing all unrounded line products", 
   ] }));
   assert.equal(result.total, 0.01);
 });
+
+test("does not require or trust an employee-supplied invoice number", () => {
+  const sale = baseSale({ paid: 1200 });
+  delete sale.saleNo;
+  const result = prepare(sale);
+  assert.equal(result.saleNo, "");
+  assert.equal(Object.prototype.hasOwnProperty.call(result.safeResponse, "saleNo"), false);
+});
