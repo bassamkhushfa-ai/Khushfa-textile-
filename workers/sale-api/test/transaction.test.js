@@ -20,6 +20,7 @@ function stringValue(value) { return { stringValue: value }; }
 function numberValue(value) { return { integerValue: String(value) }; }
 function partitionDoc(warehouse, balances) {
   return {
+    name: `projects/khushfa-staging/databases/(default)/documents/workspaces/ws1/stockPartitions/p${warehouse}`,
     updateTime: "2026-12-23T07:00:00.000000Z",
     fields: {
       warehouse: stringValue(warehouse),
