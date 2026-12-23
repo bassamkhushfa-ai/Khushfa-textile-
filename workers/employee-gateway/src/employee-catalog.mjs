@@ -1,5 +1,5 @@
 import { buildLegacyStockProjection } from "./legacy-stock.mjs";
-import { requireFreshOwnerSyncLease, requireOnlineRequest } from "./online-mode.mjs";
+import { requireTrustedOwnerSyncLease, requireOnlineRequest } from "./online-mode.mjs";
 
 function fail(code, status = 409) { throw Object.assign(new Error(code), { code, status }); }
 function safeId(value, code) {
@@ -34,12 +34,11 @@ export async function readEmployeeCatalog({ db, ownerUid, workspaceId, actorUid,
     const stockRevision = Number(settings.data.stockRevision);
     if (!Number.isSafeInteger(stockRevision) || stockRevision < 0) fail("stock_revision_missing", 503);
     requireOnlineRequest({ requestOnline: true, ownerOnlineOnly: settings.data.onlineOnly === true });
-    requireFreshOwnerSyncLease({
-      enabled: settings.data.employeeGatewayEnabled === true,
-      ownerDeviceOnline: settings.data.ownerDeviceOnline === true,
-      lastSuccessfulSyncAt: Number(settings.data.lastSuccessfulSyncAt),
-      now: Number(now), maxAgeMs: maxLeaseAgeMs,
-      pendingWrites: Number(settings.data.pendingWrites)
+    const lease = await tx.get("employeeGatewayLeases/" + owner);
+    requireTrustedOwnerSyncLease({
+      ownerUid: owner, settings: settings.data,
+      lease: lease.exists ? lease.data : null,
+      now: Number(now), maxAgeMs: maxLeaseAgeMs
     });
     const parent = "users/" + owner;
     const [stockDocs, movementDocs, saleDocs] = await Promise.all([
