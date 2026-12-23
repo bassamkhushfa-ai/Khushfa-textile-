@@ -19,7 +19,7 @@ test("assigns the next invoice number from existing legacy sales, not the employ
 });
 
 test("writes the exact Firebase sync wrapper and a separate idempotency receipt", () => {
-  const result = buildLegacySaleWrite(prepared, materials, { invoiceNumber: 19, serverTimestamp: 1800000000000, actorUid: "employee_1" });
+  const result = await buildLegacySaleWrite(prepared, materials, { invoiceNumber: 19, serverTimestamp: 1800000000000, actorUid: "employee_1" });
   assert.deepEqual(Object.keys(result.document).sort(), ["d", "del", "u"]);
   assert.equal(result.document.u, 1800000000000);
   assert.equal(result.document.del, false);
@@ -31,13 +31,13 @@ test("writes the exact Firebase sync wrapper and a separate idempotency receipt"
   assert.equal(invoice.accountFxRate, "150");
   assert.equal(invoice.lines[0].c, "2.4");
   assert.equal(result.receipt.saleId, "emp_invoice_0001");
-  assert.ok(result.receipt.payloadHash.length > 0);
+  assert.match(result.receipt.payloadHash, /^[a-f0-9]{64}$/);
   assert.equal(result.receipt.remaining, 0);
 });
 
 test("fingerprint is deterministic and independent of the assigned invoice number", () => {
-  const a = employeeInvoicePayloadFingerprint(prepared);
-  const b = employeeInvoicePayloadFingerprint({ ...prepared, saleNo: "another-number" });
+  const a = await employeeInvoicePayloadFingerprint(prepared);
+  const b = await employeeInvoicePayloadFingerprint({ ...prepared, saleNo: "another-number" });
   assert.equal(a, b);
 });
 
