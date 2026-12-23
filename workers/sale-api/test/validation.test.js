@@ -87,8 +87,8 @@ test("does not carry client-supplied purchase cost or profit into the normalized
 
 test("catalog accepts either configured wholesale or retail sale price", () => {
   const lines = [
-    { itemId: "a", price: 12 },
-    { itemId: "a", price: 18 }
+    { itemId: "a", price: 1800 },
+    { itemId: "a", price: 2700 }
   ];
   assert.equal(validateCatalogPrices(lines, {
     a: { wholesalePrice: "12", retailPrice: "18" }
