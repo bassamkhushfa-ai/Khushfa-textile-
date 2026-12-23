@@ -48,3 +48,35 @@ test("keeps stable legacy IDs and excludes external materials from stock mapping
   assert.equal(result.items[0].rolls[0].id,"stable-roll");
   assert.equal(result.partitions[0].id,"warehouse_3");
 });
+
+test("audits invoice prices against the saved per-invoice exchange rate, not today's rate",()=>{
+  const result=buildLegacyInventoryPreview({
+    stkg:[{id:"g1"}],
+    stk:[{id:"m1",gid:"g1",name:"Fabric",ws:"10",rt:"12",rolls:[{id:"r1",open:"50",warehouse:"1"}]}],
+    mov:[],
+    sal:[
+      {id:"sale-150",no:1,kind:"ws",accountFxRate:"150",lines:[{mid:"m1",rid:"r1",q:"1",p:"1500"}]},
+      {id:"sale-200",no:2,kind:"rt",accountFxRate:"200",lines:[{mid:"m1",rid:"r1",q:"1",p:"2400"}]},
+      {id:"sale-override",no:3,kind:"ws",accountFxRate:"150",lines:[{mid:"m1",rid:"r1",q:"1",p:"1600"}]}
+    ]
+  });
+  assert.equal(result.priceAuditCounts.checked,3);
+  assert.equal(result.priceAuditCounts.matches,2);
+  assert.equal(result.priceAuditCounts.review,1);
+  assert.equal(result.salePriceAudit[0].expectedPriceSyp,1500);
+  assert.equal(result.salePriceAudit[1].expectedPriceSyp,2400);
+  assert.equal(result.salePriceAudit[2].status,"price_differs_from_catalog_snapshot");
+  assert.equal(result.requiresPriceCurrencyReview,true);
+});
+
+test("flags historical sales with no saved exchange rate instead of guessing today's rate",()=>{
+  const result=buildLegacyInventoryPreview({
+    stkg:[{id:"g1"}],
+    stk:[{id:"m1",gid:"g1",name:"Fabric",ws:"10",rt:"12",rolls:[{id:"r1",open:"10",warehouse:"1"}]}],
+    mov:[],
+    sal:[{id:"sale-no-fx",kind:"ws",lines:[{mid:"m1",rid:"r1",q:"1",p:"1500"}]}]
+  });
+  assert.equal(result.salePriceAudit[0].status,"missing_invoice_exchange_rate");
+  assert.equal(result.salePriceAudit[0].expectedPriceSyp,null);
+  assert.equal(result.requiresPriceCurrencyReview,true);
+});
