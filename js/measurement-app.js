@@ -1348,20 +1348,30 @@
   }
   function doBackup(){
     persist();fabPersist();
-    allPhotos().then(function(ph){
-      var data={app:"khushfa-measure",version:1,date:new Date().toISOString(),store:store,fabs:fabs,cats:cats,whs:whs,whf:whf,inv:invs,invg:invg,stk:skMat,stkg:skGrp,mov:skMov,sal:skSal,pur:skPur,photos:ph};
+    allPhotos().catch(function(err){
+      console.warn("Khushfa backup: photo store unavailable; exporting app data without photos.",err);
+      return null;
+    }).then(function(ph){
+      var photosIncluded=!!ph;
+      var data={app:"khushfa-measure",version:1,date:new Date().toISOString(),store:store,fabs:fabs,cats:cats,whs:whs,whf:whf,inv:invs,invg:invg,stk:skMat,stkg:skGrp,mov:skMov,sal:skSal,pur:skPur,photos:ph||{}};
       var blob=new Blob([JSON.stringify(data)],{type:"application/json"});
       var name="khushfa-backup-"+ftoday()+".json";
       try{localStorage.setItem(BKKEY,ftoday());}catch(e){}
       bkInfo();
+      function warnIfNeeded(){
+        if(!photosIncluded)alert("تم إنشاء نسخة احتياطية لبيانات المتجر، لكن تعذّر تضمين الصور. احتفظ بالملف، ويمكن إعادة محاولة نسخ الصور لاحقاً.");
+      }
       var file=null;
       try{file=new File([blob],name,{type:"application/json"});}catch(e){}
       if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
-        navigator.share({files:[file],title:name}).catch(function(err){
-          if(!err||err.name!=="AbortError")downloadBlob(blob,name);
+        navigator.share({files:[file],title:name}).then(warnIfNeeded).catch(function(err){
+          if(!err||err.name!=="AbortError"){downloadBlob(blob,name);warnIfNeeded();}
         });
-      }else downloadBlob(blob,name);
-    }).catch(function(){alert("تعذّر عمل النسخة الاحتياطية");});
+      }else{downloadBlob(blob,name);warnIfNeeded();}
+    }).catch(function(err){
+      console.error("Khushfa backup failed:",err);
+      alert("تعذّر إنشاء ملف النسخة الاحتياطية. تحقق من مساحة التخزين ثم أعد المحاولة.");
+    });
   }
   function restorePhotos(photos){
     return db().then(function(d){return new Promise(function(resolve,reject){
