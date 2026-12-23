@@ -23,5 +23,5 @@ jobs:
           node-version: 20
       - run: npm install --no-audit --no-fund
       - run: node --check workers/sale-api/src/index.js
-      - run: node --test workers/sale-api/test/validation.test.js workers/sale-api/test/transaction.test.js workers/sale-api/test/migration-preview.test.js
+      - run: node --test workers/sale-api/test/validation.test.js workers/sale-api/test/transaction.test.js workers/sale-api/test/migration-preview.test.js workers/sale-api/test/workspace-bootstrap-plan.test.js
       - run: timeout 180s npm run test:worker:emulator
