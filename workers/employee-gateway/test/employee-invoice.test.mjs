@@ -32,3 +32,13 @@ test("does not require or trust an employee-supplied invoice number", () => {
   assert.equal(result.saleNo, "");
   assert.equal(Object.prototype.hasOwnProperty.call(result.safeResponse, "saleNo"), false);
 });
+
+test("accepts Arabic-Indic quantity, unit price, paid amount and exchange rate digits", () => {
+  const sale = baseSale({ paid: "١٢٠٠", lines: [{ itemId: "m1", rollId: "r1", quantity: "٢", unitPrice: "٦٠٠" }] });
+  const result = prepareEmployeeInvoice({
+    sale, materials, stockProjection: stock, customerAccounts: [{ key: "cust_1", name: "Customer" }],
+    exchangeRate: "١٥٠", actorUid: "employee_1"
+  });
+  assert.equal(result.lines[0].quantity, 2);
+  assert.equal(result.total, 1200);
+});
