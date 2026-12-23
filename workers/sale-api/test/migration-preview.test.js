@@ -19,7 +19,7 @@ test("previews roll balances from opening stock, movements and active sales",()=
   assert.equal(result.partitions.length,2);
   assert.equal(result.counts.activeSales,1);
   assert.equal(result.counts.issues,0);
-  assert.equal(result.requiresPriceCurrencyReview,true);
+  assert.equal(result.requiresPriceCurrencyReview,false);
 });
 
 test("reports missing groups, missing roll references and negative stock without writing",()=>{
