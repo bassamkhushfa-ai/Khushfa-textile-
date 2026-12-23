@@ -61,6 +61,10 @@ export async function createEmployeeLegacySale({
     if (!Number.isSafeInteger(Number(settings.data.stockRevision)) || Number(settings.data.stockRevision) < 0) {
       fail("stock_revision_missing", 503);
     }
+    const invoiceNumber = Number(settings.data.nextInvoiceNumber);
+    if (!Number.isSafeInteger(invoiceNumber) || invoiceNumber < 1 || invoiceNumber >= Number.MAX_SAFE_INTEGER) {
+      fail("invoice_counter_missing", 503);
+    }
     const rate = Number(settings.data.usdToSypRate);
     if (!Number.isFinite(rate) || rate <= 0) fail("workspace_exchange_rate_missing", 503);
 
@@ -79,10 +83,7 @@ export async function createEmployeeLegacySale({
       sale, materials, stockProjection,
       exchangeRate: rate, actorUid: actor
     });
-    const configuredNextNumber = Number(settings.data.nextInvoiceNumber);
-    const invoiceNumber = Number.isSafeInteger(configuredNextNumber) && configuredNextNumber > 0
-      ? configuredNextNumber
-      : nextLegacyInvoiceNumber(sales);
+    const invoiceNumber = Number(settings.data.nextInvoiceNumber);
     const write = await buildLegacySaleWrite(prepared, materials, {
       invoiceNumber, serverTimestamp: Number(now), actorUid: actor, payloadHash
     });
