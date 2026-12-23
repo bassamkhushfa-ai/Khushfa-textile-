@@ -43,6 +43,15 @@ test("rejects inactive members and manager identities", async () => {
   await assert.rejects(() => readEmployeeCatalog({ db: fakeDb({ member: { role: "manager", active: true } }), ownerUid: owner, workspaceId: workspace, actorUid: employee, now: 120000 }), { code: "employee_inactive" });
 });
 
+test("rejects string, fractional and unsafe stock revision values", async () => {
+  for (const stockRevision of ["7", 7.5, Number.MAX_SAFE_INTEGER + 1, -1]) {
+    await assert.rejects(() => readEmployeeCatalog({
+      db: fakeDb({ setting: { ...settings, stockRevision } }),
+      ownerUid: owner, workspaceId: workspace, actorUid: employee, now: 120000
+    }), { code: "stock_revision_missing" });
+  }
+});
+
 test("fails closed when the authoritative stock revision is missing or invalid", async () => {
   await assert.rejects(() => readEmployeeCatalog({ db: fakeDb({ setting: { ...settings, stockRevision: "invalid" } }), ownerUid: owner, workspaceId: workspace, actorUid: employee, now: 120000 }), { code: "stock_revision_missing" });
   await assert.rejects(() => readEmployeeCatalog({ db: fakeDb({ setting: { ...settings, stockRevision: -1 } }), ownerUid: owner, workspaceId: workspace, actorUid: employee, now: 120000 }), { code: "stock_revision_missing" });
