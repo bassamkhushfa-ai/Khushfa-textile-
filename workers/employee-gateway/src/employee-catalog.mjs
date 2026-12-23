@@ -30,7 +30,9 @@ export async function readEmployeeCatalog({ db, ownerUid, workspaceId, actorUid,
     if (!member.exists || member.data.role !== "employee" || member.data.active !== true) fail("employee_inactive", 403);
     const settingsPath = "users/" + owner + "/employeeGateway/settings";
     const settings = await tx.get(settingsPath);
-    if (!settings.exists) fail("employee_gateway_not_configured", 503);
+    if (!settings.exists || !settings.data) fail("employee_gateway_not_configured", 503);
+    const stockRevision = Number(settings.data.stockRevision);
+    if (!Number.isSafeInteger(stockRevision) || stockRevision < 0) fail("stock_revision_missing", 503);
     requireOnlineRequest({ requestOnline: true, ownerOnlineOnly: settings.data.onlineOnly === true });
     requireFreshOwnerSyncLease({
       enabled: settings.data.employeeGatewayEnabled === true,
@@ -65,6 +67,6 @@ export async function readEmployeeCatalog({ db, ownerUid, workspaceId, actorUid,
       quantity: projection.stockByItem[String(item.id)] || 0,
       rolls: rollsByItem.get(String(item.id)) || []
     })).filter(item => item.rolls.length > 0);
-    return { items, stockRevision: Number(settings.data.stockRevision) };
+    return { items, stockRevision };
   });
 }
