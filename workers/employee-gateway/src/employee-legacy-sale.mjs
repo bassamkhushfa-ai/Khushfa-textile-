@@ -1,6 +1,5 @@
 import { buildLegacyStockProjection } from "./legacy-stock.mjs";
 import { prepareEmployeeInvoice } from "./employee-invoice.mjs";
-import { buildCustomerCreditSnapshot } from "./customer-credit.mjs";
 import { buildLegacySaleWrite, employeeRequestFingerprint, nextLegacyInvoiceNumber } from "./legacy-sale-write.mjs";
 import { nextStockRevision, requireFreshOwnerSyncLease, requireOnlineRequest } from "./online-mode.mjs";
 
@@ -25,15 +24,6 @@ function unwrapCollection(documents) {
   }
   return rows;
 }
-function registeredAccounts(sales, rate) {
-  const all = buildCustomerCreditSnapshot(sales, rate);
-  const deleted = new Set(sales.filter(row => row && row.type === "customerAccountDeleted")
-    .map(row => String(row.customerKey || "")));
-  const registered = new Set(sales.filter(row => row && row.type === "customerAccount" && !row.void)
-    .map(row => String(row.customerKey || "")));
-  return all.filter(account => registered.has(account.key) && !deleted.has(account.key));
-}
-
 export async function createEmployeeLegacySale({
   db, ownerUid, workspaceId, actorUid, sale, now = Date.now(), maxLeaseAgeMs = 30000
 }) {
@@ -85,9 +75,8 @@ export async function createEmployeeLegacySale({
     const sales = unwrapCollection(saleDocs);
     const stockProjection = buildLegacyStockProjection({ stk: materials, mov: movements, sal: sales });
     if (stockProjection.diagnostics.negativeBalanceCount) fail("legacy_stock_has_negative_balances", 409);
-    const accounts = registeredAccounts(sales, rate);
     const prepared = prepareEmployeeInvoice({
-      sale, materials, stockProjection, customerAccounts: accounts,
+      sale, materials, stockProjection,
       exchangeRate: rate, actorUid: actor
     });
     const configuredNextNumber = Number(settings.data.nextInvoiceNumber);
