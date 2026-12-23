@@ -230,6 +230,13 @@ The transport:
 This is a transport adapter only. It is not imported by `measurement-app.js`, no manager buttons call it yet, and no worker endpoint is deployed. The manager UI must still create immutable deltas from drafts and apply the returned authoritative wrappers only after acknowledgement. The gateway's operation-specific validation and catalog/read endpoints remain incomplete.
 
 
+
+## Legacy invoice-counter migration planner (not yet a migration endpoint)
+
+A pure planner now derives the next invoice number from a complete decoded \`sal\` snapshot. It skips only the four known customer-ledger event types (account, opening balance, payment, account deletion), requires every remaining record to have a non-empty invoice-lines array and a strictly numeric safe-integer invoice number, and fails closed on unknown record shapes or malformed numbers. It also rejects scans above 5,000 records rather than silently deriving a counter from a partial list. Voided invoices remain included so their numbers are never reused.
+
+This planner is unit-tested but deliberately is not yet connected to a mutating Worker route. Before a one-time migration can safely write the counter, the application must first stop/reconcile legacy direct writes and route manager invoice creation through the same transaction protocol. Otherwise an old pending local invoice could be uploaded after the counter snapshot and collide with a newly allocated number. The eventual migration must be owner-only, transactional, idempotent, verify settings update preconditions, and leave the gateway disabled until stock snapshot/revision initialization is separately verified.
+
 ## Owner manager-state bootstrap (development only)
 
 The Worker now exposes `GET /api/manager/state`. It authenticates the Firebase ID token, derives the actor UID from the verified identity, and reads only `users/{OWNER_UID}/employeeGateway/settings` on the server. The transaction layer requires `actorUid === ownerUid` and returns an allowlisted snapshot: `enabled`, `onlineOnly`, `stockRevision`, and `nextInvoiceNumber`. It does not expose lease timestamps, pending-write claims, private settings, or membership data.
