@@ -32,12 +32,18 @@ export function buildWorkspaceBootstrapPlan({
   const documents = [];
   const itemIds = new Set();
   const rollKeys = new Set();
+  const expectedBalances = new Map();
 
   for (const item of preview.items) {
     const itemId = cleanId(item.id, "invalid_item_id");
     if (itemIds.has(itemId)) fail("duplicate_item_id");
     itemIds.add(itemId);
     if (!Array.isArray(item.rolls) || !item.rolls.length) fail("item_rolls_required");
+    const wholesalePrice = Number(item.wholesalePriceUsd);
+    const retailPrice = Number(item.retailPriceUsd);
+    if (!Number.isFinite(wholesalePrice) || wholesalePrice < 0 ||
+        !Number.isFinite(retailPrice) || retailPrice < 0) fail("invalid_catalog_price");
+
     documents.push({
       path: `workspaces/${workspace}/inventory/${itemId}`,
       data: {
@@ -45,49 +51,72 @@ export function buildWorkspaceBootstrapPlan({
         name: String(item.name || ""),
         groupId: String(item.groupId || ""),
         sku: String(item.sku || ""),
-        wholesalePrice: Number(item.wholesalePriceUsd),
-        retailPrice: Number(item.retailPriceUsd)
+        wholesalePrice,
+        retailPrice
       }
     });
     for (const roll of item.rolls) {
       const rollId = cleanId(roll.id, "invalid_roll_id");
-      const key = itemId + "/" + rollId;
-      if (rollKeys.has(key)) fail("duplicate_roll_id");
-      rollKeys.add(key);
-      if (!Number.isFinite(Number(roll.quantity)) || Number(roll.quantity) < 0) fail("invalid_roll_balance");
+      if (rollKeys.has(rollId)) fail("duplicate_roll_id");
+      rollKeys.add(rollId);
+      const warehouse = String(roll.warehouse || "");
+      if (!["1", "2", "3"].includes(warehouse)) fail("invalid_roll_warehouse");
+      const quantity = Number(roll.quantity);
+      if (!Number.isFinite(quantity) || quantity < 0) fail("invalid_roll_balance");
+      const partitionId = "warehouse_" + warehouse;
+      expectedBalances.set(rollId, { partitionId, quantity });
       documents.push({
         path: `workspaces/${workspace}/inventory/${itemId}/rolls/${rollId}`,
         data: {
           legacyRollId: rollId,
           name: String(roll.name || ""),
-          warehouse: String(roll.warehouse || "1")
+          warehouse
         }
       });
     }
   }
 
+  if (preview.counts.mappedMaterials !== itemIds.size) fail("material_count_mismatch");
+  if (preview.counts.mappedRolls !== rollKeys.size) fail("roll_count_mismatch");
+
   const partitionIds = new Set();
+  const seenPartitionRolls = new Set();
   for (const partition of preview.partitions) {
     const partitionId = cleanId(partition.id, "invalid_partition_id");
     if (partitionIds.has(partitionId)) fail("duplicate_partition_id");
     partitionIds.add(partitionId);
+    const warehouse = String(partition.warehouse || "");
+    if (!["1", "2", "3"].includes(warehouse) || partitionId !== "warehouse_" + warehouse) {
+      fail("partition_warehouse_mismatch");
+    }
     if (!partition.balances || typeof partition.balances !== "object" || Array.isArray(partition.balances)) {
       fail("invalid_partition_balances");
     }
     const balances = {};
-    for (const [rollId, balance] of Object.entries(partition.balances)) {
-      cleanId(rollId, "invalid_partition_roll_id");
-      if (!Number.isFinite(Number(balance)) || Number(balance) < 0) fail("invalid_partition_balance");
-      balances[rollId] = Number(balance);
+    for (const [rawRollId, rawBalance] of Object.entries(partition.balances)) {
+      const rollId = cleanId(rawRollId, "invalid_partition_roll_id");
+      const expected = expectedBalances.get(rollId);
+      if (!expected) fail("orphan_partition_roll");
+      if (expected.partitionId !== partitionId) fail("roll_partition_mismatch");
+      if (seenPartitionRolls.has(rollId)) fail("duplicate_partition_roll");
+      const balance = Number(rawBalance);
+      if (!Number.isFinite(balance) || balance < 0) fail("invalid_partition_balance");
+      if (Math.abs(balance - expected.quantity) > 0.0001) fail("partition_balance_mismatch");
+      seenPartitionRolls.add(rollId);
+      balances[rollId] = balance;
     }
     documents.push({
       path: `workspaces/${workspace}/stockPartitions/${partitionId}`,
-      data: { warehouse: String(partition.warehouse || ""), balances }
+      data: { warehouse, balances }
     });
   }
 
-  const expectedRollCount = preview.counts.mappedRolls;
-  if (rollKeys.size !== expectedRollCount) fail("roll_count_mismatch");
+  if (seenPartitionRolls.size !== rollKeys.size) fail("partition_roll_coverage_mismatch");
+  const expectedPartitionCount = new Set([...expectedBalances.values()].map(x => x.partitionId)).size;
+  if (partitionIds.size !== expectedPartitionCount || preview.counts.partitions !== partitionIds.size) {
+    fail("partition_count_mismatch");
+  }
+
   const settingsPath = `workspaces/${workspace}/settings/financial`;
   documents.push({
     path: settingsPath,
@@ -100,7 +129,11 @@ export function buildWorkspaceBootstrapPlan({
     writesPerformed: 0,
     workspaceId: workspace,
     backupReference: String(backupReference).trim(),
-    approvalRecorded: true,
+    gates: {
+      backupVerificationClaimedByCaller: true,
+      ownerApprovalClaimedByCaller: true,
+      independentlyVerified: false
+    },
     documentCount: documents.length,
     itemCount: itemIds.size,
     rollCount: rollKeys.size,
