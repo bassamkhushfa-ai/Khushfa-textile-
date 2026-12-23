@@ -63,7 +63,8 @@ export function createFirestoreRestClient({ projectId, accessToken, emulatorHost
     fail("firestore_client_not_configured", 503);
   }
   const root = baseUrl(projectId, emulatorHost);
-  const documents = root + "/projects/" + projectId + "/databases/(default)/documents";
+  const resourcePrefix = "projects/" + projectId + "/databases/(default)/documents/";
+  const documents = root + "/" + resourcePrefix.slice(0, -1);
 
   async function request(url, body) {
     let response;
@@ -128,8 +129,7 @@ export function createFirestoreRestClient({ projectId, accessToken, emulatorHost
             });
             return (Array.isArray(result) ? result : []).filter(row => row && row.document).map(row => {
               const doc = row.document;
-              const prefix = documents + "/";
-              const path = doc.name && doc.name.startsWith(prefix) ? doc.name.slice(prefix.length) : "";
+              const path = doc.name && doc.name.startsWith(resourcePrefix) ? doc.name.slice(resourcePrefix.length) : "";
               return { path, id: path.split("/").pop(), updateTime: doc.updateTime || null, data: fromFields(doc.fields) };
             });
           },
