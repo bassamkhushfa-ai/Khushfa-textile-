@@ -15,10 +15,8 @@ const materials = [{
     { id: "r3", name: "Roll 3", warehouse: "3", open: "20", buy: "2.2" }
   ]
 }];
-const settings = {
-  employeeGatewayEnabled: true, onlineOnly: true, ownerDeviceOnline: true,
-  lastSuccessfulSyncAt: 100000, pendingWrites: 0, stockRevision: 7, nextInvoiceNumber: 1, usdToSypRate: 150
-};
+const settings = { employeeGatewayEnabled: true, onlineOnly: true, stockRevision: 7, nextInvoiceNumber: 1, usdToSypRate: 150 };
+const lease = { ownerUid: owner, enabled: true, ownerDeviceOnline: true, lastSuccessfulSyncAt: 100000, pendingWrites: 0, stockRevision: 7 };
 const sale = {
   idempotencyKey: opId, date: "2026-12-23", kind: "ws", customerName: "Cash Customer",
   phone: "", note: "", discount: 0, paid: 1800,
@@ -29,7 +27,7 @@ const sale = {
   ]
 };
 function wrapper(record) { return { u: 1, del: false, d: JSON.stringify(record) }; }
-function fakeDb({ setting = settings, member = { role: "employee", active: true }, records = {}, existingOperation = null } = {}) {
+function fakeDb({ setting = settings, ownerLease = lease, member = { role: "employee", active: true }, records = {}, existingOperation = null } = {}) {
   const calls = [];
   const db = {
     calls,
@@ -43,6 +41,7 @@ function fakeDb({ setting = settings, member = { role: "employee", active: true 
           calls.push(["get", path]);
           if (path === "workspaces/" + workspace + "/members/" + employee) return member ? { exists: true, data: member, updateTime: "member-v1" } : { exists: false };
           if (path === "users/" + owner + "/employeeGateway/settings") return setting ? { exists: true, data: setting, updateTime: "settings-v1" } : { exists: false };
+          if (path === "employeeGatewayLeases/" + owner) return ownerLease ? { exists: true, data: ownerLease } : { exists: false };
           if (path === "users/" + owner + "/employeeOperations/" + opId) return existingOperation ? { exists: true, data: existingOperation, updateTime: "op-v1" } : { exists: false };
           return { exists: false };
         },
@@ -95,9 +94,9 @@ test("rejects reuse of operation id with a different payload", async () => {
 });
 
 test("fails closed when the owner device is offline or sync lease is stale", async () => {
-  const offlineDb = fakeDb({ setting: { ...settings, ownerDeviceOnline: false }, records: { stk: materials, mov: [], sal: [] } });
+  const offlineDb = fakeDb({ ownerLease: { ...lease, ownerDeviceOnline: false }, records: { stk: materials, mov: [], sal: [] } });
   await assert.rejects(() => createEmployeeLegacySale({ db: offlineDb, ownerUid: owner, workspaceId: workspace, actorUid: employee, sale, now: 120000 }), { code: "manager_device_offline" });
-  const staleDb = fakeDb({ setting: { ...settings, lastSuccessfulSyncAt: 1 }, records: { stk: materials, mov: [], sal: [] } });
+  const staleDb = fakeDb({ ownerLease: { ...lease, lastSuccessfulSyncAt: 1 }, records: { stk: materials, mov: [], sal: [] } });
   await assert.rejects(() => createEmployeeLegacySale({ db: staleDb, ownerUid: owner, workspaceId: workspace, actorUid: employee, sale, now: 120000 }), { code: "manager_sync_lease_expired" });
   assert.equal(offlineDb.writes.length, 0);
   assert.equal(staleDb.writes.length, 0);
@@ -136,4 +135,11 @@ test("uses and advances the shared invoice counter after its initial migration",
   assert.equal(result.invoiceNumber, "22");
   const settingsWrite = db.writes.find(row => row[0] === "replace");
   assert.equal(settingsWrite[2].nextInvoiceNumber, 23);
+});
+
+test("does not trust lease flags stored in owner-writable settings", async () => {
+  const spoofed = { ...settings, ownerDeviceOnline: true, lastSuccessfulSyncAt: 120000, pendingWrites: 0 };
+  const db = fakeDb({ setting: spoofed, ownerLease: null, records: { stk: materials, mov: [], sal: [] } });
+  await assert.rejects(() => createEmployeeLegacySale({ db, ownerUid: owner, workspaceId: workspace, actorUid: employee, sale, now: 120000 }), { code: "manager_sync_lease_unavailable" });
+  assert.equal(db.writes.length, 0);
 });
