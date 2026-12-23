@@ -63,3 +63,19 @@ test("disabled gateway and missing manager authentication fail closed", async ()
   await assert.rejects(() => commitOwnerOperation(unauth.options), { code: "manager_auth_required" });
   assert.equal(unauth.events.includes("apply:8"), false);
 });
+
+test("deep-freezes a detached manager request and keeps the commit error if draft storage fails", async () => {
+  const payload = { sale: { lines: [{ quantity: 3 }] } };
+  let sent;
+  const { options } = base({
+    payload,
+    sendOperation: async ({ request }) => { sent = request; throw new Error("transport"); },
+    preserveDraft: async () => { throw new Error("storage_full"); }
+  });
+  await assert.rejects(() => commitOwnerOperation(options), { code: "server_commit_unavailable", status: 503 });
+  assert.notEqual(sent.payload, payload);
+  assert.equal(Object.isFrozen(sent.payload.sale.lines), true);
+  assert.equal(Object.isFrozen(sent.payload.sale.lines[0]), true);
+  payload.sale.lines[0].quantity = 999;
+  assert.equal(sent.payload.sale.lines[0].quantity, 3);
+});
