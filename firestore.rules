@@ -408,7 +408,7 @@ service cloud.firestore {
         && data.total is number && data.total == data.gross - data.discount
         && data.paid is number && data.paid == data.total
         && data.actorUid == request.auth.uid && data.createdAt is timestamp
-        && data.operationId is string && data.operationId.size() > 0
+        && data.operationId is string && data.operationId == saleId
         && data.payloadHash is string && data.payloadHash.size() > 0
         && data.lineCount is int && data.lineCount >= 1 && data.lineCount <= 4
         && data.lines is list && data.lines.size() == data.lineCount
