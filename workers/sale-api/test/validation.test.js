@@ -92,20 +92,20 @@ test("catalog accepts either configured wholesale or retail sale price", () => {
   ];
   assert.equal(validateCatalogPrices(lines, {
     a: { wholesalePrice: "12", retailPrice: "18" }
-  }), true);
+  }, 150), true);
 });
 
 test("catalog rejects an employee-invented sale price", () => {
   assert.throws(() => validateCatalogPrices(
-    [{ itemId: "a", price: 15 }],
-    { a: { wholesalePrice: "12", retailPrice: "18" } }
+    [{ itemId: "a", price: 2250 }],
+    { a: { wholesalePrice: "12", retailPrice: "18" } }, 150
   ), { code: "sale_price_not_authorized" });
 });
 
 test("catalog rejects an item missing from the workspace inventory", () => {
   assert.throws(() => validateCatalogPrices(
-    [{ itemId: "missing", price: 12 }],
-    {}
+    [{ itemId: "missing", price: 1800 }],
+    {}, 150
   ), { code: "inventory_item_missing" });
 });
 
@@ -131,4 +131,17 @@ test("rejects a roll that does not belong to the selected item", () => {
     { "fabric_a/roll_1": { warehouse: "1" } },
     { p1: { warehouse: "1" } }
   ), { code: "inventory_roll_missing" });
+});
+
+test("catalog price validation requires a trusted positive workspace exchange rate", () => {
+  assert.throws(() => validateCatalogPrices([{ itemId: "a", price: 1500 }], {
+    a: { wholesalePrice: "10", retailPrice: "12" }
+  }), { code: "workspace_exchange_rate_missing" });
+});
+
+test("catalog converts USD wholesale and retail prices to SYP before authorizing a sale", () => {
+  assert.equal(validateCatalogPrices([
+    { itemId: "a", price: 1500 },
+    { itemId: "a", price: 1800 }
+  ], { a: { wholesalePrice: "10", retailPrice: "12" } }, 150), true);
 });
