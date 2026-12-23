@@ -35,6 +35,7 @@ function fakeDb({ setting = settings, member = { role: "employee", active: true 
     calls,
     async runTransaction(work) {
       const writes = [];
+      db.writes = writes;
       let writesStarted = false;
       const tx = {
         async get(path) {
@@ -54,7 +55,6 @@ function fakeDb({ setting = settings, member = { role: "employee", active: true 
         replace(path, data, updateTime) { writesStarted = true; calls.push(["replace", path, data, updateTime]); writes.push(["replace", path, data]); }
       };
       const result = await work(tx);
-      db.writes = writes;
       return result;
     }
   };
