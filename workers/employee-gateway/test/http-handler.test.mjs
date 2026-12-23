@@ -27,6 +27,7 @@ function setup(overrides = {}) {
     createDb: options => { calls.push(["db", options]); return { trusted: true }; },
     getServiceToken: async () => { calls.push(["service-token"]); return "google-access-token"; },
     createSale: async args => { calls.push(["sale", args]); return { status: "committed", saleId: "emp_op_1", total: 123 }; },
+    createManagerOperation: async args => { calls.push(["manager", args]); return { status: "committed", revision: 5 }; },
     now: () => 123456,
     ...overrides
   });
@@ -90,4 +91,35 @@ test("fails closed when server configuration is incomplete", async () => {
   const { handler, calls } = setup();
   assert.equal((await handler(req(), { ...env, OWNER_UID: "" })).status, 503);
   assert.deepEqual(calls, []);
+});
+
+test("manager route uses verified identity and sends only server-configured owner", async () => {
+  const { handler, calls } = setup();
+  const response = await handler(req({
+    path: "/api/manager/operations",
+    body: { operationId: "manager_op_123", operationType: "stock.movement", expectedRevision: 4,
+      changes: [{ collection: "mov", id: "move_123", record: { id: "move_123", mid: "m1", rid: "r1", t: "in", q: "1" } }],
+      ownerUid: "spoofed-owner", actorUid: "spoofed-actor"
+    }
+  }), env);
+  assert.equal(response.status, 200);
+  const call = calls.find(row => row[0] === "manager")[1];
+  assert.equal(call.actorUid, "employee-from-token");
+  assert.equal(call.ownerUid, "configured-owner");
+  assert.equal(call.operationId, "manager_op_123");
+  assert.equal(call.expectedRevision, 4);
+  assert.equal(call.operationType, "stock.movement");
+});
+
+test("manager route rejects an employee identity in the owner-only transaction layer", async () => {
+  const { handler } = setup({ createManagerOperation: async args => {
+    assert.equal(args.actorUid, "employee-from-token");
+    throw Object.assign(new Error("owner required"), { code: "manager_owner_required", status: 403 });
+  } });
+  const response = await handler(req({
+    path: "/api/manager/operations",
+    body: { operationId: "manager_op_123", operationType: "stock.movement", expectedRevision: 4, changes: [] }
+  }), env);
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { ok: false, error: "manager_owner_required" });
 });
