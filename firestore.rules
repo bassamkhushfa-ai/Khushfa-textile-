@@ -645,8 +645,8 @@ service cloud.firestore {
             || resource.data.actorUid == request.auth.uid));
       allow list: if owner(workspaceId);
       allow create: if employee(workspaceId)
-        && (('schemaVersion' in request.resource.data)
-          ? (request.resource.data.schemaVersion == 2
+        && ((request.resource.data.get('schemaVersion', 1) == 2)
+          ? (request.resource.data.get('schemaVersion', 1) == 2
             && validSaleV2Receipt(workspaceId, operationId, request.resource.data))
           : (validPurchaseReceipt(workspaceId, operationId, request.resource.data)
             || validSaleReceipt(workspaceId, operationId, request.resource.data)));
@@ -656,8 +656,8 @@ service cloud.firestore {
     match /workspaces/{workspaceId}/sales/{saleId} {
       allow read: if owner(workspaceId);
       allow create: if employee(workspaceId)
-        && (('schemaVersion' in request.resource.data)
-          ? (request.resource.data.schemaVersion == 2
+        && ((request.resource.data.get('schemaVersion', 1) == 2)
+          ? (request.resource.data.get('schemaVersion', 1) == 2
             && validSaleV2Header(workspaceId, saleId, request.resource.data))
           : validSaleHeader(workspaceId, saleId, request.resource.data));
       allow update, delete: if owner(workspaceId);
