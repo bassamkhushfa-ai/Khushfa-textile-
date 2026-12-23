@@ -65,6 +65,15 @@ service cloud.firestore {
         && line.quantity is number && line.quantity > 0
         && line.price is number && line.price >= 0;
     }
+    function lineGross(line) {
+      return line.quantity * line.price;
+    }
+    function grossMatchesLines(data) {
+      return data.gross == lineGross(data.lines[0])
+        + (data.lineCount < 2 ? 0 : lineGross(data.lines[1]))
+        + (data.lineCount < 3 ? 0 : lineGross(data.lines[2]))
+        + (data.lineCount < 4 ? 0 : lineGross(data.lines[3]));
+    }
     function validSecondPartition(ws, saleId, data) {
       let pp2 = partitionPath(ws, data.partitionId2);
       return data.partitionId2 is string
@@ -100,6 +109,7 @@ service cloud.firestore {
         && (data.lineCount < 2 || validLine(data.lines[1]))
         && (data.lineCount < 3 || validLine(data.lines[2]))
         && (data.lineCount < 4 || validLine(data.lines[3]))
+        && grossMatchesLines(data)
         && data.changes is list && data.changes.size() > 0 && data.changes.size() <= 4
         && exists(pp) && existsAfter(pp)
         && getAfter(pp).data.lastSaleId == saleId
