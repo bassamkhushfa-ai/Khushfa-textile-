@@ -43,13 +43,15 @@ service cloud.firestore {
 
     function safeRoll(data) {
       return data.keys().hasOnly([
-          'name', 'warehouse', 'quantity', 'updatedAt', 'updatedBy', 'lastEventId'
+          'name', 'warehouse', 'quantity', 'updatedAt', 'updatedBy',
+          'lastEventId', 'lastOperationId'
         ])
         && data.name is string
         && data.warehouse is string
         && data.quantity is number
         && data.quantity >= 0
-        && (!('lastEventId' in data) || data.lastEventId is string);
+        && (!('lastEventId' in data) || data.lastEventId is string)
+        && (!('lastOperationId' in data) || data.lastOperationId is string);
     }
 
     function validStockEvent(data) {
@@ -177,6 +179,12 @@ service cloud.firestore {
         && (data.lineCount < 2 || validSaleLineData(data.lines[1], data))
         && (data.lineCount < 3 || validSaleLineData(data.lines[2], data))
         && (data.lineCount < 4 || validSaleLineData(data.lines[3], data))
+        && data.lines[0].lineId != (data.lineCount > 1 ? data.lines[1].lineId : '')
+        && data.lines[0].lineId != (data.lineCount > 2 ? data.lines[2].lineId : '')
+        && data.lines[0].lineId != (data.lineCount > 3 ? data.lines[3].lineId : '')
+        && (data.lineCount < 2 || data.lines[1].lineId != (data.lineCount > 2 ? data.lines[2].lineId : ''))
+        && (data.lineCount < 2 || data.lines[1].lineId != (data.lineCount > 3 ? data.lines[3].lineId : ''))
+        && (data.lineCount < 3 || data.lines[2].lineId != (data.lineCount > 3 ? data.lines[3].lineId : ''))
         && data.lines[0].lineId != (data.lineCount > 1 ? data.lines[1].lineId : '')
         && data.lines[0].lineId != (data.lineCount > 2 ? data.lines[2].lineId : '')
         && data.lines[0].lineId != (data.lineCount > 3 ? data.lines[3].lineId : '')
@@ -323,6 +331,167 @@ service cloud.firestore {
 
 
 
+    // V2 sale protocol: the sale document is the canonical invoice and stock ledger.
+    function saleV2LineQuantity(data, itemId, rollId) {
+      let a = data.lines[0];
+      let b = data.lineCount > 1 ? data.lines[1] : data.lines[0];
+      let c = data.lineCount > 2 ? data.lines[2] : data.lines[0];
+      let d = data.lineCount > 3 ? data.lines[3] : data.lines[0];
+      return (!a.external && a.itemId == itemId && a.rollId == rollId ? a.quantity : 0)
+        + (data.lineCount > 1 && !b.external && b.itemId == itemId && b.rollId == rollId ? b.quantity : 0)
+        + (data.lineCount > 2 && !c.external && c.itemId == itemId && c.rollId == rollId ? c.quantity : 0)
+        + (data.lineCount > 3 && !d.external && d.itemId == itemId && d.rollId == rollId ? d.quantity : 0);
+    }
+
+    function saleV2ChangeDelta(data, itemId, rollId) {
+      let a = data.stockChanges.size() > 0 ? data.stockChanges[0] : {};
+      let b = data.stockChanges.size() > 1 ? data.stockChanges[1] : {};
+      let c = data.stockChanges.size() > 2 ? data.stockChanges[2] : {};
+      let d = data.stockChanges.size() > 3 ? data.stockChanges[3] : {};
+      return (data.stockChanges.size() > 0 && a.itemId == itemId && a.rollId == rollId ? a.quantityDelta : 0)
+        + (data.stockChanges.size() > 1 && b.itemId == itemId && b.rollId == rollId ? b.quantityDelta : 0)
+        + (data.stockChanges.size() > 2 && c.itemId == itemId && c.rollId == rollId ? c.quantityDelta : 0)
+        + (data.stockChanges.size() > 3 && d.itemId == itemId && d.rollId == rollId ? d.quantityDelta : 0);
+    }
+
+    function validSaleV2Line(data, line) {
+      return line.keys().hasOnly([
+          'lineId', 'itemName', 'quantity', 'unitPrice', 'lineTotal',
+          'external', 'itemId', 'rollId'
+        ])
+        && line.lineId is string && line.lineId.size() > 0
+        && line.itemName is string && line.itemName.size() > 0
+        && line.quantity is number && line.quantity > 0
+        && line.unitPrice is number && line.unitPrice >= 0
+        && line.lineTotal is number && line.lineTotal >= 0
+        && line.lineTotal <= line.quantity * line.unitPrice + 0.01
+        && line.lineTotal >= line.quantity * line.unitPrice - 0.01
+        && line.external is bool
+        && (line.external
+          ? (!('itemId' in line) && !('rollId' in line))
+          : (line.itemId is string && line.rollId is string
+            && saleV2ChangeDelta(data, line.itemId, line.rollId) < 0));
+    }
+
+    function validSaleV2Change(data, change) {
+      let expected = saleV2LineQuantity(data, change.itemId, change.rollId);
+      return change.keys().hasOnly(['itemId', 'rollId', 'quantityDelta'])
+        && change.itemId is string && change.rollId is string
+        && change.quantityDelta is number && change.quantityDelta < 0
+        && expected > 0
+        && change.quantityDelta == -expected;
+    }
+
+    function validSaleV2RollAfter(workspaceId, saleId, data, change) {
+      let rp = rollPath(workspaceId, change.itemId, change.rollId);
+      return exists(rp) && existsAfter(rp)
+        && get(rp).data.quantity is number
+        && getAfter(rp).data.quantity is number
+        && getAfter(rp).data.quantity == get(rp).data.quantity + change.quantityDelta
+        && getAfter(rp).data.lastOperationId == saleId
+        && getAfter(rp).data.updatedBy == request.auth.uid;
+    }
+
+    function validSaleV2Header(workspaceId, saleId, data) {
+      return data.keys().hasOnly([
+          'schemaVersion', 'saleNo', 'date', 'kind', 'customerName', 'customerPhone',
+          'note', 'gross', 'discount', 'paid', 'total', 'actorUid', 'createdAt',
+          'operationId', 'payloadHash', 'lineCount', 'lines', 'stockChanges'
+        ])
+        && data.schemaVersion == 2
+        && data.saleNo is string && data.saleNo.size() > 0
+        && data.date is string && data.date.size() > 0
+        && data.kind in ['rt', 'ws']
+        && data.customerName is string && data.customerPhone is string && data.note is string
+        && data.gross is number && data.gross >= 0
+        && data.discount is number && data.discount >= 0 && data.discount <= data.gross
+        && data.total is number && data.total == data.gross - data.discount
+        && data.paid is number && data.paid == data.total
+        && data.actorUid == request.auth.uid && data.createdAt is timestamp
+        && data.operationId is string && data.operationId == saleId
+        && data.payloadHash is string && data.payloadHash.size() > 0
+        && data.lineCount is int && data.lineCount >= 1 && data.lineCount <= 4
+        && data.lines is list && data.lines.size() == data.lineCount
+        && data.stockChanges is list && data.stockChanges.size() <= 4
+        && validSaleV2Line(data, data.lines[0])
+        && (data.lineCount < 2 || validSaleV2Line(data, data.lines[1]))
+        && (data.lineCount < 3 || validSaleV2Line(data, data.lines[2]))
+        && (data.lineCount < 4 || validSaleV2Line(data, data.lines[3]))
+        && (data.lineCount < 2 || data.lines[0].lineId != data.lines[1].lineId)
+        && (data.lineCount < 3 || (data.lines[0].lineId != data.lines[2].lineId
+          && (data.lineCount < 2 || data.lines[1].lineId != data.lines[2].lineId)))
+        && (data.lineCount < 4 || (data.lines[0].lineId != data.lines[3].lineId
+          && data.lines[1].lineId != data.lines[3].lineId
+          && data.lines[2].lineId != data.lines[3].lineId))
+        && data.gross == data.lines[0].lineTotal
+          + (data.lineCount > 1 ? data.lines[1].lineTotal : 0)
+          + (data.lineCount > 2 ? data.lines[2].lineTotal : 0)
+          + (data.lineCount > 3 ? data.lines[3].lineTotal : 0)
+        && (data.stockChanges.size() < 1 || validSaleV2Change(data, data.stockChanges[0]))
+        && (data.stockChanges.size() < 2 || validSaleV2Change(data, data.stockChanges[1]))
+        && (data.stockChanges.size() < 3 || validSaleV2Change(data, data.stockChanges[2]))
+        && (data.stockChanges.size() < 4 || validSaleV2Change(data, data.stockChanges[3]))
+        && (data.stockChanges.size() < 2 || data.stockChanges[0].itemId != data.stockChanges[1].itemId
+          || data.stockChanges[0].rollId != data.stockChanges[1].rollId)
+        && (data.stockChanges.size() < 3 || (data.stockChanges[0].itemId != data.stockChanges[2].itemId
+          || data.stockChanges[0].rollId != data.stockChanges[2].rollId))
+        && (data.stockChanges.size() < 3 || (data.stockChanges[1].itemId != data.stockChanges[2].itemId
+          || data.stockChanges[1].rollId != data.stockChanges[2].rollId))
+        && (data.stockChanges.size() < 4 || (data.stockChanges[0].itemId != data.stockChanges[3].itemId
+          || data.stockChanges[0].rollId != data.stockChanges[3].rollId))
+        && (data.stockChanges.size() < 4 || (data.stockChanges[1].itemId != data.stockChanges[3].itemId
+          || data.stockChanges[1].rollId != data.stockChanges[3].rollId))
+        && (data.stockChanges.size() < 4 || (data.stockChanges[2].itemId != data.stockChanges[3].itemId
+          || data.stockChanges[2].rollId != data.stockChanges[3].rollId))
+        && (data.stockChanges.size() == 0
+          ? (data.lines[0].external
+            && (data.lineCount < 2 || data.lines[1].external)
+            && (data.lineCount < 3 || data.lines[2].external)
+            && (data.lineCount < 4 || data.lines[3].external))
+          : true)
+        && (data.stockChanges.size() < 1 || validSaleV2RollAfter(workspaceId, saleId, data.stockChanges[0]))
+        && (data.stockChanges.size() < 2 || validSaleV2RollAfter(workspaceId, saleId, data.stockChanges[1]))
+        && (data.stockChanges.size() < 3 || validSaleV2RollAfter(workspaceId, saleId, data.stockChanges[2]))
+        && (data.stockChanges.size() < 4 || validSaleV2RollAfter(workspaceId, saleId, data.stockChanges[3]));
+    }
+
+    function employeeSaleV2RollUpdate(workspaceId, itemId, rollId) {
+      let saleId = request.resource.data.lastOperationId;
+      let sp = salePath(workspaceId, saleId);
+      let sale = getAfter(sp).data;
+      let delta = saleV2ChangeDelta(sale, itemId, rollId);
+      return employee(workspaceId)
+        && existsAfter(sp)
+        && sale.schemaVersion == 2
+        && sale.actorUid == request.auth.uid
+        && delta < 0
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.quantity == resource.data.quantity + delta
+        && request.resource.data.quantity >= 0
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['quantity', 'updatedAt', 'updatedBy', 'lastOperationId'])
+        && safeRoll(request.resource.data);
+    }
+
+    function validSaleV2Receipt(workspaceId, operationId, data) {
+      let sp = salePath(workspaceId, data.saleId);
+      let sale = getAfter(sp).data;
+      return data.keys().hasOnly([
+          'schemaVersion', 'operationId', 'saleId', 'actorUid', 'payloadHash', 'createdAt', 'lineCount'
+        ])
+        && data.schemaVersion == 2
+        && data.operationId == operationId && data.saleId is string
+        && data.actorUid == request.auth.uid && data.payloadHash is string
+        && data.createdAt is timestamp && data.lineCount is int
+        && existsAfter(sp)
+        && sale.schemaVersion == 2
+        && sale.operationId == operationId
+        && sale.actorUid == request.auth.uid
+        && sale.payloadHash == data.payloadHash
+        && sale.lineCount == data.lineCount;
+    }
+
     function purchaseLinePath(workspaceId, purchaseId, lineId) {
       return /databases/$(database)/documents/workspaces/$(workspaceId)/purchaseIntake/$(purchaseId)/lines/$(lineId);
     }
@@ -406,7 +575,10 @@ service cloud.firestore {
         || (employee(workspaceId) && safeRoll(resource.data));
       allow create, delete: if owner(workspaceId);
       allow update: if owner(workspaceId)
-        || employeeRollQuantityUpdate(workspaceId, itemId, rollId);
+        || (('lastOperationId' in request.resource.data)
+          && employeeSaleV2RollUpdate(workspaceId, itemId, rollId))
+        || (!('lastOperationId' in request.resource.data)
+          && employeeRollQuantityUpdate(workspaceId, itemId, rollId));
     }
 
     match /workspaces/{workspaceId}/stockEvents/{eventId} {
@@ -429,15 +601,21 @@ service cloud.firestore {
             || resource.data.actorUid == request.auth.uid));
       allow list: if owner(workspaceId);
       allow create: if employee(workspaceId)
-        && (validPurchaseReceipt(workspaceId, operationId, request.resource.data)
-          || validSaleReceipt(workspaceId, operationId, request.resource.data));
+        && ((request.resource.data.get('schemaVersion', 1) == 2)
+          ? (request.resource.data.get('schemaVersion', 1) == 2
+            && validSaleV2Receipt(workspaceId, operationId, request.resource.data))
+          : (validPurchaseReceipt(workspaceId, operationId, request.resource.data)
+            || validSaleReceipt(workspaceId, operationId, request.resource.data)));
       allow update, delete: if owner(workspaceId);
     }
 
     match /workspaces/{workspaceId}/sales/{saleId} {
       allow read: if owner(workspaceId);
       allow create: if employee(workspaceId)
-        && validSaleHeader(workspaceId, saleId, request.resource.data);
+        && ((request.resource.data.get('schemaVersion', 1) == 2)
+          ? (request.resource.data.get('schemaVersion', 1) == 2
+            && validSaleV2Header(workspaceId, saleId, request.resource.data))
+          : validSaleHeader(workspaceId, saleId, request.resource.data));
       allow update, delete: if owner(workspaceId);
 
     }
@@ -481,11 +659,10 @@ service cloud.firestore {
       // Explicitly governed collections have their own rules above. Excluding them
       // avoids re-evaluating the owner membership path for every employee write.
       // Unknown workspace collections remain owner-only.
-      allow read, write: if owner(workspaceId)
-        && !(collection in [
+      allow read, write: if !(collection in [
           'members', 'inventory', 'stockEvents', 'operationReceipts',
           'sales', 'purchaseIntake'
-        ]);
+        ]) && owner(workspaceId);
     }
 
     match /{document=**} {
