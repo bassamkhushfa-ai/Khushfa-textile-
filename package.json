@@ -4,7 +4,8 @@
   "scripts": {
     "test:rules": "firebase emulators:exec --only firestore --project demo-khushfa-permissions \"node --test tests/*.test.js\"",
     "test:spark-minimal": "firebase emulators:exec --only firestore --project demo-khushfa-spark-minimal \"node --test tests/sale-spark-minimal.test.js\"",
-    "test:worker": "node --test workers/sale-api/test/*.test.js"
+    "test:worker": "node --test workers/sale-api/test/*.test.js",
+    "test:worker:emulator": "firebase emulators:exec --only firestore --project demo-khushfa-worker \"FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node --test workers/sale-api/test/emulator.test.js\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
