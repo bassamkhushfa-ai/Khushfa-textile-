@@ -10,8 +10,8 @@ function parseDecimal(value) {
       const codePoint = digit.charCodeAt(0);
       return String(codePoint >= 0x06f0 ? codePoint - 0x06f0 : codePoint - 0x0660);
     })
-    .replace(/[٬,\\s]/g, "").replace(/٫/g, ".");
-  if (!/^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(normalized)) return NaN;
+    .replace(/[٬,\s]/g, "").replace(/٫/g, ".");
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) return NaN;
   const parsed = Number(normalized);
   return Number.isFinite(parsed) ? parsed : NaN;
 }
