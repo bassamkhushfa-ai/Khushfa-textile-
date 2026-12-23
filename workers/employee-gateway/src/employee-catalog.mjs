@@ -31,7 +31,7 @@ export async function readEmployeeCatalog({ db, ownerUid, workspaceId, actorUid,
     const settingsPath = "users/" + owner + "/employeeGateway/settings";
     const settings = await tx.get(settingsPath);
     if (!settings.exists || !settings.data) fail("employee_gateway_not_configured", 503);
-    const stockRevision = Number(settings.data.stockRevision);
+    const stockRevision = settings.data.stockRevision;
     if (!Number.isSafeInteger(stockRevision) || stockRevision < 0) fail("stock_revision_missing", 503);
     requireOnlineRequest({ requestOnline: true, ownerOnlineOnly: settings.data.onlineOnly === true });
     const lease = await tx.get("employeeGatewayLeases/" + owner);
