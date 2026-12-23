@@ -31,12 +31,12 @@ Body schema (prototype):
 - `lines`: 1-4 lines with `itemId`, `rollId`, `partitionId`, `quantity`, `price`.
 - `deductions`: 1-4 aggregated roll deductions. Each has `partitionId`, `rollId`, `quantity`.
 
-The service verifies that line totals match gross and that each deduction exactly matches the summed line quantities for the same partition and roll. It rejects duplicate roll deductions and more than two stock partitions.
+The service verifies that line totals match gross; each line price must equal the item's stored wholesale or retail price; each roll must exist beneath the selected inventory item and its warehouse must match the selected stock partition; and each deduction must exactly match the summed line quantities for the same partition and roll. It rejects duplicate roll deductions and more than two stock partitions.
 
 ## Stock document contract
 
 `workspaces/{workspaceId}/stockPartitions/{partitionId}`:
-`{ balances: { [rollId]: number }, lastSaleId: string }`
+`{ warehouse: string, balances: { [rollId]: number }, lastSaleId: string }`
 
 The sale is written to:
 `workspaces/{workspaceId}/sales/{saleId}`
