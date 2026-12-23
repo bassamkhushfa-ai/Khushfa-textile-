@@ -90,6 +90,20 @@ test("does not require or trust an employee-supplied invoice number", () => {
   assert.equal(Object.prototype.hasOwnProperty.call(result.safeResponse, "saleNo"), false);
 });
 
+
+test("rejects numeric values with trailing text instead of partially parsing them", () => {
+  assert.throws(() => prepare(baseSale({ lines: [
+    { itemId: "m1", rollId: "r1", quantity: "2meters", unitPrice: 600 }
+  ] })), { code: "invalid_quantity" });
+  assert.throws(() => prepare(baseSale({ lines: [
+    { itemId: "m1", rollId: "r1", quantity: 2, unitPrice: "600SYP" }
+  ] })), { code: "invalid_unit_price" });
+  assert.throws(() => prepare(baseSale({ paid: "1200cash" })), { code: "invalid_paid" });
+  assert.throws(() => prepare(baseSale({}), { exchangeRate: "150rate" }), { code: "workspace_exchange_rate_missing" });
+  const malformedPrices = materials.map(item => item.id === "m1" ? { ...item, ws: "4usd", rt: "5usd" } : item);
+  assert.throws(() => prepare(baseSale({}), { materials: malformedPrices }), { code: "catalog_sale_price_missing" });
+});
+
 test("accepts Arabic-Indic quantity, unit price, paid amount and exchange rate digits", () => {
   const sale = baseSale({ paid: "١٢٠٠", lines: [{ itemId: "m1", rollId: "r1", quantity: "٢", unitPrice: "٦٠٠" }] });
   const result = prepareEmployeeInvoice({ sale, materials, stockProjection: stock, exchangeRate: "١٥٠", actorUid: "employee_1" });
