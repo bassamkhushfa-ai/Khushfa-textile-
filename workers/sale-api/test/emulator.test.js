@@ -25,6 +25,7 @@ function fromFs(value) {
   if ("doubleValue" in value) return value.doubleValue;
   if ("booleanValue" in value) return value.booleanValue;
   if ("mapValue" in value) return Object.fromEntries(Object.entries(value.mapValue.fields || {}).map(([k,v]) => [k, fromFs(v)]));
+  if ("arrayValue" in value) return (value.arrayValue.values || []).map(fromFs);
   return undefined;
 }
 function fields(object) {
