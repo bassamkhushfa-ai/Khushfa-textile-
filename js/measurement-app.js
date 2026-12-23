@@ -1389,13 +1389,24 @@
       alert("تعذّر إكمال النسخة الاحتياطية أثناء: "+stage+". السبب: "+detail);
     });
   }
-  function restorePhotos(photos){
+  function restorePhotosSafe(photos){
     return db().then(function(d){return new Promise(function(resolve,reject){
-      var t=d.transaction("photos","readwrite"),os=t.objectStore("photos");
-      Object.keys(photos).forEach(function(id){os.put(photos[id],id);});
-      t.oncomplete=function(){resolve();};
+      var t=d.transaction("photos","readwrite"),os=t.objectStore("photos"),ids=Object.keys(photos),i=0;
+      var result={added:0,skipped:0};
+      function next(){
+        if(i>=ids.length)return;
+        var id=ids[i++],q=os.get(id);
+        q.onsuccess=function(){
+          if(q.result===undefined){os.put(photos[id],id);result.added++;}
+          else result.skipped++;
+          next();
+        };
+        q.onerror=function(){try{t.abort();}catch(e){}};
+      }
+      t.oncomplete=function(){resolve(result);};
       t.onerror=function(){reject(t.error||new Error("photo-restore-failed"));};
       t.onabort=function(){reject(t.error||new Error("photo-restore-aborted"));};
+      next();
     });});
   }
   function doRestore(file){
@@ -1410,25 +1421,47 @@
          ["cats","whs","whf","inv","invg","stk","stkg","mov","sal","pur"].some(function(k){return data[k]!==undefined&&!Array.isArray(data[k]);})){
         alert("ملف النسخة الاحتياطية غير صالح أو غير مكتمل.");return;
       }
-      var nj=Object.keys(data.store.jobs).length,nf=(data.fabs||[]).length;
-      if(!confirm("سيتم دمج النسخة مع البيانات الحالية:\n"+nj+" زبون (ستائر/رول)\n"+nf+" زبون أقمشة\nلن يُحذف شيء من الموجود حالياً. متابعة؟"))return;
-      var photoIds=Object.keys(data.photos||{});
-      (photoIds.length?restorePhotos(data.photos):Promise.resolve()).then(function(){
+      if(!confirm("سيتم دمج النسخة بطريقة آمنة: ستُضاف السجلات غير الموجودة فقط، وستُحفظ كل السجلات والصور الموجودة دون استبدال. متابعة؟"))return;
+      function saveRestoreValue(key,value){
+        var raw=JSON.stringify(value);
+        localStorage.setItem(key,raw);
+        if(localStorage.getItem(key)!==raw)throw new Error("تعذّر التحقق من حفظ البيانات: "+key);
+      }
+      var report={jobsAdded:0,jobsSkipped:0,fabsAdded:0,fabsSkipped:0,itemsAdded:0,itemsSkipped:0,photosAdded:0,photosSkipped:0};
+      var photoData=data.photos||{};
+      (Object.keys(photoData).length?restorePhotosSafe(photoData):Promise.resolve({added:0,skipped:0})).then(function(photoResult){
+        report.photosAdded=photoResult.added;report.photosSkipped=photoResult.skipped;
         Object.keys(data.store.jobs).forEach(function(id){
-          var b=data.store.jobs[id],l=store.jobs[id];
+          var b=data.store.jobs[id];
           if(!b||typeof b!=="object")return;
-          if(!l||isEmpty(l)||(b.updated||0)>=(l.updated||0))store.jobs[id]=normalize(b);
+          if(Object.prototype.hasOwnProperty.call(store.jobs,id))report.jobsSkipped++;
+          else{store.jobs[id]=normalize(b);report.jobsAdded++;}
         });
-        var have={};fabs.forEach(function(f){have[f.id]=1;});
-        (data.fabs||[]).forEach(function(f){if(f&&!have[f.id])fabs.push(f);});
+        var haveFabs={};fabs.forEach(function(f){if(f&&f.id!==undefined&&f.id!==null)haveFabs[String(f.id)]=1;});
+        (data.fabs||[]).forEach(function(f){
+          if(!f||typeof f!=="object"||f.id===undefined||f.id===null)return;
+          var id=String(f.id);
+          if(haveFabs[id])report.fabsSkipped++;
+          else{fabs.push(f);haveFabs[id]=1;report.fabsAdded++;}
+        });
         [["cat",data.cats],["wh",data.whs],["whf",data.whf],["inv",data.inv],["invg",data.invg],["stk",data.stk],["stkg",data.stkg],["mov",data.mov],["sal",data.sal],["pur",data.pur]].forEach(function(p){
-          var c=LED[p[0]],h={};c.arr.forEach(function(x){h[x.id]=1;});
-          (p[1]||[]).forEach(function(x){if(x&&typeof x==="object"&&!h[x.id])c.arr.push(x);});
-          ledSave(c);
+          var c=LED[p[0]],have={};
+          c.arr.forEach(function(x){if(x&&x.id!==undefined&&x.id!==null)have[String(x.id)]=1;});
+          (p[1]||[]).forEach(function(x){
+            if(!x||typeof x!=="object"||x.id===undefined||x.id===null)return;
+            var id=String(x.id);
+            if(have[id])report.itemsSkipped++;
+            else{c.arr.push(x);have[id]=1;report.itemsAdded++;}
+          });
+          saveRestoreValue(c.key,c.arr);
         });
-        persist();fabPersist();alert("تم الاسترجاع بنجاح.");location.reload();
+        saveRestoreValue(KEY2,store);
+        saveRestoreValue(FKEY,fabs);
+        if(window.__ks)window.__ks();
+        alert("اكتمل الدمج الآمن بعد التحقق من حفظ البيانات.\nأُضيف: "+(report.jobsAdded+report.fabsAdded+report.itemsAdded+report.photosAdded)+" سجل/صورة.\nتُرك دون تغيير لتطابق المعرّف: "+(report.jobsSkipped+report.fabsSkipped+report.itemsSkipped+report.photosSkipped)+".\nلم يتم استبدال أي سجل أو صورة موجودة.");
+        location.reload();
       }).catch(function(e){
-        alert("تعذّر استرجاع الصور، لذلك لم يتم دمج بيانات النسخة. بياناتك الحالية لم تُستبدل.\n"+((e&&e.message)||""));
+        alert("تعذّر إكمال الاسترجاع والتحقق من الحفظ. لم يتم حذف البيانات الموجودة، لكن قد تكون بعض الإضافات قد حُفظت قبل الخطأ. يمكنك إعادة استيراد الملف نفسه؛ ستُتجاوز المعرّفات الموجودة دون استبدالها.\n"+((e&&e.message)||""));
       });
     };
     r.readAsText(file);

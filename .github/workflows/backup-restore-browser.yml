@@ -1,0 +1,34 @@
+name: Backup restore browser safety test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "js/measurement-app.js"
+      - ".github/workflows/backup-restore-browser.yml"
+      - ".github/tests/**"
+  push:
+    branches: ["fix/safe-backup-restore-no-overwrite"]
+    paths:
+      - "js/measurement-app.js"
+      - ".github/workflows/backup-restore-browser.yml"
+      - ".github/tests/**"
+
+jobs:
+  indexeddb-safe-photo-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install isolated browser test dependencies
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Test actual restorePhotosSafe function in Chromium
+        run: node .github/tests/backup-restore-browser.cjs
+      - name: Test complete production restore in Chromium
+        run: node .github/tests/backup-restore-full-browser.cjs
