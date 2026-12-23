@@ -19,7 +19,6 @@ export function prepareEmployeeInvoice({ sale, materials, stockProjection, custo
   const saleId = cleanId(sale.idempotencyKey || sale.id, "invalid_idempotency_key");
   if (!/^[A-Za-z0-9_-]{8,80}$/.test(saleId)) fail("invalid_idempotency_key");
   const saleNo = text(sale.saleNo), date = text(sale.date), kind = sale.kind;
-  if (!saleNo) fail("invalid_sale_number");
   if (!date) fail("invalid_sale_date");
   if (kind !== "ws" && kind !== "rt") fail("invalid_sale_kind");
   const uid = text(actorUid);
@@ -77,7 +76,7 @@ export function prepareEmployeeInvoice({ sale, materials, stockProjection, custo
     customerName = text(account.name);
     phone = text(account.phone);
   }
-  const safeResponse = { saleId, saleNo, total, paid, remaining, lineCount: lines.length, warehouseCount, status: "validated" };
+  const safeResponse = { saleId, total, paid, remaining, lineCount: lines.length, warehouseCount, status: "validated" };
   return Object.freeze({
     saleId, saleNo, date, kind, actorUid: uid, rate, customerName, customerKey, phone,
     note: text(sale.note), gross, discount, paid, total, remaining, lines,
