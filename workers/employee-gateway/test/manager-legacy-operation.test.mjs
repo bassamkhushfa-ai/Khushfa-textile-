@@ -78,6 +78,22 @@ test("fails closed when the shared invoice counter is missing or exhausted", asy
   }
 });
 
+test("rejects string-encoded revision and invoice counter instead of coercing them", async () => {
+  for (const setting of [
+    { ...settings, stockRevision: "4" },
+    { ...settings, nextInvoiceNumber: "12" }
+  ]) {
+    const db = fakeDb({ setting, records: { stk: [material], mov: [], sal: [] } });
+    await assert.rejects(() => applyManagerLegacyOperation({
+      ...common, db, operationType: "stock.movement",
+      changes: [{ collection: "mov", id: "move_new", record: { id: "move_new", mid: "m1", rid: "r1", t: "in", q: "1" } }]
+    }), setting.stockRevision === "4"
+      ? { code: "stock_revision_missing" }
+      : { code: "invoice_counter_missing" });
+    assert.equal(db.writes.length, 0);
+  }
+});
+
 test("rejects a manager sale that would oversell the existing roll", async () => {
   const db = fakeDb({ records: { stk: [material], mov: [], sal: [] } });
   const sale = { id: "sale_new", lines: [{ mid: "m1", rid: "r1", q: "11", p: "600" }] };
