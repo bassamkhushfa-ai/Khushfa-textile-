@@ -37,7 +37,7 @@ These models are not yet mapped. A successful prototype transaction does not pro
 
 The current prototype validates:
 - Firebase ID token identity and active employee membership.
-- Item existence and price equality with the stored wholesale or retail price.
+- Item existence and price equality after converting the stored USD wholesale/retail catalog price to SYP using the owner-managed workspace financial setting read in the same Firestore transaction. The employee request cannot provide or override this exchange rate.
 - Roll existence and its warehouse association.
 - Invoice totals and exact aggregated roll deductions.
 - Stock availability and idempotent sale ID.
@@ -61,3 +61,8 @@ The Worker uses a privileged service credential and therefore bypasses Firestore
 ## Currency reconciliation contract
 
 The installed app stores material wholesale/retail prices in USD (`ws` / `rt`), but stores each sale line's final unit price in new Syrian pounds (`p`). Each sale also stores the exchange rate used for that invoice in `accountFxRate`. The preview computes the expected line price as the selected catalog price (including the app's alternate-price fallback) multiplied by that invoice's saved exchange rate, rounded to two decimals. A missing rate, missing catalog price, missing material, invalid line price, or differing line price is flagged for owner review. The preview does not infer a historical rate from today's setting and does not overwrite any invoice price. Before live sale integration, the workspace must hold an owner-controlled exchange-rate setting, and the Worker must read that setting inside its transaction rather than trust a rate supplied by an employee client.
+
+
+## Trusted workspace exchange-rate setting (prototype contract)
+
+The legacy app's `KhushfaCurrency` module stores the editable USD-to-new-SYP rate only in browser `localStorage` under `khushfa-stock-usd-syp-rate` (default 150). It is not currently a shared Firestore setting. Therefore the Worker must not use a client-supplied rate or assume that browser-local settings are synchronized. The prototype now requires an owner-managed document at `workspaces/{workspaceId}/settings/financial` with `currency: "USD_SYP"` and positive numeric `usdToSypRate`. It reads this document inside the same transaction as membership, inventory, rolls, partitions, and sale idempotency; missing/invalid settings block the sale. The Worker only reads this setting. Creating and maintaining it through a manager-only workflow, and migrating the current localStorage value safely, remain integration tasks.
