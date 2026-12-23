@@ -61,7 +61,12 @@ export function buildLegacySaleWorkerPayload({ sale, materials, workspaceId, wor
     const quantity = number(line.q, "invalid_quantity");
     const price = number(line.p, "invalid_price", true);
     if (price <= 0) fail("invalid_price");
-    lines.push({ itemId, rollId, partitionId, quantity, price });
+    lines.push({
+      itemId, rollId, partitionId, quantity, price,
+      itemName: text(line.name || material.name, 200, "invalid_item_name"),
+      itemNumber: text(line.num || material.num, 80, "invalid_item_number"),
+      rollName: text(line.roll || roll.name, 120, "invalid_roll_name")
+    });
     const key = partitionId + "/" + rollId;
     deductions.set(key, (deductions.get(key) || 0) + quantity);
   }
