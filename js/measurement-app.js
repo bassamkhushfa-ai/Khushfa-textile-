@@ -1423,7 +1423,8 @@
       }
       if(!confirm("سيتم دمج النسخة بطريقة آمنة: ستُضاف السجلات غير الموجودة فقط، وستُحفظ كل السجلات والصور الموجودة دون استبدال. متابعة؟"))return;
       var report={jobsAdded:0,jobsSkipped:0,fabsAdded:0,fabsSkipped:0,itemsAdded:0,itemsSkipped:0,photosAdded:0,photosSkipped:0};
-      restorePhotosSafe(data.photos||{}).then(function(photoResult){
+      var photoData=data.photos||{};
+      (Object.keys(photoData).length?restorePhotosSafe(photoData):Promise.resolve({added:0,skipped:0})).then(function(photoResult){
         report.photosAdded=photoResult.added;report.photosSkipped=photoResult.skipped;
         Object.keys(data.store.jobs).forEach(function(id){
           var b=data.store.jobs[id];
