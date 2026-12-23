@@ -82,6 +82,13 @@ All reads must happen before writes. A repeated idempotency key with the same pa
 - The backup contains sale lines with blank catalog wholesale/retail prices but a saved invoice price. The installed app permits an explicit line price. New employee sales for such an item must be blocked until an owner sets a valid catalog sale price; historical invoices must retain their saved line price and must not be repriced.
 - Customer account, opening-balance, and payment rows share the `sal` collection with invoices but are not invoices. Any count, migration, or API parser must classify these record types explicitly.
 
+## Prototype modules now covered by local tests
+
+- `legacy-stock.mjs` mirrors the installed stock calculation, including signed adjustments, void invoices, all three warehouses, and ignored historical orphan references.
+- `employee-invoice.mjs` validates 1–4 lines, all three warehouses, repeated-roll aggregation, saved FX price rules, registered-account credit, partial payments, and server-only derivation of the legacy line-cost field. Its employee-safe response excludes costs and profit.
+- `customer-credit.mjs` mirrors the current USD account balance calculation and validates USD customer-payment entries.
+- These are pure prototype helpers only. They are not yet called by a deployed API, and they do not prove Firestore transaction atomicity or app integration.
+
 ## Explicit non-actions
 - Do not change the production Firestore rules.
 - Do not modify the installed application or its main branch.
