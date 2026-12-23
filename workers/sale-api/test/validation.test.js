@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateSaleRequest } from "../src/index.js";
+import { validateSaleRequest, validateCatalogPrices } from "../src/index.js";
 
 function valid() {
   return {
@@ -83,4 +83,28 @@ test("does not carry client-supplied purchase cost or profit into the normalized
   assert.equal("purchaseCost" in normalized, false);
   assert.equal("profit" in normalized, false);
   assert.equal("purchaseCost" in normalized.lines[0], false);
+});
+
+test("catalog accepts either configured wholesale or retail sale price", () => {
+  const lines = [
+    { itemId: "a", price: 12 },
+    { itemId: "a", price: 18 }
+  ];
+  assert.equal(validateCatalogPrices(lines, {
+    a: { wholesalePrice: "12", retailPrice: "18" }
+  }), true);
+});
+
+test("catalog rejects an employee-invented sale price", () => {
+  assert.throws(() => validateCatalogPrices(
+    [{ itemId: "a", price: 15 }],
+    { a: { wholesalePrice: "12", retailPrice: "18" } }
+  ), { code: "sale_price_not_authorized" });
+});
+
+test("catalog rejects an item missing from the workspace inventory", () => {
+  assert.throws(() => validateCatalogPrices(
+    [{ itemId: "missing", price: 12 }],
+    {}
+  ), { code: "inventory_item_missing" });
 });
