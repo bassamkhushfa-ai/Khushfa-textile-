@@ -228,3 +228,14 @@ The transport:
 - returns the exact acknowledgement shape expected by `commitOwnerOperation`, without writing local state.
 
 This is a transport adapter only. It is not imported by `measurement-app.js`, no manager buttons call it yet, and no worker endpoint is deployed. The manager UI must still create immutable deltas from drafts and apply the returned authoritative wrappers only after acknowledgement. The gateway's operation-specific validation and catalog/read endpoints remain incomplete.
+
+
+## Owner manager-state bootstrap (development only)
+
+The Worker now exposes `GET /api/manager/state`. It authenticates the Firebase ID token, derives the actor UID from the verified identity, and reads only `users/{OWNER_UID}/employeeGateway/settings` on the server. The transaction layer requires `actorUid === ownerUid` and returns an allowlisted snapshot: `enabled`, `onlineOnly`, `stockRevision`, and `nextInvoiceNumber`. It does not expose lease timestamps, pending-write claims, private settings, or membership data.
+
+The browser transport `createManagerStateFetcher` calls this route with a bearer ID token and validates the response shape. It is intentionally a read-only bootstrap adapter; it does not mark the owner online, establish a lease, change local state, or authorize employee sales.
+
+Unit coverage includes owner-only access, missing settings/revision, route method restrictions, transport errors, malformed responses, and allowlisted response projection. These tests use fake database/auth adapters. Real Firestore and deployed Worker integration remain untested.
+
+The application still does not import this transport or use its revision/counter in its manager UI. Do not enable Employee V1 or route production writes through the gateway until the manager draft/commit/apply flow and trusted sync lease are complete.
