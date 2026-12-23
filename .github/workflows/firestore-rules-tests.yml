@@ -8,10 +8,12 @@ on:
   push:
     branches:
       - feature/shared-employee-permissions
+      - feature/sale-spark-minimal-prototype
   pull_request:
     branches:
       - main
       - feature/shared-employee-permissions
+      - feature/sale-spark-minimal-prototype
 
 jobs:
   firestore-rules:
