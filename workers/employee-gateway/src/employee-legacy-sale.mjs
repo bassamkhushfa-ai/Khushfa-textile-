@@ -50,12 +50,8 @@ export async function createEmployeeLegacySale({
     const settings = await tx.get(settingsPath);
     if (!settings.exists) fail("employee_gateway_not_configured", 503);
     requireOnlineRequest({ requestOnline: true, ownerOnlineOnly: settings.data.onlineOnly === true });
-    const lease = await tx.get("employeeGatewayLeases/" + owner);
-    requireTrustedOwnerSyncLease({
-      ownerUid: owner, settings: settings.data,
-      lease: lease.exists ? lease.data : null,
-      now: Number(now), maxAgeMs: maxLeaseAgeMs
-    });
+    // Validate authoritative settings before comparing them with the lease.
+    // This ensures malformed persisted values fail with their own precise code.
     const stockRevision = settings.data.stockRevision;
     if (!Number.isSafeInteger(stockRevision) || stockRevision < 0) fail("stock_revision_missing", 503);
     const invoiceNumber = settings.data.nextInvoiceNumber;
@@ -64,6 +60,12 @@ export async function createEmployeeLegacySale({
     }
     const rate = settings.data.usdToSypRate;
     if (typeof rate !== "number" || !Number.isFinite(rate) || rate <= 0) fail("workspace_exchange_rate_missing", 503);
+    const lease = await tx.get("employeeGatewayLeases/" + owner);
+    requireTrustedOwnerSyncLease({
+      ownerUid: owner, settings: settings.data,
+      lease: lease.exists ? lease.data : null,
+      now: Number(now), maxAgeMs: maxLeaseAgeMs
+    });
 
     const parent = "users/" + owner;
     const [stockDocs, movementDocs, saleDocs] = await Promise.all([
