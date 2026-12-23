@@ -477,6 +477,9 @@ test("V2 employee cannot create a sale without every declared roll update", asyn
   const receipt = doc(db, "workspaces/ws1/operationReceipts/sale-v2-missing-op");
   const roll1 = doc(db, "workspaces/ws1/inventory/item1/rolls/roll1");
   const roll2 = doc(db, "workspaces/ws1/inventory/item2/rolls/roll2");
+  const ownerDb=env.authenticatedContext("owner1").firestore();
+  const beforeRoll1=await getDoc(doc(ownerDb,"workspaces/ws1/inventory/item1/rolls/roll1"));
+  const beforeRoll2=await getDoc(doc(ownerDb,"workspaces/ws1/inventory/item2/rolls/roll2"));
   await assertFails(runTransaction(db, async (tx) => {
     const r1=await tx.get(roll1);
     tx.set(sale,{
@@ -497,9 +500,10 @@ test("V2 employee cannot create a sale without every declared roll update", asyn
     tx.update(roll1,{quantity:r1.data().quantity-2,updatedBy:"employee1",updatedAt:serverTimestamp(),lastOperationId:"sale-v2-missing-roll"});
     tx.set(receipt,{operationId:"sale-v2-missing-op",saleId:"sale-v2-missing-roll",actorUid:"employee1",payloadHash:"v2-missing-hash",createdAt:serverTimestamp(),lineCount:2});
   }));
-  const ownerDb=env.authenticatedContext("owner1").firestore();
-  await assert.equal((await getDoc(doc(ownerDb,"workspaces/ws1/inventory/item1/rolls/roll1"))).data().quantity,5);
-  await assert.equal((await getDoc(doc(ownerDb,"workspaces/ws1/inventory/item2/rolls/roll2"))).data().quantity,5);
+  const afterRoll1=await getDoc(doc(ownerDb,"workspaces/ws1/inventory/item1/rolls/roll1"));
+  const afterRoll2=await getDoc(doc(ownerDb,"workspaces/ws1/inventory/item2/rolls/roll2"));
+  assert.equal(afterRoll1.data().quantity,beforeRoll1.data().quantity);
+  assert.equal(afterRoll2.data().quantity,beforeRoll2.data().quantity);
 });
 
 test("V2 employee cannot write undeclared roll changes or private invoice fields", async () => {
