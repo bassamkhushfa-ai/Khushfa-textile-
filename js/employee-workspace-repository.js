@@ -17,6 +17,8 @@
       name:String(data.name||""),
       groupId:String(data.groupId||""),
       sku:String(data.sku||""),
+      wholesalePrice:String(data.wholesalePrice==null?"":data.wholesalePrice),
+      retailPrice:String(data.retailPrice==null?"":data.retailPrice),
       rolls:[]
     };
   }
@@ -46,7 +48,7 @@
       if(disposed)return;
       var result=Object.keys(items).map(function(k){
         var item=items[k];
-        return {id:item.id,name:item.name,groupId:item.groupId,sku:item.sku,rolls:item.rolls.slice()};
+        return {id:item.id,name:item.name,groupId:item.groupId,sku:item.sku,wholesalePrice:item.wholesalePrice,retailPrice:item.retailPrice,rolls:item.rolls.slice()};
       });
       onChange(result);
     }
