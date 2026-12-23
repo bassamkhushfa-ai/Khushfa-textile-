@@ -18,10 +18,10 @@ Replace the three-document sale protocol (header + aggregate stock event + recei
 2. **One update per affected roll** in the same Firestore transaction.
    - Each roll update is create/update-authorized only when it matches exactly one grouped `stockChanges` entry in the after-state sale document.
    - It sets quantity to prior quantity plus the signed delta and stamps `lastOperationId` / `updatedBy`.
-3. **A minimal idempotency receipt only if required by the verified retry design.**
-   - It must contain no invoice lines, customer data, prices, costs, or balances.
-   - Employees may read only their own receipt by known ID; they may not read sale documents after save.
-   - Do not add this document until the retry behavior is demonstrated and the rule budget measured. Prefer an alternative that avoids a receipt if it can safely distinguish an applied operation from a rejected collision.
+3. **The sale document itself is the idempotency record.**
+   - `operationId` is also the canonical sale document ID, making collisions impossible across different invoice IDs.
+   - A retry reads that one document and compares actor + payload hash; an identical retry returns already-applied, while a changed payload is rejected.
+   - No operation receipt is written for V2 sales.
 
 ## Critical atomicity invariant
 
@@ -90,3 +90,8 @@ Unpaid and partial-payment sales remain unsupported until customer-credit update
 - Keep V1 prototype available on the development branch until V2 passes; do not route production traffic to either prototype.
 - Only after CI passes, perform a compatibility review of the app UI, shared workspace sync, owner projections, and data migration plan.
 - No production Rules deployment, Firebase mutation, main-branch merge, or data migration without a separate explicit approval.
+
+
+## Revised V2 idempotency decision
+
+The V2 adapter now uses `operationId` as the canonical sale document ID. It reads that document first: matching actor and payload hash means an idempotent retry; any mismatch is an operation-ID collision. This removes the extra receipt write and all sale-to-receipt cross-validation. V1 receipt behavior remains unchanged. The emulator suite must verify this revised protocol before it is considered safe.
