@@ -76,7 +76,7 @@ test("commits a legacy invoice wrapper, idempotency receipt and stock revision t
   assert.equal(invoice.lines[2].c, "2.2");
   assert.equal("c" in result, false);
   const settingsWrite = db.writes.find(row => row[0] === "replace");
-  assert.equal(settingsWrite[1].stockRevision, 8);
+  assert.equal(settingsWrite[2].stockRevision, 8);
 });
 
 test("returns prior safe receipt for an identical retry without writing again", async () => {
