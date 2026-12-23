@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const http = require("node:http");
 const { chromium } = require("playwright");
+const keys = ["cats","whs","whf","inv","invg","stk","stkg","mov","sal","pur"];
 
 (async () => {
   const source = fs.readFileSync("js/measurement-app.js", "utf8");
