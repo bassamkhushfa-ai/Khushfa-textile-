@@ -171,6 +171,10 @@ export async function applyManagerLegacyOperation({
     requireOnlineRequest({ requestOnline: true, ownerOnlineOnly: settings.data.onlineOnly === true });
     const revision = Number(settings.data.stockRevision);
     if (!Number.isSafeInteger(revision) || revision < 0) fail("stock_revision_missing", 503);
+    const configuredInvoiceCounter = Number(settings.data.nextInvoiceNumber);
+    if (!Number.isSafeInteger(configuredInvoiceCounter) || configuredInvoiceCounter < 1 || configuredInvoiceCounter >= Number.MAX_SAFE_INTEGER) {
+      fail("invoice_counter_missing", 503);
+    }
 
     const receiptPath = "users/" + owner + "/managerOperations/" + opId;
     const prior = await tx.get(receiptPath);
@@ -199,8 +203,7 @@ export async function applyManagerLegacyOperation({
       const record = change.deleted ? null : structuredClone(change.record);
       if (operationType === "sale.create" && change.collection === "sal" && record && Array.isArray(record.lines) && record.lines.length) {
         if (existing && existing.exists) fail("sale_record_already_exists", 409);
-        const next = Number(settings.data.nextInvoiceNumber);
-        const invoiceNumber = Number.isSafeInteger(next) && next > 0 ? next : nextLegacyInvoiceNumber(current.sal);
+        const invoiceNumber = configuredInvoiceCounter;
         record.no = String(invoiceNumber);
         changeRows.push({ collection: change.collection, id: change.id, record, deleted: false, invoiceNumber, existing });
       } else {
@@ -242,13 +245,9 @@ export async function applyManagerLegacyOperation({
     if (projection.diagnostics.negativeBalanceCount) fail("stock_would_become_negative", 409);
 
     const nextRevision = nextStockRevision(revision);
-    const configuredCounter = Number(settings.data.nextInvoiceNumber);
-    const counterBase = Number.isSafeInteger(configuredCounter) && configuredCounter > 0
-      ? configuredCounter
-      : nextLegacyInvoiceNumber(current.sal);
     const nextInvoiceNumber = changeRows.reduce((value, row) =>
       row.invoiceNumber ? Math.max(value, row.invoiceNumber + 1) : value,
-    counterBase);
+    configuredInvoiceCounter);
 
     const written = [];
     for (const row of changeRows) {
