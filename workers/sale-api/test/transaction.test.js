@@ -34,11 +34,17 @@ function requestBody() {
     workspaceId: "ws1",
     idempotencyKey: "invoice_test_001",
     saleNo: "1042",
+    date: "2026-12-23",
+    customer: "Test customer",
+    phone: "12345",
+    kind: "ws",
+    note: "saved invoice note",
+    paid: 2500,
     gross: 11400,
     discount: 900,
     total: 10500,
     lines: [
-      { itemId: "itemA", rollId: "r1", partitionId: "p1", quantity: 2, price: 1500 },
+      { itemId: "itemA", rollId: "r1", partitionId: "p1", quantity: 2, price: 1500, itemName: "Fabric A", itemNumber: "A1", rollName: "Roll one" },
       { itemId: "itemA", rollId: "r1", partitionId: "p1", quantity: 1, price: 1500 },
       { itemId: "itemA", rollId: "r2", partitionId: "p1", quantity: 3, price: 1800 },
       { itemId: "itemB", rollId: "r3", partitionId: "p2", quantity: 1, price: 1500 }
@@ -181,6 +187,15 @@ test("commits a four-line two-warehouse sale as two stock writes plus one sale w
     assert.equal(p2Write.update.fields.balances.mapValue.fields.r3.integerValue, "7");
     const saleWrite = committed.find(x => x.currentDocument?.exists === false);
     assert.equal(saleWrite.update.fields.gross.integerValue, "11400");
+    assert.equal(saleWrite.update.fields.customer.stringValue, "Test customer");
+    assert.equal(saleWrite.update.fields.phone.stringValue, "12345");
+    assert.equal(saleWrite.update.fields.kind.stringValue, "ws");
+    assert.equal(saleWrite.update.fields.date.stringValue, "2026-12-23");
+    assert.equal(saleWrite.update.fields.note.stringValue, "saved invoice note");
+    assert.equal(saleWrite.update.fields.paid.integerValue, "2500");
+    const savedLines = saleWrite.update.fields.lines.arrayValue.values;
+    assert.equal(savedLines[0].mapValue.fields.itemName.stringValue, "Fabric A");
+    assert.equal(savedLines[0].mapValue.fields.rollName.stringValue, "Roll one");
     assert.equal("profit" in saleWrite.update.fields, false);
     assert.equal("purchaseCost" in saleWrite.update.fields, false);
   } finally {
