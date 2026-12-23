@@ -97,3 +97,22 @@ test("does not apply local state for a receipt that is not committed or belongs 
     assert.deepEqual(events.slice(-1), ["draft:manager_op_12345678"]);
   }
 });
+
+
+test("preserves a committed operation for idempotent local reconciliation when local apply fails", async () => {
+  const { options, events } = base({
+    applyCommittedResult: async () => { events.push("apply-failed"); throw new Error("local_storage_failed"); },
+    preserveDraft: async (request, cause) => {
+      events.push("draft:" + request.idempotencyKey + ":" + cause.code + ":" + cause.committedReceipt.status);
+    }
+  });
+  await assert.rejects(() => commitOwnerOperation(options), {
+    code: "local_apply_failed", status: 503
+  });
+  assert.deepEqual(events, [
+    "token",
+    "send:verified-id-token:manager_op_12345678",
+    "apply-failed",
+    "draft:manager_op_12345678:local_apply_failed:committed"
+  ]);
+});
