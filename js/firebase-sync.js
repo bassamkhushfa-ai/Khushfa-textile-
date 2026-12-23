@@ -5,8 +5,11 @@
   try{meta=JSON.parse(localStorage.getItem(MK)||"null");}catch(e){}
   if(!meta||!meta.jobs||!meta.fabs)meta={jobs:{},fabs:{},uid:null};
   meta.cats=meta.cats||{};meta.whs=meta.whs||{};meta.whf=meta.whf||{};meta.inv=meta.inv||{};meta.invg=meta.invg||{};meta.stk=meta.stk||{};meta.stkg=meta.stkg||{};meta.mov=meta.mov||{};meta.sal=meta.sal||{};meta.pur=meta.pur||{};
-  var metaSavePending=false;
-  function saveMeta(){try{localStorage.setItem(MK,JSON.stringify(meta));metaSavePending=false;return true;}catch(e){metaSavePending=true;return false;}}
+  var metaSavePending=false,syncMetaPersistence=null;
+  function saveMeta(){
+    if(syncMetaPersistence){var result=syncMetaPersistence.persist(meta);metaSavePending=result.pending;return result.ok;}
+    try{localStorage.setItem(MK,JSON.stringify(meta));metaSavePending=false;return true;}catch(e){metaSavePending=true;return false;}
+  }
   function hash(s){var h=5381,i=s.length;while(i)h=(h*33)^s.charCodeAt(--i);return (h>>>0).toString(36)+"."+s.length;}
   function strip(j,zero){var c=JSON.parse(JSON.stringify(j));(c.rooms||[]).forEach(function(r){(r.wins||[]).forEach(function(w){w.photos=[];});});if(zero)c.updated=0;return JSON.stringify(c);}
   function jh(j){return hash(strip(j,1));}
@@ -291,7 +294,8 @@
   }
 
   /* ---------- start ---------- */
-  Promise.all([import(B+"firebase-app.js"),import(B+"firebase-auth.js"),import(B+"firebase-firestore.js")]).then(function(m){
+  Promise.all([import(B+"firebase-app.js"),import(B+"firebase-auth.js"),import(B+"firebase-firestore.js"),import("../workers/employee-gateway/src/sync-metadata-state.mjs")]).then(function(m){
+    syncMetaPersistence=m[3].createSyncMetadataPersistence(localStorage,MK);
     var app=m[0].initializeApp(CFG),A=m[1],F=m[2];
     var auth=A.getAuth(app),db;
     try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});}
