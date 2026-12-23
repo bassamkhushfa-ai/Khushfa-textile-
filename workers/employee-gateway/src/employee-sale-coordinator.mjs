@@ -66,6 +66,16 @@ export async function commitEmployeeCashSale({
     reject("invalid_server_acknowledgement", 502);
   }
 
-  await applyCommittedReceipt(result.receipt);
+  // The server has committed. If applying its receipt locally fails, retain the
+  // exact request and receipt so an idempotent retry can safely reconcile state.
+  try {
+    await applyCommittedReceipt(result.receipt);
+  } catch {
+    await preserveSafely(preserveDraft, request, {
+      code: "local_apply_failed",
+      committedReceipt: result.receipt
+    });
+    reject("local_apply_failed", 503);
+  }
   return result.receipt;
 }
