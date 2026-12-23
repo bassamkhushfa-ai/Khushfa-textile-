@@ -1,0 +1,12 @@
+name = "khushfa-sale-api-staging"
+main = "src/index.js"
+compatibility_date = "2026-12-23"
+
+[vars]
+APP_ORIGIN = "https://example-staging.invalid"
+
+# Configure secrets separately with wrangler secret put:
+# FIREBASE_PROJECT_ID
+# FIREBASE_WEB_API_KEY
+# FIREBASE_CLIENT_EMAIL
+# FIREBASE_PRIVATE_KEY
