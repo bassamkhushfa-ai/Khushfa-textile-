@@ -4,14 +4,19 @@
  */
 function fail(code) { throw Object.assign(new Error(code), { code }); }
 function text(value) { return String(value == null ? "" : value).trim(); }
-function number(value, code, allowZero = true) {
+function parseDecimal(value) {
   const normalized = String(value == null ? "" : value).trim()
     .replace(/[٠-٩۰-۹]/g, digit => {
       const codePoint = digit.charCodeAt(0);
       return String(codePoint >= 0x06f0 ? codePoint - 0x06f0 : codePoint - 0x0660);
     })
-    .replace(/[٬,\s]/g, "").replace(/٫/g, ".");
-  const n = Number(normalized);
+    .replace(/[٬,\\s]/g, "").replace(/٫/g, ".");
+  if (!/^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(normalized)) return NaN;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
+function number(value, code, allowZero = true) {
+  const n = parseDecimal(value);
   if (!Number.isFinite(n) || (allowZero ? n < 0 : n <= 0)) fail(code);
   return n;
 }
@@ -20,8 +25,8 @@ function cleanId(value, code) { const id = text(value); if (!/^[A-Za-z0-9_-]{1,1
 function salePriceUsd(item, kind) {
   const primaryValue = text(item[kind === "ws" ? "ws" : "rt"]);
   const fallbackValue = text(item[kind === "ws" ? "rt" : "ws"]);
-  const primary = primaryValue ? Number(primaryValue) : NaN;
-  const fallback = fallbackValue ? Number(fallbackValue) : NaN;
+  const primary = primaryValue ? parseDecimal(primaryValue) : NaN;
+  const fallback = fallbackValue ? parseDecimal(fallbackValue) : NaN;
   if (Number.isFinite(primary) && primary > 0) return primary;
   if (Number.isFinite(fallback) && fallback > 0) return fallback;
   fail("catalog_sale_price_missing");
