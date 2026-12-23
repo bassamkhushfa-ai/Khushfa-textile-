@@ -8,7 +8,15 @@ function fail(code) {
   throw error;
 }
 function amount(value, code) {
-  const n = Number(value == null || value === "" ? 0 : value);
+  const normalized = String(value == null || value === "" ? 0 : value).trim()
+    .replace(/[٠-٩۰-۹]/g, digit => {
+      const point = digit.charCodeAt(0);
+      return String(point >= 0x06f0 ? point - 0x06f0 : point - 0x0660);
+    })
+    .replace(/[٬,\\s]/g, "")
+    .replace(/٫/g, ".");
+  if (!/^(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(normalized)) fail(code);
+  const n = Number(normalized);
   if (!Number.isFinite(n) || n < 0) fail(code);
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
