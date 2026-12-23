@@ -1422,6 +1422,11 @@
         alert("ملف النسخة الاحتياطية غير صالح أو غير مكتمل.");return;
       }
       if(!confirm("سيتم دمج النسخة بطريقة آمنة: ستُضاف السجلات غير الموجودة فقط، وستُحفظ كل السجلات والصور الموجودة دون استبدال. متابعة؟"))return;
+      function saveRestoreValue(key,value){
+        var raw=JSON.stringify(value);
+        localStorage.setItem(key,raw);
+        if(localStorage.getItem(key)!==raw)throw new Error("تعذّر التحقق من حفظ البيانات: "+key);
+      }
       var report={jobsAdded:0,jobsSkipped:0,fabsAdded:0,fabsSkipped:0,itemsAdded:0,itemsSkipped:0,photosAdded:0,photosSkipped:0};
       var photoData=data.photos||{};
       (Object.keys(photoData).length?restorePhotosSafe(photoData):Promise.resolve({added:0,skipped:0})).then(function(photoResult){
@@ -1448,13 +1453,15 @@
             if(have[id])report.itemsSkipped++;
             else{c.arr.push(x);have[id]=1;report.itemsAdded++;}
           });
-          ledSave(c);
+          saveRestoreValue(c.key,c.arr);
         });
-        persist();fabPersist();
-        alert("اكتمل الدمج الآمن.\nأُضيف: "+(report.jobsAdded+report.fabsAdded+report.itemsAdded+report.photosAdded)+" سجل/صورة.\nتُرك دون تغيير لتطابق المعرّف: "+(report.jobsSkipped+report.fabsSkipped+report.itemsSkipped+report.photosSkipped)+".\nلم يتم استبدال أي سجل أو صورة موجودة.");
+        saveRestoreValue(KEY2,store);
+        saveRestoreValue(FKEY,fabs);
+        if(window.__ks)window.__ks();
+        alert("اكتمل الدمج الآمن بعد التحقق من حفظ البيانات.\\nأُضيف: "+(report.jobsAdded+report.fabsAdded+report.itemsAdded+report.photosAdded)+" سجل/صورة.\\nتُرك دون تغيير لتطابق المعرّف: "+(report.jobsSkipped+report.fabsSkipped+report.itemsSkipped+report.photosSkipped)+".\\nلم يتم استبدال أي سجل أو صورة موجودة.");
         location.reload();
       }).catch(function(e){
-        alert("تعذّر إكمال الاسترجاع. لم يتم حذف أي بيانات موجودة.\n"+((e&&e.message)||""));
+        alert("تعذّر إكمال الاسترجاع والتحقق من الحفظ. لم يتم حذف البيانات الموجودة، لكن قد تكون بعض الإضافات قد حُفظت قبل الخطأ. يمكنك إعادة استيراد الملف نفسه؛ ستُتجاوز المعرّفات الموجودة دون استبدالها.\n"+((e&&e.message)||""));
       });
     };
     r.readAsText(file);
