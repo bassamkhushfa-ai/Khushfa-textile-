@@ -83,3 +83,10 @@ The Worker request validator and canonical sale record now retain the bounded in
 The read-only bootstrap manifest now cross-checks the complete mapping before it can be produced: every legacy roll must appear exactly once in the stock partition matching its warehouse; no partition may contain an unknown roll; partition balances must exactly match the previewed roll balances; partition and material/roll counts must agree; warehouse IDs are restricted to 1, 2, or 3; and catalog prices must be finite non-negative numbers. The manifest refuses incomplete or inconsistent mappings rather than silently dropping or reassigning stock.
 
 Important: the manifest accepts caller-supplied boolean claims for backup verification and owner approval. It does not authenticate the owner, inspect a backup file, or independently verify that backup. Its output now labels these as caller claims and explicitly reports `independentlyVerified: false`. These test inputs are not proof that a real backup exists or that the owner has approved a real migration. No backup has been supplied or verified, no migration has been run, and no Firebase documents have been written.
+
+
+## Backup content-integrity receipt (2026-12-23)
+
+A pure Node.js helper now creates a SHA-256 content receipt for a JSON-exported KAPP snapshot and verifies a later snapshot against that receipt. The receipt includes canonical UTF-8 byte length and counts for the legacy groups, inventory, movements, sales, and purchases collections. Canonical key ordering makes the digest independent of object-property insertion order. Invalid collection shapes and non-JSON values fail closed.
+
+This is only a content-integrity check. It does not create or save an export, encrypt it, upload it, prove where it is stored, authenticate who created it, or test a restore. The receipt explicitly reports `storageVerified: false` and `restoreTested: false`. A real backup must still be exported by the owner, stored securely outside the application, and independently checked before any staging write is considered.
