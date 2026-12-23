@@ -25,11 +25,13 @@ test("writes the exact Firebase sync wrapper and a separate idempotency receipt"
   assert.equal(result.document.del, false);
   const invoice = JSON.parse(result.document.d);
   assert.equal(invoice.no, "19");
-  assert.equal(invoice.id, "invoice_0001");
+  assert.equal(invoice.id, "emp_invoice_0001");
+  assert.equal(invoice.employeeOperationId, "invoice_0001");
   assert.equal(invoice.customerKey, "customer");
   assert.equal(invoice.accountFxRate, "150");
   assert.equal(invoice.lines[0].c, "2.4");
-  assert.equal(result.receipt.saleId, "invoice_0001");
+  assert.equal(result.receipt.saleId, "emp_invoice_0001");
+  assert.ok(result.receipt.payloadHash.length > 0);
   assert.equal(result.receipt.remaining, 0);
 });
 
