@@ -5,11 +5,11 @@
 function fail(code) { throw Object.assign(new Error(code), { code }); }
 function text(value) { return String(value == null ? "" : value).trim(); }
 function number(value, code, allowZero = true) { const n = Number(value); if (!Number.isFinite(n) || (allowZero ? n < 0 : n <= 0)) fail(code); return n; }
-function round2(value) { return Math.round((value + Number.EPSILON) * 100) / 100; }
+function round2(value) { return Math.round(value * 100) / 100; }
 function cleanId(value, code) { const id = text(value); if (!/^[A-Za-z0-9_-]{1,120}$/.test(id)) fail(code); return id; }
 function salePriceUsd(item, kind) {
-  const primary = Number(item[kind === "ws" ? "ws" : "rt"]);
-  const fallback = Number(item[kind === "ws" ? "rt" : "ws"]);
+  const primary = Number.parseFloat(item[kind === "ws" ? "ws" : "rt"]);
+  const fallback = Number.parseFloat(item[kind === "ws" ? "rt" : "ws"]);
   if (Number.isFinite(primary) && primary > 0) return primary;
   if (Number.isFinite(fallback) && fallback > 0) return fallback;
   fail("catalog_sale_price_missing");
@@ -51,7 +51,7 @@ export function prepareEmployeeInvoice({ sale, materials, stockProjection, custo
     const lineTotal = quantity * unitPrice;
     if (line.lineTotal != null && Math.abs(number(line.lineTotal, "invalid_line_total") - round2(lineTotal)) > 0.01) fail("line_total_mismatch");
     const key = itemId + "|" + rollId, prior = deductions.get(key) || { itemId, rollId, warehouse, quantity: 0 };
-    prior.quantity = round2(prior.quantity + quantity);
+    prior.quantity += quantity;
     deductions.set(key, prior);
     lines.push({ itemId, rollId, itemName: text(item.name), itemNumber: text(item.num), rollName: text(roll.name), warehouse, quantity, unitPrice, lineTotal });
     gross += lineTotal;
