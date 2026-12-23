@@ -1,4 +1,5 @@
 import { createEmployeeLegacySale } from "./employee-legacy-sale.mjs";
+import { applyManagerLegacyOperation } from "./manager-legacy-operation.mjs";
 import { createFirestoreRestClient } from "./firestore-rest.mjs";
 import { createGoogleServiceAccessToken } from "./google-service-token.mjs";
 
@@ -50,6 +51,7 @@ export function createEmployeeGatewayHandler({
   createDb,
   getServiceToken = createGoogleServiceAccessToken,
   createSale = createEmployeeLegacySale,
+  createManagerOperation = applyManagerLegacyOperation,
   now = () => Date.now()
 }) {
   return async function fetchHandler(request, env) {
@@ -62,7 +64,9 @@ export function createEmployeeGatewayHandler({
       return cors(new Response(null, { status: 204 }), origin, env.APP_ORIGIN);
     }
     const url = new URL(request.url);
-    if (url.pathname !== "/api/employee/sales") return cors(json({ error: "not_found" }, 404), origin, env.APP_ORIGIN);
+    const employeeSaleRoute = url.pathname === "/api/employee/sales";
+    const managerOperationRoute = url.pathname === "/api/manager/operations";
+    if (!employeeSaleRoute && !managerOperationRoute) return cors(json({ error: "not_found" }, 404), origin, env.APP_ORIGIN);
     if (request.method !== "POST") return cors(json({ error: "method_not_allowed" }, 405), origin, env.APP_ORIGIN);
     if (origin !== env.APP_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
 
@@ -75,9 +79,9 @@ export function createEmployeeGatewayHandler({
       try { raw = await request.text(); } catch { fail("invalid_json", 400); }
       if (new TextEncoder().encode(raw).length > 64000) fail("request_too_large", 413);
       try { body = JSON.parse(raw); } catch { fail("invalid_json", 400); }
-      if (!body || typeof body !== "object" || Array.isArray(body) || !body.sale || typeof body.sale !== "object" || Array.isArray(body.sale)) {
-        fail("invalid_request", 400);
-      }
+      if (!body || typeof body !== "object" || Array.isArray(body)) fail("invalid_request", 400);
+      if (employeeSaleRoute && (!body.sale || typeof body.sale !== "object" || Array.isArray(body.sale))) fail("invalid_request", 400);
+      if (managerOperationRoute && (!body.operationId || !body.operationType || !Array.isArray(body.changes))) fail("invalid_request", 400);
       const identity = await lookupIdentity(token, env);
       if (!identity || !identity.uid) fail("unauthorized", 401);
       // Owner/workspace and actor identity are always server-derived.
@@ -87,15 +91,19 @@ export function createEmployeeGatewayHandler({
         accessToken,
         emulatorHost: env.FIRESTORE_EMULATOR_HOST || ""
       });
-      const receipt = await createSale({
-        db,
-        ownerUid: env.OWNER_UID,
-        workspaceId: env.WORKSPACE_ID,
-        actorUid: identity.uid,
-        sale: body.sale,
-        now: now()
+      if (employeeSaleRoute) {
+        const receipt = await createSale({
+          db, ownerUid: env.OWNER_UID, workspaceId: env.WORKSPACE_ID,
+          actorUid: identity.uid, sale: body.sale, now: now()
+        });
+        return cors(json({ ok: true, idempotencyKey: String(body.sale.idempotencyKey || ""), receipt }, 201), origin, env.APP_ORIGIN);
+      }
+      const receipt = await createManagerOperation({
+        db, ownerUid: env.OWNER_UID, actorUid: identity.uid,
+        operationId: body.operationId, operationType: body.operationType,
+        expectedRevision: body.expectedRevision, changes: body.changes, now: now()
       });
-      return cors(json({ ok: true, idempotencyKey: String(body.sale.idempotencyKey || ""), receipt }, 201), origin, env.APP_ORIGIN);
+      return cors(json({ ok: true, operationId: String(body.operationId), receipt }, 200), origin, env.APP_ORIGIN);
     } catch (error) {
       const status = Number.isInteger(error && error.status) ? error.status : 400;
       const code = /^[a-z0-9_]{2,80}$/.test(String(error && error.code || "")) ? error.code : "sale_rejected";
@@ -107,6 +115,7 @@ export function createEmployeeGatewayHandler({
 export default {
   fetch: createEmployeeGatewayHandler({
     createDb: options => createFirestoreRestClient(options),
-    createSale: createEmployeeLegacySale
+    createSale: createEmployeeLegacySale,
+    createManagerOperation: applyManagerLegacyOperation
   })
 };
