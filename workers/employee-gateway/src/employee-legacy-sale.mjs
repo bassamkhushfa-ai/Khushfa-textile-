@@ -1,6 +1,6 @@
 import { buildLegacyStockProjection } from "./legacy-stock.mjs";
 import { prepareEmployeeInvoice } from "./employee-invoice.mjs";
-import { buildLegacySaleWrite, employeeRequestFingerprint, nextLegacyInvoiceNumber } from "./legacy-sale-write.mjs";
+import { buildLegacySaleWrite, employeeRequestFingerprint } from "./legacy-sale-write.mjs";
 import { nextStockRevision, requireFreshOwnerSyncLease, requireOnlineRequest } from "./online-mode.mjs";
 
 function fail(code, status = 409) { throw Object.assign(new Error(code), { code, status }); }
