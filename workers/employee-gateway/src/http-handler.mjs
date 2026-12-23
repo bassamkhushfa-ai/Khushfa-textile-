@@ -2,6 +2,7 @@ import { createEmployeeLegacySale } from "./employee-legacy-sale.mjs";
 import { readEmployeeCatalog } from "./employee-catalog.mjs";
 import { applyManagerLegacyOperation } from "./manager-legacy-operation.mjs";
 import { setEmployeeMembership } from "./employee-membership.mjs";
+import { readManagerState } from "./manager-state.mjs";
 import { createFirestoreRestClient } from "./firestore-rest.mjs";
 import { createGoogleServiceAccessToken } from "./google-service-token.mjs";
 
@@ -56,6 +57,7 @@ export function createEmployeeGatewayHandler({
   readCatalog = readEmployeeCatalog,
   createManagerOperation = applyManagerLegacyOperation,
   updateEmployeeMembership = setEmployeeMembership,
+  getManagerState = readManagerState,
   now = () => Date.now()
 }) {
   return async function fetchHandler(request, env) {
@@ -72,8 +74,9 @@ export function createEmployeeGatewayHandler({
     const employeeSaleRoute = url.pathname === "/api/employee/sales";
     const managerOperationRoute = url.pathname === "/api/manager/operations";
     const managerEmployeeRoute = url.pathname === "/api/manager/employees";
-    if (!employeeCatalogRoute && !employeeSaleRoute && !managerOperationRoute && !managerEmployeeRoute) return cors(json({ error: "not_found" }, 404), origin, env.APP_ORIGIN);
-    if ((employeeCatalogRoute && request.method !== "GET") || (!employeeCatalogRoute && request.method !== "POST")) return cors(json({ error: "method_not_allowed" }, 405), origin, env.APP_ORIGIN);
+    const managerStateRoute = url.pathname === "/api/manager/state";
+    if (!employeeCatalogRoute && !employeeSaleRoute && !managerOperationRoute && !managerEmployeeRoute && !managerStateRoute) return cors(json({ error: "not_found" }, 404), origin, env.APP_ORIGIN);
+    if (((employeeCatalogRoute || managerStateRoute) && request.method !== "GET") || (!(employeeCatalogRoute || managerStateRoute) && request.method !== "POST")) return cors(json({ error: "method_not_allowed" }, 405), origin, env.APP_ORIGIN);
     if (origin !== env.APP_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
 
     try {
@@ -82,7 +85,7 @@ export function createEmployeeGatewayHandler({
       const length = Number(request.headers.get("Content-Length") || 0);
       if (length > 64000) fail("request_too_large", 413);
       let body = {};
-      if (!employeeCatalogRoute) {
+      if (!(employeeCatalogRoute || managerStateRoute)) {
         let raw;
         try { raw = await request.text(); } catch { fail("invalid_json", 400); }
         if (new TextEncoder().encode(raw).length > 64000) fail("request_too_large", 413);
@@ -101,6 +104,10 @@ export function createEmployeeGatewayHandler({
         accessToken,
         emulatorHost: env.FIRESTORE_EMULATOR_HOST || ""
       });
+      if (managerStateRoute) {
+        const state = await getManagerState({ db, ownerUid: env.OWNER_UID, actorUid: identity.uid });
+        return cors(json({ ok: true, state }, 200), origin, env.APP_ORIGIN);
+      }
       if (employeeCatalogRoute) {
         const catalog = await readCatalog({
           db, ownerUid: env.OWNER_UID, workspaceId: env.WORKSPACE_ID,
