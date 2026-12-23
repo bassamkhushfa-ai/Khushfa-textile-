@@ -22,14 +22,11 @@ function salePriceUsd(item, kind) {
   if (Number.isFinite(fallback) && fallback > 0) return fallback;
   fail("catalog_sale_price_missing");
 }
-
 export function prepareEmployeeInvoice({ sale, materials, stockProjection, customerAccounts, exchangeRate, actorUid }) {
   if (!sale || typeof sale !== "object") fail("invalid_sale");
   const saleId = cleanId(sale.idempotencyKey || sale.id, "invalid_idempotency_key");
   if (!/^[A-Za-z0-9_-]{8,80}$/.test(saleId)) fail("invalid_idempotency_key");
-  const saleNo = text(sale.saleNo);
-  const date = text(sale.date);
-  const kind = sale.kind;
+  const saleNo = text(sale.saleNo), date = text(sale.date), kind = sale.kind;
   if (!saleNo) fail("invalid_sale_number");
   if (!date) fail("invalid_sale_date");
   if (kind !== "ws" && kind !== "rt") fail("invalid_sale_kind");
@@ -41,12 +38,9 @@ export function prepareEmployeeInvoice({ sale, materials, stockProjection, custo
   const itemById = new Map((Array.isArray(materials) ? materials : []).filter(Boolean).map(item => [String(item.id), item]));
   const rollByKey = new Map((stockProjection?.rolls || []).map(roll => [String(roll.itemId) + "|" + String(roll.rollId), roll]));
   const accountSet = new Set((Array.isArray(customerAccounts) ? customerAccounts : []).map(account => String(typeof account === "string" ? account : account.key)));
-  const deductions = new Map();
-  const lines = [];
+  const deductions = new Map(), lines = [];
   let gross = 0;
-
-  for (let index = 0; index < sourceLines.length; index++) {
-    const line = sourceLines[index];
+  for (const line of sourceLines) {
     if (!line || typeof line !== "object" || line.external) fail("external_line_not_supported");
     const itemId = cleanId(line.itemId, "invalid_item_id");
     const rollId = cleanId(line.rollId, "invalid_roll_id");
@@ -68,13 +62,9 @@ export function prepareEmployeeInvoice({ sale, materials, stockProjection, custo
     const prior = deductions.get(key) || { itemId, rollId, warehouse, quantity: 0 };
     prior.quantity = round2(prior.quantity + quantity);
     deductions.set(key, prior);
-    lines.push({
-      itemId, rollId, itemName: text(item.name), itemNumber: text(item.num),
-      rollName: text(roll.name), warehouse, quantity, unitPrice, lineTotal
-    });
+    lines.push({ itemId, rollId, itemName: text(item.name), itemNumber: text(item.num), rollName: text(roll.name), warehouse, quantity, unitPrice, lineTotal });
     gross = round2(gross + lineTotal);
   }
-
   const deductionRows = [...deductions.values()];
   const warehouseCount = new Set(deductionRows.map(row => row.warehouse)).size;
   if (warehouseCount > 3) fail("invoice_warehouse_limit_exceeded");
@@ -82,7 +72,6 @@ export function prepareEmployeeInvoice({ sale, materials, stockProjection, custo
     const projected = rollByKey.get(deduction.itemId + "|" + deduction.rollId);
     if (!projected || projected.quantity + 0.0001 < deduction.quantity) fail("insufficient_stock");
   }
-
   const discount = number(sale.discount == null ? 0 : sale.discount, "invalid_discount");
   const paid = number(sale.paid == null ? 0 : sale.paid, "invalid_paid");
   if (discount > gross + 0.0001) fail("discount_exceeds_gross");
@@ -95,24 +84,13 @@ export function prepareEmployeeInvoice({ sale, materials, stockProjection, custo
     if (!customerKey || !accountSet.has(customerKey)) fail("registered_credit_account_required");
     if (!customerName) fail("customer_name_required");
   }
-
-  const safeResponse = {
-    saleId, saleNo, total, paid, remaining, lineCount: lines.length,
-    warehouseCount, status: "validated"
-  };
+  const safeResponse = { saleId, saleNo, total, paid, remaining, lineCount: lines.length, warehouseCount, status: "validated" };
   return Object.freeze({
-    saleId, saleNo, date, kind, actorUid: uid, rate,
-    customerName, customerKey, phone: text(sale.phone), note: text(sale.note),
-    gross, discount, paid, total, remaining,
-    lines, deductions: deductionRows,
-    safeResponse
+    saleId, saleNo, date, kind, actorUid: uid, rate, customerName, customerKey,
+    phone: text(sale.phone), note: text(sale.note), gross, discount, paid, total,
+    remaining, lines, deductions: deductionRows, warehouseCount, safeResponse
   });
 }
-
-/**
- * Server-only conversion to the installed legacy invoice schema.
- * Never send this object back to the employee client.
- */
 export function buildLegacyInvoiceRecord(prepared, materials) {
   if (!prepared || !Array.isArray(prepared.lines)) fail("prepared_invoice_required");
   const itemById = new Map((Array.isArray(materials) ? materials : []).filter(Boolean).map(item => [String(item.id), item]));
@@ -122,17 +100,15 @@ export function buildLegacyInvoiceRecord(prepared, materials) {
     if (!item || !roll) fail("inventory_reference_changed");
     const unitCost = roll.buy != null && String(roll.buy) !== "" ? roll.buy : item.buy;
     return {
-      mid: line.itemId, rid: line.rollId, name: line.itemName,
-      num: line.itemNumber, roll: line.rollName, external: false,
-      q: String(line.quantity), p: String(line.unitPrice),
-      c: unitCost == null ? "" : String(unitCost)
+      mid: line.itemId, rid: line.rollId, name: line.itemName, num: line.itemNumber,
+      roll: line.rollName, external: false, q: String(line.quantity),
+      p: String(line.unitPrice), c: unitCost == null ? "" : String(unitCost)
     };
   });
   return {
     id: prepared.saleId, no: prepared.saleNo, d: prepared.date,
     cust: prepared.customerName, phone: prepared.phone, kind: prepared.kind,
-    disc: String(prepared.discount), paid: String(prepared.paid),
-    note: prepared.note, void: false, accountFxRate: String(prepared.rate),
-    lines
+    disc: String(prepared.discount), paid: String(prepared.paid), note: prepared.note,
+    void: false, accountFxRate: String(prepared.rate), lines
   };
 }
