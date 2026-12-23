@@ -101,6 +101,7 @@
 
   /* ---------- push (local -> cloud) ---------- */
   var syncRunning=false,syncQueued=false,syncTask=null;
+  var gatewayManagedCollections=Object.create(null);
   function push(){
     if(!fb||!uid||!window.KAPP||!syncReady)return Promise.resolve();
     if(syncRunning){syncQueued=true;return syncTask||Promise.resolve();}
@@ -169,7 +170,8 @@
       queue("fabs",id,{u:stamp,del:true,d:""},function(){meta.fabs[id]={h:"",u:stamp,del:true};});
     });
     [["cats"],["whs"],["whf"],["inv"],["invg"],["stk"],["stkg"],["mov"],["sal"],["pur"]].forEach(function(p){
-      var col=p[0],arr=sn[col]||[],seen2={};
+      var col=p[0];if(gatewayManagedCollections[col])return;
+      var arr=sn[col]||[],seen2={};
       arr.forEach(function(f){
         var id=String(f.id);seen2[id]=1;
         var h=fh(f),m=meta[col][id];if(m&&!m.del&&m.h===h)return;
@@ -193,6 +195,15 @@
     return syncTask;
   }
   window.__ks=function(){if(window.__ksApplying)return;clearTimeout(timer);timer=setTimeout(push,1200);};
+  // Gateway-owned collections must never be uploaded by the legacy snapshot writer.
+  // Enabling is one-way for this page session; the gateway coordinator owns future writes.
+  window.__khushfaPauseLegacyGatewayWrites=function(collections){
+    var allowed={stk:1,stkg:1,mov:1,sal:1,pur:1};
+    if(!Array.isArray(collections))return Promise.reject(new Error("invalid_gateway_collections"));
+    collections.forEach(function(col){if(!allowed[col])throw new Error("gateway_collection_not_allowed");gatewayManagedCollections[col]=true;});
+    clearTimeout(timer);
+    return syncRunning?(syncTask||Promise.resolve()):Promise.resolve();
+  };
   document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){clearTimeout(timer);push();}});
 
   /* ---------- print requests (phone -> laptop) ---------- */
