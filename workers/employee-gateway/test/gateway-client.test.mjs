@@ -205,11 +205,22 @@ test("employee catalog fetcher reads only the employee catalog route and project
 });
 
 test("employee catalog fetcher rejects malformed, unauthorized and unavailable catalogs", async () => {
-  const malformed = createEmployeeCatalogFetcher({
+  const projected = createEmployeeCatalogFetcher({
     endpoint: "https://khushfa-worker.example.workers.dev",
     fetchImpl: async () => response(200, {
       ok: true,
       catalog: { stockRevision: 1, items: [{ id: "x", name: "X", quantity: 2, rolls: [], buy: "secret" }] }
+    })
+  });
+  const safe = await projected({ token: "token" });
+  assert.equal(Object.hasOwn(safe.items[0], "buy"), false);
+  assert.equal(safe.items[0].id, "x");
+
+  const malformed = createEmployeeCatalogFetcher({
+    endpoint: "https://khushfa-worker.example.workers.dev",
+    fetchImpl: async () => response(200, {
+      ok: true,
+      catalog: { stockRevision: 1, items: [{ id: 7, name: "X", quantity: 2, rolls: [] }] }
     })
   });
   await assert.rejects(() => malformed({ token: "token" }), {
