@@ -1,0 +1,36 @@
+name: Employee V1 gateway tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/employee-v1-credit-ledger-contract
+    paths:
+      - "workers/employee-gateway/**"
+      - "js/firebase-sync.js"
+      - "js/measurement-app.js"
+      - ".github/workflows/employee-v1-gateway-tests.yml"
+  pull_request:
+    paths:
+      - "workers/employee-gateway/**"
+      - "js/firebase-sync.js"
+      - "js/measurement-app.js"
+      - ".github/workflows/employee-v1-gateway-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  employee-gateway:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check browser integration scripts
+        run: |
+          node --check js/firebase-sync.js
+          node --check js/measurement-app.js
+      - name: Test employee gateway modules
+        run: node --test workers/employee-gateway/test/*.test.mjs

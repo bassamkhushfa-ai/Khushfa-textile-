@@ -1,11 +1,16 @@
 (function(){
   var CFG={apiKey:"AIzaSyAJzeLxBzZlJWh6v1ygE29dnxrkbFCdtlE",authDomain:"khushfa-textile.firebaseapp.com",projectId:"khushfa-textile",storageBucket:"khushfa-textile.firebasestorage.app",messagingSenderId:"673514170975",appId:"1:673514170975:web:68870f23a23885dee349ea"};
   var B="https://www.gstatic.com/firebasejs/10.12.2/";
+  var syncScriptUrl=document.currentScript&&document.currentScript.src;
   var MK="khushfa-sync-meta",meta=null,fb=null,uid=null,email="",timer=null,unsubs=[],state="loading",lastErr="",syncReady=false,syncInit={};
   try{meta=JSON.parse(localStorage.getItem(MK)||"null");}catch(e){}
   if(!meta||!meta.jobs||!meta.fabs)meta={jobs:{},fabs:{},uid:null};
   meta.cats=meta.cats||{};meta.whs=meta.whs||{};meta.whf=meta.whf||{};meta.inv=meta.inv||{};meta.invg=meta.invg||{};meta.stk=meta.stk||{};meta.stkg=meta.stkg||{};meta.mov=meta.mov||{};meta.sal=meta.sal||{};meta.pur=meta.pur||{};
-  function saveMeta(){try{localStorage.setItem(MK,JSON.stringify(meta));}catch(e){}}
+  var metaSavePending=false,syncMetaPersistence=null;
+  function saveMeta(){
+    if(syncMetaPersistence){var result=syncMetaPersistence.persist(meta);metaSavePending=result.pending;return result.ok;}
+    try{localStorage.setItem(MK,JSON.stringify(meta));metaSavePending=false;return true;}catch(e){metaSavePending=true;return false;}
+  }
   function hash(s){var h=5381,i=s.length;while(i)h=(h*33)^s.charCodeAt(--i);return (h>>>0).toString(36)+"."+s.length;}
   function strip(j,zero){var c=JSON.parse(JSON.stringify(j));(c.rooms||[]).forEach(function(r){(r.wins||[]).forEach(function(w){w.photos=[];});});if(zero)c.updated=0;return JSON.stringify(c);}
   function jh(j){return hash(strip(j,1));}
@@ -74,7 +79,7 @@
     var g=function(i){return document.getElementById(i);};
     if(g("ksClose"))g("ksClose").onclick=function(){modal.hidden=true;};
     if(g("ksGo"))g("ksGo").onclick=doLogin;
-    if(g("ksNow"))g("ksNow").onclick=function(){var msg=g("ksMsg");msg.style.color="inherit";if(!syncReady){msg.textContent="انتظر اكتمال تحميل بيانات السحابة قبل بدء المزامنة.";return;}msg.textContent="جارٍ تنفيذ المزامنة…";push().then(function(){msg.textContent=lastErr?"انتهت المحاولة مع تعذّر رفع بعض البيانات: "+lastErr:"اكتملت عملية المزامنة.";});};
+    if(g("ksNow"))g("ksNow").onclick=function(){var msg=g("ksMsg");msg.style.color="inherit";if(!syncReady){msg.textContent="انتظر اكتمال تحميل بيانات السحابة قبل بدء المزامنة.";return;}msg.textContent="جارٍ تنفيذ المزامنة…";push().then(function(result){msg.textContent=result&&result.ok?"اكتملت عملية المزامنة بنجاح.":"لم تكتمل المزامنة؛ لم يتم تأكيد رفع جميع التغييرات."+(lastErr?" "+lastErr:"");});};
     Object.keys(conflicts).forEach(function(k,i){
       if(g("ksLocal"+i))g("ksLocal"+i).onclick=function(){if(confirm("اعتماد نسخة هذا الجهاز لهذا السجل؟ ستُرفع إلى السحابة بعد التحقق من النسخة الحالية."))resolveConflict(k,"local");};
       if(g("ksCloud"+i))g("ksCloud"+i).onclick=function(){if(confirm("اعتماد النسخة السحابية؟ سيتم استبدال النسخة المحلية لهذا السجل."))resolveConflict(k,"cloud");};
@@ -100,12 +105,13 @@
   window.addEventListener("online",badge);window.addEventListener("offline",badge);
 
   /* ---------- push (local -> cloud) ---------- */
-  var syncRunning=false,syncQueued=false,syncTask=null;
+  var syncRunning=false,syncQueued=false,syncTask=null,lastSyncResult={ok:false,failedWrites:0,completedAt:0};
+  var gatewayManagedCollections=Object.create(null);
   function push(){
-    if(!fb||!uid||!window.KAPP||!syncReady)return Promise.resolve();
+    if(!fb||!uid||!window.KAPP||!syncReady)return Promise.resolve({ok:false,skipped:true,reason:"sync_not_ready"});
     if(syncRunning){syncQueued=true;return syncTask||Promise.resolve();}
     syncRunning=true;syncQueued=false;lastErr="";
-    var sn=window.KAPP.snap(),tasks=[],changed=false,u;
+    var sn=window.KAPP.snap(),tasks=[],failures=[],changed=false,u;
     function queue(col,id,data,done){
       var p,ref=fb.doc(fb.db,"users",uid,col,id),bm=meta[col]&&meta[col][id];
       var baseline=bm?{u:bm.u,del:!!bm.del}:null;
@@ -131,6 +137,8 @@
       tasks.push(Promise.resolve(p).then(function(){
         done();changed=true;
       }).catch(function(e){
+        var failureCode=(e&&e.code)||"sync-write-failed";
+        failures.push(failureCode);
         if(e&&e.code==="sync-conflict"){
           lastErr="تعارض في سجل تغيّر على جهاز آخر؛ حُفظت نسخة محلية للمراجعة ولم يتم استبدال النسخة السحابية.";
           return fb.getDoc(ref).then(function(remoteSnap){
@@ -142,7 +150,7 @@
             lastErr+=" تعذّر جلب النسخة السحابية؛ لم تُحذف بيانات الجهاز.";
           });
         }
-        lastErr=(e&&e.code)||"sync-write-failed";
+        lastErr=failureCode;
       }));
     }
     Object.keys(sn.jobs).forEach(function(id){
@@ -169,7 +177,8 @@
       queue("fabs",id,{u:stamp,del:true,d:""},function(){meta.fabs[id]={h:"",u:stamp,del:true};});
     });
     [["cats"],["whs"],["whf"],["inv"],["invg"],["stk"],["stkg"],["mov"],["sal"],["pur"]].forEach(function(p){
-      var col=p[0],arr=sn[col]||[],seen2={};
+      var col=p[0];if(gatewayManagedCollections[col])return;
+      var arr=sn[col]||[],seen2={};
       arr.forEach(function(f){
         var id=String(f.id);seen2[id]=1;
         var h=fh(f),m=meta[col][id];if(m&&!m.del&&m.h===h)return;
@@ -183,16 +192,37 @@
       });
     });
     syncTask=Promise.all(tasks).then(function(){
-      if(changed)saveMeta();
+      var metadataSaved=!(changed||metaSavePending)||saveMeta();
+      if(!metadataSaved){failures.push("sync_metadata_save_failed");lastErr="تم رفع بعض البيانات، لكن تعذّر حفظ سجل المزامنة على هذا الجهاز؛ لم يتم تأكيد اكتمال المزامنة.";}
       syncRunning=false;
+      lastSyncResult={ok:failures.length===0,failedWrites:failures.length,completedAt:Date.now(),metadataSaved:metadataSaved};
       if(syncQueued){syncQueued=false;return push();}
+      return lastSyncResult;
     }).catch(function(e){
       lastErr=(e&&e.code)||"sync-failed";syncRunning=false;
+      lastSyncResult={ok:false,failedWrites:Math.max(1,failures.length),completedAt:Date.now(),error:lastErr};
       if(syncQueued){syncQueued=false;return push();}
+      return lastSyncResult;
     });
     return syncTask;
   }
   window.__ks=function(){if(window.__ksApplying)return;clearTimeout(timer);timer=setTimeout(push,1200);};
+  // Diagnostic only: this status is not a trusted server lease and must never
+  // be used alone to authorize employee sales.
+  window.__khushfaGetLegacySyncStatus=function(){
+    return {ready:syncReady,online:!!navigator.onLine,ok:lastSyncResult.ok===true,
+      failedWrites:lastSyncResult.failedWrites||0,completedAt:lastSyncResult.completedAt||0,
+      unresolvedConflicts:Object.keys(conflicts).length};
+  };
+  // Gateway-owned collections must never be uploaded by the legacy snapshot writer.
+  // Enabling is one-way for this page session; the gateway coordinator owns future writes.
+  window.__khushfaPauseLegacyGatewayWrites=function(collections){
+    var allowed={stk:1,stkg:1,mov:1,sal:1,pur:1};
+    if(!Array.isArray(collections))return Promise.reject(new Error("invalid_gateway_collections"));
+    collections.forEach(function(col){if(!allowed[col])throw new Error("gateway_collection_not_allowed");gatewayManagedCollections[col]=true;});
+    clearTimeout(timer);
+    return syncRunning?(syncTask||Promise.resolve()):Promise.resolve();
+  };
   document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){clearTimeout(timer);push();}});
 
   /* ---------- print requests (phone -> laptop) ---------- */
@@ -265,12 +295,19 @@
   }
 
   /* ---------- start ---------- */
-  Promise.all([import(B+"firebase-app.js"),import(B+"firebase-auth.js"),import(B+"firebase-firestore.js")]).then(function(m){
+  Promise.all([import(B+"firebase-app.js"),import(B+"firebase-auth.js"),import(B+"firebase-firestore.js"),import(new URL("../workers/employee-gateway/src/sync-metadata-state.mjs",syncScriptUrl).href)]).then(function(m){
+    syncMetaPersistence=m[3].createSyncMetadataPersistence(localStorage,MK);
     var app=m[0].initializeApp(CFG),A=m[1],F=m[2];
     var auth=A.getAuth(app),db;
     try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});}
     catch(e){db=F.getFirestore(app);}
     fb={auth:auth,db:db,signIn:A.signInWithEmailAndPassword,signOut:A.signOut,doc:F.doc,setDoc:F.setDoc,runTransaction:F.runTransaction,getDoc:F.getDoc,delDoc:F.deleteDoc,collection:F.collection,onSnapshot:F.onSnapshot};
+    // Narrow auth bridge for the employee gateway; never expose the Auth object itself.
+    window.__khushfaGetFirebaseIdToken=function(){
+      var current=auth.currentUser;
+      if(!current)return Promise.reject(Object.assign(new Error("not_authenticated"),{code:"not_authenticated"}));
+      return current.getIdToken();
+    };
     state="ready";
     A.onAuthStateChanged(auth,function(u){
       if(u){
