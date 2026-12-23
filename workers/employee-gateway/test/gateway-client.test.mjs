@@ -100,6 +100,6 @@ test("mismatched server operation ID is never acknowledged", async () => {
   });
   await assert.rejects(() => send({
     token: "token",
-    request: { idempotencyKey: "manager_op_12345678", operation: "sale.create", payload: {} }
+    request: { idempotencyKey: "manager_op_12345678", operation: "sale.create", payload: { expectedRevision: 1, changes: [{ collection: "mov", id: "move_1", record: { q: 1 } }] } }
   }), { code: "gateway_operation_rejected", status: 502 });
 });
