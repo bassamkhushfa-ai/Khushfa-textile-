@@ -41,6 +41,11 @@ test("rejects inactive members and manager identities", async () => {
   await assert.rejects(() => readEmployeeCatalog({ db: fakeDb({ member: { role: "manager", active: true } }), ownerUid: owner, workspaceId: workspace, actorUid: employee, now: 120000 }), { code: "employee_inactive" });
 });
 
+test("fails closed when the authoritative stock revision is missing or invalid", async () => {
+  await assert.rejects(() => readEmployeeCatalog({ db: fakeDb({ setting: { ...settings, stockRevision: "invalid" } }), ownerUid: owner, workspaceId: workspace, actorUid: employee, now: 120000 }), { code: "stock_revision_missing" });
+  await assert.rejects(() => readEmployeeCatalog({ db: fakeDb({ setting: { ...settings, stockRevision: -1 } }), ownerUid: owner, workspaceId: workspace, actorUid: employee, now: 120000 }), { code: "stock_revision_missing" });
+});
+
 test("fails closed when owner device is offline or sync lease is stale", async () => {
   await assert.rejects(() => readEmployeeCatalog({ db: fakeDb({ setting: { ...settings, ownerDeviceOnline: false } }), ownerUid: owner, workspaceId: workspace, actorUid: employee, now: 120000 }), { code: "manager_device_offline" });
   await assert.rejects(() => readEmployeeCatalog({ db: fakeDb({ setting: { ...settings, lastSuccessfulSyncAt: 1 } }), ownerUid: owner, workspaceId: workspace, actorUid: employee, now: 120000 }), { code: "manager_sync_lease_expired" });
