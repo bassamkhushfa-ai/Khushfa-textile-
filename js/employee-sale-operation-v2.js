@@ -58,7 +58,7 @@
         });
       });
       tx.set(receiptRef,{
-        operationId:p.operationId,saleId:p.saleId,actorUid:p.actorUid,
+        schemaVersion:2,operationId:p.operationId,saleId:p.saleId,actorUid:p.actorUid,
         payloadHash:p.payloadHash,createdAt:createdAt,lineCount:lines.length
       });
       return {status:"applied",saleId:p.saleId,operationId:p.operationId,
