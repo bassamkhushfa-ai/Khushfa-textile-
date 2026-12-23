@@ -15,7 +15,7 @@ test("manager sender maps the operation contract and returns a normalized acknow
       return response(200, {
         ok: true,
         operationId: "manager_op_12345678",
-        receipt: { revision: 12, status: "committed" }
+        receipt: { operationId: "manager_op_12345678", revision: 12, status: "committed" }
       });
     }
   });
@@ -41,7 +41,7 @@ test("manager sender maps the operation contract and returns a normalized acknow
   assert.deepEqual(result, {
     ok: true,
     idempotencyKey: "manager_op_12345678",
-    receipt: { revision: 12, status: "committed" }
+    receipt: { operationId: "manager_op_12345678", revision: 12, status: "committed" }
   });
 });
 
@@ -245,4 +245,26 @@ test("employee catalog fetcher rejects malformed, unauthorized and unavailable c
   await assert.rejects(() => offline({ token: "" }), {
     code: "employee_auth_required", status: 401
   });
+});
+
+test("manager sender rejects a matching request with an uncommitted or foreign receipt", async () => {
+  for (const receipt of [
+    { operationId: "manager_op_12345678", status: "pending" },
+    { operationId: "different_operation_123", status: "committed" }
+  ]) {
+    const send = createManagerGatewaySender({
+      endpoint: "https://khushfa-worker.example.workers.dev",
+      fetchImpl: async () => response(200, {
+        ok: true, operationId: "manager_op_12345678", receipt
+      })
+    });
+    await assert.rejects(() => send({
+      token: "token",
+      request: {
+        idempotencyKey: "manager_op_12345678",
+        operation: "stock.movement",
+        payload: { expectedRevision: 11, changes: [{ collection: "mov", id: "move_1", record: { q: 2 } }] }
+      }
+    }), { code: "gateway_operation_rejected", status: 502 });
+  }
 });
