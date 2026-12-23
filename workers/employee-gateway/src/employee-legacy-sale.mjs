@@ -83,7 +83,6 @@ export async function createEmployeeLegacySale({
       sale, materials, stockProjection,
       exchangeRate: rate, actorUid: actor
     });
-    const invoiceNumber = Number(settings.data.nextInvoiceNumber);
     const write = await buildLegacySaleWrite(prepared, materials, {
       invoiceNumber, serverTimestamp: Number(now), actorUid: actor, payloadHash
     });
