@@ -16,3 +16,11 @@ test("requires a registered customer account for a credit invoice but not a full
 test("rejects stale price, blank catalog price, and insufficient stock", () => { assert.throws(() => prepare(baseSale({ paid: 1200, lines: [{ itemId: "m1", rollId: "r1", quantity: 2, unitPrice: 601 }] })), { code: "sale_price_mismatch" }); const noPrice = materials.map(item => item.id === "m1" ? { ...item, ws: "", rt: "" } : item); assert.throws(() => prepare(baseSale({ paid: 1200 }), { materials: noPrice }), { code: "catalog_sale_price_missing" }); assert.throws(() => prepare(baseSale({ paid: 1200, lines: [{ itemId: "m1", rollId: "r1", quantity: 25, unitPrice: 600 }] })), { code: "insufficient_stock" }); });
 test("legacy invoice stores cost server-side while employee response exposes no cost fields", () => { const prepared = prepare(baseSale({ paid: 1200 })); const legacy = buildLegacyInvoiceRecord(prepared, materials); assert.equal(legacy.lines[0].c, "2.4"); assert.equal(legacy.accountFxRate, "150"); const serialized = JSON.stringify(prepared.safeResponse); for (const forbidden of ["buy", "cost", "profit", "margin", "\"c\""]) assert.equal(serialized.includes(forbidden), false); });
 test("rejects unregistered credit account and invalid invoice arithmetic", () => { assert.throws(() => prepare(baseSale({ customerName: "Customer", customerAccountKey: "other", paid: 0 })), { code: "registered_credit_account_required" }); assert.throws(() => prepare(baseSale({ discount: 9999, paid: 0, customerName: "Customer", customerAccountKey: "cust_1" })), { code: "discount_exceeds_gross" }); assert.throws(() => prepare(baseSale({ paid: 9999 })), { code: "paid_exceeds_total" }); });
+
+test("rounds the invoice gross once after summing all unrounded line products", () => {
+  const result = prepare(baseSale({ paid: 0, customerName: "Customer", customerAccountKey: "cust_1", lines: [
+    { itemId: "m1", rollId: "r1", quantity: 0.00001, unitPrice: 600 },
+    { itemId: "m1", rollId: "r1", quantity: 0.00001, unitPrice: 600 }
+  ] }));
+  assert.equal(result.total, 0.01);
+});
