@@ -22,6 +22,8 @@
         name:text(material.name),
         groupId:text(material.gid),
         sku:text(material.num),
+        wholesalePrice:text(material.ws),
+        retailPrice:text(material.rt),
         updatedAt:updatedAt==null?null:updatedAt
       }
     };
