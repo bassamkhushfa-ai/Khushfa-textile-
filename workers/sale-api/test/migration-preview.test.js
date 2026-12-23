@@ -11,7 +11,7 @@ test("previews roll balances from opening stock, movements and active sales",()=
       {id:"r2",name:"Roll 2",warehouse:"2",open:"10"}
     ]}],
     mov:[{mid:"m1",rid:"r1",t:"in",q:"5"},{mid:"m1",rid:"r2",t:"out",q:"2"}],
-    sal:[{id:"s1",lines:[{mid:"m1",rid:"r1",q:"3"}]},{id:"s2",void:true,lines:[{mid:"m1",rid:"r1",q:"100"}]}]
+    sal:[{id:"s1",kind:"ws",accountFxRate:"150",lines:[{mid:"m1",rid:"r1",q:"3",p:"1500"}]},{id:"s2",void:true,lines:[{mid:"m1",rid:"r1",q:"100"}]}]
   });
   assert.equal(result.readOnly,true);
   assert.equal(result.items[0].rolls[0].quantity,22);
