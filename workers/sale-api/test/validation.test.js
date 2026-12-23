@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateSaleRequest, validateCatalogPrices } from "../src/index.js";
+import { validateSaleRequest, validateCatalogPrices, validateRollOwnership } from "../src/index.js";
 
 function valid() {
   return {
@@ -107,4 +107,28 @@ test("catalog rejects an item missing from the workspace inventory", () => {
     [{ itemId: "missing", price: 12 }],
     {}
   ), { code: "inventory_item_missing" });
+});
+
+test("roll must exist under the selected item and belong to the selected warehouse", () => {
+  assert.equal(validateRollOwnership(
+    [{ itemId: "fabric_a", rollId: "roll_1", partitionId: "p1" }],
+    { "fabric_a/roll_1": { warehouse: "1" } },
+    { p1: { warehouse: "1" } }
+  ), true);
+});
+
+test("rejects using a roll from a different warehouse partition", () => {
+  assert.throws(() => validateRollOwnership(
+    [{ itemId: "fabric_a", rollId: "roll_1", partitionId: "p2" }],
+    { "fabric_a/roll_1": { warehouse: "1" } },
+    { p2: { warehouse: "2" } }
+  ), { code: "roll_warehouse_mismatch" });
+});
+
+test("rejects a roll that does not belong to the selected item", () => {
+  assert.throws(() => validateRollOwnership(
+    [{ itemId: "fabric_b", rollId: "roll_1", partitionId: "p1" }],
+    { "fabric_a/roll_1": { warehouse: "1" } },
+    { p1: { warehouse: "1" } }
+  ), { code: "inventory_roll_missing" });
 });
