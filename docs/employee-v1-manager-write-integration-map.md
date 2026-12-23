@@ -160,7 +160,7 @@ This is still a development endpoint. It has not been deployed, has no productio
 ## Two blocking issues still open
 
 1. **Manager transaction coverage:** the production manager code still uses mutation-first \`ledSave\` and delayed direct Firestore sync. The new endpoint does not solve manager/employee concurrency until all manager stock operations are routed through the same transaction protocol.
-2. **Invoice number scalability and compatibility:** the current employee transaction computes the next invoice number by listing all sales. This matches the legacy \`nextNumber()\` behavior in a small dataset, but is not a scalable shared counter and does not protect against the still-unmodified manager invoice writer. Before enabling the gateway, introduce an owner-controlled invoice counter and migrate manager invoice numbering to that same transaction.
+2. **Invoice counter migration:** Manager and employee transactions now both require the same pre-initialized `nextInvoiceNumber` in `users/{owner}/employeeGateway/settings`, assign the number from it, and advance it atomically with the sale. Neither path falls back to scanning legacy sales. A safe owner-only initialization/migration is still missing: it must inspect existing `sal` records, determine the highest valid legacy invoice number without ambiguity, and initialize the counter transactionally; otherwise it must fail closed. Do not initialize a fixed number or enable sales before this migration.
 
 The manager lease must not be published from the old sync loop: individual failures are swallowed and the aggregate push promise can still resolve. Lease renewal must be tied to acknowledged Worker commits and a fully reconciled initial server snapshot.
 
@@ -174,7 +174,7 @@ A new pure server-side coordinator, \`workers/employee-gateway/src/manager-legac
 - restricts each operation type to its allowed legacy collections;
 - reads the existing stock, movement, and sale snapshots before queuing writes;
 - applies the proposed changes to a copy and rejects any result that would make stock negative;
-- assigns new sale numbers from the shared counter in settings (falling back to the legacy max-number rule for first initialization);
+- assigns new sale numbers only from the pre-initialized shared counter in settings and advances it in the same transaction; missing, invalid, or exhausted counters are rejected.
 - writes legacy wrappers, advances the revision/counter, and creates an idempotency receipt in one Firestore transaction;
 - returns the committed wrappers so the manager UI can apply them only after acknowledgement.
 
@@ -191,7 +191,7 @@ The Worker handler now exposes two development routes:
 
 Both routes share origin checks, a 64 KB request limit, server-side project/owner/workspace configuration, service-account token exchange, and generic error responses. The manager route only permits the configured owner UID at the transaction layer.
 
-Latest GitHub Actions run: 65 tests passed, 0 failed (run 120). These are Node unit tests with fake Firestore/auth dependencies. They do not validate real Firestore transaction behavior, Cloudflare deployment, browser integration, or production records.
+Latest verified GitHub Actions run on the development branch: 112 tests passed, 0 failed (run 242). These are Node unit tests with fake Firestore/auth dependencies. They do not validate real Firestore transaction behavior, Cloudflare deployment, browser integration, or production records.
 
 ## Additional guardrails
 
@@ -201,12 +201,12 @@ Latest GitHub Actions run: 65 tests passed, 0 failed (run 120). These are Node u
 - Material deletion must atomically tombstone its movement history and is rejected if any sale history references that material.
 - Roll deletion is rejected if an active sale line references that roll.
 - Manager retries check the idempotency receipt before rejecting a stale revision, so a lost HTTP acknowledgement can be safely retried with the original key.
-- The shared invoice counter is initialized from the legacy maximum only once, then advanced in the same transaction as the sale and stock revision.
+- The shared invoice counter is required by both manager and employee sale transactions and advances atomically with each sale. Its one-time migration from legacy invoice history has not yet been implemented.
 
 ## Remaining blockers before UI integration or release
 
 1. The manager application is still mutation-first. The new manager endpoint does not automatically make the current buttons use it.
-2. The employee catalog/read endpoint and manager state/revision bootstrap endpoint are not yet implemented.
+2. The employee catalog/read endpoint and manager state/revision read endpoint now exist, with allowlisted responses and fail-closed checks. They are server/transport primitives only and are not yet connected to the application UI.
 3. The manager client must mark committed wrappers in its Firebase sync metadata so the old background push does not re-upload them or create false conflicts.
 4. The legacy background push must be suppressed for gateway-managed collections while Employee V1 is enabled; all old pending stock writes must be reconciled first.
 5. External sale items and the full customer-credit payment workflow still need manager/employee operation-specific support.
