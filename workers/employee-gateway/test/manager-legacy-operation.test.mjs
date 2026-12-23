@@ -266,3 +266,21 @@ test("rejects incomplete or multi-record manager operation shapes before transac
     assert.equal(db.reads.length, 0);
   }
 });
+
+
+test("rejects hexadecimal and non-decimal quantities in manager stock operations", async () => {
+  const movementDb = fakeDb({ records: { stk: [material], mov: [], sal: [] } });
+  await assert.rejects(() => applyManagerLegacyOperation({
+    ...common, db: movementDb, operationType: "stock.movement",
+    changes: [{ collection: "mov", id: "move_hex", record: { id: "move_hex", mid: "m1", rid: "r1", t: "out", q: "0x2" } }]
+  }), { code: "invalid_movement_quantity" });
+
+  const saleDb = fakeDb({ records: { stk: [material], mov: [], sal: [] } });
+  await assert.rejects(() => applyManagerLegacyOperation({
+    ...common, db: saleDb, operationType: "sale.create",
+    changes: [{ collection: "sal", id: "sale_hex", record: { id: "sale_hex", lines: [{ mid: "m1", rid: "r1", q: "0x2", p: "5" }] } }]
+  }), { code: "invalid_sale_quantity" });
+
+  assert.equal(movementDb.writes.length, 0);
+  assert.equal(saleDb.writes.length, 0);
+});
