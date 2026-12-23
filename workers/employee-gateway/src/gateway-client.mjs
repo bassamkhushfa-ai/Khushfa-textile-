@@ -228,3 +228,62 @@ export function createEmployeeCatalogFetcher({
     return { items, stockRevision: catalog.stockRevision };
   };
 }
+
+
+/**
+ * Read the owner-only authoritative bootstrap state. This is not a lease:
+ * callers must not infer that the manager device is online or synchronized.
+ */
+export function createManagerStateFetcher({
+  endpoint,
+  fetchImpl = fetch,
+  timeoutMs = 12000
+}) {
+  const base = validateEndpoint(endpoint);
+  if (typeof fetchImpl !== "function") fail("gateway_fetch_unavailable", 500);
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 30000) {
+    fail("gateway_timeout_invalid", 500);
+  }
+
+  return async function fetchManagerState({ token }) {
+    if (typeof token !== "string" || !token) fail("manager_auth_required", 401);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let response;
+    try {
+      response = await fetchImpl(base + "/api/manager/state", {
+        method: "GET",
+        headers: { authorization: "Bearer " + token },
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        signal: controller.signal
+      });
+    } catch {
+      fail("gateway_transport_unavailable", 503);
+    } finally {
+      clearTimeout(timer);
+    }
+
+    let body;
+    try { body = await response.json(); } catch { fail("gateway_invalid_response", 502); }
+    const state = body && body.state;
+    if (!response.ok || !body || body.ok !== true || !state ||
+        typeof state.enabled !== "boolean" ||
+        typeof state.onlineOnly !== "boolean" ||
+        !Number.isSafeInteger(state.stockRevision) || state.stockRevision < 0 ||
+        !(state.nextInvoiceNumber === null ||
+          (Number.isSafeInteger(state.nextInvoiceNumber) && state.nextInvoiceNumber > 0))) {
+      const code = body && typeof body.error === "string" && /^[a-z0-9_]{2,80}$/.test(body.error)
+        ? body.error
+        : "gateway_manager_state_invalid";
+      fail(code, response.ok ? 502 : (response.status >= 400 && response.status <= 599 ? response.status : 502));
+    }
+    return {
+      enabled: state.enabled,
+      onlineOnly: state.onlineOnly,
+      stockRevision: state.stockRevision,
+      nextInvoiceNumber: state.nextInvoiceNumber
+    };
+  };
+}
