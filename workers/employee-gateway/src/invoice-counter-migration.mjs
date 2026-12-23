@@ -33,7 +33,7 @@ export function deriveNextInvoiceNumber(sales, { maxRecords = 5000 } = {}) {
       fail("legacy_invoice_record_ambiguous");
     }
     const raw = String(sale.no == null ? "" : sale.no).trim();
-    if (!/^\\d+$/.test(raw)) fail("legacy_invoice_number_ambiguous");
+    if (!/^\d+$/.test(raw)) fail("legacy_invoice_number_ambiguous");
     const number = Number(raw);
     if (!Number.isSafeInteger(number) || number < 1) {
       fail("legacy_invoice_number_ambiguous");
