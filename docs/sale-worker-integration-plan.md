@@ -90,3 +90,12 @@ Important: the manifest accepts caller-supplied boolean claims for backup verifi
 A pure Node.js helper now creates a SHA-256 content receipt for a JSON-exported KAPP snapshot and verifies a later snapshot against that receipt. The receipt includes canonical UTF-8 byte length and counts for the legacy groups, inventory, movements, sales, and purchases collections. Canonical key ordering makes the digest independent of object-property insertion order. Invalid collection shapes and non-JSON values fail closed.
 
 This is only a content-integrity check. It does not create or save an export, encrypt it, upload it, prove where it is stored, authenticate who created it, or test a restore. The receipt explicitly reports `storageVerified: false` and `restoreTested: false`. A real backup must still be exported by the owner, stored securely outside the application, and independently checked before any staging write is considered.
+
+
+## Actual application backup envelope parser (2026-12-23)
+
+The installed app's existing backup exporter produces a JSON envelope with `app: "khushfa-measure"`, `version: 1`, a `store.jobs` object, and the business collections at the top level (`stk`, `stkg`, `mov`, `sal`, `pur`, and others). A pure read-only parser now validates this exact envelope and extracts the legacy collections needed by the migration preview. It rejects unsupported versions, malformed collection types, invalid store structure, and malformed photo containers; it does not mutate the source backup or read localStorage.
+
+The parser deliberately keeps photos, customer jobs, and upholstery-customer records outside the inventory migration snapshot while reporting their presence/counts. The full original backup remains the user's untouched source of truth. The next safe validation step is to receive a copy of an owner-generated backup, calculate and verify its content receipt, run the read-only inventory preview and currency audit on the extracted collections, and return a report. No backup file has been received in this workflow and no production data has been read or changed.
+
+Owner backup path in the installed app: use the existing **النسخ الاحتياطي** action (button `bkBtn`) in the app's backup/restore area. It downloads/shares a JSON file named like `khushfa-backup-YYYY-MM-DD.json`. Do not use the restore action for this task.
