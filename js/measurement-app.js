@@ -2322,7 +2322,7 @@
     if(ex&&skPriceEditMode){
       var edits=[],oldLines=Array.isArray(ex.lines)?ex.lines:[];
       rec.lines.forEach(function(line,index){
-        var old=oldLines[index],before=old?fnum(old.p):0,after=fnum(line.p);
+        var old=oldLines[index],before=old?skLinePrice(old,ex.kind):0,after=fnum(line.p);
         if(Math.abs(r2(after-before))>0.0001)edits.push({lineIndex:index,item:line.name||"مادة",oldPrice:String(before),newPrice:String(after),at:Date.now()});
       });
       if(!edits.length){alert("لم يتم تغيير أي سعر في الفاتورة.");return;}
