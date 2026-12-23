@@ -1,4 +1,5 @@
 import { createEmployeeLegacySale } from "./employee-legacy-sale.mjs";
+import { readEmployeeCatalog } from "./employee-catalog.mjs";
 import { applyManagerLegacyOperation } from "./manager-legacy-operation.mjs";
 import { createFirestoreRestClient } from "./firestore-rest.mjs";
 import { createGoogleServiceAccessToken } from "./google-service-token.mjs";
@@ -41,7 +42,7 @@ function cors(response, origin, allowedOrigin) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Vary", "Origin");
     headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
-    headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+    headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   }
   return new Response(response.body, { status: response.status, headers });
 }
@@ -64,10 +65,11 @@ export function createEmployeeGatewayHandler({
       return cors(new Response(null, { status: 204 }), origin, env.APP_ORIGIN);
     }
     const url = new URL(request.url);
+    const employeeCatalogRoute = url.pathname === "/api/employee/catalog";
     const employeeSaleRoute = url.pathname === "/api/employee/sales";
     const managerOperationRoute = url.pathname === "/api/manager/operations";
-    if (!employeeSaleRoute && !managerOperationRoute) return cors(json({ error: "not_found" }, 404), origin, env.APP_ORIGIN);
-    if (request.method !== "POST") return cors(json({ error: "method_not_allowed" }, 405), origin, env.APP_ORIGIN);
+    if (!employeeCatalogRoute && !employeeSaleRoute && !managerOperationRoute) return cors(json({ error: "not_found" }, 404), origin, env.APP_ORIGIN);
+    if ((employeeCatalogRoute && request.method !== "GET") || (!employeeCatalogRoute && request.method !== "POST")) return cors(json({ error: "method_not_allowed" }, 405), origin, env.APP_ORIGIN);
     if (origin !== env.APP_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
 
     try {
@@ -75,13 +77,16 @@ export function createEmployeeGatewayHandler({
       if (!token || token.length > 10000) fail("unauthorized", 401);
       const length = Number(request.headers.get("Content-Length") || 0);
       if (length > 64000) fail("request_too_large", 413);
-      let raw, body;
-      try { raw = await request.text(); } catch { fail("invalid_json", 400); }
-      if (new TextEncoder().encode(raw).length > 64000) fail("request_too_large", 413);
-      try { body = JSON.parse(raw); } catch { fail("invalid_json", 400); }
-      if (!body || typeof body !== "object" || Array.isArray(body)) fail("invalid_request", 400);
-      if (employeeSaleRoute && (!body.sale || typeof body.sale !== "object" || Array.isArray(body.sale))) fail("invalid_request", 400);
-      if (managerOperationRoute && (!body.operationId || !body.operationType || !Array.isArray(body.changes))) fail("invalid_request", 400);
+      let body = {};
+      if (!employeeCatalogRoute) {
+        let raw;
+        try { raw = await request.text(); } catch { fail("invalid_json", 400); }
+        if (new TextEncoder().encode(raw).length > 64000) fail("request_too_large", 413);
+        try { body = JSON.parse(raw); } catch { fail("invalid_json", 400); }
+        if (!body || typeof body !== "object" || Array.isArray(body)) fail("invalid_request", 400);
+        if (employeeSaleRoute && (!body.sale || typeof body.sale !== "object" || Array.isArray(body.sale))) fail("invalid_request", 400);
+        if (managerOperationRoute && (!body.operationId || !body.operationType || !Array.isArray(body.changes))) fail("invalid_request", 400);
+      }
       const identity = await lookupIdentity(token, env);
       if (!identity || !identity.uid) fail("unauthorized", 401);
       // Owner/workspace and actor identity are always server-derived.
@@ -91,6 +96,13 @@ export function createEmployeeGatewayHandler({
         accessToken,
         emulatorHost: env.FIRESTORE_EMULATOR_HOST || ""
       });
+      if (employeeCatalogRoute) {
+        const catalog = await readCatalog({
+          db, ownerUid: env.OWNER_UID, workspaceId: env.WORKSPACE_ID,
+          actorUid: identity.uid, now: now()
+        });
+        return cors(json({ ok: true, catalog }, 200), origin, env.APP_ORIGIN);
+      }
       if (employeeSaleRoute) {
         const receipt = await createSale({
           db, ownerUid: env.OWNER_UID, workspaceId: env.WORKSPACE_ID,
@@ -116,6 +128,7 @@ export default {
   fetch: createEmployeeGatewayHandler({
     createDb: options => createFirestoreRestClient(options),
     createSale: createEmployeeLegacySale,
+    readCatalog: readEmployeeCatalog,
     createManagerOperation: applyManagerLegacyOperation
   })
 };
