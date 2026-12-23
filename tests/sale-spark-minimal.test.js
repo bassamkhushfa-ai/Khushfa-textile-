@@ -258,3 +258,28 @@ test("invalid second-partition deduction aborts the entire invoice transaction",
   assert.equal(b.data().balances.r3, 8);
   assert.equal(b.data().lastSaleId, "");
 });
+
+test("sale gross must equal the sum of line quantity times unit price", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const r = refs(db, "wrong-gross");
+  const payload = saleData("wrong-gross");
+  payload.gross = 71;
+  payload.total = 71;
+  await assertFails(runTransaction(db, async (tx) => {
+    const stock = await tx.get(r.stock);
+    tx.update(r.stock, { balances: { ...stock.data().balances, r1: 17, r2: 6 }, lastSaleId: "wrong-gross" });
+    tx.set(r.sale, payload);
+  }));
+});
+
+test("changing a line price without updating invoice gross is rejected", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const r = refs(db, "wrong-line-price");
+  const payload = saleData("wrong-line-price");
+  payload.lines[0].price = 11;
+  await assertFails(runTransaction(db, async (tx) => {
+    const stock = await tx.get(r.stock);
+    tx.update(r.stock, { balances: { ...stock.data().balances, r1: 17, r2: 6 }, lastSaleId: "wrong-line-price" });
+    tx.set(r.sale, payload);
+  }));
+});
