@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function memberPath(ws) {
+      return /databases/$(database)/documents/workspaces/$(ws)/members/$(request.auth.uid);
+    }
+    function activeEmployee(ws) {
+      return signedIn() && exists(memberPath(ws))
+        && get(memberPath(ws)).data.role == 'employee'
+        && get(memberPath(ws)).data.active == true;
+    }
+    function salePath(ws, saleId) {
+      return /databases/$(database)/documents/workspaces/$(ws)/sales/$(saleId);
+    }
+    function partitionPath(ws, partitionId) {
+      return /databases/$(database)/documents/workspaces/$(ws)/stockPartitions/$(partitionId);
+    }
+    function validChange(change, before, after) {
+      return change is map
+        && change.keys().hasOnly(['rollId', 'quantity'])
+        && change.rollId is string
+        && change.quantity is number && change.quantity > 0
+        && before[change.rollId] is number
+        && after[change.rollId] == before[change.rollId] - change.quantity
+        && after[change.rollId] >= 0;
+    }
+    function validPartitionAfterSale(ws, saleId, partitionId) {
+      let sale = getAfter(salePath(ws, saleId)).data;
+      let before = resource.data.balances;
+      let after = request.resource.data.balances;
+      let changes = sale.changes;
+      return sale.actorUid == request.auth.uid
+        && sale.partitionId == partitionId
+        && sale.changes is list
+        && changes.size() > 0 && changes.size() <= 4
+        && after.diff(before).affectedKeys().size() == changes.size()
+        && (changes.size() < 1 || validChange(changes[0], before, after))
+        && (changes.size() < 2 || validChange(changes[1], before, after))
+        && (changes.size() < 3 || validChange(changes[2], before, after))
+        && (changes.size() < 4 || validChange(changes[3], before, after))
+        && (changes.size() < 2 || changes[0].rollId != changes[1].rollId)
+        && (changes.size() < 3 || (changes[0].rollId != changes[2].rollId
+          && changes[1].rollId != changes[2].rollId))
+        && (changes.size() < 4 || (changes[0].rollId != changes[3].rollId
+          && changes[1].rollId != changes[3].rollId
+          && changes[2].rollId != changes[3].rollId));
+    }
+    function validSale(ws, saleId, data) {
+      let pp = partitionPath(ws, data.partitionId);
+      let after = getAfter(pp).data.balances;
+      let before = get(pp).data.balances;
+      return data.keys().hasOnly([
+          'saleNo', 'actorUid', 'partitionId', 'createdAt', 'gross',
+          'discount', 'total', 'lineCount', 'lines', 'changes'
+        ])
+        && data.saleNo is string && data.saleNo.size() > 0
+        && data.actorUid == request.auth.uid
+        && data.partitionId is string
+        && data.createdAt is timestamp
+        && data.gross is number && data.gross >= 0
+        && data.discount is number && data.discount >= 0 && data.discount <= data.gross
+        && data.total == data.gross - data.discount
+        && data.lineCount is int && data.lineCount >= 1 && data.lineCount <= 4
+        && data.lines is list && data.lines.size() == data.lineCount
+        && data.changes is list && data.changes.size() > 0 && data.changes.size() <= 4
+        && exists(pp) && existsAfter(pp)
+        && after.diff(before).affectedKeys().size() == data.changes.size()
+        && (data.changes.size() < 1 || validChange(data.changes[0], before, after))
+        && (data.changes.size() < 2 || validChange(data.changes[1], before, after))
+        && (data.changes.size() < 3 || validChange(data.changes[2], before, after))
+        && (data.changes.size() < 4 || validChange(data.changes[3], before, after));
+    }
+    match /workspaces/{ws}/members/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+    match /workspaces/{ws}/stockPartitions/{partitionId} {
+      allow read: if activeEmployee(ws);
+      allow update: if activeEmployee(ws)
+        && validPartitionAfterSale(ws, request.resource.data.lastSaleId, partitionId);
+      allow create, delete: if false;
+    }
+    match /workspaces/{ws}/sales/{saleId} {
+      allow create: if activeEmployee(ws) && validSale(ws, saleId, request.resource.data);
+      allow read, update, delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
