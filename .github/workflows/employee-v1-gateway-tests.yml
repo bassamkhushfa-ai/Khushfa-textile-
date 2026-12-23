@@ -1,6 +1,7 @@
 name: Employee V1 gateway tests
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feature/employee-v1-credit-ledger-contract
