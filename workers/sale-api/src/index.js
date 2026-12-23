@@ -74,6 +74,11 @@ async function lookupFirebaseIdentity(idToken, env) {
   if (!user || !user.localId || user.disabled) fail("unauthorized", 401);
   return { localId: user.localId };
 }
+function boundedText(value, maxLength, code) {
+  const result = String(value == null ? "" : value).trim();
+  if (result.length > maxLength) fail(code);
+  return result;
+}
 export function validateSaleRequest(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) fail("invalid_request");
   const workspaceId = cleanId(input.workspaceId, "invalid_workspace");
@@ -81,9 +86,16 @@ export function validateSaleRequest(input) {
   if (!/^[A-Za-z0-9_-]{8,80}$/.test(idempotencyKey)) fail("invalid_idempotency_key");
   const saleNo = String(input.saleNo || "").trim();
   if (!saleNo || saleNo.length > 80) fail("invalid_sale_number");
+  const date = boundedText(input.date, 32, "invalid_sale_date");
+  const customer = boundedText(input.customer, 200, "invalid_customer");
+  const phone = boundedText(input.phone, 40, "invalid_phone");
+  const note = boundedText(input.note, 1000, "invalid_note");
+  const kind = input.kind == null || input.kind === "" ? "" : String(input.kind);
+  if (kind && kind !== "ws" && kind !== "rt") fail("invalid_sale_kind");
   const gross = money(input.gross, "invalid_gross");
   const discount = money(input.discount, "invalid_discount");
   const total = money(input.total, "invalid_total");
+  const paid = input.paid == null ? 0 : money(input.paid, "invalid_paid");
   if (discount > gross || Math.abs(total - (gross - discount)) > 0.000001) fail("totals_mismatch");
   if (!Array.isArray(input.lines) || input.lines.length < 1 || input.lines.length > MAX_LINES) fail("invalid_lines");
   if (!Array.isArray(input.deductions) || input.deductions.length < 1 || input.deductions.length > MAX_DEDUCTIONS) fail("invalid_deductions");
@@ -93,7 +105,10 @@ export function validateSaleRequest(input) {
     rollId: cleanId(line.rollId, "invalid_roll"),
     partitionId: cleanId(line.partitionId, "invalid_partition"),
     quantity: positive(line.quantity, "invalid_quantity"),
-    price: money(line.price, "invalid_price")
+    price: money(line.price, "invalid_price"),
+    itemName: boundedText(line.itemName, 200, "invalid_item_name"),
+    itemNumber: boundedText(line.itemNumber, 80, "invalid_item_number"),
+    rollName: boundedText(line.rollName, 120, "invalid_roll_name")
   }));
   const deductions = input.deductions.map(change => ({
     partitionId: cleanId(change.partitionId, "invalid_partition"),
@@ -119,7 +134,7 @@ export function validateSaleRequest(input) {
   for (const [key, quantity] of expected) {
     if (Math.abs((actual.get(key) || 0) - quantity) > 0.000001) fail("deductions_mismatch");
   }
-  return { workspaceId, idempotencyKey, saleNo, gross, discount, total, lines, deductions };
+  return { workspaceId, idempotencyKey, saleNo, date, customer, phone, kind, note, gross, discount, total, paid, lines, deductions };
 }
 export function validateCatalogPrices(lines, inventoryById, usdToSypRate) {
   const rate = Number(usdToSypRate);
@@ -382,6 +397,12 @@ async function commitSale(sale, uid, env) {
   }
   const saleRecord = {
     saleNo: sale.saleNo,
+    date: sale.date,
+    customer: sale.customer,
+    phone: sale.phone,
+    kind: sale.kind,
+    note: sale.note,
+    paid: sale.paid,
     actorUid: uid,
     createdAt: new Date().toISOString(),
     gross: sale.gross,
