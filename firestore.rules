@@ -316,8 +316,9 @@ service cloud.firestore {
       let hp = salePath(workspaceId, data.saleId);
       let header = getAfter(hp).data;
       return data.keys().hasOnly([
-          'operationId', 'saleId', 'actorUid', 'payloadHash', 'createdAt', 'lineCount'
+          'schemaVersion', 'operationId', 'saleId', 'actorUid', 'payloadHash', 'createdAt', 'lineCount'
         ])
+        && data.schemaVersion == 2
         && data.operationId == operationId && data.saleId is string
         && data.actorUid == request.auth.uid && data.payloadHash is string
         && data.createdAt is timestamp
