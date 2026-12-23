@@ -1,5 +1,9 @@
 name: Sale API Worker prototype tests
 
+concurrency:
+  group: sale-worker-prototype-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
