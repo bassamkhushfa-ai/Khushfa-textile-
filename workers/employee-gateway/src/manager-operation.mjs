@@ -70,7 +70,8 @@ export async function commitOwnerOperation({
   }
 
   if (!result || result.ok !== true || result.idempotencyKey !== request.idempotencyKey ||
-      !result.receipt || typeof result.receipt !== "object") {
+      !result.receipt || typeof result.receipt !== "object" ||
+      result.receipt.status !== "committed" || result.receipt.operationId !== request.idempotencyKey) {
     await preserveSafely(preserveDraft, request, null);
     reject("invalid_server_acknowledgement", 502);
   }
