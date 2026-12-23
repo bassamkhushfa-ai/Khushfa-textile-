@@ -30,6 +30,11 @@ test("rejects credit, external, incomplete, and unpaid invoices", () => {
   assert.throws(() => buildEmployeeGatewaySale({ ...base, paid: 100 }, "sale_key_0001"), /cash_payment_required/);
 });
 
+test("rejects edits to an existing invoice in employee mode", () => {
+  assert.throws(() => buildEmployeeGatewaySale({ ...base, id: "saved_invoice_01" }, "sale_key_0001"), /existing_sale_not_supported/);
+  assert.throws(() => buildEmployeeGatewaySale({ ...base, no: 42 }, "sale_key_0001"), /existing_sale_not_supported/);
+});
+
 test("does not mutate the legacy draft and rejects malformed keys", () => {
   const before = structuredClone(base);
   buildEmployeeGatewaySale(base, "sale_key_0001");
