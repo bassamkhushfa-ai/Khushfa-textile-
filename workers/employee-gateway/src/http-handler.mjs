@@ -1,0 +1,109 @@
+import { createEmployeeLegacySale } from "./employee-legacy-sale.mjs";
+import { createFirestoreRestClient } from "./firestore-rest.mjs";
+import { createGoogleServiceAccessToken } from "./google-service-token.mjs";
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
+  });
+}
+function bearer(value) {
+  const match = /^Bearer\s+(.+)$/i.exec(value || "");
+  return match ? match[1] : null;
+}
+function fail(code, status = 400) {
+  throw Object.assign(new Error(code), { code, status });
+}
+async function lookupFirebaseIdentity(idToken, env, fetchImpl = fetch) {
+  if (!env.FIREBASE_WEB_API_KEY) fail("server_not_configured", 503);
+  let response;
+  try {
+    response = await fetchImpl("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(env.FIREBASE_WEB_API_KEY), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ idToken }),
+      signal: AbortSignal.timeout(10000)
+    });
+  } catch {
+    fail("auth_service_unavailable", 503);
+  }
+  if (!response.ok) fail("unauthorized", 401);
+  const payload = await response.json();
+  const user = payload && payload.users && payload.users[0];
+  if (!user || !user.localId || user.disabled) fail("unauthorized", 401);
+  return { uid: user.localId };
+}
+function cors(response, origin, allowedOrigin) {
+  const headers = new Headers(response.headers);
+  if (origin && allowedOrigin && origin === allowedOrigin) {
+    headers.set("Access-Control-Allow-Origin", origin);
+    headers.set("Vary", "Origin");
+    headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+  }
+  return new Response(response.body, { status: response.status, headers });
+}
+
+export function createEmployeeGatewayHandler({
+  lookupIdentity = lookupFirebaseIdentity,
+  createDb,
+  createSale = createEmployeeLegacySale,
+  now = () => Date.now()
+}) {
+  return async function fetchHandler(request, env) {
+    const origin = request.headers.get("Origin");
+    if (!env.APP_ORIGIN || !env.FIREBASE_PROJECT_ID || !env.OWNER_UID || !env.WORKSPACE_ID) {
+      return json({ error: "server_not_configured" }, 503);
+    }
+    if (request.method === "OPTIONS") {
+      if (origin !== env.APP_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
+      return cors(new Response(null, { status: 204 }), origin, env.APP_ORIGIN);
+    }
+    const url = new URL(request.url);
+    if (url.pathname !== "/api/employee/sales") return cors(json({ error: "not_found" }, 404), origin, env.APP_ORIGIN);
+    if (request.method !== "POST") return cors(json({ error: "method_not_allowed" }, 405), origin, env.APP_ORIGIN);
+    if (origin !== env.APP_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
+
+    try {
+      const token = bearer(request.headers.get("Authorization"));
+      if (!token || token.length > 10000) fail("unauthorized", 401);
+      const identity = await lookupIdentity(token, env);
+      if (!identity || !identity.uid) fail("unauthorized", 401);
+      const length = Number(request.headers.get("Content-Length") || 0);
+      if (length > 64000) fail("request_too_large", 413);
+      let body;
+      try { body = await request.json(); } catch { fail("invalid_json", 400); }
+      if (!body || typeof body !== "object" || Array.isArray(body) || !body.sale || typeof body.sale !== "object") {
+        fail("invalid_request", 400);
+      }
+      // Owner/workspace and actor identity are always server-derived.
+      const accessToken = await createGoogleServiceAccessToken(env);
+      const db = createDb({
+        projectId: env.FIREBASE_PROJECT_ID,
+        accessToken,
+        emulatorHost: env.FIRESTORE_EMULATOR_HOST || ""
+      });
+      const receipt = await createSale({
+        db,
+        ownerUid: env.OWNER_UID,
+        workspaceId: env.WORKSPACE_ID,
+        actorUid: identity.uid,
+        sale: body.sale,
+        now: now()
+      });
+      return cors(json({ ok: true, idempotencyKey: String(body.sale.idempotencyKey || ""), receipt }, 201), origin, env.APP_ORIGIN);
+    } catch (error) {
+      const status = Number.isInteger(error && error.status) ? error.status : 400;
+      const code = /^[a-z0-9_]{2,80}$/.test(String(error && error.code || "")) ? error.code : "sale_rejected";
+      return cors(json({ ok: false, error: code }, status), origin, env.APP_ORIGIN);
+    }
+  };
+}
+
+export default {
+  fetch: createEmployeeGatewayHandler({
+    createDb: options => createFirestoreRestClient(options),
+    createSale: createEmployeeLegacySale
+  })
+};
