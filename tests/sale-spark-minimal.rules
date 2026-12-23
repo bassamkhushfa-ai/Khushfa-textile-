@@ -110,7 +110,8 @@ service cloud.firestore {
     }
     match /workspaces/{ws}/sales/{saleId} {
       allow create: if activeEmployee(ws) && validSale(ws, saleId, request.resource.data);
-      allow read: if workspaceOwner(ws);\n      allow update, delete: if false;
+      allow read: if workspaceOwner(ws);
+      allow update, delete: if false;
     }
     match /{document=**} { allow read, write: if false; }
   }
