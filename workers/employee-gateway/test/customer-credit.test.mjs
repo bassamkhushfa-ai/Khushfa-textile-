@@ -22,6 +22,25 @@ test("calculates credit balances in USD using each invoice's saved exchange rate
   assert.equal(rows[0].balance, 92);
 });
 
+test("recalculates the customer's credit balance when a saved invoice line price changes", () => {
+  const account = { id: "account-price", type: "customerAccount", customerKey: "customer", cust: "Customer" };
+  const originalInvoice = {
+    id: "sale-price", cust: "Customer", customerKey: "customer",
+    accountFxRate: "150", paid: "0", disc: "0",
+    lines: [{ q: "2", p: "1500" }]
+  };
+  const before = buildCustomerCreditSnapshot([account, originalInvoice]);
+  const editedInvoice = {
+    ...originalInvoice,
+    lines: [{ ...originalInvoice.lines[0], p: "1800" }],
+    priceEdits: [{ lineIndex: 0, oldPrice: "1500", newPrice: "1800", at: 123 }]
+  };
+  const after = buildCustomerCreditSnapshot([account, editedInvoice]);
+  assert.equal(before[0].balance, 20);
+  assert.equal(after[0].balance, 24);
+  assert.equal(after[0].balance - before[0].balance, 4);
+});
+
 test("ignores void invoices/payments and hides deleted customer accounts", () => {
   const rows = buildCustomerCreditSnapshot([
     { id: "a", type: "customerAccount", customerKey: "customer", cust: "Customer" },
