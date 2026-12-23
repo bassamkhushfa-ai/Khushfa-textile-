@@ -49,13 +49,13 @@ export function prepareEmployeeInvoice({ sale, materials, stockProjection, custo
     const quantity = number(line.quantity, "invalid_quantity", false), unitPrice = number(line.unitPrice, "invalid_unit_price", false);
     const expectedPrice = round2(salePriceUsd(item, kind) * rate);
     if (Math.abs(unitPrice - expectedPrice) > 0.01) fail("sale_price_mismatch");
-    const lineTotal = round2(quantity * unitPrice);
-    if (line.lineTotal != null && Math.abs(number(line.lineTotal, "invalid_line_total") - lineTotal) > 0.01) fail("line_total_mismatch");
+    const lineTotal = quantity * unitPrice;
+    if (line.lineTotal != null && Math.abs(number(line.lineTotal, "invalid_line_total") - round2(lineTotal)) > 0.01) fail("line_total_mismatch");
     const key = itemId + "|" + rollId, prior = deductions.get(key) || { itemId, rollId, warehouse, quantity: 0 };
     prior.quantity = round2(prior.quantity + quantity);
     deductions.set(key, prior);
     lines.push({ itemId, rollId, itemName: text(item.name), itemNumber: text(item.num), rollName: text(roll.name), warehouse, quantity, unitPrice, lineTotal });
-    gross = round2(gross + lineTotal);
+    gross += lineTotal;
   }
   const deductionRows = [...deductions.values()], warehouseCount = new Set(deductionRows.map(row => row.warehouse)).size;
   if (warehouseCount > 3) fail("invoice_warehouse_limit_exceeded");
