@@ -140,6 +140,14 @@ test("commits a four-line two-warehouse sale as two stock writes plus one sale w
     const committed = JSON.parse(writes.init.body).writes;
     assert.equal(committed.length, 3);
     assert.equal(committed.filter(x => x.currentDocument?.exists === false).length, 1);
+    const stockWrites = committed.filter(x => x.update?.name?.includes("/stockPartitions/"));
+    assert.equal(stockWrites.length, 2);
+    assert.ok(stockWrites.every(x => typeof x.update.name === "string" && x.currentDocument?.updateTime));
+    const p1Write = stockWrites.find(x => x.update.name.endsWith("/stockPartitions/p1"));
+    const p2Write = stockWrites.find(x => x.update.name.endsWith("/stockPartitions/p2"));
+    assert.equal(p1Write.update.fields.balances.mapValue.fields.r1.integerValue, "17");
+    assert.equal(p1Write.update.fields.balances.mapValue.fields.r2.integerValue, "7");
+    assert.equal(p2Write.update.fields.balances.mapValue.fields.r3.integerValue, "7");
     const saleWrite = committed.find(x => x.currentDocument?.exists === false);
     assert.equal(saleWrite.update.fields.gross.integerValue, "76");
     assert.equal("profit" in saleWrite.update.fields, false);
