@@ -103,3 +103,64 @@ test("mismatched server operation ID is never acknowledged", async () => {
     request: { idempotencyKey: "manager_op_12345678", operation: "sale.create", payload: { expectedRevision: 1, changes: [{ collection: "mov", id: "move_1", record: { q: 1 } }] } }
   }), { code: "gateway_operation_rejected", status: 502 });
 });
+
+
+import { createEmployeeGatewaySender } from "../src/gateway-client.mjs";
+
+test("employee sender posts a cash sale and accepts only its committed receipt", async () => {
+  let sent;
+  const sale = { idempotencyKey: "employee_sale_123456", kind: "cash", lines: [{ mid: "m1", rid: "r1", q: "2", p: "10" }] };
+  const send = createEmployeeGatewaySender({
+    endpoint: "https://khushfa-worker.example.workers.dev",
+    fetchImpl: async (url, init) => {
+      sent = { url, init, body: JSON.parse(init.body) };
+      return response(201, {
+        ok: true,
+        idempotencyKey: sale.idempotencyKey,
+        receipt: { status: "committed", saleId: "sale_1", invoiceNumber: 14 }
+      });
+    }
+  });
+  const result = await send({ token: "firebase-id-token", sale });
+  assert.equal(sent.url, "https://khushfa-worker.example.workers.dev/api/employee/sales");
+  assert.equal(sent.init.method, "POST");
+  assert.equal(sent.init.credentials, "omit");
+  assert.equal(sent.init.redirect, "error");
+  assert.equal(sent.init.headers.authorization, "Bearer firebase-id-token");
+  assert.deepEqual(sent.body, { sale });
+  assert.deepEqual(result, {
+    ok: true,
+    idempotencyKey: sale.idempotencyKey,
+    receipt: { status: "committed", saleId: "sale_1", invoiceNumber: 14 }
+  });
+});
+
+test("employee sender rejects a mismatched or uncommitted receipt", async () => {
+  const sale = { idempotencyKey: "employee_sale_123456", kind: "cash", lines: [] };
+  const send = createEmployeeGatewaySender({
+    endpoint: "https://khushfa-worker.example.workers.dev",
+    fetchImpl: async () => response(201, {
+      ok: true, idempotencyKey: "other_operation",
+      receipt: { status: "committed" }
+    })
+  });
+  await assert.rejects(() => send({ token: "token", sale }), {
+    code: "gateway_sale_rejected", status: 502
+  });
+});
+
+test("employee sender fails closed on transport and invalid input", async () => {
+  const send = createEmployeeGatewaySender({
+    endpoint: "https://khushfa-worker.example.workers.dev",
+    fetchImpl: async () => { throw new Error("offline"); }
+  });
+  await assert.rejects(() => send({ token: "token", sale: { idempotencyKey: "employee_sale_123456" } }), {
+    code: "gateway_transport_unavailable", status: 503
+  });
+  await assert.rejects(() => send({ token: "", sale: { idempotencyKey: "employee_sale_123456" } }), {
+    code: "employee_auth_required", status: 401
+  });
+  await assert.rejects(() => send({ token: "token", sale: {} }), {
+    code: "invalid_idempotency_key", status: 400
+  });
+});
