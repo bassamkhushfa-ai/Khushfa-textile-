@@ -1,7 +1,7 @@
 name: Sale API Worker prototype tests
 
 concurrency:
-  group: sale-worker-prototype-${{ github.ref }}
+  group: sale-worker-prototype-diagnostics-${{ github.ref }}
   cancel-in-progress: true
 
 on:
