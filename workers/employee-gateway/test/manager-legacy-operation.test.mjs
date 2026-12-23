@@ -113,7 +113,7 @@ test("rejects non-owner, unsupported collections and incomplete purchases", asyn
 
 test("idempotent retry returns prior receipt without writing again", async () => {
   const receipt = { operationId: "op_12345678", operationType: "stock.movement", revision: 5, status: "committed" };
-  const db = fakeDb({ receipt: { actorUid: owner, payloadHash: await (async () => {
+  const db = fakeDb({ setting: { ...settings, stockRevision: 5 }, receipt: { actorUid: owner, payloadHash: await (async () => {
     // The same request fingerprint is produced by the public helper through a first committed run.
     const firstDb = fakeDb({ records: { stk: [material], mov: [], sal: [] } });
     await applyManagerLegacyOperation({
@@ -140,4 +140,18 @@ test("rejects employee-gateway-disabled settings and malformed changes", async (
     ...common, db: fakeDb(), operationType: "stock.movement",
     changes: [{ collection: "mov", id: "move_new", record: { id: "other" } }]
   }), { code: "manager_record_id_mismatch" });
+});
+
+test("updates an existing material with update-time precondition", async () => {
+  const db = fakeDb({ records: { stk: [material], mov: [], sal: [] } });
+  const updated = { ...material, ws: "4.5" };
+  const result = await applyManagerLegacyOperation({
+    ...common, db, operationType: "stock.material.save",
+    changes: [{ collection: "stk", id: "m1", record: updated }]
+  });
+  assert.equal(result.revision, 5);
+  const materialWrite = db.writes.find(row => row.path.endsWith("/stk/m1"));
+  assert.equal(materialWrite.type, "replace");
+  assert.equal(materialWrite.updateTime, "doc-m1");
+  assert.equal(JSON.parse(materialWrite.data.d).ws, "4.5");
 });
