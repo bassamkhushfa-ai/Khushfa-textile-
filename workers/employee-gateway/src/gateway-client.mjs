@@ -87,3 +87,63 @@ export function createManagerGatewaySender({
     };
   };
 }
+
+
+/**
+ * Browser transport for an employee cash sale.
+ * No local state is changed here; the caller must wait for the validated
+ * server receipt before applying any returned data to the UI.
+ */
+export function createEmployeeGatewaySender({
+  endpoint,
+  fetchImpl = fetch,
+  timeoutMs = 12000
+}) {
+  const base = validateEndpoint(endpoint);
+  if (typeof fetchImpl !== "function") fail("gateway_fetch_unavailable", 500);
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 30000) {
+    fail("gateway_timeout_invalid", 500);
+  }
+
+  return async function sendEmployeeSale({ token, sale }) {
+    if (typeof token !== "string" || !token) fail("employee_auth_required", 401);
+    if (!sale || typeof sale !== "object" || Array.isArray(sale)) fail("invalid_employee_sale", 400);
+    const idempotencyKey = String(sale.idempotencyKey || "");
+    if (!/^[A-Za-z0-9_-]{8,100}$/.test(idempotencyKey)) fail("invalid_idempotency_key", 400);
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let response;
+    try {
+      response = await fetchImpl(base + "/api/employee/sales", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + token,
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({ sale }),
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        signal: controller.signal
+      });
+    } catch {
+      fail("gateway_transport_unavailable", 503);
+    } finally {
+      clearTimeout(timer);
+    }
+
+    let body;
+    try { body = await response.json(); } catch { fail("gateway_invalid_response", 502); }
+    if (!response.ok || !body || body.ok !== true ||
+        body.idempotencyKey !== idempotencyKey ||
+        !body.receipt || typeof body.receipt !== "object" ||
+        body.receipt.status !== "committed") {
+      const code = body && typeof body.error === "string" && /^[a-z0-9_]{2,80}$/.test(body.error)
+        ? body.error
+        : "gateway_sale_rejected";
+      fail(code, response.ok ? 502 : (response.status >= 400 && response.status <= 599 ? response.status : 502));
+    }
+    return { ok: true, idempotencyKey, receipt: body.receipt };
+  };
+}
