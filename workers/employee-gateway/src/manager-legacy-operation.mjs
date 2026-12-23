@@ -195,9 +195,13 @@ export async function applyManagerLegacyOperation({
     if (projection.diagnostics.negativeBalanceCount) fail("stock_would_become_negative", 409);
 
     const nextRevision = nextStockRevision(revision);
+    const configuredCounter = Number(settings.data.nextInvoiceNumber);
+    const counterBase = Number.isSafeInteger(configuredCounter) && configuredCounter > 0
+      ? configuredCounter
+      : nextLegacyInvoiceNumber(current.sal);
     const nextInvoiceNumber = changeRows.reduce((value, row) =>
       row.invoiceNumber ? Math.max(value, row.invoiceNumber + 1) : value,
-    Number(settings.data.nextInvoiceNumber) > 0 ? Number(settings.data.nextInvoiceNumber) : nextLegacyInvoiceNumber(current.sal));
+    counterBase);
 
     const written = [];
     for (const row of changeRows) {
