@@ -18,8 +18,10 @@ function number(value, code, allowZero = true) {
 function round2(value) { return Math.round(value * 100) / 100; }
 function cleanId(value, code) { const id = text(value); if (!/^[A-Za-z0-9_-]{1,120}$/.test(id)) fail(code); return id; }
 function salePriceUsd(item, kind) {
-  const primary = Number.parseFloat(item[kind === "ws" ? "ws" : "rt"]);
-  const fallback = Number.parseFloat(item[kind === "ws" ? "rt" : "ws"]);
+  const primaryValue = text(item[kind === "ws" ? "ws" : "rt"]);
+  const fallbackValue = text(item[kind === "ws" ? "rt" : "ws"]);
+  const primary = primaryValue ? Number(primaryValue) : NaN;
+  const fallback = fallbackValue ? Number(fallbackValue) : NaN;
   if (Number.isFinite(primary) && primary > 0) return primary;
   if (Number.isFinite(fallback) && fallback > 0) return fallback;
   fail("catalog_sale_price_missing");
