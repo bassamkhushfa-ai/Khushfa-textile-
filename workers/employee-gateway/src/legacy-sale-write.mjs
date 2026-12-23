@@ -25,15 +25,17 @@ export function buildLegacySaleWrite(prepared, materials, { invoiceNumber, serve
   if (!Number.isSafeInteger(timestamp) || timestamp < 1) fail("invalid_server_timestamp");
   if (!uid || uid !== prepared.actorUid) fail("invalid_actor");
   const invoice = buildLegacyInvoiceRecord(prepared, materials);
+  invoice.id = "emp_" + prepared.saleId;
   invoice.no = String(no);
   if (prepared.customerKey) invoice.customerKey = prepared.customerKey;
   invoice.employeeActorUid = uid;
+  invoice.employeeOperationId = prepared.saleId;
   const document = { u: timestamp, del: false, d: JSON.stringify(invoice) };
   const receipt = {
     operationId: prepared.saleId,
     saleId: prepared.saleId,
     invoiceNumber: String(no),
-    payloadHash: "",
+    payloadHash: employeeInvoicePayloadFingerprint(prepared),
     actorUid: uid,
     createdAt: timestamp,
     total: prepared.total,
