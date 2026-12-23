@@ -6,6 +6,7 @@ on:
     paths:
       - "js/measurement-app.js"
       - ".github/workflows/backup-restore-browser.yml"
+      - ".github/tests/**"
   push:
     branches: ["fix/safe-backup-restore-no-overwrite"]
     paths:
@@ -28,3 +29,5 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Test actual restorePhotosSafe function in Chromium
         run: node .github/tests/backup-restore-browser.cjs
+      - name: Test complete production restore in Chromium
+        run: node .github/tests/backup-restore-full-browser.cjs
