@@ -8,6 +8,7 @@ const OPERATION_COLLECTIONS = Object.freeze({
   "sale.update": new Set(["sal"]),
   "sale.void_restore": new Set(["sal"]),
   "stock.material.save": new Set(["stk"]),
+  "stock.material.delete": new Set(["stk", "mov"]),
   "stock.roll.save": new Set(["stk", "mov"]),
   "stock.movement": new Set(["mov"]),
   "purchase.receive": new Set(["stkg", "stk", "mov", "pur"]),
@@ -72,6 +73,14 @@ function validateChanges(operationType, changes) {
   }
   if (operationType === "sale.void_restore" && (changes.length !== 1 || changes[0].collection !== "sal" || changes[0].deleted)) {
     fail("invalid_sale_void_operation", 400);
+  }
+  if (operationType === "stock.material.save" && changes.some(change => change.collection === "stk" && change.deleted)) {
+    fail("use_stock_material_delete_operation", 400);
+  }
+  if (operationType === "stock.material.delete" &&
+      (changes.filter(change => change.collection === "stk" && change.deleted).length !== 1 ||
+       changes.some(change => change.collection === "mov" && !change.deleted))) {
+    fail("invalid_material_delete_operation", 400);
   }
   if (operationType === "stock.movement" && (changes.length !== 1 || changes[0].collection !== "mov" || changes[0].deleted)) {
     fail("invalid_stock_movement_operation", 400);
@@ -182,6 +191,27 @@ export async function applyManagerLegacyOperation({
           fail("manager_record_missing", 409);
         }
         changeRows.push({ collection: change.collection, id: change.id, record, deleted: !!change.deleted, existing });
+      }
+    }
+
+    for (const change of changeRows.filter(row => row.collection === "stk")) {
+      const previous = current.stk.find(item => String(item.id) === change.id);
+      if (change.deleted) {
+        if (current.sal.some(sale => (sale.lines || []).some(line => String(line.mid) === change.id))) {
+          fail("material_has_sales_history", 409);
+        }
+        const movements = current.mov.filter(move => String(move.mid) === change.id);
+        const removedMovements = new Set(changeRows.filter(row => row.collection === "mov" && row.deleted).map(row => row.id));
+        if (movements.some(move => !removedMovements.has(String(move.id)))) fail("material_has_movement_history", 409);
+      } else if (previous) {
+        const remainingRolls = new Set((change.record.rolls || []).map(roll => String(roll.id)));
+        const removedRolls = (previous.rolls || []).filter(roll => !remainingRolls.has(String(roll.id)));
+        for (const roll of removedRolls) {
+          if (current.sal.some(sale => !sale.void && (sale.lines || []).some(line =>
+            String(line.mid) === change.id && String(line.rid || "") === String(roll.id)))) {
+            fail("roll_has_sales_history", 409);
+          }
+        }
       }
     }
 
