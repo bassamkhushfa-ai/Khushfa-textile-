@@ -35,13 +35,14 @@ service cloud.firestore {
       let sale = getAfter(salePath(ws, saleId)).data;
       let before = resource.data.balances;
       let after = request.resource.data.balances;
-      let changes = sale.changes;
+      let isPrimary = sale.partitionId == partitionId;
+      let changes = isPrimary ? sale.changes : sale.changes2;
       return request.resource.data.keys().hasOnly(['balances', 'lastSaleId'])
         && request.resource.data.keys().hasAll(['balances', 'lastSaleId'])
         && request.resource.data.lastSaleId == saleId
         && sale.actorUid == request.auth.uid
-        && sale.partitionId == partitionId
-        && sale.changes is list
+        && (isPrimary || sale.partitionId2 == partitionId)
+        && changes is list
         && changes.size() > 0 && changes.size() <= 4
         && after.diff(before).affectedKeys().size() == changes.size()
         && (changes.size() < 1 || validChange(changes[0], before, after))
@@ -64,13 +65,23 @@ service cloud.firestore {
         && line.quantity is number && line.quantity > 0
         && line.price is number && line.price >= 0;
     }
+    function validSecondPartition(ws, saleId, data) {
+      let pp2 = partitionPath(ws, data.partitionId2);
+      return data.partitionId2 is string
+        && data.partitionId2 != data.partitionId
+        && data.changes2 is list
+        && data.changes2.size() > 0 && data.changes2.size() <= 4
+        && exists(pp2) && existsAfter(pp2)
+        && getAfter(pp2).data.lastSaleId == saleId;
+    }
     function validSale(ws, saleId, data) {
       let pp = partitionPath(ws, data.partitionId);
       let after = getAfter(pp).data.balances;
       let before = get(pp).data.balances;
       return data.keys().hasOnly([
           'saleNo', 'actorUid', 'partitionId', 'createdAt', 'gross',
-          'discount', 'total', 'lineCount', 'lines', 'changes'
+          'discount', 'total', 'lineCount', 'lines', 'changes',
+          'partitionId2', 'changes2'
         ])
         && data.keys().hasAll([
           'saleNo', 'actorUid', 'partitionId', 'createdAt', 'gross',
@@ -92,6 +103,9 @@ service cloud.firestore {
         && data.changes is list && data.changes.size() > 0 && data.changes.size() <= 4
         && exists(pp) && existsAfter(pp)
         && getAfter(pp).data.lastSaleId == saleId
+        && (!data.keys().hasAny(['partitionId2', 'changes2'])
+          || (data.keys().hasAll(['partitionId2', 'changes2'])
+            && validSecondPartition(ws, saleId, data)))
         && after.diff(before).affectedKeys().size() == data.changes.size()
         && (data.changes.size() < 1 || validChange(data.changes[0], before, after))
         && (data.changes.size() < 2 || validChange(data.changes[1], before, after))
