@@ -48,7 +48,7 @@ export function requireTrustedOwnerSyncLease({ ownerUid, settings, lease, now, m
   if (!lease || lease.ownerUid !== ownerUid || lease.enabled !== true) {
     reject("manager_sync_lease_unavailable", 503);
   }
-  const settingsRevision = Number(settings.stockRevision);
+  const settingsRevision = settings.stockRevision;
   if (!Number.isSafeInteger(settingsRevision) || settingsRevision < 0 ||
       !Number.isSafeInteger(lease.stockRevision) || lease.stockRevision !== settingsRevision) {
     reject("manager_sync_revision_mismatch", 503);
