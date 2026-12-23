@@ -77,6 +77,7 @@ test("commits a legacy invoice wrapper, idempotency receipt and stock revision t
   assert.equal("c" in result, false);
   const settingsWrite = db.writes.find(row => row[0] === "replace");
   assert.equal(settingsWrite[2].stockRevision, 8);
+  assert.equal(settingsWrite[2].nextInvoiceNumber, 2);
 });
 
 test("returns prior safe receipt for an identical retry without writing again", async () => {
@@ -116,4 +117,12 @@ test("rejects malformed active legacy records instead of silently calculating pa
   const db = fakeDb({ records: { stk: [null], mov: [], sal: [] } });
   await assert.rejects(() => createEmployeeLegacySale({ db, ownerUid: owner, workspaceId: workspace, actorUid: employee, sale, now: 120000 }), { code: "legacy_record_corrupt" });
   assert.equal(db.writes.length, 0);
+});
+
+test("uses and advances the shared invoice counter after its initial migration", async () => {
+  const db = fakeDb({ setting: { ...settings, nextInvoiceNumber: 22 }, records: { stk: materials, mov: [], sal: [] } });
+  const result = await createEmployeeLegacySale({ db, ownerUid: owner, workspaceId: workspace, actorUid: employee, sale: { ...sale, idempotencyKey: "operation_counter_123" }, now: 120000 });
+  assert.equal(result.invoiceNumber, "22");
+  const settingsWrite = db.writes.find(row => row[0] === "replace");
+  assert.equal(settingsWrite[2].nextInvoiceNumber, 23);
 });
