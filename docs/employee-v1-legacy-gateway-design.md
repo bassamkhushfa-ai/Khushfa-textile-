@@ -127,6 +127,39 @@ A production-safe rollout must route every stock-affecting owner operation (sale
 
 The transaction must also coordinate with manager-originated stock changes. Until the owner app's write path participates in the same lock/transaction protocol, this server sequence is a prototype design, not a production-safe guarantee.
 
+
+## Owner-approved online-only operating rule
+
+The owner has approved this operating rule for Employee V1: when employee permissions/gateway mode is enabled, the manager device and employee device must both be online for sales and any stock-changing operation. Offline changes must not be queued for later upload; the action is rejected before it is committed locally and the UI explains that an internet connection is required. This rule does not alter normal operation while employee mode is disabled.
+
+This approval is a product requirement, not proof that the current application enforces it yet.
+
+### Shared online transaction protocol
+
+A server-controlled owner settings document must hold at least:
+- `employeeGatewayEnabled: true`;
+- `onlineOnly: true`;
+- the trusted USD/SYP exchange rate;
+- a monotonically increasing `stockRevision`;
+- owner-device sync lease metadata, including last successful complete sync time and pending-write count.
+
+The manager application must not publish a fresh sync lease merely because `navigator.onLine` is true. It may publish it only after authentication, initial Firestore snapshots, and every pending stock-affecting write have completed successfully. A pending or failed write invalidates the lease. A lease older than the configured short TTL (initial test value: 30 seconds) is stale and employee operations fail closed.
+
+The manager and employee must use the same Firestore transaction lock/revision for all stock-changing operations. The transaction reads the revision and all affected legacy records before any write, validates stock and prices, writes the legacy wrapper(s), and increments `stockRevision` atomically. The employee sale and manager sale/movement/purchase/roll-change paths must share this protocol. A client-only online check is not a substitute for the transaction lock.
+
+The new pure module `workers/employee-gateway/src/online-mode.mjs` codifies fail-closed request checks, manager sync lease checks, and monotonic revision increments. Its tests do not yet connect those checks to Firestore or the installed UI.
+
+### Required enforcement before release
+
+1. Route manager sale creation, sale void/restore, stock movement in/out/adjustment, purchase receipt, roll creation/deletion, and material stock edits through the shared transaction protocol whenever employee mode is enabled.
+2. Reject each such action before local mutation if offline, the owner sync lease is stale, any write is pending/failed, or the gateway is unavailable.
+3. Make the UI await server acknowledgement before showing success or updating the committed local snapshot. Preserve a draft for retry; do not silently queue an offline stock operation.
+4. Employee catalog reads and sale writes require the manager sync lease to be fresh, online mode enabled, employee membership active, and a valid trusted exchange rate.
+5. Add integration tests proving that simultaneous manager/employee sales against the same roll serialize correctly, an offline manager cannot create a local stock change while the gateway is enabled, and a manager's pending/failed write blocks employee sales.
+6. Verify the same behavior on a dedicated staging Firebase project with a copied backup before any production credentials or deployment.
+
+Until all six gates pass, employee mode remains disabled and no production Worker is deployed.
+
 ## Backup-specific compatibility findings to resolve
 - The supplied backup contains historical movements whose roll IDs are no longer present in the current inventory. The installed app ignores these movements because its roll-balance map has no matching key. A migration preview must report these as non-blocking historical orphans, not treat them as stock that can be reassigned.
 - The backup contains sale lines with blank catalog wholesale/retail prices but a saved invoice price. The installed app permits an explicit line price. New employee sales for such an item must be blocked until an owner sets a valid catalog sale price; historical invoices must retain their saved line price and must not be repriced.
