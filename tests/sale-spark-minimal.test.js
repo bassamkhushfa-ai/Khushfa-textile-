@@ -148,3 +148,21 @@ test("disabled employee cannot create a sale or change stock", async () => {
     tx.set(r.sale, saleData("disabled-employee-sale"));
   }));
 });
+
+test("owner can read stored sale documents while employees cannot", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, "workspaces/ws1/members/owner1"), { role: "owner", active: true });
+    await setDoc(doc(db, "workspaces/ws1/sales/owner-visible-sale"), {
+      saleNo: "owner-visible-sale", actorUid: "employee1", partitionId: "p1",
+      createdAt: new Date(), gross: 70, discount: 0, total: 70,
+      lineCount: 1,
+      lines: [{ itemId: "a", rollId: "r1", quantity: 1, price: 70 }],
+      changes: [{ rollId: "r1", quantity: 1 }]
+    });
+  });
+  const ownerDb = env.authenticatedContext("owner1").firestore();
+  const employeeDb = env.authenticatedContext("employee1").firestore();
+  await assertSucceeds(getDoc(doc(ownerDb, "workspaces/ws1/sales/owner-visible-sale")));
+  await assertFails(getDoc(doc(employeeDb, "workspaces/ws1/sales/owner-visible-sale")));
+});
