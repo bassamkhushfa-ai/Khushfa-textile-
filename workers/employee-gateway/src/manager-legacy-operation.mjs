@@ -142,7 +142,9 @@ export async function applyManagerLegacyOperation({
         record.no = String(invoiceNumber);
         changeRows.push({ collection: change.collection, id: change.id, record, deleted: false, invoiceNumber, existing });
       } else {
-        if (operationType !== "sale.create" && existing && !existing.exists) fail("manager_record_missing", 409);
+        if ((operationType === "sale.update" || operationType === "sale.void_restore") && (!existing || !existing.exists)) {
+          fail("manager_record_missing", 409);
+        }
         changeRows.push({ collection: change.collection, id: change.id, record, deleted: !!change.deleted, existing });
       }
     }
