@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { commitOwnerOperation } from "../src/manager-operation.mjs";
+
+function base(overrides = {}) {
+  const events = [];
+  const options = {
+    enabled: true,
+    online: true,
+    idempotencyKey: "manager_op_12345678",
+    operation: "sale.create",
+    payload: { sale: { lines: [] } },
+    getIdToken: async () => { events.push("token"); return "verified-id-token"; },
+    sendOperation: async ({ token, request }) => {
+      events.push("send:" + token + ":" + request.idempotencyKey);
+      return { ok: true, idempotencyKey: request.idempotencyKey, receipt: { recordId: "emp_manager_op_1", revision: 8 } };
+    },
+    applyCommittedResult: async result => { events.push("apply:" + result.receipt.revision); },
+    preserveDraft: async request => { events.push("draft:" + request.idempotencyKey); }
+  };
+  return { options: { ...options, ...overrides }, events };
+}
+
+test("offline manager operation is rejected before auth, network, or local mutation", async () => {
+  const { options, events } = base({ online: false });
+  await assert.rejects(() => commitOwnerOperation(options), { code: "internet_connection_required", status: 503 });
+  assert.deepEqual(events, []);
+});
+
+test("does not apply local state until a valid server acknowledgement", async () => {
+  const { options, events } = base();
+  const receipt = await commitOwnerOperation(options);
+  assert.deepEqual(events, ["token", "send:verified-id-token:manager_op_12345678", "apply:8"]);
+  assert.equal(receipt.recordId, "emp_manager_op_1");
+});
+
+test("server outage preserves the draft and never mutates local state", async () => {
+  const { options, events } = base({ sendOperation: async () => { events.push("send"); throw new Error("offline"); } });
+  await assert.rejects(() => commitOwnerOperation(options), { code: "server_commit_unavailable", status: 503 });
+  assert.deepEqual(events, ["token", "send", "draft:manager_op_12345678"]);
+});
+
+test("malformed or mismatched acknowledgement preserves draft and rejects local commit", async () => {
+  const { options, events } = base({ sendOperation: async () => ({ ok: true, idempotencyKey: "other", receipt: {} }) });
+  await assert.rejects(() => commitOwnerOperation(options), { code: "invalid_server_acknowledgement", status: 502 });
+  assert.deepEqual(events, ["token", "draft:manager_op_12345678"]);
+});
+
+test("retries use the same idempotency key and do not apply before acknowledgement", async () => {
+  const { options, events } = base();
+  const first = await commitOwnerOperation(options);
+  const second = await commitOwnerOperation(options);
+  assert.equal(first.recordId, second.recordId);
+  assert.equal(events.filter(x => x.startsWith("send:")).length, 2);
+  assert.equal(events.filter(x => x.startsWith("apply:")).length, 2);
+  assert.ok(events.indexOf("apply:8") > events.indexOf("send:verified-id-token:manager_op_12345678"));
+});
+
+test("disabled gateway and missing manager authentication fail closed", async () => {
+  const disabled = base({ enabled: false });
+  await assert.rejects(() => commitOwnerOperation(disabled.options), { code: "employee_gateway_disabled" });
+  const unauth = base({ getIdToken: async () => null });
+  await assert.rejects(() => commitOwnerOperation(unauth.options), { code: "manager_auth_required" });
+  assert.equal(unauth.events.includes("apply:8"), false);
+});
