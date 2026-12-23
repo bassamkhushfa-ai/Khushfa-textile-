@@ -5,7 +5,7 @@ const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, setDoc, runTransaction, serverTimestamp, getDoc } = require("firebase/firestore");
+const { doc, setDoc, deleteDoc, runTransaction, serverTimestamp, getDoc } = require("firebase/firestore");
 
 const PROJECT_ID = "demo-khushfa-spark-minimal";
 let env;
@@ -22,6 +22,9 @@ test.beforeEach(async () => {
     await setDoc(doc(db, "workspaces/ws1/members/employee1"), { role: "employee", active: true });
     await setDoc(doc(db, "workspaces/ws1/stockPartitions/p1"), {
       balances: { r1: 20, r2: 10 }, lastSaleId: ""
+    });
+    await setDoc(doc(db, "workspaces/ws1/stockPartitions/p2"), {
+      balances: { r3: 8 }, lastSaleId: ""
     });
   });
 });
@@ -184,4 +187,74 @@ test("owner has read-only access to canonical sale records in this prototype", a
   await assertFails(setDoc(doc(ownerDb, "workspaces/ws1/sales/read-only-sale"), {
     saleNo: "tampered"
   }));
+});
+
+
+test("one invoice updates two stock partitions atomically", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const p1 = doc(db, "workspaces/ws1/stockPartitions/p1");
+  const p2 = doc(db, "workspaces/ws1/stockPartitions/p2");
+  const sale = doc(db, "workspaces/ws1/sales/two-partition-sale");
+  const payload = {
+    ...saleData("two-partition-sale"),
+    partitionId2: "p2",
+    changes2: [{ rollId: "r3", quantity: 3 }]
+  };
+  await assertSucceeds(runTransaction(db, async (tx) => {
+    const [a, b] = await Promise.all([tx.get(p1), tx.get(p2)]);
+    tx.update(p1, { balances: { ...a.data().balances, r1: 17, r2: 6 }, lastSaleId: "two-partition-sale" });
+    tx.update(p2, { balances: { ...b.data().balances, r3: 5 }, lastSaleId: "two-partition-sale" });
+    tx.set(sale, payload);
+  }));
+  const [a, b] = await Promise.all([getDoc(p1), getDoc(p2)]);
+  assert.equal(a.data().balances.r1, 17);
+  assert.equal(a.data().balances.r2, 6);
+  assert.equal(b.data().balances.r3, 5);
+});
+
+test("sale touching a missing second partition is rejected without changing the first", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await deleteDoc(doc(ctx.firestore(), "workspaces/ws1/stockPartitions/p2"));
+  });
+  const db = env.authenticatedContext("employee1").firestore();
+  const p1 = doc(db, "workspaces/ws1/stockPartitions/p1");
+  const p2 = doc(db, "workspaces/ws1/stockPartitions/p2");
+  const sale = doc(db, "workspaces/ws1/sales/missing-second-partition");
+  const payload = {
+    ...saleData("missing-second-partition"),
+    partitionId2: "p2",
+    changes2: [{ rollId: "r3", quantity: 3 }]
+  };
+  await assertFails(runTransaction(db, async (tx) => {
+    const a = await tx.get(p1);
+    tx.update(p1, { balances: { ...a.data().balances, r1: 17, r2: 6 }, lastSaleId: "missing-second-partition" });
+    tx.set(sale, payload);
+  }));
+  const a = await getDoc(p1);
+  assert.equal(a.data().balances.r1, 20);
+  assert.equal(a.data().lastSaleId, "");
+});
+
+test("invalid second-partition deduction aborts the entire invoice transaction", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const p1 = doc(db, "workspaces/ws1/stockPartitions/p1");
+  const p2 = doc(db, "workspaces/ws1/stockPartitions/p2");
+  const sale = doc(db, "workspaces/ws1/sales/invalid-second-partition");
+  const payload = {
+    ...saleData("invalid-second-partition"),
+    partitionId2: "p2",
+    changes2: [{ rollId: "r3", quantity: 3 }]
+  };
+  await assertFails(runTransaction(db, async (tx) => {
+    const [a, b] = await Promise.all([tx.get(p1), tx.get(p2)]);
+    tx.update(p1, { balances: { ...a.data().balances, r1: 17, r2: 6 }, lastSaleId: "invalid-second-partition" });
+    tx.update(p2, { balances: { ...b.data().balances, r3: 1 }, lastSaleId: "invalid-second-partition" });
+    tx.set(sale, payload);
+  }));
+  const [a, b] = await Promise.all([getDoc(p1), getDoc(p2)]);
+  assert.equal(a.data().balances.r1, 20);
+  assert.equal(a.data().balances.r2, 10);
+  assert.equal(a.data().lastSaleId, "");
+  assert.equal(b.data().balances.r3, 8);
+  assert.equal(b.data().lastSaleId, "");
 });
