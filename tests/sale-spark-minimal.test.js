@@ -319,13 +319,11 @@ test("second partition deduction must also match its invoice line quantities", a
     partitionId2: "p2",
     changes2: [{ rollId: "r3", quantity: 2 }]
   };
-  payload.lines.push({ itemId: "c", rollId: "r3", quantity: 3, price: 10 });
-  payload.lineCount = 5;
-  payload.gross = 100;
-  payload.total = 100;
+  payload.lines[3].rollId = "r3";
+  payload.changes[1].quantity = 3;
   await assertFails(runTransaction(db, async (tx) => {
     const [a, b] = await Promise.all([tx.get(p1), tx.get(p2)]);
-    tx.update(p1, { balances: { ...a.data().balances, r1: 17, r2: 6 }, lastSaleId: "wrong-second-deduction" });
+    tx.update(p1, { balances: { ...a.data().balances, r1: 17, r2: 7 }, lastSaleId: "wrong-second-deduction" });
     tx.update(p2, { balances: { ...b.data().balances, r3: 6 }, lastSaleId: "wrong-second-deduction" });
     tx.set(sale, payload);
   }));
