@@ -1,5 +1,5 @@
 "use strict";
-// Regression run after fixing Firestore rules syntax.
+// Regression run including the multi-partition atomicity cases.
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
