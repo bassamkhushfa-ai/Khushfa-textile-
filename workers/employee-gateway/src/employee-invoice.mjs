@@ -10,8 +10,8 @@ function number(value, code, allowZero = true) {
       const codePoint = digit.charCodeAt(0);
       return String(codePoint >= 0x06f0 ? codePoint - 0x06f0 : codePoint - 0x0660);
     })
-    .replace(/[٬,\\s]/g, "").replace(/٫/g, ".");
-  const n = Number.parseFloat(normalized);
+    .replace(/[٬,\s]/g, "").replace(/٫/g, ".");
+  const n = Number(normalized);
   if (!Number.isFinite(n) || (allowZero ? n < 0 : n <= 0)) fail(code);
   return n;
 }
