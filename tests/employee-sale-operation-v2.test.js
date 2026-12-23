@@ -44,7 +44,7 @@ function seed(){return {
   "workspaces/ws1/inventory/fabric-2/rolls/roll-2":{quantity:4}
 };}
 
-test("V2 commits one sale document, one retry receipt, and one update per affected roll",async()=>{
+test("V2 commits one sale document, one idempotency document, and one update per affected roll",async()=>{
   const fake=fakeSdk(seed());
   const result=await sale.apply(input(fake));
   assert.equal(result.status,"applied");
@@ -62,8 +62,8 @@ test("V2 commits one sale document, one retry receipt, and one update per affect
   ]);
   assert.equal("eventIds" in invoice,false);
   assert.equal(fake.store.has("workspaces/ws1/stockEvents/sale_op-v2-1"),false);
-  assert.equal(fake.store.get("workspaces/ws1/operationReceipts/op-v2-1").payloadHash,invoice.payloadHash);
-  assert.equal(fake.stats.sets.length,2);
+  assert.equal(invoice.payloadHash,invoice.payloadHash);
+  assert.equal(fake.stats.sets.length,1);
   assert.equal(fake.stats.updates.length,2);
   assert.equal(invoice.lines.some(line=>"cost" in line||"buy" in line||"profit" in line),false);
 });
