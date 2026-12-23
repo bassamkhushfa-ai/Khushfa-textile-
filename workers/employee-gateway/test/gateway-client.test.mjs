@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createManagerGatewaySender } from "../src/gateway-client.mjs";
+import { createManagerGatewaySender, createManagerStateFetcher } from "../src/gateway-client.mjs";
 
 function response(status, body) {
   return { ok: status >= 200 && status < 300, status, json: async () => body };
@@ -267,4 +267,65 @@ test("manager sender rejects a matching request with an uncommitted or foreign r
       }
     }), { code: "gateway_operation_rejected", status: 502 });
   }
+});
+
+
+test("manager state fetcher reads the owner bootstrap route and allowlists state fields", async () => {
+  let sent;
+  const fetchState = createManagerStateFetcher({
+    endpoint: "https://khushfa-worker.example.workers.dev",
+    fetchImpl: async (url, init) => {
+      sent = { url, init };
+      return response(200, {
+        ok: true,
+        state: {
+          enabled: true, onlineOnly: true, stockRevision: 19,
+          nextInvoiceNumber: 52, lastSuccessfulSyncAt: 123,
+          ownerDeviceOnline: true, pendingWrites: 0, privateValue: "ignored"
+        }
+      });
+    }
+  });
+  const result = await fetchState({ token: "firebase-id-token" });
+  assert.equal(sent.url, "https://khushfa-worker.example.workers.dev/api/manager/state");
+  assert.equal(sent.init.method, "GET");
+  assert.equal(sent.init.credentials, "omit");
+  assert.equal(sent.init.redirect, "error");
+  assert.equal(sent.init.cache, "no-store");
+  assert.equal(sent.init.headers.authorization, "Bearer firebase-id-token");
+  assert.deepEqual(result, {
+    enabled: true, onlineOnly: true, stockRevision: 19, nextInvoiceNumber: 52
+  });
+});
+
+test("manager state fetcher fails closed for invalid state, authorization and transport", async () => {
+  const malformed = createManagerStateFetcher({
+    endpoint: "https://khushfa-worker.example.workers.dev",
+    fetchImpl: async () => response(200, {
+      ok: true,
+      state: { enabled: true, onlineOnly: true, stockRevision: -1, nextInvoiceNumber: 2 }
+    })
+  });
+  await assert.rejects(() => malformed({ token: "token" }), {
+    code: "gateway_manager_state_invalid", status: 502
+  });
+
+  const denied = createManagerStateFetcher({
+    endpoint: "https://khushfa-worker.example.workers.dev",
+    fetchImpl: async () => response(403, { ok: false, error: "manager_owner_required" })
+  });
+  await assert.rejects(() => denied({ token: "token" }), {
+    code: "manager_owner_required", status: 403
+  });
+
+  const offline = createManagerStateFetcher({
+    endpoint: "https://khushfa-worker.example.workers.dev",
+    fetchImpl: async () => { throw new Error("offline"); }
+  });
+  await assert.rejects(() => offline({ token: "token" }), {
+    code: "gateway_transport_unavailable", status: 503
+  });
+  await assert.rejects(() => offline({ token: "" }), {
+    code: "manager_auth_required", status: 401
+  });
 });
