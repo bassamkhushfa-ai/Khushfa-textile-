@@ -7,6 +7,12 @@ function valid() {
     workspaceId: "khushfa-main",
     idempotencyKey: "invoice_test_001",
     saleNo: "1042",
+    date: "2026-12-23",
+    customer: "Test customer",
+    phone: "12345",
+    kind: "ws",
+    note: "invoice note",
+    paid: 20,
     gross: 70,
     discount: 5,
     total: 65,
@@ -29,6 +35,16 @@ test("accepts four invoice lines across two warehouses with aggregated roll dedu
   assert.equal(sale.lines.length, 4);
   assert.equal(sale.deductions.length, 3);
   assert.equal(sale.total, 65);
+});
+
+test("retains only bounded invoice metadata and rejects an invalid sale kind", () => {
+  const sale = validateSaleRequest(valid());
+  assert.equal(sale.customer, "Test customer");
+  assert.equal(sale.phone, "12345");
+  assert.equal(sale.kind, "ws");
+  assert.equal(sale.paid, 20);
+  assert.throws(() => validateSaleRequest({ ...valid(), kind: "manager" }), { code: "invalid_sale_kind" });
+  assert.throws(() => validateSaleRequest({ ...valid(), customer: "x".repeat(201) }), { code: "invalid_customer" });
 });
 
 test("rejects a gross total that does not equal line quantity times price", () => {
