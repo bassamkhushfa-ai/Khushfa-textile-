@@ -71,6 +71,33 @@ function setupFetch(options = {}) {
       options.committedWrites = JSON.parse(init.body).writes;
       return response({});
     }
+    if (target.includes("firestore.googleapis.com") && target.includes(":batchGet")) {
+      const names = JSON.parse(init.body).documents || [];
+      const entries = names.map(name => {
+        const path = name.split("/documents/")[1] || "";
+        let fields;
+        let updateTime = "2026-12-23T07:00:00.000000Z";
+        if (path.endsWith("/members/employee1")) {
+          fields = { role: stringValue("employee"), active: { booleanValue: !options.disabled } };
+        } else if (path.endsWith("/inventory/itemA") || path.endsWith("/inventory/itemB")) {
+          fields = { wholesalePrice: stringValue("10"), retailPrice: stringValue("12") };
+        } else if (path.endsWith("/inventory/itemA/rolls/r1") || path.endsWith("/inventory/itemA/rolls/r2")) {
+          fields = { warehouse: stringValue("1") };
+        } else if (path.endsWith("/inventory/itemB/rolls/r3")) {
+          fields = { warehouse: stringValue("2") };
+        } else if (path.endsWith("/stockPartitions/p1")) {
+          const p = partitionDoc("1", options.lowStock ? { r1: 2, r2: 10 } : { r1: 20, r2: 10 });
+          fields = p.fields; updateTime = p.updateTime;
+        } else if (path.endsWith("/stockPartitions/p2")) {
+          const p = partitionDoc("2", { r3: 8 });
+          fields = p.fields; updateTime = p.updateTime;
+        } else if (path.endsWith("/sales/invoice_test_001") && options.duplicate) {
+          fields = { saleNo: stringValue("1042") };
+        }
+        return fields ? { found: { name, updateTime, fields } } : { missing: name };
+      });
+      return response(entries);
+    }
     if (target.includes("firestore.googleapis.com")) {
       const path = new URL(target).pathname;
       if (path.endsWith("/members/employee1")) {
