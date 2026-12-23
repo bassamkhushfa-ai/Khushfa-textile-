@@ -77,7 +77,8 @@ const { chromium } = require("playwright");
         ledAdded: keys.every((k,i)=>LED[names[i]].arr.some(x=>x.id===k+"New")),
         ledCollisionPreserved: keys.every((k,i)=>LED[names[i]].arr.find(x=>x.id===k+"Collision").v==="keep-local"),
         savedStore: JSON.parse(localStorage.getItem("test-store")),
-        savedFabs: JSON.parse(localStorage.getItem("test-fabs"))
+        savedFabs: JSON.parse(localStorage.getItem("test-fabs")),
+        savedLed: keys.map(k => JSON.parse(localStorage.getItem("test-" + k)))
       };
       const photoTx = database.transaction("photos","readonly");
       const photoStore = photoTx.objectStore("photos");
@@ -98,7 +99,8 @@ const { chromium } = require("playwright");
         !result.first.fabNew || result.first.fabCollision !== "keep-local" ||
         !result.first.ledAdded || !result.first.ledCollisionPreserved ||
         result.photos.added !== "new-photo" || result.photos.collision !== "keep-local" ||
-        !result.first.savedStore.jobNew || !result.first.savedFabs.some(x=>x.id==="fabNew") ||
+        !result.first.savedStore.jobs.jobNew || !result.first.savedFabs.some(x=>x.id==="fabNew") ||
+        result.first.savedLed.some((arr,i) => !arr.some(x=>x.id===keys[i]+"New") || arr.find(x=>x.id===keys[i]+"Collision").v!=="keep-local") ||
         result.countsAfterRepeat.jobs !== 2 || result.countsAfterRepeat.fabs !== 2 ||
         result.countsAfterRepeat.led.some(n=>n!==2) || result.reloads !== 2) {
       throw new Error("Full restore integration assertions failed: " + JSON.stringify(result));
