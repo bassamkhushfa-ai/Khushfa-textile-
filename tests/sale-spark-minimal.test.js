@@ -283,3 +283,50 @@ test("changing a line price without updating invoice gross is rejected", async (
     tx.set(r.sale, payload);
   }));
 });
+
+test("stock deduction must equal the summed quantities for that roll in invoice lines", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const r = refs(db, "under-deduct");
+  const payload = saleData("under-deduct");
+  payload.changes[0].quantity = 2;
+  await assertFails(runTransaction(db, async (tx) => {
+    const stock = await tx.get(r.stock);
+    tx.update(r.stock, { balances: { ...stock.data().balances, r1: 18, r2: 6 }, lastSaleId: "under-deduct" });
+    tx.set(r.sale, payload);
+  }));
+});
+
+test("every invoice line roll must have a matching stock deduction", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const r = refs(db, "missing-roll-change");
+  const payload = saleData("missing-roll-change");
+  payload.lines[0].rollId = "r3";
+  payload.lines[1].rollId = "r3";
+  await assertFails(runTransaction(db, async (tx) => {
+    const stock = await tx.get(r.stock);
+    tx.update(r.stock, { balances: { ...stock.data().balances, r1: 17, r2: 6 }, lastSaleId: "missing-roll-change" });
+    tx.set(r.sale, payload);
+  }));
+});
+
+test("second partition deduction must also match its invoice line quantities", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const p1 = doc(db, "workspaces/ws1/stockPartitions/p1");
+  const p2 = doc(db, "workspaces/ws1/stockPartitions/p2");
+  const sale = doc(db, "workspaces/ws1/sales/wrong-second-deduction");
+  const payload = {
+    ...saleData("wrong-second-deduction"),
+    partitionId2: "p2",
+    changes2: [{ rollId: "r3", quantity: 2 }]
+  };
+  payload.lines.push({ itemId: "c", rollId: "r3", quantity: 3, price: 10 });
+  payload.lineCount = 5;
+  payload.gross = 100;
+  payload.total = 100;
+  await assertFails(runTransaction(db, async (tx) => {
+    const [a, b] = await Promise.all([tx.get(p1), tx.get(p2)]);
+    tx.update(p1, { balances: { ...a.data().balances, r1: 17, r2: 6 }, lastSaleId: "wrong-second-deduction" });
+    tx.update(p2, { balances: { ...b.data().balances, r3: 6 }, lastSaleId: "wrong-second-deduction" });
+    tx.set(sale, payload);
+  }));
+});
