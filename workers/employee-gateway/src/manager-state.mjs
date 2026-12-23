@@ -30,12 +30,12 @@ export async function readManagerState({ db, ownerUid, actorUid }) {
     const revision = Number(result.data.stockRevision);
     const nextInvoiceNumber = Number(result.data.nextInvoiceNumber);
     if (!Number.isSafeInteger(revision) || revision < 0) fail("stock_revision_missing", 503);
+    if (!Number.isSafeInteger(nextInvoiceNumber) || nextInvoiceNumber < 1) fail("invoice_counter_missing", 503);
     return {
       enabled: result.data.employeeGatewayEnabled === true,
       onlineOnly: result.data.onlineOnly === true,
       stockRevision: revision,
-      nextInvoiceNumber: Number.isSafeInteger(nextInvoiceNumber) && nextInvoiceNumber > 0
-        ? nextInvoiceNumber : null
+      nextInvoiceNumber
     };
   });
 }
