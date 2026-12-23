@@ -74,7 +74,8 @@ export function createManagerGatewaySender({
     let body;
     try { body = await response.json(); } catch { fail("gateway_invalid_response", 502); }
     if (!response.ok || !body || body.ok !== true || body.operationId !== operationId ||
-        !body.receipt || typeof body.receipt !== "object") {
+        !body.receipt || typeof body.receipt !== "object" ||
+        body.receipt.status !== "committed" || body.receipt.operationId !== operationId) {
       const code = body && typeof body.error === "string" && /^[a-z0-9_]{2,80}$/.test(body.error)
         ? body.error
         : "gateway_operation_rejected";
