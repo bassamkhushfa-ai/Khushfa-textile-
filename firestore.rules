@@ -170,7 +170,7 @@ service cloud.firestore {
         && data.total is number && data.total == data.gross - data.discount
         && data.paid is number && data.paid == data.total
         && data.actorUid == request.auth.uid && data.createdAt is timestamp
-        && data.operationId is string && data.operationId.size() > 0
+        && data.operationId is string && data.operationId == saleId
         && data.payloadHash is string && data.payloadHash.size() > 0
         && data.lineCount is int && data.lineCount >= 1 && data.lineCount <= 4
         && data.lines is list && data.lines.size() == data.lineCount
@@ -393,7 +393,6 @@ service cloud.firestore {
     }
 
     function validSaleV2Header(workspaceId, saleId, data) {
-      let receipt = receiptPath(workspaceId, data.operationId);
       return data.keys().hasOnly([
           'schemaVersion', 'saleNo', 'date', 'kind', 'customerName', 'customerPhone',
           'note', 'gross', 'discount', 'paid', 'total', 'actorUid', 'createdAt',
@@ -476,10 +475,7 @@ service cloud.firestore {
         && (data.stockChanges.size() < 2 || validSaleV2RollAfter(workspaceId, saleId, data, data.stockChanges[1]))
         && (data.stockChanges.size() < 3 || validSaleV2RollAfter(workspaceId, saleId, data, data.stockChanges[2]))
         && (data.stockChanges.size() < 4 || validSaleV2RollAfter(workspaceId, saleId, data, data.stockChanges[3]))
-        && existsAfter(receipt)
-        && getAfter(receipt).data.saleId == saleId
-        && getAfter(receipt).data.actorUid == request.auth.uid
-        && getAfter(receipt).data.payloadHash == data.payloadHash;
+        ;
     }
 
     function employeeSaleV2RollUpdate(workspaceId, itemId, rollId) {
