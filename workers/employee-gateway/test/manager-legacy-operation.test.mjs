@@ -155,3 +155,18 @@ test("updates an existing material with update-time precondition", async () => {
   assert.equal(materialWrite.updateTime, "doc-m1");
   assert.equal(JSON.parse(materialWrite.data.d).ws, "4.5");
 });
+
+test("rejects new movements and sale lines that point to missing rolls", async () => {
+  const movementDb = fakeDb({ records: { stk: [material], mov: [], sal: [] } });
+  await assert.rejects(() => applyManagerLegacyOperation({
+    ...common, db: movementDb, operationType: "stock.movement",
+    changes: [{ collection: "mov", id: "move_orphan", record: { id: "move_orphan", mid: "m1", rid: "missing_roll", t: "in", q: "1" } }]
+  }), { code: "movement_inventory_reference_missing" });
+  const saleDb = fakeDb({ records: { stk: [material], mov: [], sal: [] } });
+  await assert.rejects(() => applyManagerLegacyOperation({
+    ...common, db: saleDb, operationType: "sale.create",
+    changes: [{ collection: "sal", id: "sale_orphan", record: { id: "sale_orphan", lines: [{ mid: "m1", rid: "missing_roll", q: "1" }] } }]
+  }), { code: "sale_inventory_reference_missing" });
+  assert.equal(movementDb.writes.length, 0);
+  assert.equal(saleDb.writes.length, 0);
+});
