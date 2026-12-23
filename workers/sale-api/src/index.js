@@ -199,6 +199,7 @@ async function firestoreRequest(url, options, accessToken) {
       signal: AbortSignal.timeout(12000)
     });
   } catch (cause) {
+    if (options?.debug) console.error("Firestore request failed", options?.method || "GET", url, cause?.name || "Error", cause?.message || "");
     const error = new Error("firestore_unavailable");
     error.code = "firestore_unavailable";
     error.status = 504;
