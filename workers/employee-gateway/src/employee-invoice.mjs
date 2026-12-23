@@ -24,7 +24,7 @@ function salePriceUsd(item, kind) {
   if (Number.isFinite(fallback) && fallback > 0) return fallback;
   fail("catalog_sale_price_missing");
 }
-export function prepareEmployeeInvoice({ sale, materials, stockProjection, customerAccounts, exchangeRate, actorUid }) {
+export function prepareEmployeeInvoice({ sale, materials, stockProjection, exchangeRate, actorUid }) {
   if (!sale || typeof sale !== "object") fail("invalid_sale");
   const saleId = cleanId(sale.idempotencyKey || sale.id, "invalid_idempotency_key");
   if (!/^[A-Za-z0-9_-]{8,80}$/.test(saleId)) fail("invalid_idempotency_key");
@@ -38,10 +38,6 @@ export function prepareEmployeeInvoice({ sale, materials, stockProjection, custo
   if (sourceLines.length < 1 || sourceLines.length > 4) fail("invoice_line_limit_exceeded");
   const itemById = new Map((Array.isArray(materials) ? materials : []).filter(Boolean).map(item => [String(item.id), item]));
   const rollByKey = new Map((stockProjection?.rolls || []).map(roll => [String(roll.itemId) + "|" + String(roll.rollId), roll]));
-  const accountByKey = new Map((Array.isArray(customerAccounts) ? customerAccounts : []).map(account => {
-    const key = String(typeof account === "string" ? account : account.key);
-    return [key, typeof account === "string" ? { key, name: "", phone: "" } : account];
-  }));
   const deductions = new Map(), lines = [];
   let gross = 0;
   for (const line of sourceLines) {
@@ -77,15 +73,11 @@ export function prepareEmployeeInvoice({ sale, materials, stockProjection, custo
   if (discount > gross + 0.0001) fail("discount_exceeds_gross");
   const total = round2(gross - discount);
   if (paid > total + 0.0001) fail("paid_exceeds_total");
-  const remaining = round2(total - paid), customerKey = text(sale.customerAccountKey);
-  let customerName = text(sale.customerName), phone = text(sale.phone);
-  if (remaining > 0.0001) {
-    const account = accountByKey.get(customerKey);
-    if (!customerKey || !account) fail("registered_credit_account_required");
-    if (!text(account.name)) fail("customer_account_identity_missing");
-    customerName = text(account.name);
-    phone = text(account.phone);
-  }
+  const remaining = round2(total - paid);
+  if (remaining > 0.0001) fail("cash_payment_required");
+  if (text(sale.customerAccountKey)) fail("credit_not_supported");
+  const customerKey = "";
+  const customerName = text(sale.customerName), phone = text(sale.phone);
   const safeResponse = { saleId, total, paid, remaining, lineCount: lines.length, warehouseCount, status: "validated" };
   return Object.freeze({
     saleId, saleNo, date, kind, actorUid: uid, rate, customerName, customerKey, phone,
