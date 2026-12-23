@@ -120,15 +120,23 @@ test("Firestore Emulator supports transactional document reads through REST", as
     headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
     body: JSON.stringify({ options: { readWrite: {} } })
   });
-  assert.equal(begin.ok, true, await begin.text());
-  const transaction = (await begin.json()).transaction;
-  const read = await nativeFetch(`${BASE}/diagnostics/read_probe?transaction=${encodeURIComponent(transaction)}`, {
-    headers: { Authorization: "Bearer owner" },
+  const beginText = await begin.text();
+  assert.equal(begin.ok, true, beginText);
+  const transaction = JSON.parse(beginText).transaction;
+  const read = await nativeFetch(`${BASE}:batchGet`, {
+    method: "POST",
+    headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      documents: [`projects/${PROJECT_ID}/databases/(default)/documents/diagnostics/read_probe`],
+      transaction
+    }),
     signal: AbortSignal.timeout(5000)
   });
-  assert.equal(read.ok, true, await read.text());
-  const doc = await read.json();
-  assert.equal(fromFs(doc.fields.value), "ready");
+  const readText = await read.text();
+  assert.equal(read.ok, true, readText);
+  const payload = JSON.parse(readText);
+  const entry = Array.isArray(payload) ? payload[0] : payload;
+  assert.equal(fromFs(entry.found.fields.value), "ready");
 });
 
 test("Firestore Emulator commits a four-line sale across two warehouses atomically", async () => {
