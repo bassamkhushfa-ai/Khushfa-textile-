@@ -10,6 +10,11 @@ service cloud.firestore {
         && get(memberPath(ws)).data.role == 'employee'
         && get(memberPath(ws)).data.active == true;
     }
+    function workspaceOwner(ws) {
+      return signedIn() && exists(memberPath(ws))
+        && get(memberPath(ws)).data.role == 'owner'
+        && get(memberPath(ws)).data.active == true;
+    }
     function salePath(ws, saleId) {
       return /databases/$(database)/documents/workspaces/$(ws)/sales/$(saleId);
     }
@@ -98,14 +103,14 @@ service cloud.firestore {
       allow write: if false;
     }
     match /workspaces/{ws}/stockPartitions/{partitionId} {
-      allow read: if activeEmployee(ws);
+      allow read: if activeEmployee(ws) || workspaceOwner(ws);
       allow update: if activeEmployee(ws)
         && validPartitionAfterSale(ws, request.resource.data.lastSaleId, partitionId);
       allow create, delete: if false;
     }
     match /workspaces/{ws}/sales/{saleId} {
       allow create: if activeEmployee(ws) && validSale(ws, saleId, request.resource.data);
-      allow read, update, delete: if false;
+      allow read: if workspaceOwner(ws);\n      allow update, delete: if false;
     }
     match /{document=**} { allow read, write: if false; }
   }
