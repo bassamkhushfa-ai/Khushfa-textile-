@@ -35,8 +35,10 @@ function fakeDb({ setting = settings, member = { role: "employee", active: true 
     calls,
     async runTransaction(work) {
       const writes = [];
+      let writesStarted = false;
       const tx = {
         async get(path) {
+          assert.equal(writesStarted, false, "transaction read after first write");
           calls.push(["get", path]);
           if (path === "workspaces/" + workspace + "/members/" + employee) return member ? { exists: true, data: member, updateTime: "member-v1" } : { exists: false };
           if (path === "users/" + owner + "/employeeGateway/settings") return setting ? { exists: true, data: setting, updateTime: "settings-v1" } : { exists: false };
@@ -44,11 +46,12 @@ function fakeDb({ setting = settings, member = { role: "employee", active: true 
           return { exists: false };
         },
         async list(parent, collection) {
+          assert.equal(writesStarted, false, "transaction query after first write");
           calls.push(["list", parent, collection]);
           return (records[collection] || []).map((record, i) => ({ path: parent + "/" + collection + "/doc" + i, id: "doc" + i, data: wrapper(record), updateTime: "t" + i }));
         },
-        create(path, data) { calls.push(["create", path, data]); writes.push(["create", path, data]); },
-        replace(path, data, updateTime) { calls.push(["replace", path, data, updateTime]); writes.push(["replace", path, data]); }
+        create(path, data) { writesStarted = true; calls.push(["create", path, data]); writes.push(["create", path, data]); },
+        replace(path, data, updateTime) { writesStarted = true; calls.push(["replace", path, data, updateTime]); writes.push(["replace", path, data]); }
       };
       const result = await work(tx);
       db.writes = writes;
@@ -107,4 +110,10 @@ test("rejects inactive employees and insufficient stock without writes", async (
   await assert.rejects(() => createEmployeeLegacySale({ db: emptyDb, ownerUid: owner, workspaceId: workspace, actorUid: employee, sale, now: 120000 }), { code: "insufficient_stock" });
   assert.equal(inactiveDb.writes.length, 0);
   assert.equal(emptyDb.writes.length, 0);
+});
+
+test("rejects malformed active legacy records instead of silently calculating partial stock", async () => {
+  const db = fakeDb({ records: { stk: [null], mov: [], sal: [] } });
+  await assert.rejects(() => createEmployeeLegacySale({ db, ownerUid: owner, workspaceId: workspace, actorUid: employee, sale, now: 120000 }), { code: "legacy_record_corrupt" });
+  assert.equal(db.writes.length, 0);
 });
