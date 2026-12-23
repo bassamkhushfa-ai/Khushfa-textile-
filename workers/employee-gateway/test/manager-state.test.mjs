@@ -32,6 +32,15 @@ test("owner bootstrap returns only authoritative revision and invoice counter", 
   assert.deepEqual(db.reads, ["users/" + owner + "/employeeGateway/settings"]);
 });
 
+test("manager bootstrap fails closed when the shared invoice counter is missing", async () => {
+  await assert.rejects(() => readManagerState({
+    db: fakeDb({ stockRevision: 3, nextInvoiceNumber: 0 }), ownerUid: owner, actorUid: owner
+  }), { code: "invoice_counter_missing", status: 503 });
+  await assert.rejects(() => readManagerState({
+    db: fakeDb({ stockRevision: 3 }), ownerUid: owner, actorUid: owner
+  }), { code: "invoice_counter_missing", status: 503 });
+});
+
 test("manager bootstrap rejects non-owner identities", async () => {
   const db = fakeDb({ stockRevision: 1 });
   await assert.rejects(() => readManagerState({
