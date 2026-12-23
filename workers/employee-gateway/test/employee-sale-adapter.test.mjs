@@ -36,3 +36,27 @@ test("does not mutate the legacy draft and rejects malformed keys", () => {
   assert.deepEqual(base, before);
   assert.throws(() => buildEmployeeGatewaySale(base, "bad"), /invalid_idempotency_key/);
 });
+
+test("accepts Arabic decimal digits and rejects non-decimal numeric syntax", () => {
+  const localized = {
+    ...base,
+    disc: "١٠٫٥",
+    paid: "١٨٩٫٥",
+    lines: [
+      { mid: "material_01", rid: "roll_0001", q: "٢", p: "٥٠", c: "12" },
+      { mid: "material_02", rid: "roll_0002", q: "١", p: "١٠٠", c: "30" }
+    ]
+  };
+  const result = buildEmployeeGatewaySale(localized, "sale_key_0001");
+  assert.equal(result.discount, 10.5);
+  assert.equal(result.paid, 189.5);
+  assert.equal(result.lines[0].quantity, 2);
+  assert.throws(() => buildEmployeeGatewaySale({
+    ...base,
+    lines: [{ ...base.lines[0], q: "0x10" }, base.lines[1]]
+  }, "sale_key_0001"), /invalid_quantity/);
+  assert.throws(() => buildEmployeeGatewaySale({
+    ...base,
+    lines: [{ ...base.lines[0], p: "1e2" }, base.lines[1]]
+  }, "sale_key_0001"), /invalid_unit_price/);
+});
