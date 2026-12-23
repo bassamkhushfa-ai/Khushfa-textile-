@@ -370,7 +370,6 @@ service cloud.firestore {
         && (line.external
           ? (!('itemId' in line) && !('rollId' in line))
           : (line.itemId is string && line.rollId is string
-            && saleV2LineQuantity(data, line.itemId, line.rollId) > 0
             && saleV2ChangeDelta(data, line.itemId, line.rollId) < 0));
     }
 
