@@ -1,0 +1,20 @@
+name: Sale API Worker prototype tests
+
+on:
+  push:
+    branches:
+      - feature/sale-cloudflare-worker-prototype
+  pull_request:
+    branches:
+      - feature/sale-cloudflare-worker-prototype
+
+jobs:
+  worker-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --check workers/sale-api/src/index.js
+      - run: node --test workers/sale-api/test/*.test.js
