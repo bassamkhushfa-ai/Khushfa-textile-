@@ -59,10 +59,10 @@ test("rejects duplicate roll deductions instead of silently combining them", () 
 
 test("rejects invoices touching more than two stock partitions", () => {
   const sale = valid();
-  sale.lines[3].partitionId = "warehouse_3";
-  sale.deductions[2].partitionId = "warehouse_3";
-  sale.lines.push({ itemId: "fabric_d", rollId: "roll_4", partitionId: "warehouse_4", quantity: 1, price: 0 });
-  sale.deductions.push({ partitionId: "warehouse_4", rollId: "roll_4", quantity: 1 });
+  sale.lines[2].partitionId = "warehouse_3";
+  sale.lines[3].partitionId = "warehouse_4";
+  sale.deductions[1].partitionId = "warehouse_3";
+  sale.deductions[2].partitionId = "warehouse_4";
   sale.gross = 70;
   sale.total = 65;
   assert.throws(() => validateSaleRequest(sale), { code: "too_many_partitions" });
