@@ -81,3 +81,29 @@ test("flags historical sales with no saved exchange rate instead of guessing tod
   assert.equal(result.salePriceAudit[0].expectedPriceSyp,null);
   assert.equal(result.requiresPriceCurrencyReview,true);
 });
+
+test("blocks duplicate roll IDs across materials because partition balances use roll IDs as keys",()=>{
+  const result=buildLegacyInventoryPreview({
+    stkg:[{id:"g1"}],
+    stk:[
+      {id:"m1",gid:"g1",name:"A",rolls:[{id:"same-roll",warehouse:"1",open:"5"}]},
+      {id:"m2",gid:"g1",name:"B",rolls:[{id:"same-roll",warehouse:"1",open:"7"}]}
+    ],
+    mov:[],sal:[]
+  });
+  assert.ok(result.issues.some(x=>x.code==="duplicate_roll_id_across_materials"));
+  assert.equal(result.partitions[0].balances["same-roll"],7);
+});
+
+test("rejects unknown movement types and unsupported warehouse numbers",()=>{
+  const result=buildLegacyInventoryPreview({
+    stkg:[{id:"g1"}],
+    stk:[{id:"m1",gid:"g1",rolls:[{id:"r1",warehouse:"9",open:"5"}]}],
+    mov:[{mid:"m1",rid:"r1",t:"correction",q:"3"}],
+    sal:[]
+  });
+  const codes=result.issues.map(x=>x.code);
+  assert.ok(codes.includes("invalid_roll_warehouse"));
+  assert.ok(codes.includes("invalid_movement_type"));
+  assert.equal(result.items[0].rolls[0].quantity,5);
+});
