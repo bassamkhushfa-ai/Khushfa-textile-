@@ -54,3 +54,35 @@ test("refuses invalid rate and inconsistent roll counts", () => {
   const badCount = {...approval, preview:{...approval.preview, counts:{...approval.preview.counts, mappedRolls:99}}};
   assert.throws(() => buildWorkspaceBootstrapPlan(badCount), {code:"roll_count_mismatch"});
 });
+
+test("manifest rejects a roll omitted from its stock partition", () => {
+  const preview = makePreview();
+  preview.partitions[0].balances = {};
+  assert.throws(() => buildWorkspaceBootstrapPlan({...approval, preview}), {code:"partition_roll_coverage_mismatch"});
+});
+
+test("manifest rejects a roll assigned to the wrong warehouse partition", () => {
+  const preview = makePreview();
+  preview.partitions[0].balances = {r2: 10};
+  preview.partitions[1].balances = {r1: 18};
+  assert.throws(() => buildWorkspaceBootstrapPlan({...approval, preview}), {code:"roll_partition_mismatch"});
+});
+
+test("manifest rejects mismatched partition balances and orphan roll IDs", () => {
+  const mismatch = makePreview();
+  mismatch.partitions[0].balances.r1 = 999;
+  assert.throws(() => buildWorkspaceBootstrapPlan({...approval, preview:mismatch}), {code:"partition_balance_mismatch"});
+  const orphan = makePreview();
+  orphan.partitions[0].balances.ghost = 3;
+  assert.throws(() => buildWorkspaceBootstrapPlan({...approval, preview:orphan}), {code:"orphan_partition_roll"});
+});
+
+test("manifest rejects invalid catalogue prices and reports approval claims honestly", () => {
+  const invalid = makePreview();
+  invalid.items[0].wholesalePriceUsd = "NaN";
+  assert.throws(() => buildWorkspaceBootstrapPlan({...approval, preview:invalid}), {code:"invalid_catalog_price"});
+  const plan = buildWorkspaceBootstrapPlan(approval);
+  assert.equal(plan.gates.backupVerificationClaimedByCaller, true);
+  assert.equal(plan.gates.ownerApprovalClaimedByCaller, true);
+  assert.equal(plan.gates.independentlyVerified, false);
+});
