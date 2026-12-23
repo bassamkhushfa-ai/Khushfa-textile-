@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateSaleRequest } from "../src/index.js";
+
+function valid() {
+  return {
+    workspaceId: "khushfa-main",
+    idempotencyKey: "invoice_test_001",
+    saleNo: "1042",
+    gross: 70,
+    discount: 5,
+    total: 65,
+    lines: [
+      { itemId: "fabric_a", rollId: "roll_1", partitionId: "warehouse_1", quantity: 2, price: 10 },
+      { itemId: "fabric_a", rollId: "roll_1", partitionId: "warehouse_1", quantity: 1, price: 10 },
+      { itemId: "fabric_b", rollId: "roll_2", partitionId: "warehouse_1", quantity: 3, price: 10 },
+      { itemId: "fabric_c", rollId: "roll_3", partitionId: "warehouse_2", quantity: 1, price: 10 }
+    ],
+    deductions: [
+      { partitionId: "warehouse_1", rollId: "roll_1", quantity: 3 },
+      { partitionId: "warehouse_1", rollId: "roll_2", quantity: 3 },
+      { partitionId: "warehouse_2", rollId: "roll_3", quantity: 1 }
+    ]
+  };
+}
+
+test("accepts four invoice lines across two warehouses with aggregated roll deductions", () => {
+  const sale = validateSaleRequest(valid());
+  assert.equal(sale.lines.length, 4);
+  assert.equal(sale.deductions.length, 3);
+  assert.equal(sale.total, 65);
+});
+
+test("rejects a gross total that does not equal line quantity times price", () => {
+  const sale = valid();
+  sale.gross = 71;
+  sale.total = 66;
+  assert.throws(() => validateSaleRequest(sale), { code: "gross_mismatch" });
+});
+
+test("rejects a discount greater than gross", () => {
+  const sale = valid();
+  sale.discount = 71;
+  sale.total = 0;
+  assert.throws(() => validateSaleRequest(sale), { code: "totals_mismatch" });
+});
+
+test("rejects a stock deduction that differs from the invoice lines", () => {
+  const sale = valid();
+  sale.deductions[0].quantity = 2;
+  assert.throws(() => validateSaleRequest(sale), { code: "deductions_mismatch" });
+});
+
+test("rejects duplicate roll deductions instead of silently combining them", () => {
+  const sale = valid();
+  sale.deductions.push({ partitionId: "warehouse_1", rollId: "roll_1", quantity: 1 });
+  assert.throws(() => validateSaleRequest(sale), { code: "duplicate_deduction" });
+});
+
+test("rejects invoices touching more than two stock partitions", () => {
+  const sale = valid();
+  sale.lines[3].partitionId = "warehouse_3";
+  sale.deductions[2].partitionId = "warehouse_3";
+  sale.lines.push({ itemId: "fabric_d", rollId: "roll_4", partitionId: "warehouse_4", quantity: 1, price: 0 });
+  sale.deductions.push({ partitionId: "warehouse_4", rollId: "roll_4", quantity: 1 });
+  sale.gross = 70;
+  sale.total = 65;
+  assert.throws(() => validateSaleRequest(sale), { code: "too_many_partitions" });
+});
+
+test("rejects zero and negative stock quantities", () => {
+  const sale = valid();
+  sale.lines[0].quantity = 0;
+  assert.throws(() => validateSaleRequest(sale), { code: "invalid_quantity" });
+});
+
+test("does not carry client-supplied purchase cost or profit into the normalized sale", () => {
+  const sale = valid();
+  sale.purchaseCost = 999;
+  sale.profit = 999;
+  sale.lines[0].purchaseCost = 999;
+  const normalized = validateSaleRequest(sale);
+  assert.equal("purchaseCost" in normalized, false);
+  assert.equal("profit" in normalized, false);
+  assert.equal("purchaseCost" in normalized.lines[0], false);
+});
