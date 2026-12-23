@@ -130,8 +130,10 @@ export async function applyManagerLegacyOperation({
       const currentDocs = change.collection === "stk" ? stockDocs :
         change.collection === "mov" ? movementDocs :
         change.collection === "sal" ? saleDocs : null;
-      let existing = currentDocs && currentDocs.find(doc => doc.id === change.id);
-      if (!existing) existing = await tx.get(parent + "/" + change.collection + "/" + change.id);
+      const listed = currentDocs && currentDocs.find(doc => doc.id === change.id);
+      let existing = listed
+        ? { exists: true, data: listed.data, updateTime: listed.updateTime }
+        : await tx.get(parent + "/" + change.collection + "/" + change.id);
       const record = change.deleted ? null : structuredClone(change.record);
       if (operationType === "sale.create" && change.collection === "sal" && record && Array.isArray(record.lines) && record.lines.length) {
         if (existing && existing.exists) fail("sale_record_already_exists", 409);
