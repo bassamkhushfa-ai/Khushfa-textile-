@@ -5,7 +5,7 @@
   try{meta=JSON.parse(localStorage.getItem(MK)||"null");}catch(e){}
   if(!meta||!meta.jobs||!meta.fabs)meta={jobs:{},fabs:{},uid:null};
   meta.cats=meta.cats||{};meta.whs=meta.whs||{};meta.whf=meta.whf||{};meta.inv=meta.inv||{};meta.invg=meta.invg||{};meta.stk=meta.stk||{};meta.stkg=meta.stkg||{};meta.mov=meta.mov||{};meta.sal=meta.sal||{};meta.pur=meta.pur||{};
-  function saveMeta(){try{localStorage.setItem(MK,JSON.stringify(meta));}catch(e){}}
+  function saveMeta(){try{localStorage.setItem(MK,JSON.stringify(meta));return true;}catch(e){return false;}}
   function hash(s){var h=5381,i=s.length;while(i)h=(h*33)^s.charCodeAt(--i);return (h>>>0).toString(36)+"."+s.length;}
   function strip(j,zero){var c=JSON.parse(JSON.stringify(j));(c.rooms||[]).forEach(function(r){(r.wins||[]).forEach(function(w){w.photos=[];});});if(zero)c.updated=0;return JSON.stringify(c);}
   function jh(j){return hash(strip(j,1));}
@@ -187,9 +187,10 @@
       });
     });
     syncTask=Promise.all(tasks).then(function(){
-      if(changed)saveMeta();
+      var metadataSaved=!changed||saveMeta();
+      if(!metadataSaved){failures.push("sync_metadata_save_failed");lastErr="تم رفع بعض البيانات، لكن تعذّر حفظ سجل المزامنة على هذا الجهاز؛ لم يتم تأكيد اكتمال المزامنة.";}
       syncRunning=false;
-      lastSyncResult={ok:failures.length===0,failedWrites:failures.length,completedAt:Date.now()};
+      lastSyncResult={ok:failures.length===0,failedWrites:failures.length,completedAt:Date.now(),metadataSaved:metadataSaved};
       if(syncQueued){syncQueued=false;return push();}
       return lastSyncResult;
     }).catch(function(e){
