@@ -5,10 +5,14 @@ const MAX_PARTITIONS = 2;
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin");
-    if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }), env, origin);
+    if (!env.APP_ORIGIN) return json({ error: "server_not_configured" }, 503);
+    if (request.method === "OPTIONS") {
+      if (origin !== env.APP_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
+      return cors(new Response(null, { status: 204 }), env, origin);
+    }
     if (new URL(request.url).pathname !== "/api/sales") return cors(json({ error: "not_found" }, 404), env, origin);
     if (request.method !== "POST") return cors(json({ error: "method_not_allowed" }, 405), env, origin);
-    if (env.APP_ORIGIN && origin !== env.APP_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
+    if (origin !== env.APP_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
 
     try {
       const token = bearer(request.headers.get("Authorization"));
@@ -30,7 +34,7 @@ function json(data, status = 200) {
 }
 function cors(response, env, origin) {
   const headers = new Headers(response.headers);
-  if (origin && (!env.APP_ORIGIN || origin === env.APP_ORIGIN)) {
+  if (origin && env.APP_ORIGIN && origin === env.APP_ORIGIN) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Vary", "Origin");
     headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
@@ -61,7 +65,7 @@ async function lookupFirebaseIdentity(idToken, env) {
   if (!user || !user.localId || user.disabled) fail("unauthorized", 401);
   return { localId: user.localId };
 }
-function validateSaleRequest(input) {
+export function validateSaleRequest(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) fail("invalid_request");
   const workspaceId = cleanId(input.workspaceId, "invalid_workspace");
   const idempotencyKey = String(input.idempotencyKey || "");
@@ -159,7 +163,7 @@ async function firestoreRequest(url, options, accessToken) {
   if (!response.ok) {
     const error = new Error("firestore_error");
     error.code = response.status === 409 || response.status === 412 ? "stock_conflict" : "storage_error";
-    error.status = response.status === 409 || response.status === 412 ? 409 : 502;
+    error.status = response.status === 404 ? 404 : (response.status === 409 || response.status === 412 ? 409 : 502);
     throw error;
   }
   return payload;
@@ -274,7 +278,7 @@ async function commitSale(sale, uid, env) {
     deductions: sale.deductions
   };
   writes.push({
-    update: { name: docName(projectId, salePath), fields: toFields(saleRecord) },
+    update: { name: docName(projectId, salePath), fields: { ...toFields(saleRecord), createdAt: { timestampValue: saleRecord.createdAt } } },
     currentDocument: { exists: false }
   });
   await commitTransaction(projectId, transaction, writes, accessToken);
