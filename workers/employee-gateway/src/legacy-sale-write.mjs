@@ -17,7 +17,7 @@ export function nextLegacyInvoiceNumber(sales) {
  * { u: numeric timestamp, del: false, d: JSON.stringify(legacy invoice) }.
  * Call only inside the trusted server transaction after all checks pass.
  */
-export function buildLegacySaleWrite(prepared, materials, { invoiceNumber, serverTimestamp, actorUid }) {
+export async function buildLegacySaleWrite(prepared, materials, { invoiceNumber, serverTimestamp, actorUid }) {
   const no = Number(invoiceNumber);
   const timestamp = Number(serverTimestamp);
   const uid = String(actorUid || "").trim();
@@ -35,7 +35,7 @@ export function buildLegacySaleWrite(prepared, materials, { invoiceNumber, serve
     operationId: prepared.saleId,
     saleId: prepared.saleId,
     invoiceNumber: String(no),
-    payloadHash: employeeInvoicePayloadFingerprint(prepared),
+    payloadHash: await employeeInvoicePayloadFingerprint(prepared),
     actorUid: uid,
     createdAt: timestamp,
     total: prepared.total,
@@ -46,7 +46,7 @@ export function buildLegacySaleWrite(prepared, materials, { invoiceNumber, serve
 }
 
 /** Stable comparison excludes server-generated invoice number and timestamps. */
-export function employeeInvoicePayloadFingerprint(prepared) {
+export async function employeeInvoicePayloadFingerprint(prepared) {
   const payload = {
     date: prepared.date,
     kind: prepared.kind,
@@ -63,5 +63,7 @@ export function employeeInvoicePayloadFingerprint(prepared) {
       unitPrice: line.unitPrice, lineTotal: line.lineTotal
     }))
   };
-  return JSON.stringify(payload);
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return [...digest].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
