@@ -49,6 +49,7 @@ async function get(path) {
 }
 async function seedWorkspace(ws, stock = { r1: 20, r2: 10, r3: 8 }) {
   await put(`workspaces/${ws}/members/employee1`, { role: "employee", active: true });
+  await put(`workspaces/${ws}/settings/financial`, { currency: "USD_SYP", usdToSypRate: 150 });
   await put(`workspaces/${ws}/inventory/itemA`, { name: "Fabric A", wholesalePrice: "10", retailPrice: "12" });
   await put(`workspaces/${ws}/inventory/itemB`, { name: "Fabric B", wholesalePrice: "10", retailPrice: "12" });
   await put(`workspaces/${ws}/inventory/itemA/rolls/r1`, { name: "Roll 1", warehouse: "1", quantity: stock.r1 ?? 20 });
@@ -62,14 +63,14 @@ function sale(ws, key = "invoice_emu_001") {
     workspaceId: ws,
     idempotencyKey: key,
     saleNo: "1042",
-    gross: 76,
-    discount: 6,
-    total: 70,
+    gross: 11400,
+    discount: 900,
+    total: 10500,
     lines: [
-      { itemId: "itemA", rollId: "r1", partitionId: "p1", quantity: 2, price: 10 },
-      { itemId: "itemA", rollId: "r1", partitionId: "p1", quantity: 1, price: 10 },
-      { itemId: "itemA", rollId: "r2", partitionId: "p1", quantity: 3, price: 12 },
-      { itemId: "itemB", rollId: "r3", partitionId: "p2", quantity: 1, price: 10 }
+      { itemId: "itemA", rollId: "r1", partitionId: "p1", quantity: 2, price: 1500 },
+      { itemId: "itemA", rollId: "r1", partitionId: "p1", quantity: 1, price: 1500 },
+      { itemId: "itemA", rollId: "r2", partitionId: "p1", quantity: 3, price: 1800 },
+      { itemId: "itemB", rollId: "r3", partitionId: "p2", quantity: 1, price: 1500 }
     ],
     deductions: [
       { partitionId: "p1", rollId: "r1", quantity: 3 },
@@ -153,7 +154,7 @@ test("Firestore Emulator commits a four-line sale across two warehouses atomical
   assert.deepEqual(p2.balances, { r3: 7 });
   assert.equal(p1.lastSaleId, "invoice_emu_001");
   assert.equal(p2.lastSaleId, "invoice_emu_001");
-  assert.equal(storedSale.total, 70);
+  assert.equal(storedSale.total, 10500);
   assert.equal(storedSale.lines.length, 4);
   assert.equal("profit" in storedSale, false);
   assert.equal("purchaseCost" in storedSale, false);
