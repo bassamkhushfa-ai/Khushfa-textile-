@@ -618,8 +618,10 @@ service cloud.firestore {
         || (employee(workspaceId) && safeRoll(resource.data));
       allow create, delete: if owner(workspaceId);
       allow update: if owner(workspaceId)
-        || employeeSaleV2RollUpdate(workspaceId, itemId, rollId)
-        || employeeRollQuantityUpdate(workspaceId, itemId, rollId);
+        || (('lastOperationId' in request.resource.data)
+          && employeeSaleV2RollUpdate(workspaceId, itemId, rollId))
+        || (!('lastOperationId' in request.resource.data)
+          && employeeRollQuantityUpdate(workspaceId, itemId, rollId));
     }
 
     match /workspaces/{workspaceId}/stockEvents/{eventId} {
@@ -642,17 +644,21 @@ service cloud.firestore {
             || resource.data.actorUid == request.auth.uid));
       allow list: if owner(workspaceId);
       allow create: if employee(workspaceId)
-        && (validPurchaseReceipt(workspaceId, operationId, request.resource.data)
-          || validSaleReceipt(workspaceId, operationId, request.resource.data)
-          || validSaleV2Receipt(workspaceId, operationId, request.resource.data));
+        && (('schemaVersion' in request.resource.data)
+          ? (request.resource.data.schemaVersion == 2
+            && validSaleV2Receipt(workspaceId, operationId, request.resource.data))
+          : (validPurchaseReceipt(workspaceId, operationId, request.resource.data)
+            || validSaleReceipt(workspaceId, operationId, request.resource.data)));
       allow update, delete: if owner(workspaceId);
     }
 
     match /workspaces/{workspaceId}/sales/{saleId} {
       allow read: if owner(workspaceId);
       allow create: if employee(workspaceId)
-        && (validSaleHeader(workspaceId, saleId, request.resource.data)
-          || validSaleV2Header(workspaceId, saleId, request.resource.data));
+        && (('schemaVersion' in request.resource.data)
+          ? (request.resource.data.schemaVersion == 2
+            && validSaleV2Header(workspaceId, saleId, request.resource.data))
+          : validSaleHeader(workspaceId, saleId, request.resource.data));
       allow update, delete: if owner(workspaceId);
 
     }
