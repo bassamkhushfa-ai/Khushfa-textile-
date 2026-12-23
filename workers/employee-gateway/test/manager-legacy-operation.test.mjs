@@ -284,3 +284,17 @@ test("rejects hexadecimal and non-decimal quantities in manager stock operations
   assert.equal(movementDb.writes.length, 0);
   assert.equal(saleDb.writes.length, 0);
 });
+
+
+test("validates quantities on external manager sale lines too", async () => {
+  for (const invalidQuantity of ["0x2", "0", "-1", "not-a-number"]) {
+    const db = fakeDb({ records: { stk: [material], mov: [], sal: [] } });
+    await assert.rejects(() => applyManagerLegacyOperation({
+      ...common, db, operationType: "sale.create",
+      changes: [{ collection: "sal", id: "sale_external", record: {
+        id: "sale_external", lines: [{ external: true, mid: "external-item", rid: "external-roll", q: invalidQuantity, p: "5" }]
+      } }]
+    }), { code: "invalid_sale_quantity" });
+    assert.equal(db.writes.length, 0);
+  }
+});
