@@ -181,3 +181,36 @@ A new pure server-side coordinator, \`workers/employee-gateway/src/manager-legac
 Supported operation types in this first server primitive are \`sale.create\`, \`sale.update\`, \`sale.void_restore\`, \`stock.material.save\`, \`stock.roll.save\`, \`stock.movement\`, \`purchase.receive\`, and \`customer.account\`.
 
 This is not yet connected to the manager UI or the HTTP router. In particular, the manager must create a draft delta without mutating the current arrays, submit it with the current revision, then apply the returned wrappers. The old \`ledSave\` path must be bypassed for these operations while Employee V1 is enabled. The current server primitive validates collection scope and resulting stock, but action-specific completeness rules and full manager UI integration still need additional work.
+
+
+## HTTP routes and latest test result
+
+The Worker handler now exposes two development routes:
+- \`POST /api/employee/sales\`: verifies the Firebase ID token, derives the employee UID from the verified identity, then calls the employee transaction.
+- \`POST /api/manager/operations\`: verifies the Firebase ID token, passes the verified UID to the owner-only manager transaction, and ignores any client-supplied owner/actor identifiers.
+
+Both routes share origin checks, a 64 KB request limit, server-side project/owner/workspace configuration, service-account token exchange, and generic error responses. The manager route only permits the configured owner UID at the transaction layer.
+
+Latest GitHub Actions run: 65 tests passed, 0 failed (run 120). These are Node unit tests with fake Firestore/auth dependencies. They do not validate real Firestore transaction behavior, Cloudflare deployment, browser integration, or production records.
+
+## Additional guardrails
+
+- New manager stock movements must point to an existing material and roll and use a valid movement type/quantity.
+- New manager sale lines must point to an existing material and roll unless explicitly marked as external.
+- A manager operation that would create negative stock is rejected.
+- Material deletion must atomically tombstone its movement history and is rejected if any sale history references that material.
+- Roll deletion is rejected if an active sale line references that roll.
+- Manager retries check the idempotency receipt before rejecting a stale revision, so a lost HTTP acknowledgement can be safely retried with the original key.
+- The shared invoice counter is initialized from the legacy maximum only once, then advanced in the same transaction as the sale and stock revision.
+
+## Remaining blockers before UI integration or release
+
+1. The manager application is still mutation-first. The new manager endpoint does not automatically make the current buttons use it.
+2. The employee catalog/read endpoint and manager state/revision bootstrap endpoint are not yet implemented.
+3. The manager client must mark committed wrappers in its Firebase sync metadata so the old background push does not re-upload them or create false conflicts.
+4. The legacy background push must be suppressed for gateway-managed collections while Employee V1 is enabled; all old pending stock writes must be reconciled first.
+5. External sale items and the full customer-credit payment workflow still need manager/employee operation-specific support.
+6. The transaction currently reads the full \`stk\`, \`mov\`, and \`sal\` collections. A bounded-size guard and a scalable stock projection/counter strategy must be agreed before the store grows beyond the current modest dataset.
+7. Staging Firebase project and a copied backup are still required before any real Firestore integration test.
+
+No app UI file, Firebase production document, Worker deployment, or production data was changed in this step.
