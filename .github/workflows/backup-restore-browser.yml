@@ -12,6 +12,7 @@ on:
     paths:
       - "js/measurement-app.js"
       - ".github/workflows/backup-restore-browser.yml"
+      - ".github/tests/**"
 
 jobs:
   indexeddb-safe-photo-restore:
