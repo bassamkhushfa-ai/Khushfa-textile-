@@ -42,7 +42,7 @@ test("fingerprint is deterministic and independent of the assigned invoice numbe
 });
 
 test("rejects invalid server metadata", () => {
-  assert.throws(() => buildLegacySaleWrite(prepared, materials, { invoiceNumber: 0, serverTimestamp: 1800000000000, actorUid: "employee_1" }), { code: "invalid_server_invoice_number" });
-  assert.throws(() => buildLegacySaleWrite(prepared, materials, { invoiceNumber: 19, serverTimestamp: 0, actorUid: "employee_1" }), { code: "invalid_server_timestamp" });
-  assert.throws(() => buildLegacySaleWrite(prepared, materials, { invoiceNumber: 19, serverTimestamp: 1800000000000, actorUid: "other_employee" }), { code: "invalid_actor" });
+  await assert.rejects(() => buildLegacySaleWrite(prepared, materials, { invoiceNumber: 0, serverTimestamp: 1800000000000, actorUid: "employee_1" }), { code: "invalid_server_invoice_number" });
+  await assert.rejects(() => buildLegacySaleWrite(prepared, materials, { invoiceNumber: 19, serverTimestamp: 0, actorUid: "employee_1" }), { code: "invalid_server_timestamp" });
+  await assert.rejects(() => buildLegacySaleWrite(prepared, materials, { invoiceNumber: 19, serverTimestamp: 1800000000000, actorUid: "other_employee" }), { code: "invalid_actor" });
 });
