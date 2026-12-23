@@ -56,15 +56,14 @@ export async function createEmployeeLegacySale({
       lease: lease.exists ? lease.data : null,
       now: Number(now), maxAgeMs: maxLeaseAgeMs
     });
-    if (!Number.isSafeInteger(Number(settings.data.stockRevision)) || Number(settings.data.stockRevision) < 0) {
-      fail("stock_revision_missing", 503);
-    }
-    const invoiceNumber = Number(settings.data.nextInvoiceNumber);
+    const stockRevision = settings.data.stockRevision;
+    if (!Number.isSafeInteger(stockRevision) || stockRevision < 0) fail("stock_revision_missing", 503);
+    const invoiceNumber = settings.data.nextInvoiceNumber;
     if (!Number.isSafeInteger(invoiceNumber) || invoiceNumber < 1 || invoiceNumber >= Number.MAX_SAFE_INTEGER) {
       fail("invoice_counter_missing", 503);
     }
-    const rate = Number(settings.data.usdToSypRate);
-    if (!Number.isFinite(rate) || rate <= 0) fail("workspace_exchange_rate_missing", 503);
+    const rate = settings.data.usdToSypRate;
+    if (typeof rate !== "number" || !Number.isFinite(rate) || rate <= 0) fail("workspace_exchange_rate_missing", 503);
 
     const parent = "users/" + owner;
     const [stockDocs, movementDocs, saleDocs] = await Promise.all([
