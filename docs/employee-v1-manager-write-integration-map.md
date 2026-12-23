@@ -214,3 +214,17 @@ Latest GitHub Actions run: 65 tests passed, 0 failed (run 120). These are Node u
 7. Staging Firebase project and a copied backup are still required before any real Firestore integration test.
 
 No app UI file, Firebase production document, Worker deployment, or production data was changed in this step.
+
+
+## Browser gateway transport added
+
+The branch now includes `workers/employee-gateway/src/gateway-client.mjs` and focused tests in `test/gateway-client.test.mjs`.
+
+The transport:
+- posts only to `/api/manager/operations` over HTTPS (localhost is allowed for development);
+- sends the Firebase ID token as a bearer token and omits browser credentials/cookies;
+- sends the idempotency key as `operationId`, plus operation type, expected stock revision and bounded change list;
+- rejects missing tokens, malformed revisions/change lists, insecure endpoints, transport failures, non-success responses and mismatched operation IDs;
+- returns the exact acknowledgement shape expected by `commitOwnerOperation`, without writing local state.
+
+This is a transport adapter only. It is not imported by `measurement-app.js`, no manager buttons call it yet, and no worker endpoint is deployed. The manager UI must still create immutable deltas from drafts and apply the returned authoritative wrappers only after acknowledgement. The gateway's operation-specific validation and catalog/read endpoints remain incomplete.
