@@ -64,21 +64,21 @@ service cloud.firestore {
         && (('r7' in before) == ('r7' in after))
         && (('r8' in before) == ('r8' in after))
         && (!('r1' in before) || (after.r1 is number && after.r1 >= 0
-          && (after.r1 == before.r1 || (saleHasChange(sale, partitionId, 'r1') && after.r1 == before.r1 + saleDelta(sale, partitionId, 'r1')))))
+          && (saleHasChange(sale, partitionId, 'r1') ? after.r1 == before.r1 + saleDelta(sale, partitionId, 'r1') : after.r1 == before.r1)))
         && (!('r2' in before) || (after.r2 is number && after.r2 >= 0
-          && (after.r2 == before.r2 || (saleHasChange(sale, partitionId, 'r2') && after.r2 == before.r2 + saleDelta(sale, partitionId, 'r2')))))
+          && (saleHasChange(sale, partitionId, 'r2') ? after.r2 == before.r2 + saleDelta(sale, partitionId, 'r2') : after.r2 == before.r2)))
         && (!('r3' in before) || (after.r3 is number && after.r3 >= 0
-          && (after.r3 == before.r3 || (saleHasChange(sale, partitionId, 'r3') && after.r3 == before.r3 + saleDelta(sale, partitionId, 'r3')))))
+          && (saleHasChange(sale, partitionId, 'r3') ? after.r3 == before.r3 + saleDelta(sale, partitionId, 'r3') : after.r3 == before.r3)))
         && (!('r4' in before) || (after.r4 is number && after.r4 >= 0
-          && (after.r4 == before.r4 || (saleHasChange(sale, partitionId, 'r4') && after.r4 == before.r4 + saleDelta(sale, partitionId, 'r4')))))
+          && (saleHasChange(sale, partitionId, 'r4') ? after.r4 == before.r4 + saleDelta(sale, partitionId, 'r4') : after.r4 == before.r4)))
         && (!('r5' in before) || (after.r5 is number && after.r5 >= 0
-          && (after.r5 == before.r5 || (saleHasChange(sale, partitionId, 'r5') && after.r5 == before.r5 + saleDelta(sale, partitionId, 'r5')))))
+          && (saleHasChange(sale, partitionId, 'r5') ? after.r5 == before.r5 + saleDelta(sale, partitionId, 'r5') : after.r5 == before.r5)))
         && (!('r6' in before) || (after.r6 is number && after.r6 >= 0
-          && (after.r6 == before.r6 || (saleHasChange(sale, partitionId, 'r6') && after.r6 == before.r6 + saleDelta(sale, partitionId, 'r6')))))
+          && (saleHasChange(sale, partitionId, 'r6') ? after.r6 == before.r6 + saleDelta(sale, partitionId, 'r6') : after.r6 == before.r6)))
         && (!('r7' in before) || (after.r7 is number && after.r7 >= 0
-          && (after.r7 == before.r7 || (saleHasChange(sale, partitionId, 'r7') && after.r7 == before.r7 + saleDelta(sale, partitionId, 'r7')))))
+          && (saleHasChange(sale, partitionId, 'r7') ? after.r7 == before.r7 + saleDelta(sale, partitionId, 'r7') : after.r7 == before.r7)))
         && (!('r8' in before) || (after.r8 is number && after.r8 >= 0
-          && (after.r8 == before.r8 || (saleHasChange(sale, partitionId, 'r8') && after.r8 == before.r8 + saleDelta(sale, partitionId, 'r8')))));
+          && (saleHasChange(sale, partitionId, 'r8') ? after.r8 == before.r8 + saleDelta(sale, partitionId, 'r8') : after.r8 == before.r8)));
     }
     match /workspaces/{w}/members/{uid} {
       allow get: if request.auth != null && (request.auth.uid == uid
