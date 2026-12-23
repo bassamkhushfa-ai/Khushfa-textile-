@@ -24,7 +24,7 @@ These models are not yet mapped. A successful prototype transaction does not pro
 ## Required integration work
 
 1. Define a canonical, reversible mapping from existing KAPP materials, roll IDs, warehouse identifiers, prices, opening balances, movements, and sales into workspace documents.
-2. Implement an idempotent, read-only migration preview first. It must report counts and conflicts without writing or deleting anything.
+2. Implement an idempotent, read-only migration preview first. A pure preview module now maps legacy material/roll IDs and computes current balances from opening stock, movements, and non-void sale lines; it reports missing references, duplicate IDs, invalid quantities, and negative balances without writing or deleting anything. Price currency reconciliation remains an explicit blocker.
 3. Add an explicit backup/export and owner approval gate before any migration write.
 4. Make the inventory UI read the canonical shared stock balances, rather than calculating a competing balance from legacy movements and sales. Preserve existing IDs and historical invoices.
 5. Route employee sale creation through the Worker only. Do not let employee clients write canonical sales or mutate stock partitions directly.
@@ -48,11 +48,11 @@ The Worker uses a privileged service credential and therefore bypasses Firestore
 ## Known limitations
 
 - The prototype currently caps an invoice at four lines, four deductions, and two stock partitions.
-- It does not yet write the legacy per-user collections or update the current KAPP snapshot.
+- It does not yet write the legacy per-user collections or update the current KAPP snapshot. No production migration has been run.
 - It does not yet implement purchases, returns, voids, transfers, or the owner reporting/read API.
-- The Firestore Emulator integration test is not yet confirmed passing.
+- The prototype transaction and Firestore Emulator tests have passed in CI. The read-only legacy inventory preview is now implemented and is being added to CI; it does not perform migration writes.
 - The Cloudflare endpoint has not been deployed and no production secrets have been configured.
 
-## Go / no-go
+## Read-only preview contract\n\n`workers/sale-api/src/legacy-migration-preview.js` accepts a KAPP snapshot (`stk`, `stkg`, `mov`, `sal`) and returns a report only. It preserves legacy item and roll IDs, groups current roll balances into warehouse partitions, ignores void sales and external-order materials, and lists data integrity issues. It does not call Firestore, access localStorage, mutate the snapshot, or write any document. Legacy catalog prices (`ws`, `rt`) are USD while invoice line prices (`p`) are SYP, so sale migration remains blocked until exchange-rate history is reconciled.\n\n## Go / no-go
 
 **No-go for production** until all integration work is complete, the emulator transaction tests pass, migration preview reconciles against existing data, and the owner explicitly approves deployment. No existing data should be deleted or overwritten as part of this prototype.
