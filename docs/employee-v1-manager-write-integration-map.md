@@ -130,3 +130,36 @@ The pure module `workers/employee-gateway/src/manager-operation.mjs` now impleme
 - preserve the draft and leave local state unchanged on server failure or malformed acknowledgement.
 
 This module is not wired into `measurement-app.js` yet. Its tests validate the sequencing contract only; they do not claim that the installed manager UI now blocks offline changes.
+
+
+## Confirmed write paths from the current production source
+
+A direct inspection of \`js/measurement-app.js\` on \`main\` confirms:
+- \`ledSave(c)\` is a synchronous localStorage writer and invokes \`window.__ks()\` without returning/awaiting the cloud promise.
+- \`skSaleSave()\` mutates \`skSal\` (and assigns \`skNextNo()\`) before calling \`ledSave(LED.sal)\`; it then updates the draft, rerenders and displays success.
+- \`skSaleVoid()\` mutates the existing sale's \`void\` flag before \`ledSave\`.
+- \`skPurchaseSave()\` mutates \`skGrp\`, \`skMat\`, \`skMov\`, and \`skPur\` before a sequence of separate \`ledSave\` calls.
+- \`skIn()\` mutates the material's roll list and saves \`stk\`, then calls \`skAddMov()\` which separately appends and saves \`mov\`. A failure between these calls can leave a partial local operation.
+- \`skOut()\` and \`skAdj()\` call \`skAddMov()\`, which immediately appends and saves a movement.
+- \`skRollDel()\` mutates the roll array before saving \`stk\`; \`skMatDel()\` removes movements and material before two separate saves.
+- \`skAddExternalLine()\` creates an external group/material locally while composing a sale, before the invoice is committed.
+- Customer account create/opening/payment/delete operations append or mutate entries in \`skSal\` and then call \`ledSave\`.
+
+These are not hypothetical code paths. They show why Employee V1 mode cannot safely be activated by adding a check to the generic save function. The manager UI must build an immutable operation plan from a draft, let the Worker validate/commit it, and only then replace the affected local arrays.
+
+## New HTTP gateway boundary
+
+The branch now includes:
+- \`workers/employee-gateway/src/http-handler.mjs\`: a POST-only \`/api/employee/sales\` route with origin validation, bearer-token verification via Firebase Identity Toolkit, server-derived actor UID, server-configured owner/workspace, bounded request body, and safe error responses.
+- \`workers/employee-gateway/src/google-service-token.mjs\`: exchanges a service-account assertion for a short-lived Google Datastore access token. Emulator mode uses a local token.
+- \`workers/employee-gateway/src/firestore-rest.mjs\`: transaction REST adapter.
+- \`workers/employee-gateway/src/employee-legacy-sale.mjs\`: transaction planner for the legacy sale wrapper and idempotency receipt.
+
+This is still a development endpoint. It has not been deployed, has no production secrets configured, and has not been tested against a real Firebase project. The route intentionally requires an existing trusted settings document and fresh owner sync lease; absent configuration rejects the sale.
+
+## Two blocking issues still open
+
+1. **Manager transaction coverage:** the production manager code still uses mutation-first \`ledSave\` and delayed direct Firestore sync. The new endpoint does not solve manager/employee concurrency until all manager stock operations are routed through the same transaction protocol.
+2. **Invoice number scalability and compatibility:** the current employee transaction computes the next invoice number by listing all sales. This matches the legacy \`nextNumber()\` behavior in a small dataset, but is not a scalable shared counter and does not protect against the still-unmodified manager invoice writer. Before enabling the gateway, introduce an owner-controlled invoice counter and migrate manager invoice numbering to that same transaction.
+
+The manager lease must not be published from the old sync loop: individual failures are swallowed and the aggregate push promise can still resolve. Lease renewal must be tied to acknowledged Worker commits and a fully reconciled initial server snapshot.
