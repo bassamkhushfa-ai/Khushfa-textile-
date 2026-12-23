@@ -57,3 +57,18 @@ test("manager bootstrap fails closed when settings or revision are missing", asy
     db: fakeDb({ stockRevision: "not-a-number" }), ownerUid: owner, actorUid: owner
   }), { code: "stock_revision_missing", status: 503 });
 });
+
+
+test("manager bootstrap rejects string, fractional, and unsafe transaction counters", async () => {
+  const invalidSettings = [
+    { stockRevision: "17", nextInvoiceNumber: 42, expected: "stock_revision_missing" },
+    { stockRevision: 17, nextInvoiceNumber: "42", expected: "invoice_counter_missing" },
+    { stockRevision: 17.5, nextInvoiceNumber: 42, expected: "stock_revision_missing" },
+    { stockRevision: 17, nextInvoiceNumber: Number.MAX_SAFE_INTEGER + 1, expected: "invoice_counter_missing" }
+  ];
+  for (const settings of invalidSettings) {
+    await assert.rejects(() => readManagerState({
+      db: fakeDb(settings), ownerUid: owner, actorUid: owner
+    }), { code: settings.expected, status: 503 });
+  }
+});
