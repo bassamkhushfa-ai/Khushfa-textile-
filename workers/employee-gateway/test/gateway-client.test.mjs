@@ -164,3 +164,74 @@ test("employee sender fails closed on transport and invalid input", async () => 
     code: "invalid_idempotency_key", status: 400
   });
 });
+
+
+import { createEmployeeCatalogFetcher } from "../src/gateway-client.mjs";
+
+test("employee catalog fetcher reads only the employee catalog route and projects safe fields", async () => {
+  let sent;
+  const fetchCatalog = createEmployeeCatalogFetcher({
+    endpoint: "https://khushfa-worker.example.workers.dev",
+    fetchImpl: async (url, init) => {
+      sent = { url, init };
+      return response(200, {
+        ok: true,
+        catalog: {
+          stockRevision: 7,
+          items: [{
+            id: "material_1", name: "بالمن", num: "1",
+            ws: "12", rt: "15", quantity: 18,
+            rolls: [{ rollId: "roll_1", warehouse: "2", name: "رول 1", quantity: 18 }]
+          }]
+        }
+      });
+    }
+  });
+  const result = await fetchCatalog({ token: "firebase-id-token" });
+  assert.equal(sent.url, "https://khushfa-worker.example.workers.dev/api/employee/catalog");
+  assert.equal(sent.init.method, "GET");
+  assert.equal(sent.init.credentials, "omit");
+  assert.equal(sent.init.redirect, "error");
+  assert.equal(sent.init.cache, "no-store");
+  assert.equal(sent.init.headers.authorization, "Bearer firebase-id-token");
+  assert.deepEqual(result, {
+    stockRevision: 7,
+    items: [{
+      id: "material_1", name: "بالمن", num: "1",
+      ws: "12", rt: "15", quantity: 18,
+      rolls: [{ rollId: "roll_1", warehouse: "2", name: "رول 1", quantity: 18 }]
+    }]
+  });
+});
+
+test("employee catalog fetcher rejects malformed, unauthorized and unavailable catalogs", async () => {
+  const malformed = createEmployeeCatalogFetcher({
+    endpoint: "https://khushfa-worker.example.workers.dev",
+    fetchImpl: async () => response(200, {
+      ok: true,
+      catalog: { stockRevision: 1, items: [{ id: "x", name: "X", quantity: 2, rolls: [], buy: "secret" }] }
+    })
+  });
+  await assert.rejects(() => malformed({ token: "token" }), {
+    code: "gateway_catalog_invalid", status: 502
+  });
+
+  const denied = createEmployeeCatalogFetcher({
+    endpoint: "https://khushfa-worker.example.workers.dev",
+    fetchImpl: async () => response(403, { ok: false, error: "employee_inactive" })
+  });
+  await assert.rejects(() => denied({ token: "token" }), {
+    code: "employee_inactive", status: 403
+  });
+
+  const offline = createEmployeeCatalogFetcher({
+    endpoint: "https://khushfa-worker.example.workers.dev",
+    fetchImpl: async () => { throw new Error("offline"); }
+  });
+  await assert.rejects(() => offline({ token: "token" }), {
+    code: "gateway_transport_unavailable", status: 503
+  });
+  await assert.rejects(() => offline({ token: "" }), {
+    code: "employee_auth_required", status: 401
+  });
+});
