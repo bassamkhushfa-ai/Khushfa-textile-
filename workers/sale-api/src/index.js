@@ -112,6 +112,20 @@ export function validateSaleRequest(input) {
   }
   return { workspaceId, idempotencyKey, saleNo, gross, discount, total, lines, deductions };
 }
+export function validateCatalogPrices(lines, inventoryById) {
+  for (const line of lines) {
+    const item = inventoryById[line.itemId];
+    if (!item) fail("inventory_item_missing", 409);
+    const allowed = [item.wholesalePrice, item.retailPrice]
+      .filter(value => value !== null && value !== undefined && String(value).trim() !== "")
+      .map(Number)
+      .filter(value => Number.isFinite(value) && value >= 0);
+    if (!allowed.some(price => Math.abs(price - line.price) <= 0.000001)) {
+      fail("sale_price_not_authorized", 403);
+    }
+  }
+  return true;
+}
 function cleanId(value, code) {
   const id = String(value || "");
   if (!/^[A-Za-z0-9_-]{1,120}$/.test(id)) fail(code);
@@ -236,6 +250,19 @@ async function commitSale(sale, uid, env) {
   const memberPath = `workspaces/${sale.workspaceId}/members/${uid}`;
   const member = await readInTransaction(projectId, memberPath, transaction, accessToken);
   if (!member.exists || member.data.role !== "employee" || member.data.active !== true) fail("employee_inactive", 403);
+
+  const inventoryById = {};
+  for (const itemId of [...new Set(sale.lines.map(line => line.itemId))]) {
+    const item = await readInTransaction(
+      projectId,
+      `workspaces/${sale.workspaceId}/inventory/${itemId}`,
+      transaction,
+      accessToken
+    );
+    if (!item.exists) fail("inventory_item_missing", 409);
+    inventoryById[itemId] = item.data;
+  }
+  validateCatalogPrices(sale.lines, inventoryById);
 
   const partitionIds = [...new Set(sale.deductions.map(x => x.partitionId))];
   const partitions = new Map();
