@@ -1,6 +1,7 @@
 import { createEmployeeLegacySale } from "./employee-legacy-sale.mjs";
 import { readEmployeeCatalog } from "./employee-catalog.mjs";
 import { applyManagerLegacyOperation } from "./manager-legacy-operation.mjs";
+import { setEmployeeMembership } from "./employee-membership.mjs";
 import { createFirestoreRestClient } from "./firestore-rest.mjs";
 import { createGoogleServiceAccessToken } from "./google-service-token.mjs";
 
@@ -54,6 +55,7 @@ export function createEmployeeGatewayHandler({
   createSale = createEmployeeLegacySale,
   readCatalog = readEmployeeCatalog,
   createManagerOperation = applyManagerLegacyOperation,
+  updateEmployeeMembership = setEmployeeMembership,
   now = () => Date.now()
 }) {
   return async function fetchHandler(request, env) {
@@ -69,7 +71,8 @@ export function createEmployeeGatewayHandler({
     const employeeCatalogRoute = url.pathname === "/api/employee/catalog";
     const employeeSaleRoute = url.pathname === "/api/employee/sales";
     const managerOperationRoute = url.pathname === "/api/manager/operations";
-    if (!employeeCatalogRoute && !employeeSaleRoute && !managerOperationRoute) return cors(json({ error: "not_found" }, 404), origin, env.APP_ORIGIN);
+    const managerEmployeeRoute = url.pathname === "/api/manager/employees";
+    if (!employeeCatalogRoute && !employeeSaleRoute && !managerOperationRoute && !managerEmployeeRoute) return cors(json({ error: "not_found" }, 404), origin, env.APP_ORIGIN);
     if ((employeeCatalogRoute && request.method !== "GET") || (!employeeCatalogRoute && request.method !== "POST")) return cors(json({ error: "method_not_allowed" }, 405), origin, env.APP_ORIGIN);
     if (origin !== env.APP_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
 
@@ -87,6 +90,7 @@ export function createEmployeeGatewayHandler({
         if (!body || typeof body !== "object" || Array.isArray(body)) fail("invalid_request", 400);
         if (employeeSaleRoute && (!body.sale || typeof body.sale !== "object" || Array.isArray(body.sale))) fail("invalid_request", 400);
         if (managerOperationRoute && (!body.operationId || !body.operationType || !Array.isArray(body.changes))) fail("invalid_request", 400);
+        if (managerEmployeeRoute && (typeof body.employeeUid !== "string" || typeof body.active !== "boolean")) fail("invalid_request", 400);
       }
       const identity = await lookupIdentity(token, env);
       if (!identity || !identity.uid) fail("unauthorized", 401);
@@ -110,6 +114,14 @@ export function createEmployeeGatewayHandler({
           actorUid: identity.uid, sale: body.sale, now: now()
         });
         return cors(json({ ok: true, idempotencyKey: String(body.sale.idempotencyKey || ""), receipt }, 201), origin, env.APP_ORIGIN);
+      }
+      if (managerEmployeeRoute) {
+        const membership = await updateEmployeeMembership({
+          db, ownerUid: env.OWNER_UID, actorUid: identity.uid,
+          workspaceId: env.WORKSPACE_ID, employeeUid: body.employeeUid,
+          active: body.active, now: now()
+        });
+        return cors(json({ ok: true, employee: membership }, 200), origin, env.APP_ORIGIN);
       }
       const receipt = await createManagerOperation({
         db, ownerUid: env.OWNER_UID, actorUid: identity.uid,
