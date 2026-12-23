@@ -15,6 +15,7 @@ export function buildLegacyInventoryPreview(snapshot) {
   const salePriceAudit = [];
   const partitionBalances = new Map();
   const rollKeys = new Set();
+  const globalRollIds = new Map();
   const materialIds = new Set();
 
   function quantity(value) {
@@ -51,7 +52,15 @@ export function buildLegacyInventoryPreview(snapshot) {
       const key = itemId + "|" + rollId;
       if (rollKeys.has(key)) issues.push({code:"duplicate_roll_id",itemId,rollId});
       rollKeys.add(key);
+      if (globalRollIds.has(rollId) && globalRollIds.get(rollId) !== itemId) {
+        issues.push({code:"duplicate_roll_id_across_materials",itemId,rollId,otherItemId:globalRollIds.get(rollId)});
+      } else {
+        globalRollIds.set(rollId,itemId);
+      }
       const warehouse = String(roll.warehouse || material.warehouse || "1");
+      if (!["1","2","3"].includes(warehouse)) {
+        issues.push({code:"invalid_roll_warehouse",itemId,rollId,warehouse});
+      }
       const opening = quantity(roll.open);
       if (!Number.isFinite(opening) || opening < 0) {
         issues.push({code:"invalid_opening_quantity",itemId,rollId});
@@ -86,6 +95,10 @@ export function buildLegacyInventoryPreview(snapshot) {
     const roll = rollLookup.get(key);
     if (!roll) {
       issues.push({code:"movement_roll_missing",materialId:String(movement.mid || ""),rollId:String(movement.rid || "")});
+      continue;
+    }
+    if (movement.t !== "in" && movement.t !== "out") {
+      issues.push({code:"invalid_movement_type",materialId:String(movement.mid || ""),rollId:String(movement.rid || ""),movementType:String(movement.t || "")});
       continue;
     }
     const amount = quantity(movement.q);
