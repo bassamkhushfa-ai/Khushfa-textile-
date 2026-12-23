@@ -13,6 +13,9 @@ on:
       - "workers/employee-gateway/**"
       - ".github/workflows/employee-v1-gateway-tests.yml"
 
+permissions:
+  contents: read
+
 jobs:
   employee-gateway:
     runs-on: ubuntu-latest
