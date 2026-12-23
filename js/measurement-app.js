@@ -2066,11 +2066,12 @@
     stkGo("mats",gid);
     alert(m?"تم حفظ تعديلات المادة.":"تمت إضافة المادة إلى المجموعة بنجاح.");
   }
-  function skBlankPurchaseLine(){return {name:"",q:"",buy:"",warehouse:"1"};}
+  function skBlankPurchaseLine(){return {name:"",gid:"",q:"",buy:"",warehouse:"1"};}
   function skNewPurchaseDraft(){return {supplier:"",no:"",d:ftoday(),notes:"",lines:[skBlankPurchaseLine()]};}
   function skHtmlPurchase(){
     var d=skPurchaseDraft||skNewPurchaseDraft();
-    var rows=d.lines.map(function(l,i){return '<div class="job" data-pi="'+i+'" style="margin:8px 0"><div class="fgrid">'
+    var rows=d.lines.map(function(l,i){var groupOptions=skGrp.slice().sort(skByName).map(function(gr){return '<option value="'+esc(gr.id)+'"'+(String(l.gid)===String(gr.id)?" selected":"")+'>'+esc(gr.name)+'</option>';}).join("");return '<div class="job" data-pi="'+i+'" style="margin:8px 0"><div class="fgrid">'
+      +'<div class="full"><label>المجموعة التي ستُضاف إليها المادة</label><select data-pi="'+i+'" data-pk="gid"><option value="">— اختر المجموعة —</option>'+groupOptions+'</select></div>'
       +'<div class="full"><label>اسم المادة</label><input data-pi="'+i+'" data-pk="name" value="'+esc(l.name)+'" placeholder="اسم المادة"></div>'
       +'<div><label>الكمية (متر)</label><input type="number" min="0" step="any" inputmode="decimal" data-pi="'+i+'" data-pk="q" value="'+esc(l.q)+'"></div>'
       +'<div><label>سعر الشراء للمتر ($)</label><input type="number" min="0" step="any" inputmode="decimal" data-pi="'+i+'" data-pk="buy" value="'+esc(l.buy)+'"></div>'
@@ -2089,32 +2090,31 @@
   }
   function skHtmlPurchaseView(id){
     var p=skById(skPur,id);if(!p)return skTop("فاتورة الشراء")+'<p>لم يتم العثور على الفاتورة.</p>';
-    var total=0,rows=(p.lines||[]).map(function(l){var v=fnum(l.q)*fnum(l.buy);total+=v;return '<div class="kv"><span>'+esc(l.name)+' — '+fmoney(l.q)+' م × '+fmoney(l.buy)+' $</span><b>'+fmoney(v)+' $</b></div>';}).join("");
-    return skTop("فاتورة شراء #"+esc(p.no||"—"))+'<section class="job"><div class="kv"><span>المورد</span><b>'+esc(p.supplier||"—")+'</b></div><div class="kv"><span>التاريخ</span><b>'+esc(p.d||"—")+'</b></div><div class="kv"><span>المجموعة</span><b>مواد خارجية</b></div>'+rows+'<div class="tot">الإجمالي: '+fmoney(total)+' $</div><p>'+esc(p.notes||"")+'</p><button type="button" class="primary" data-act="purchaseprint">🖨 طباعة الفاتورة</button></section>';
+    var total=0,rows=(p.lines||[]).map(function(l){var v=fnum(l.q)*fnum(l.buy),gr=skGrpBy(l.gid);total+=v;return '<div class="kv"><span>'+esc(l.name)+' — '+esc(l.groupName||(gr&&gr.name)||"مواد خارجية")+' · '+fmoney(l.q)+' م × '+fmoney(l.buy)+' $</span><b>'+fmoney(v)+' $</b></div>';}).join("");
+    return skTop("فاتورة شراء #"+esc(p.no||"—"))+'<section class="job"><div class="kv"><span>المورد</span><b>'+esc(p.supplier||"—")+'</b></div><div class="kv"><span>التاريخ</span><b>'+esc(p.d||"—")+'</b></div>'+rows+'<div class="tot">الإجمالي: '+fmoney(total)+' $</div><p>'+esc(p.notes||"")+'</p><button type="button" class="primary" data-act="purchaseprint">🖨 طباعة الفاتورة</button></section>';
   }
   function skPurchaseSave(){
     var d=skPurchaseDraft||skNewPurchaseDraft(),g=function(id){return document.getElementById(id);};
     d.supplier=(g("pSupplier").value||"").trim();d.no=(g("pNo").value||"").trim();d.d=g("pDate").value||ftoday();d.notes=(g("pNotes").value||"").trim();
-    var lines=d.lines.map(function(l){return {name:String(l.name||"").trim(),q:skN(l.q),buy:skN(l.buy),warehouse:String(l.warehouse||"1")};}).filter(function(l){return l.name||l.q||l.buy;});
+    var lines=d.lines.map(function(l){return {name:String(l.name||"").trim(),gid:String(l.gid||""),q:skN(l.q),buy:skN(l.buy),warehouse:String(l.warehouse||"1")};}).filter(function(l){return l.name||l.q||l.buy||l.gid;});
     if(!lines.length){alert("أضف مادة واحدة على الأقل إلى الفاتورة.");return;}
-    for(var i=0;i<lines.length;i++){if(!lines[i].name||!(lines[i].q>0)||lines[i].buy<0||["1","2","3"].indexOf(lines[i].warehouse)<0){alert("تحقق من اسم المادة والكمية وسعر الشراء ورقم المستودع في جميع الأسطر.");return;}}
-    var group=skGrp.filter(function(x){return invNorm(x.name)==="موادخارجية";})[0],createdGroup=false;
-    if(!group){group={id:ledNewId(),name:"مواد خارجية"};skGrp.push(group);createdGroup=true;}
+    for(var i=0;i<lines.length;i++){if(!lines[i].name||!skGrpBy(lines[i].gid)||!(lines[i].q>0)||lines[i].buy<0||["1","2","3"].indexOf(lines[i].warehouse)<0){alert("تحقق من اختيار المجموعة واسم المادة والكمية وسعر الشراء ورقم المستودع في جميع الأسطر.");return;}}
     var invNo=d.no||("PUR-"+Date.now()),savedLines=[],now=Date.now();
     lines.forEach(function(l){
+      var group=skGrpBy(l.gid);
       var m=skMat.filter(function(x){return !x.external&&String(x.gid)===String(group.id)&&invNorm(x.name)===invNorm(l.name);})[0];
       if(!m){m={id:ledNewId(),gid:String(group.id),name:l.name,num:"",warehouse:l.warehouse,open:"0",buy:String(l.buy),ws:"",rt:"",min:"",rolls:[]};skMat.push(m);}
       else m.buy=String(l.buy);
       m.rolls=Array.isArray(m.rolls)?m.rolls:[];
       var rid="r"+ledNewId();m.rolls.push({id:rid,name:"رول "+(m.rolls.length+1),open:"0",warehouse:l.warehouse,buy:String(l.buy)});
       skMov.push({id:ledNewId(),mid:m.id,rid:rid,t:"in",q:String(l.q),ts:now,d:d.d,note:"فاتورة شراء #"+invNo+(d.supplier?" — "+d.supplier:"")});
-      savedLines.push({mid:m.id,rid:rid,name:l.name,q:String(l.q),buy:String(l.buy),warehouse:l.warehouse});
+      savedLines.push({mid:m.id,rid:rid,gid:String(group.id),groupName:group.name,name:l.name,q:String(l.q),buy:String(l.buy),warehouse:l.warehouse});
     });
     var p={id:ledNewId(),no:invNo,supplier:d.supplier,d:d.d,notes:d.notes,ts:now,lines:savedLines};
     skPur.push(p);
-    try{if(createdGroup)ledSave(LED.stkg);ledSave(LED.stk);ledSave(LED.mov);ledSave(LED.pur);}
+    try{ledSave(LED.stk);ledSave(LED.mov);ledSave(LED.pur);}
     catch(e){alert("حدث خطأ أثناء حفظ الفاتورة. تحقق من التخزين قبل إعادة المحاولة.");return;}
-    skPurchaseDraft=skNewPurchaseDraft();stkGo("purchaseview",{id:p.id});alert("تم حفظ فاتورة الشراء وإضافة "+savedLines.length+" رول إلى مجموعة مواد خارجية.");
+    skPurchaseDraft=skNewPurchaseDraft();stkGo("purchaseview",{id:p.id});alert("تم حفظ فاتورة الشراء وإضافة "+savedLines.length+" رول إلى المجموعات التي اخترتها.");
   }
   function skAddMov(mid,t,q,note,rid){
     skMov.push({id:ledNewId(),mid:mid,rid:rid||"",t:t,q:String(q),ts:Date.now(),d:ftoday(),note:note||""});
