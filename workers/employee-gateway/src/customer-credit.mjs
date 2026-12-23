@@ -7,7 +7,7 @@ function parseNumber(value) {
   const n = Number.parseFloat(normalized);
   return Number.isFinite(n) ? n : 0;
 }
-function round2(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
+function round2(n) { return Math.round(n * 100) / 100; }
 export function normalizeCustomerKey(name) {
   return String(name == null ? "" : name).normalize("NFKC").toLowerCase()
     .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
