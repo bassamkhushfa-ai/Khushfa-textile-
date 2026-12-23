@@ -163,3 +163,21 @@ This is still a development endpoint. It has not been deployed, has no productio
 2. **Invoice number scalability and compatibility:** the current employee transaction computes the next invoice number by listing all sales. This matches the legacy \`nextNumber()\` behavior in a small dataset, but is not a scalable shared counter and does not protect against the still-unmodified manager invoice writer. Before enabling the gateway, introduce an owner-controlled invoice counter and migrate manager invoice numbering to that same transaction.
 
 The manager lease must not be published from the old sync loop: individual failures are swallowed and the aggregate push promise can still resolve. Lease renewal must be tied to acknowledged Worker commits and a fully reconciled initial server snapshot.
+
+
+## Owner-side transaction primitive added
+
+A new pure server-side coordinator, \`workers/employee-gateway/src/manager-legacy-operation.mjs\`, has been added for manager-originated changes. It:
+- requires the authenticated actor UID to equal the configured owner UID;
+- requires Employee V1 to be explicitly enabled and online-only;
+- checks the manager's expected \`stockRevision\` and rejects stale drafts;
+- restricts each operation type to its allowed legacy collections;
+- reads the existing stock, movement, and sale snapshots before queuing writes;
+- applies the proposed changes to a copy and rejects any result that would make stock negative;
+- assigns new sale numbers from the shared counter in settings (falling back to the legacy max-number rule for first initialization);
+- writes legacy wrappers, advances the revision/counter, and creates an idempotency receipt in one Firestore transaction;
+- returns the committed wrappers so the manager UI can apply them only after acknowledgement.
+
+Supported operation types in this first server primitive are \`sale.create\`, \`sale.update\`, \`sale.void_restore\`, \`stock.material.save\`, \`stock.roll.save\`, \`stock.movement\`, \`purchase.receive\`, and \`customer.account\`.
+
+This is not yet connected to the manager UI or the HTTP router. In particular, the manager must create a draft delta without mutating the current arrays, submit it with the current revision, then apply the returned wrappers. The old \`ledSave\` path must be bypassed for these operations while Employee V1 is enabled. The current server primitive validates collection scope and resulting stock, but action-specific completeness rules and full manager UI integration still need additional work.
