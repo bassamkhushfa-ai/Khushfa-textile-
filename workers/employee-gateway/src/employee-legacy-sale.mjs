@@ -90,7 +90,10 @@ export async function createEmployeeLegacySale({
       sale, materials, stockProjection, customerAccounts: accounts,
       exchangeRate: rate, actorUid: actor
     });
-    const invoiceNumber = nextLegacyInvoiceNumber(sales);
+    const configuredNextNumber = Number(settings.data.nextInvoiceNumber);
+    const invoiceNumber = Number.isSafeInteger(configuredNextNumber) && configuredNextNumber > 0
+      ? configuredNextNumber
+      : nextLegacyInvoiceNumber(sales);
     const write = await buildLegacySaleWrite(prepared, materials, {
       invoiceNumber, serverTimestamp: Number(now), actorUid: actor, payloadHash
     });
@@ -109,7 +112,11 @@ export async function createEmployeeLegacySale({
     tx.create(operationPath, {
       operationId, actorUid: actor, payloadHash, safeReceipt, createdAt: Number(now)
     });
-    tx.replace(settingsPath, { ...settings.data, stockRevision: revision }, settings.updateTime);
+    tx.replace(settingsPath, {
+      ...settings.data,
+      stockRevision: revision,
+      nextInvoiceNumber: invoiceNumber + 1
+    }, settings.updateTime);
     return safeReceipt;
   });
 }
