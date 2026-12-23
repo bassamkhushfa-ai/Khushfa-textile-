@@ -8,9 +8,13 @@
  */
 const LEGACY_MANAGER_KEYS = new Set([
   "curtain-measure-form-v2",
+  "khushfa-jobs-v1", "khushfa-fab-v1",
+  "khushfa-cat-v1", "khushfa-wh-v1", "khushfa-whf-v1",
+  "khushfa-inv-v1", "khushfa-invg-v1", "khushfa-wh-trash-v1",
   "khushfa-skm-v1", "khushfa-skg-v1", "khushfa-skv-v1",
   "khushfa-sks-v1", "khushfa-skp-v1",
-  "khushfa-sync-meta", "khushfa-sync-conflicts"
+  "khushfa-stock-usd-syp-rate", "khushfa-printed",
+  "khushfa-lastbackup", "khushfa-sync-meta", "khushfa-sync-conflicts"
 ]);
 
 function fail(code) {
