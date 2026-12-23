@@ -25,6 +25,8 @@ export function buildEmployeeGatewaySale(draft, idempotencyKey) {
   const key = String(idempotencyKey || "");
   if (!/^[A-Za-z0-9_-]{8,80}$/.test(key)) fail("invalid_idempotency_key");
   if (draft.void === true || draft.customerAccountKey || draft.accountKey) fail("credit_or_void_sale_not_supported");
+  // Employee access is create-only: never allow an existing legacy invoice to be edited.
+  if ((draft.id != null && draft.id !== "") || (draft.no != null && draft.no !== "")) fail("existing_sale_not_supported");
   if (draft.kind !== "ws" && draft.kind !== "rt") fail("invalid_sale_kind");
   const date = String(draft.d || "").trim();
   if (!date) fail("invalid_sale_date");
