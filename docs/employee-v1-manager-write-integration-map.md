@@ -118,3 +118,15 @@ The existing `firebase-sync.js` currently uploads every changed record directly 
 - No Worker endpoint for legacy owner operations has been deployed.
 - No staging Firebase project is available, so Firestore emulator/staging integration remains a required gate.
 - Do not enable employee mode, merge the gateway, or deploy it until the above coverage and staging tests pass.
+
+## Tested client commit primitive
+
+The pure module `workers/employee-gateway/src/manager-operation.mjs` now implements the required client-side ordering:
+- reject disabled/offline operations before obtaining a token or sending anything;
+- obtain the manager ID token;
+- send the typed operation with a stable idempotency key;
+- accept only a matching server acknowledgement;
+- apply the local snapshot only after that acknowledgement;
+- preserve the draft and leave local state unchanged on server failure or malformed acknowledgement.
+
+This module is not wired into `measurement-app.js` yet. Its tests validate the sequencing contract only; they do not claim that the installed manager UI now blocks offline changes.
