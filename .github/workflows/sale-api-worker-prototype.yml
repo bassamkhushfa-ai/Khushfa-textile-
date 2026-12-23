@@ -11,6 +11,7 @@ on:
 jobs:
   worker-unit-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,4 +20,4 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: node --check workers/sale-api/src/index.js
       - run: node --test workers/sale-api/test/validation.test.js workers/sale-api/test/transaction.test.js
-      - run: npm run test:worker:emulator
+      - run: timeout 180s npm run test:worker:emulator
