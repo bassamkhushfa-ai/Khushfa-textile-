@@ -450,22 +450,6 @@ service cloud.firestore {
           + (data.lineCount > 1 ? data.lines[1].lineTotal : 0)
           + (data.lineCount > 2 ? data.lines[2].lineTotal : 0)
           + (data.lineCount > 3 ? data.lines[3].lineTotal : 0)
-        && (data.lines[0].external
-          ? (!('itemId' in data.lines[0]) && !('rollId' in data.lines[0]))
-          : (data.lines[0].itemId is string && data.lines[0].rollId is string
-            && saleV2LineQuantity(data, data.lines[0].itemId, data.lines[0].rollId) > 0))
-        && (data.lineCount < 2 || (data.lines[1].external
-          ? (!('itemId' in data.lines[1]) && !('rollId' in data.lines[1]))
-          : (data.lines[1].itemId is string && data.lines[1].rollId is string
-            && saleV2LineQuantity(data, data.lines[1].itemId, data.lines[1].rollId) > 0)))
-        && (data.lineCount < 3 || (data.lines[2].external
-          ? (!('itemId' in data.lines[2]) && !('rollId' in data.lines[2]))
-          : (data.lines[2].itemId is string && data.lines[2].rollId is string
-            && saleV2LineQuantity(data, data.lines[2].itemId, data.lines[2].rollId) > 0)))
-        && (data.lineCount < 4 || (data.lines[3].external
-          ? (!('itemId' in data.lines[3]) && !('rollId' in data.lines[3]))
-          : (data.lines[3].itemId is string && data.lines[3].rollId is string
-            && saleV2LineQuantity(data, data.lines[3].itemId, data.lines[3].rollId) > 0)))
         && (data.stockChanges.size() < 1 || validSaleV2Change(data, data.stockChanges[0]))
         && (data.stockChanges.size() < 2 || validSaleV2Change(data, data.stockChanges[1]))
         && (data.stockChanges.size() < 3 || validSaleV2Change(data, data.stockChanges[2]))
