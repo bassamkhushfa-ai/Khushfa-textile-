@@ -3,6 +3,21 @@
  * This module never mutates local data before a server acknowledgement.
  * The UI adapter supplies sendOperation and applyCommittedResult.
  */
+function immutableJson(value) {
+  let copy;
+  try { copy = JSON.parse(JSON.stringify(value)); } catch { reject("invalid_operation_payload", 400); }
+  const freeze = item => {
+    if (!item || typeof item !== "object" || Object.isFrozen(item)) return item;
+    Object.keys(item).forEach(key => freeze(item[key]));
+    return Object.freeze(item);
+  };
+  return freeze(copy);
+}
+async function preserveSafely(preserveDraft, request, cause) {
+  if (typeof preserveDraft !== "function") return;
+  try { await preserveDraft(request, cause); } catch { /* Keep the original commit failure authoritative. */ }
+}
+
 function reject(code, status = 409) {
   const error = new Error(code);
   error.code = code;
@@ -40,7 +55,7 @@ export async function commitOwnerOperation({
   }
   if (typeof token !== "string" || !token) reject("manager_auth_required", 401);
 
-  const request = Object.freeze({
+  const request = immutableJson({
     idempotencyKey: String(idempotencyKey),
     operation,
     payload
@@ -50,13 +65,13 @@ export async function commitOwnerOperation({
   try {
     result = await sendOperation({ token, request });
   } catch (error) {
-    if (typeof preserveDraft === "function") await preserveDraft(request, error);
+    await preserveSafely(preserveDraft, request, error);
     reject("server_commit_unavailable", 503);
   }
 
   if (!result || result.ok !== true || result.idempotencyKey !== request.idempotencyKey ||
       !result.receipt || typeof result.receipt !== "object") {
-    if (typeof preserveDraft === "function") await preserveDraft(request, null);
+    await preserveSafely(preserveDraft, request, null);
     reject("invalid_server_acknowledgement", 502);
   }
 
