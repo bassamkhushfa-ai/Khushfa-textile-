@@ -115,9 +115,10 @@ function quantity(value) {
     .replace(/[٠-٩۰-۹]/g, digit => {
       const code = digit.charCodeAt(0);
       return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
-    }).replace(/٫/g, ".").replace(/,/g, ".");
-  const number = Number(normalized);
-  return Number.isFinite(number) ? number : NaN;
+    }).replace(/[٫,]/g, ".");
+  if (!/^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(normalized)) return NaN;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : NaN;
 }
 function validateNewReferences(changes, snapshot) {
   const materials = new Map(snapshot.stk.map(item => [String(item.id), item]));
