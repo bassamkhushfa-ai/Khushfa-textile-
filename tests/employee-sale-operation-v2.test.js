@@ -77,7 +77,7 @@ test("repeated lines for one roll aggregate into one stock change and one update
   const result=await sale.apply(req);
   assert.equal(result.rolls,1);
   assert.equal(fake.store.get("workspaces/ws1/inventory/fabric-1/rolls/roll-1").quantity,7);
-  assert.equal(fake.store.get("workspaces/ws1/sales/sale-v2-1").stockChanges.length,1);
+  assert.equal(fake.store.get("workspaces/ws1/sales/op-v2-1").stockChanges.length,1);
   assert.equal(fake.stats.updates.length,1);
 });
 
@@ -103,7 +103,7 @@ test("insufficient stock aborts invoice, receipt, and all roll updates",async()=
     "workspaces/ws1/inventory/fabric-2/rolls/roll-2":{quantity:4}
   });
   await assert.rejects(()=>sale.apply(input(fake)),{code:"insufficient-stock"});
-  assert.equal(fake.store.has("workspaces/ws1/sales/sale-v2-1"),false);
+  assert.equal(fake.store.has("workspaces/ws1/sales/op-v2-1"),false);
   assert.equal(fake.store.has("workspaces/ws1/operationReceipts/op-v2-1"),false);
   assert.equal(fake.stats.updates.length,0);
 });
@@ -111,7 +111,7 @@ test("insufficient stock aborts invoice, receipt, and all roll updates",async()=
 test("missing roll aborts the complete operation",async()=>{
   const fake=fakeSdk({"workspaces/ws1/inventory/fabric-1/rolls/roll-1":{quantity:10}});
   await assert.rejects(()=>sale.apply(input(fake)),{code:"roll-not-found"});
-  assert.equal(fake.store.has("workspaces/ws1/sales/sale-v2-1"),false);
+  assert.equal(fake.store.has("workspaces/ws1/sales/op-v2-1"),false);
   assert.equal(fake.stats.updates.length,0);
 });
 
@@ -122,13 +122,13 @@ test("external-only sale writes no stock changes",async()=>{
   ]}});
   const result=await sale.apply(req);
   assert.equal(result.rolls,0);
-  assert.deepEqual(fake.store.get("workspaces/ws1/sales/sale-v2-1").stockChanges,[]);
+  assert.deepEqual(fake.store.get("workspaces/ws1/sales/op-v2-1").stockChanges,[]);
   assert.equal(fake.stats.updates.length,0);
 });
 
 test("invoice document contains no purchase cost, profit, or private account fields",async()=>{
   const fake=fakeSdk(seed());
   await sale.apply(input(fake));
-  const invoice=fake.store.get("workspaces/ws1/sales/sale-v2-1");
+  const invoice=fake.store.get("workspaces/ws1/sales/op-v2-1");
   for(const key of ["cost","buy","profit","accountBalance","customerCredit","purchaseCost"])assert.equal(key in invoice,false);
 });
