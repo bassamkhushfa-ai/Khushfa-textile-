@@ -121,15 +121,20 @@ export function validateSaleRequest(input) {
   }
   return { workspaceId, idempotencyKey, saleNo, gross, discount, total, lines, deductions };
 }
-export function validateCatalogPrices(lines, inventoryById) {
+export function validateCatalogPrices(lines, inventoryById, usdToSypRate) {
+  const rate = Number(usdToSypRate);
+  if (!Number.isFinite(rate) || rate <= 0 || rate > 1000000000) {
+    fail("workspace_exchange_rate_missing", 503);
+  }
   for (const line of lines) {
     const item = inventoryById[line.itemId];
     if (!item) fail("inventory_item_missing", 409);
-    const allowed = [item.wholesalePrice, item.retailPrice]
+    const allowedSyp = [item.wholesalePrice, item.retailPrice]
       .filter(value => value !== null && value !== undefined && String(value).trim() !== "")
       .map(Number)
-      .filter(value => Number.isFinite(value) && value >= 0);
-    if (!allowed.some(price => Math.abs(price - line.price) <= 0.000001)) {
+      .filter(value => Number.isFinite(value) && value > 0)
+      .map(price => Math.round((price * rate + Number.EPSILON) * 100) / 100);
+    if (!allowedSyp.some(price => Math.abs(price - line.price) <= 0.01)) {
       fail("sale_price_not_authorized", 403);
     }
   }
@@ -300,6 +305,20 @@ async function commitSale(sale, uid, env) {
   const member = await readInTransaction(projectId, memberPath, transaction, accessToken, env);
   if (!member.exists || member.data.role !== "employee" || member.data.active !== true) fail("employee_inactive", 403);
 
+  // The FX rate is owner-managed workspace configuration. Never accept it from the employee request.
+  const financial = await readInTransaction(
+    projectId,
+    `workspaces/${sale.workspaceId}/settings/financial`,
+    transaction,
+    accessToken,
+    env
+  );
+  if (!financial.exists || financial.data.currency !== "USD_SYP") fail("workspace_exchange_rate_missing", 503);
+  const usdToSypRate = Number(financial.data.usdToSypRate);
+  if (!Number.isFinite(usdToSypRate) || usdToSypRate <= 0 || usdToSypRate > 1000000000) {
+    fail("workspace_exchange_rate_missing", 503);
+  }
+
   const inventoryById = {};
   for (const itemId of [...new Set(sale.lines.map(line => line.itemId))]) {
     const item = await readInTransaction(
@@ -312,7 +331,7 @@ async function commitSale(sale, uid, env) {
     if (!item.exists) fail("inventory_item_missing", 409);
     inventoryById[itemId] = item.data;
   }
-  validateCatalogPrices(sale.lines, inventoryById);
+  validateCatalogPrices(sale.lines, inventoryById, usdToSypRate);
 
   const rollByKey = {};
   for (const line of sale.lines) {
