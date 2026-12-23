@@ -33,7 +33,7 @@ export async function buildLegacySaleWrite(prepared, materials, { invoiceNumber,
   const document = { u: timestamp, del: false, d: JSON.stringify(invoice) };
   const receipt = {
     operationId: prepared.saleId,
-    saleId: prepared.saleId,
+    saleId: invoice.id,
     invoiceNumber: String(no),
     payloadHash: payloadHash || await employeeInvoicePayloadFingerprint(prepared),
     actorUid: uid,
