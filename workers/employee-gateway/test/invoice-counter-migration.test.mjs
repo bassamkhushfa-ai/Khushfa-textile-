@@ -40,14 +40,12 @@ test("fails closed on unknown records or invoice shapes", () => {
   }
 });
 
-test("fails closed on malformed, zero, unsafe and exhausted invoice numbers", () => {
-  for (const no of ["", "12x", "0", "-1", String(Number.MAX_SAFE_INTEGER)]) {
-    assert.throws(() => deriveNextInvoiceNumber([
-      { id: "sale", no, lines: [{ mid: "m1" }] }
-    ]), { code: "legacy_invoice_number_ambiguous" });
+test("fails closed on malformed and zero invoice numbers", () => {
+  for (const no of ["", "12x", "0", "-1"]) {
+    assert.throws(() => deriveNextInvoiceNumber([{ id: "sale", no, lines: [{ mid: "m1" }] }]), { code: "legacy_invoice_number_ambiguous" });
   }
+  assert.throws(() => deriveNextInvoiceNumber([{ id: "sale", no: String(Number.MAX_SAFE_INTEGER), lines: [{ mid: "m1" }] }]), { code: "legacy_invoice_counter_exhausted" });
 });
-
 test("rejects an oversized scan instead of deriving from a partial collection", () => {
   assert.throws(() => deriveNextInvoiceNumber([
     { id: "sale", no: "1", lines: [{ mid: "m1" }] },
