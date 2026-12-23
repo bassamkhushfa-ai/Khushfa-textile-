@@ -271,6 +271,12 @@
     try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});}
     catch(e){db=F.getFirestore(app);}
     fb={auth:auth,db:db,signIn:A.signInWithEmailAndPassword,signOut:A.signOut,doc:F.doc,setDoc:F.setDoc,runTransaction:F.runTransaction,getDoc:F.getDoc,delDoc:F.deleteDoc,collection:F.collection,onSnapshot:F.onSnapshot};
+    // Narrow auth bridge for the employee gateway; never expose the Auth object itself.
+    window.__khushfaGetFirebaseIdToken=function(){
+      var current=auth.currentUser;
+      if(!current)return Promise.reject(Object.assign(new Error("not_authenticated"),{code:"not_authenticated"}));
+      return current.getIdToken();
+    };
     state="ready";
     A.onAuthStateChanged(auth,function(u){
       if(u){
