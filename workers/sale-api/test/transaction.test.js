@@ -192,9 +192,9 @@ test("rejects a sale price not present in the inventory catalog before commit", 
   const mock = setupFetch();
   try {
     const body = requestBody();
-    body.lines[0].price = 11;
-    body.gross = 78;
-    body.total = 72;
+    body.lines[0].price = 1650;
+    body.gross = 11550;
+    body.total = 10650;
     const result = await worker.fetch(makeRequest(body), env());
     assert.equal(result.status, 403);
     assert.equal((await result.json()).error, "sale_price_not_authorized");
