@@ -201,14 +201,17 @@ async function firestoreRequest(url, options, accessToken) {
   }
   return payload;
 }
-async function beginTransaction(projectId, accessToken) {
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:beginTransaction`;
+function firestoreBase(env) {
+  return env.FIRESTORE_EMULATOR_HOST ? `http://${env.FIRESTORE_EMULATOR_HOST}/v1` : "https://firestore.googleapis.com/v1";
+}
+async function beginTransaction(projectId, accessToken, env) {
+  const url = `${firestoreBase(env)}/projects/${projectId}/databases/(default)/documents:beginTransaction`;
   const result = await firestoreRequest(url, { method: "POST", body: JSON.stringify({ options: { readWrite: {} } }) }, accessToken);
   return result.transaction;
 }
-async function readInTransaction(projectId, path, transaction, accessToken) {
+async function readInTransaction(projectId, path, transaction, accessToken, env) {
   const name = docName(projectId, path);
-  const url = `https://firestore.googleapis.com/v1/${name}?transaction=${encodeURIComponent(transaction)}`;
+  const url = `${firestoreBase(env)}/${name}?transaction=${encodeURIComponent(transaction)}`;
   try {
     const result = await firestoreRequest(url, { method: "GET" }, accessToken);
     return { exists: true, name, updateTime: result.updateTime, data: fromFields(result.fields) };
@@ -217,11 +220,12 @@ async function readInTransaction(projectId, path, transaction, accessToken) {
     throw error;
   }
 }
-async function commitTransaction(projectId, transaction, writes, accessToken) {
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:commit`;
+async function commitTransaction(projectId, transaction, writes, accessToken, env) {
+  const url = `${firestoreBase(env)}/projects/${projectId}/databases/(default)/documents:commit`;
   return firestoreRequest(url, { method: "POST", body: JSON.stringify({ writes, transaction }) }, accessToken);
 }
 async function serviceAccessToken(env) {
+  if (env.FIRESTORE_EMULATOR_HOST) return "owner";
   const now = Math.floor(Date.now() / 1000);
   const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claim = base64url(JSON.stringify({
@@ -265,9 +269,9 @@ async function commitSale(sale, uid, env) {
   if (!env.FIREBASE_PROJECT_ID || !env.FIREBASE_CLIENT_EMAIL || !env.FIREBASE_PRIVATE_KEY) fail("server_not_configured", 503);
   const accessToken = await serviceAccessToken(env);
   const projectId = env.FIREBASE_PROJECT_ID;
-  const transaction = await beginTransaction(projectId, accessToken);
+  const transaction = await beginTransaction(projectId, accessToken, env);
   const memberPath = `workspaces/${sale.workspaceId}/members/${uid}`;
-  const member = await readInTransaction(projectId, memberPath, transaction, accessToken);
+  const member = await readInTransaction(projectId, memberPath, transaction, accessToken, env);
   if (!member.exists || member.data.role !== "employee" || member.data.active !== true) fail("employee_inactive", 403);
 
   const inventoryById = {};
@@ -276,7 +280,8 @@ async function commitSale(sale, uid, env) {
       projectId,
       `workspaces/${sale.workspaceId}/inventory/${itemId}`,
       transaction,
-      accessToken
+      accessToken,
+      env
     );
     if (!item.exists) fail("inventory_item_missing", 409);
     inventoryById[itemId] = item.data;
@@ -291,7 +296,8 @@ async function commitSale(sale, uid, env) {
         projectId,
         `workspaces/${sale.workspaceId}/inventory/${line.itemId}/rolls/${line.rollId}`,
         transaction,
-        accessToken
+        accessToken,
+        env
       );
       if (!roll.exists) fail("inventory_roll_missing", 409);
       rollByKey[key] = roll.data;
@@ -302,7 +308,7 @@ async function commitSale(sale, uid, env) {
   const partitions = new Map();
   for (const partitionId of partitionIds) {
     const path = `workspaces/${sale.workspaceId}/stockPartitions/${partitionId}`;
-    const partition = await readInTransaction(projectId, path, transaction, accessToken);
+    const partition = await readInTransaction(projectId, path, transaction, accessToken, env);
     if (!partition.exists || !partition.data.balances || typeof partition.data.balances !== "object") fail("stock_partition_missing", 409);
     partitions.set(partitionId, partition);
   }
@@ -318,7 +324,7 @@ async function commitSale(sale, uid, env) {
 
   const saleId = sale.idempotencyKey;
   const salePath = `workspaces/${sale.workspaceId}/sales/${saleId}`;
-  const existingSale = await readInTransaction(projectId, salePath, transaction, accessToken);
+  const existingSale = await readInTransaction(projectId, salePath, transaction, accessToken, env);
   if (existingSale.exists) fail("duplicate_sale", 409);
 
   const writes = [];
@@ -344,6 +350,6 @@ async function commitSale(sale, uid, env) {
     update: { name: docName(projectId, salePath), fields: { ...toFields(saleRecord), createdAt: { timestampValue: saleRecord.createdAt } } },
     currentDocument: { exists: false }
   });
-  await commitTransaction(projectId, transaction, writes, accessToken);
+  await commitTransaction(projectId, transaction, writes, accessToken, env);
   return { saleId };
 }
