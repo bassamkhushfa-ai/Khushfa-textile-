@@ -74,6 +74,23 @@ function validateChanges(operationType, changes) {
   if (operationType === "sale.void_restore" && (changes.length !== 1 || changes[0].collection !== "sal" || changes[0].deleted)) {
     fail("invalid_sale_void_operation", 400);
   }
+  if (operationType === "sale.update" && (changes.length !== 1 || changes[0].collection !== "sal" || changes[0].deleted ||
+      !Array.isArray(changes[0].record.lines))) {
+    fail("invalid_sale_update_operation", 400);
+  }
+  if (operationType === "sale.void_restore" && typeof changes[0].record.void !== "boolean") {
+    fail("invalid_sale_void_state", 400);
+  }
+  if (operationType === "stock.material.save" &&
+      (changes.length !== 1 || changes[0].collection !== "stk" || changes[0].deleted)) {
+    fail("invalid_material_save_operation", 400);
+  }
+  if (operationType === "stock.roll.save" &&
+      (changes.filter(change => change.collection === "stk" && !change.deleted).length !== 1 ||
+       changes.some(change => !["stk", "mov"].includes(change.collection)) ||
+       changes.some(change => change.collection === "stk" && change.deleted))) {
+    fail("invalid_roll_save_operation", 400);
+  }
   if (operationType === "stock.material.save" && changes.some(change => change.collection === "stk" && change.deleted)) {
     fail("use_stock_material_delete_operation", 400);
   }
