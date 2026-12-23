@@ -27,8 +27,10 @@ export async function readManagerState({ db, ownerUid, actorUid }) {
     if (!result.exists || !result.data || typeof result.data !== "object") {
       fail("employee_gateway_not_initialized", 503);
     }
-    const revision = Number(result.data.stockRevision);
-    const nextInvoiceNumber = Number(result.data.nextInvoiceNumber);
+    // Firestore settings are authoritative typed data: do not coerce strings,
+    // fractions, or other values into valid transaction counters.
+    const revision = result.data.stockRevision;
+    const nextInvoiceNumber = result.data.nextInvoiceNumber;
     if (!Number.isSafeInteger(revision) || revision < 0) fail("stock_revision_missing", 503);
     if (!Number.isSafeInteger(nextInvoiceNumber) || nextInvoiceNumber < 1) fail("invoice_counter_missing", 503);
     return {
