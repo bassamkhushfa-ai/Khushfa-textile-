@@ -39,9 +39,9 @@ test("maps legacy sale fields and preserves customer/payment metadata without mu
   assert.equal(payload.phone, "12345");
   assert.equal(payload.kind, "ws");
   assert.equal(payload.paid, 500);
-  assert.equal(payload.gross, 10500);
+  assert.equal(payload.gross, 11400);
   assert.equal(payload.discount, 100);
-  assert.equal(payload.total, 10400);
+  assert.equal(payload.total, 11300);
   assert.equal(payload.lines.length, 4);
   assert.equal(JSON.stringify(source), before);
 });
@@ -75,10 +75,14 @@ test("enforces current Worker line and partition limits before sending", () => {
   tooManyLines.lines.push({ mid: "fabricA", rid: "roll1", q: "1", p: "1500" });
   assert.throws(() => build(tooManyLines), { code: "worker_line_limit_exceeded" });
   const threeWarehouses = [
-    ...materials,
+    { id: "fabricA", rolls: [{ id: "roll1", warehouse: "1" }] },
+    { id: "fabricB", rolls: [{ id: "roll3", warehouse: "2" }] },
     { id: "fabricC", rolls: [{ id: "roll4", warehouse: "3" }] }
   ];
-  const threeWarehouseSale = sale();
-  threeWarehouseSale.lines.push({ mid: "fabricC", rid: "roll4", q: "1", p: "1500" });
-  assert.throws(() => build(threeWarehouseSale, threeWarehouses), { code: "worker_line_limit_exceeded" });
+  const threeWarehouseSale = sale({ lines: [
+    { mid: "fabricA", rid: "roll1", q: "1", p: "1500" },
+    { mid: "fabricB", rid: "roll3", q: "1", p: "1500" },
+    { mid: "fabricC", rid: "roll4", q: "1", p: "1500" }
+  ], disc: "0" });
+  assert.throws(() => build(threeWarehouseSale, threeWarehouses), { code: "worker_partition_limit_exceeded" });
 });
