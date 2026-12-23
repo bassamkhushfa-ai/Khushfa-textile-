@@ -11,6 +11,8 @@ export function buildLegacyInventoryPreview(snapshot) {
   const groupIds = new Set(groups.map(x => String(x && x.id || "")));
   const issues = [];
   const items = [];
+  const itemSourceById = new Map(materials.filter(x => x && typeof x === "object").map(x => [String(x.id || ""), x]));
+  const salePriceAudit = [];
   const partitionBalances = new Map();
   const rollKeys = new Set();
   const materialIds = new Set();
@@ -113,6 +115,47 @@ export function buildLegacyInventoryPreview(snapshot) {
     }
   }
 
+  for (const sale of sales) {
+    if (!sale || sale.void || !Array.isArray(sale.lines) ||
+        sale.type === "customerAccount" || sale.type === "customerOpeningBalance" || sale.type === "customerPayment") continue;
+    const fx = quantity(sale.accountFxRate);
+    for (let index = 0; index < sale.lines.length; index++) {
+      const line = sale.lines[index];
+      if (!line || line.external) continue;
+      const item = itemSourceById.get(String(line.mid || ""));
+      let status = "match";
+      let expectedSyp = null;
+      const actualSyp = quantity(line.p);
+      if (!item) status = "material_missing";
+      else if (!Number.isFinite(fx) || fx <= 0) status = "missing_invoice_exchange_rate";
+      else {
+        const primary = quantity(sale.kind === "ws" ? item.ws : item.rt);
+        const fallback = quantity(sale.kind === "ws" ? item.rt : item.ws);
+        const catalogUsd = Number.isFinite(primary) && primary > 0 ? primary : fallback;
+        if (!Number.isFinite(catalogUsd) || catalogUsd < 0 || catalogUsd === 0) status = "catalog_sale_price_missing";
+        else if (!Number.isFinite(actualSyp) || actualSyp < 0) status = "invalid_invoice_line_price";
+        else {
+          expectedSyp = Math.round((catalogUsd * fx + Number.EPSILON) * 100) / 100;
+          if (Math.abs(expectedSyp - actualSyp) > 0.01) status = "price_differs_from_catalog_snapshot";
+        }
+      }
+      const audit = {
+        saleId:String(sale.id || ""),
+        saleNo:String(sale.no || ""),
+        lineIndex:index,
+        itemId:String(line.mid || ""),
+        rollId:String(line.rid || ""),
+        exchangeRate:Number.isFinite(fx) && fx > 0 ? fx : null,
+        catalogPriceUsd: item ? (sale.kind === "ws" ? item.ws : item.rt) : null,
+        expectedPriceSyp:expectedSyp,
+        storedPriceSyp:Number.isFinite(actualSyp) ? actualSyp : null,
+        status
+      };
+      salePriceAudit.push(audit);
+      if (status !== "match") issues.push({code:status,saleId:audit.saleId,itemId:audit.itemId,lineIndex:index});
+    }
+  }
+
   for (const item of items) for (const roll of item.rolls) {
     roll.quantity = Math.round((roll.quantity + Number.EPSILON) * 100) / 100;
     if (roll.quantity < -0.0001) {
@@ -141,7 +184,9 @@ export function buildLegacyInventoryPreview(snapshot) {
     items,
     partitions:previewPartitions,
     issues,
-    requiresPriceCurrencyReview:true,
+    salePriceAudit,
+    priceAuditCounts:{checked:salePriceAudit.length,matches:salePriceAudit.filter(x=>x.status==="match").length,review:salePriceAudit.filter(x=>x.status!=="match").length},
+    requiresPriceCurrencyReview:salePriceAudit.some(x=>x.status!=="match"),
     note:"Legacy wholesale/retail prices are stored in USD while sale invoice line prices are stored in SYP. Exchange-rate reconciliation is required before sale migration."
   };
 }
