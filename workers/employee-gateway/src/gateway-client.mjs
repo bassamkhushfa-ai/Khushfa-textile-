@@ -147,3 +147,83 @@ export function createEmployeeGatewaySender({
     return { ok: true, idempotencyKey, receipt: body.receipt };
   };
 }
+
+
+/**
+ * Read-only employee catalog transport. The server response is projected
+ * to the employee-safe fields; callers must render this result without
+ * substituting the manager's local inventory arrays.
+ */
+export function createEmployeeCatalogFetcher({
+  endpoint,
+  fetchImpl = fetch,
+  timeoutMs = 12000
+}) {
+  const base = validateEndpoint(endpoint);
+  if (typeof fetchImpl !== "function") fail("gateway_fetch_unavailable", 500);
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 30000) {
+    fail("gateway_timeout_invalid", 500);
+  }
+
+  return async function fetchEmployeeCatalog({ token }) {
+    if (typeof token !== "string" || !token) fail("employee_auth_required", 401);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let response;
+    try {
+      response = await fetchImpl(base + "/api/employee/catalog", {
+        method: "GET",
+        headers: { authorization: "Bearer " + token },
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        signal: controller.signal
+      });
+    } catch {
+      fail("gateway_transport_unavailable", 503);
+    } finally {
+      clearTimeout(timer);
+    }
+
+    let body;
+    try { body = await response.json(); } catch { fail("gateway_invalid_response", 502); }
+    const catalog = body && body.catalog;
+    if (!response.ok || !body || body.ok !== true || !catalog ||
+        !Array.isArray(catalog.items) ||
+        !Number.isSafeInteger(catalog.stockRevision) || catalog.stockRevision < 0) {
+      const code = body && typeof body.error === "string" && /^[a-z0-9_]{2,80}$/.test(body.error)
+        ? body.error
+        : "gateway_catalog_rejected";
+      fail(code, response.ok ? 502 : (response.status >= 400 && response.status <= 599 ? response.status : 502));
+    }
+
+    const items = catalog.items.map(item => {
+      if (!item || typeof item !== "object" || Array.isArray(item) ||
+          typeof item.id !== "string" || typeof item.name !== "string" ||
+          !Array.isArray(item.rolls) || !Number.isFinite(item.quantity)) {
+        fail("gateway_catalog_invalid", 502);
+      }
+      return {
+        id: item.id,
+        name: item.name,
+        num: String(item.num || ""),
+        ws: String(item.ws == null ? "" : item.ws),
+        rt: String(item.rt == null ? "" : item.rt),
+        quantity: item.quantity,
+        rolls: item.rolls.map(roll => {
+          if (!roll || typeof roll !== "object" || Array.isArray(roll) ||
+              typeof roll.rollId !== "string" || !Number.isFinite(roll.quantity)) {
+            fail("gateway_catalog_invalid", 502);
+          }
+          return {
+            rollId: roll.rollId,
+            warehouse: String(roll.warehouse || ""),
+            name: String(roll.name || ""),
+            quantity: roll.quantity
+          };
+        })
+      };
+    });
+    return { items, stockRevision: catalog.stockRevision };
+  };
+}
