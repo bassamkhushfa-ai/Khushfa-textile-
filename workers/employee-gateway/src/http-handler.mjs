@@ -126,6 +126,14 @@ export function createEmployeeGatewayHandler({
         });
         return cors(json({ ok: true, idempotencyKey: String(body.sale.idempotencyKey || ""), receipt }, 201), origin, env.APP_ORIGIN);
       }
+      if (employeeSalePriceEditRoute) {
+        const receipt = await editSalePrices({
+          db, ownerUid: env.OWNER_UID, workspaceId: env.WORKSPACE_ID,
+          actorUid: identity.uid, operationId: body.operationId,
+          saleId: body.saleId, edits: body.edits, now: now()
+        });
+        return cors(json({ ok: true, operationId: String(body.operationId), receipt }, 200), origin, env.APP_ORIGIN);
+      }
       if (managerEmployeeRoute) {
         const membership = await updateEmployeeMembership({
           db, ownerUid: env.OWNER_UID, actorUid: identity.uid,
