@@ -1,7 +1,7 @@
 import { buildLegacyStockProjection } from "./legacy-stock.mjs";
 import { prepareEmployeeInvoice } from "./employee-invoice.mjs";
 import { buildLegacySaleWrite, employeeRequestFingerprint } from "./legacy-sale-write.mjs";
-import { nextStockRevision, requireFreshOwnerSyncLease, requireOnlineRequest } from "./online-mode.mjs";
+import { nextStockRevision, requireTrustedOwnerSyncLease, requireOnlineRequest } from "./online-mode.mjs";
 
 function fail(code, status = 409) { throw Object.assign(new Error(code), { code, status }); }
 function safeId(value, code) {
@@ -50,13 +50,11 @@ export async function createEmployeeLegacySale({
     const settings = await tx.get(settingsPath);
     if (!settings.exists) fail("employee_gateway_not_configured", 503);
     requireOnlineRequest({ requestOnline: true, ownerOnlineOnly: settings.data.onlineOnly === true });
-    requireFreshOwnerSyncLease({
-      enabled: settings.data.employeeGatewayEnabled === true,
-      ownerDeviceOnline: settings.data.ownerDeviceOnline === true,
-      lastSuccessfulSyncAt: Number(settings.data.lastSuccessfulSyncAt),
-      now: Number(now),
-      maxAgeMs: maxLeaseAgeMs,
-      pendingWrites: Number(settings.data.pendingWrites)
+    const lease = await tx.get("employeeGatewayLeases/" + owner);
+    requireTrustedOwnerSyncLease({
+      ownerUid: owner, settings: settings.data,
+      lease: lease.exists ? lease.data : null,
+      now: Number(now), maxAgeMs: maxLeaseAgeMs
     });
     if (!Number.isSafeInteger(Number(settings.data.stockRevision)) || Number(settings.data.stockRevision) < 0) {
       fail("stock_revision_missing", 503);
