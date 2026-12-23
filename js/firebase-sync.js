@@ -74,7 +74,7 @@
     var g=function(i){return document.getElementById(i);};
     if(g("ksClose"))g("ksClose").onclick=function(){modal.hidden=true;};
     if(g("ksGo"))g("ksGo").onclick=doLogin;
-    if(g("ksNow"))g("ksNow").onclick=function(){var msg=g("ksMsg");msg.style.color="inherit";if(!syncReady){msg.textContent="انتظر اكتمال تحميل بيانات السحابة قبل بدء المزامنة.";return;}msg.textContent="جارٍ تنفيذ المزامنة…";push().then(function(){msg.textContent=lastErr?"انتهت المحاولة مع تعذّر رفع بعض البيانات: "+lastErr:"اكتملت عملية المزامنة.";});};
+    if(g("ksNow"))g("ksNow").onclick=function(){var msg=g("ksMsg");msg.style.color="inherit";if(!syncReady){msg.textContent="انتظر اكتمال تحميل بيانات السحابة قبل بدء المزامنة.";return;}msg.textContent="جارٍ تنفيذ المزامنة…";push().then(function(result){msg.textContent=result&&result.ok?"اكتملت عملية المزامنة بنجاح.":"لم تكتمل المزامنة؛ لم يتم تأكيد رفع جميع التغييرات."+(lastErr?" "+lastErr:"");});};
     Object.keys(conflicts).forEach(function(k,i){
       if(g("ksLocal"+i))g("ksLocal"+i).onclick=function(){if(confirm("اعتماد نسخة هذا الجهاز لهذا السجل؟ ستُرفع إلى السحابة بعد التحقق من النسخة الحالية."))resolveConflict(k,"local");};
       if(g("ksCloud"+i))g("ksCloud"+i).onclick=function(){if(confirm("اعتماد النسخة السحابية؟ سيتم استبدال النسخة المحلية لهذا السجل."))resolveConflict(k,"cloud");};
@@ -100,13 +100,13 @@
   window.addEventListener("online",badge);window.addEventListener("offline",badge);
 
   /* ---------- push (local -> cloud) ---------- */
-  var syncRunning=false,syncQueued=false,syncTask=null;
+  var syncRunning=false,syncQueued=false,syncTask=null,lastSyncResult={ok:false,failedWrites:0,completedAt:0};
   var gatewayManagedCollections=Object.create(null);
   function push(){
-    if(!fb||!uid||!window.KAPP||!syncReady)return Promise.resolve();
+    if(!fb||!uid||!window.KAPP||!syncReady)return Promise.resolve({ok:false,skipped:true,reason:"sync_not_ready"});
     if(syncRunning){syncQueued=true;return syncTask||Promise.resolve();}
     syncRunning=true;syncQueued=false;lastErr="";
-    var sn=window.KAPP.snap(),tasks=[],changed=false,u;
+    var sn=window.KAPP.snap(),tasks=[],failures=[],changed=false,u;
     function queue(col,id,data,done){
       var p,ref=fb.doc(fb.db,"users",uid,col,id),bm=meta[col]&&meta[col][id];
       var baseline=bm?{u:bm.u,del:!!bm.del}:null;
@@ -132,6 +132,8 @@
       tasks.push(Promise.resolve(p).then(function(){
         done();changed=true;
       }).catch(function(e){
+        var failureCode=(e&&e.code)||"sync-write-failed";
+        failures.push(failureCode);
         if(e&&e.code==="sync-conflict"){
           lastErr="تعارض في سجل تغيّر على جهاز آخر؛ حُفظت نسخة محلية للمراجعة ولم يتم استبدال النسخة السحابية.";
           return fb.getDoc(ref).then(function(remoteSnap){
@@ -143,7 +145,7 @@
             lastErr+=" تعذّر جلب النسخة السحابية؛ لم تُحذف بيانات الجهاز.";
           });
         }
-        lastErr=(e&&e.code)||"sync-write-failed";
+        lastErr=failureCode;
       }));
     }
     Object.keys(sn.jobs).forEach(function(id){
@@ -187,14 +189,25 @@
     syncTask=Promise.all(tasks).then(function(){
       if(changed)saveMeta();
       syncRunning=false;
+      lastSyncResult={ok:failures.length===0,failedWrites:failures.length,completedAt:Date.now()};
       if(syncQueued){syncQueued=false;return push();}
+      return lastSyncResult;
     }).catch(function(e){
       lastErr=(e&&e.code)||"sync-failed";syncRunning=false;
+      lastSyncResult={ok:false,failedWrites:Math.max(1,failures.length),completedAt:Date.now(),error:lastErr};
       if(syncQueued){syncQueued=false;return push();}
+      return lastSyncResult;
     });
     return syncTask;
   }
   window.__ks=function(){if(window.__ksApplying)return;clearTimeout(timer);timer=setTimeout(push,1200);};
+  // Diagnostic only: this status is not a trusted server lease and must never
+  // be used alone to authorize employee sales.
+  window.__khushfaGetLegacySyncStatus=function(){
+    return {ready:syncReady,online:!!navigator.onLine,ok:lastSyncResult.ok===true,
+      failedWrites:lastSyncResult.failedWrites||0,completedAt:lastSyncResult.completedAt||0,
+      unresolvedConflicts:Object.keys(conflicts).length};
+  };
   // Gateway-owned collections must never be uploaded by the legacy snapshot writer.
   // Enabling is one-way for this page session; the gateway coordinator owns future writes.
   window.__khushfaPauseLegacyGatewayWrites=function(collections){
