@@ -682,11 +682,10 @@ service cloud.firestore {
       // Explicitly governed collections have their own rules above. Excluding them
       // avoids re-evaluating the owner membership path for every employee write.
       // Unknown workspace collections remain owner-only.
-      allow read, write: if owner(workspaceId)
-        && !(collection in [
+      allow read, write: if !(collection in [
           'members', 'inventory', 'stockEvents', 'operationReceipts',
           'sales', 'purchaseIntake'
-        ]);
+        ]) && owner(workspaceId);
     }
 
     match /{document=**} {
