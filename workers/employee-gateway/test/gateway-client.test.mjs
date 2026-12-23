@@ -101,5 +101,5 @@ test("mismatched server operation ID is never acknowledged", async () => {
   await assert.rejects(() => send({
     token: "token",
     request: { idempotencyKey: "manager_op_12345678", operation: "sale.create", payload: {} }
-  }), { code: "gateway_operation_rejected", status: 200 });
+  }), { code: "gateway_operation_rejected", status: 502 });
 });
