@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildLegacyStockProjection } from "./legacy-stock.mjs";
+import { buildLegacyStockProjection } from "../src/legacy-stock.mjs";
 
 test("matches installed stock arithmetic for incoming, outgoing and signed adjustments", () => {
   const result = buildLegacyStockProjection({
