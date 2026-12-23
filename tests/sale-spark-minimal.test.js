@@ -13,6 +13,9 @@ test.before(async () => {
     projectId: PROJECT_ID,
     firestore: { rules: fs.readFileSync(path.join(__dirname, "sale-spark-minimal.rules"), "utf8") }
   });
+});
+test.beforeEach(async () => {
+  await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     await setDoc(doc(db, "workspaces/ws1/members/employee1"), { role: "employee", active: true });
@@ -23,15 +26,15 @@ test.before(async () => {
 });
 test.after(async () => { if (env) await env.cleanup(); });
 
-function refs(db) {
+function refs(db, saleId = "sale-1") {
   return {
-    sale: doc(db, "workspaces/ws1/sales/sale-1"),
+    sale: doc(db, `workspaces/ws1/sales/${saleId}`),
     stock: doc(db, "workspaces/ws1/stockPartitions/p1")
   };
 }
-function saleData() {
+function saleData(saleId = "sale-1") {
   return {
-    saleNo: "S-1", actorUid: "employee1", partitionId: "p1",
+    saleNo: saleId, actorUid: "employee1", partitionId: "p1",
     createdAt: serverTimestamp(), gross: 70, discount: 0, total: 70,
     lineCount: 4,
     lines: [
@@ -58,27 +61,61 @@ test("four invoice lines update two roll balances atomically in one partition", 
 });
 test("employee cannot deduct extra stock beyond the declared sale changes", async () => {
   const db = env.authenticatedContext("employee1").firestore();
-  const r = refs(db);
+  const r = refs(db, "overdraw");
   await assertFails(runTransaction(db, async (tx) => {
     const stock = await tx.get(r.stock);
-    tx.update(r.stock, { balances: { ...stock.data().balances, r1: 1, r2: 6 }, lastSaleId: "sale-1" });
-    tx.set(r.sale, saleData());
+    tx.update(r.stock, { balances: { ...stock.data().balances, r1: 1, r2: 6 }, lastSaleId: "overdraw" });
+    tx.set(r.sale, saleData("overdraw"));
   }));
 });
 test("employee cannot create a sale without the matching stock update", async () => {
   const db = env.authenticatedContext("employee1").firestore();
-  const r = refs(db);
-  await assertFails(setDoc(r.sale, saleData()));
+  const r = refs(db, "sale-without-stock");
+  await assertFails(setDoc(r.sale, saleData("sale-without-stock")));
 });
 test("employee cannot update a partition without a matching sale", async () => {
   const db = env.authenticatedContext("employee1").firestore();
-  const r = refs(db);
+  const r = refs(db, "partition-only");
   await assertFails(runTransaction(db, async (tx) => {
     const stock = await tx.get(r.stock);
-    tx.update(r.stock, { balances: { ...stock.data().balances, r1: 19 }, lastSaleId: "forged" });
+    tx.update(r.stock, { balances: { ...stock.data().balances, r1: 19 }, lastSaleId: "partition-only" });
   }));
 });
 test("employee cannot read stored sale documents", async () => {
   const db = env.authenticatedContext("employee1").firestore();
-  await assertFails(getDoc(doc(db, "workspaces/ws1/sales/sale-1")));
+  await assertFails(getDoc(doc(db, "workspaces/ws1/sales/private-sale")));
+});
+test("employee cannot inject private finance fields into a stock partition", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const r = refs(db, "inject-finance");
+  await assertFails(runTransaction(db, async (tx) => {
+    const stock = await tx.get(r.stock);
+    tx.update(r.stock, {
+      balances: { ...stock.data().balances, r1: 17, r2: 6 },
+      lastSaleId: "inject-finance",
+      purchaseCost: 1,
+      profit: 999
+    });
+    tx.set(r.sale, saleData("inject-finance"));
+  }));
+});
+test("sale document ID must match the partition lastSaleId", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const r = refs(db, "different-id");
+  await assertFails(runTransaction(db, async (tx) => {
+    const stock = await tx.get(r.stock);
+    tx.update(r.stock, { balances: { ...stock.data().balances, r1: 17, r2: 6 }, lastSaleId: "forged-id" });
+    tx.set(r.sale, saleData("different-id"));
+  }));
+});
+test("sale lines reject injected cost and profit fields", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const r = refs(db, "line-injection");
+  const payload = saleData("line-injection");
+  payload.lines[0].purchaseCost = 2;
+  await assertFails(runTransaction(db, async (tx) => {
+    const stock = await tx.get(r.stock);
+    tx.update(r.stock, { balances: { ...stock.data().balances, r1: 17, r2: 6 }, lastSaleId: "line-injection" });
+    tx.set(r.sale, payload);
+  }));
 });
