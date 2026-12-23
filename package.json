@@ -2,7 +2,8 @@
   "name": "khushfa-employee-permissions-tests",
   "private": true,
   "scripts": {
-    "test:rules": "firebase emulators:exec --only firestore --project demo-khushfa-permissions \"node --test tests/*.test.js\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-khushfa-permissions \"node --test tests/*.test.js\"",
+    "test:v3": "firebase emulators:exec --only firestore --project demo-khushfa-v3 \"node --test tests/sale-ledger-v3.test.js\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
