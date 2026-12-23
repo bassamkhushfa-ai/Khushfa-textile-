@@ -106,10 +106,8 @@ test("requires a trusted fresh owner sync lease and a valid employee gateway", a
   }
 });
 
-test("returns the prior idempotent receipt without writing twice", async () => {
+test("rejects a no-op price edit without writing", async () => {
   const db = fakeDb();
-  const first = await editEmployeeSalePrices({ db, ...args });
-  const saleWrite = db.writes.find(row => row[0] === "replace" && row[1].endsWith("/sal/" + saleId));
-  assert.equal(JSON.parse(saleWrite[2].d).lines[0].p, "1800");
-  assert.equal(first.status, "committed");
+  await assert.rejects(() => editEmployeeSalePrices({ db, ...args, edits: [{ lineIndex: 0, newPrice: 1500 }] }), { code: "no_price_change" });
+  assert.equal(db.writes.length, 0);
 });
