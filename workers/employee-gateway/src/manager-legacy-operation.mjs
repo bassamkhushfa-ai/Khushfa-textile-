@@ -168,9 +168,9 @@ export async function applyManagerLegacyOperation({
     const settings = await tx.get(settingsPath);
     if (!settings.exists || settings.data.employeeGatewayEnabled !== true) fail("employee_gateway_disabled", 403);
     requireOnlineRequest({ requestOnline: true, ownerOnlineOnly: settings.data.onlineOnly === true });
-    const revision = Number(settings.data.stockRevision);
+    const revision = settings.data.stockRevision;
     if (!Number.isSafeInteger(revision) || revision < 0) fail("stock_revision_missing", 503);
-    const configuredInvoiceCounter = Number(settings.data.nextInvoiceNumber);
+    const configuredInvoiceCounter = settings.data.nextInvoiceNumber;
     if (!Number.isSafeInteger(configuredInvoiceCounter) || configuredInvoiceCounter < 1 || configuredInvoiceCounter >= Number.MAX_SAFE_INTEGER) {
       fail("invoice_counter_missing", 503);
     }
