@@ -166,3 +166,21 @@ test("owner can read stored sale documents while employees cannot", async () => 
   await assertSucceeds(getDoc(doc(ownerDb, "workspaces/ws1/sales/owner-visible-sale")));
   await assertFails(getDoc(doc(employeeDb, "workspaces/ws1/sales/owner-visible-sale")));
 });
+
+test("owner has read-only access to canonical sale records in this prototype", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, "workspaces/ws1/members/owner1"), { role: "owner", active: true });
+    await setDoc(doc(db, "workspaces/ws1/sales/read-only-sale"), {
+      saleNo: "read-only-sale", actorUid: "employee1", partitionId: "p1",
+      createdAt: new Date(), gross: 10, discount: 0, total: 10,
+      lineCount: 1,
+      lines: [{ itemId: "a", rollId: "r1", quantity: 1, price: 10 }],
+      changes: [{ rollId: "r1", quantity: 1 }]
+    });
+  });
+  const ownerDb = env.authenticatedContext("owner1").firestore();
+  await assertFails(setDoc(doc(ownerDb, "workspaces/ws1/sales/read-only-sale"), {
+    saleNo: "tampered"
+  }));
+});
