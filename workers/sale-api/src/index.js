@@ -54,12 +54,20 @@ function bearer(value) {
 }
 async function lookupFirebaseIdentity(idToken, env) {
   if (!env.FIREBASE_WEB_API_KEY) fail("server_not_configured", 503);
-  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_WEB_API_KEY)}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ idToken }),
-    signal: AbortSignal.timeout(12000)
-  });
+  let response;
+  try {
+    response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_WEB_API_KEY)}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ idToken }),
+      signal: AbortSignal.timeout(12000)
+    });
+  } catch (cause) {
+    const error = new Error("auth_service_unavailable");
+    error.code = "auth_service_unavailable";
+    error.status = 503;
+    throw error;
+  }
   if (!response.ok) fail("unauthorized", 401);
   const payload = await response.json();
   const user = payload.users && payload.users[0];
@@ -183,11 +191,19 @@ function docName(projectId, path) {
   return `projects/${projectId}/databases/(default)/documents/${path}`;
 }
 async function firestoreRequest(url, options, accessToken) {
-  const response = await fetch(url, {
-    ...options,
-    headers: { Authorization: `Bearer ${accessToken}`, "content-type": "application/json", ...(options && options.headers) },
-    signal: AbortSignal.timeout(12000)
-  });
+  let response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers: { Authorization: `Bearer ${accessToken}`, "content-type": "application/json", ...(options && options.headers) },
+      signal: AbortSignal.timeout(12000)
+    });
+  } catch (cause) {
+    const error = new Error("firestore_unavailable");
+    error.code = "firestore_unavailable";
+    error.status = 504;
+    throw error;
+  }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error("firestore_error");
