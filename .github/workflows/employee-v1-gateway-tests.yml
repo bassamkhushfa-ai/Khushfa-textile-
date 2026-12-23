@@ -13,12 +13,12 @@ on:
       - ".github/workflows/employee-v1-gateway-tests.yml"
 
 jobs:
-  legacy-stock:
+  employee-gateway:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Test legacy-compatible stock projection
+      - name: Test employee gateway modules
         run: node --test workers/employee-gateway/test/*.test.mjs
