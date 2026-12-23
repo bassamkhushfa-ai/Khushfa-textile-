@@ -135,12 +135,12 @@ function validateNewReferences(changes, snapshot) {
     }
     if (change.collection === "sal" && Array.isArray(change.record.lines)) {
       for (const line of change.record.lines) {
+        const q = quantity(line.q);
+        if (!Number.isFinite(q) || q <= 0) fail("invalid_sale_quantity", 400);
         if (line.external) continue;
         const item = materials.get(String(line.mid || ""));
         const roll = item && (item.rolls || []).find(row => String(row.id) === String(line.rid || ""));
         if (!item || !roll) fail("sale_inventory_reference_missing", 409);
-        const q = quantity(line.q);
-        if (!Number.isFinite(q) || q <= 0) fail("invalid_sale_quantity", 400);
       }
     }
   }
