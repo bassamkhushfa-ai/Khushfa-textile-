@@ -36,9 +36,15 @@ service cloud.firestore {
     }
 
     function safeInventoryItem(data) {
-      return data.keys().hasOnly(['name', 'groupId', 'sku', 'updatedAt'])
+      return data.keys().hasOnly([
+          'name', 'groupId', 'sku', 'wholesalePrice', 'retailPrice', 'updatedAt'
+        ])
         && data.name is string
-        && data.groupId is string;
+        && data.groupId is string
+        && (!('wholesalePrice' in data)
+          || data.wholesalePrice is string || data.wholesalePrice is number)
+        && (!('retailPrice' in data)
+          || data.retailPrice is string || data.retailPrice is number);
     }
 
     function safeRoll(data) {
