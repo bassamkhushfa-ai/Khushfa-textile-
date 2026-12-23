@@ -1,6 +1,7 @@
 (function(){
   var CFG={apiKey:"AIzaSyAJzeLxBzZlJWh6v1ygE29dnxrkbFCdtlE",authDomain:"khushfa-textile.firebaseapp.com",projectId:"khushfa-textile",storageBucket:"khushfa-textile.firebasestorage.app",messagingSenderId:"673514170975",appId:"1:673514170975:web:68870f23a23885dee349ea"};
   var B="https://www.gstatic.com/firebasejs/10.12.2/";
+  var syncScriptUrl=document.currentScript&&document.currentScript.src;
   var MK="khushfa-sync-meta",meta=null,fb=null,uid=null,email="",timer=null,unsubs=[],state="loading",lastErr="",syncReady=false,syncInit={};
   try{meta=JSON.parse(localStorage.getItem(MK)||"null");}catch(e){}
   if(!meta||!meta.jobs||!meta.fabs)meta={jobs:{},fabs:{},uid:null};
@@ -294,7 +295,7 @@
   }
 
   /* ---------- start ---------- */
-  Promise.all([import(B+"firebase-app.js"),import(B+"firebase-auth.js"),import(B+"firebase-firestore.js"),import("../workers/employee-gateway/src/sync-metadata-state.mjs")]).then(function(m){
+  Promise.all([import(B+"firebase-app.js"),import(B+"firebase-auth.js"),import(B+"firebase-firestore.js"),import(new URL("../workers/employee-gateway/src/sync-metadata-state.mjs",syncScriptUrl).href)]).then(function(m){
     syncMetaPersistence=m[3].createSyncMetadataPersistence(localStorage,MK);
     var app=m[0].initializeApp(CFG),A=m[1],F=m[2];
     var auth=A.getAuth(app),db;
