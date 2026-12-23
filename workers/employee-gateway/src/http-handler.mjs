@@ -52,6 +52,7 @@ export function createEmployeeGatewayHandler({
   createDb,
   getServiceToken = createGoogleServiceAccessToken,
   createSale = createEmployeeLegacySale,
+  readCatalog = readEmployeeCatalog,
   createManagerOperation = applyManagerLegacyOperation,
   now = () => Date.now()
 }) {
