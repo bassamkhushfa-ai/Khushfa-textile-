@@ -4,7 +4,17 @@
  */
 function fail(code) { throw Object.assign(new Error(code), { code }); }
 function text(value) { return String(value == null ? "" : value).trim(); }
-function number(value, code, allowZero = true) { const n = Number(value); if (!Number.isFinite(n) || (allowZero ? n < 0 : n <= 0)) fail(code); return n; }
+function number(value, code, allowZero = true) {
+  const normalized = String(value == null ? "" : value).trim()
+    .replace(/[٠-٩۰-۹]/g, digit => {
+      const codePoint = digit.charCodeAt(0);
+      return String(codePoint >= 0x06f0 ? codePoint - 0x06f0 : codePoint - 0x0660);
+    })
+    .replace(/[٬,\\s]/g, "").replace(/٫/g, ".");
+  const n = Number.parseFloat(normalized);
+  if (!Number.isFinite(n) || (allowZero ? n < 0 : n <= 0)) fail(code);
+  return n;
+}
 function round2(value) { return Math.round(value * 100) / 100; }
 function cleanId(value, code) { const id = text(value); if (!/^[A-Za-z0-9_-]{1,120}$/.test(id)) fail(code); return id; }
 function salePriceUsd(item, kind) {
