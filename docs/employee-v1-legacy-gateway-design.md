@@ -29,7 +29,7 @@ A Worker can preserve the existing invoice record shape and let the manager's cu
 ### 1. Read-only employee catalog
 `GET /api/employee/catalog`
 - Requires a valid Firebase ID token and active employee membership.
-- Returns only item ID/name/group/number, wholesale and retail sale prices, roll ID/name/warehouse/current available quantity, and the customer-account selector data needed for the invoice screen.
+- Returns only item ID/name/group/number, wholesale and retail sale prices, roll ID/name/warehouse/current available quantity, and only the item and stock data needed for the invoice screen.
 - Does not return material `buy`, roll `buy`, invoice line `c`, profit, or owner-only settings.
 - Uses the same inventory calculation as the installed app, including signed adjustment movements.
 - Must return a clear unavailable/error state rather than a partial or stale catalog.
@@ -38,19 +38,18 @@ A Worker can preserve the existing invoice record shape and let the manager's cu
 `POST /api/employee/sales`
 - Employee may create a new invoice only; no update, void, or delete.
 - Supports 1–4 invoice lines and all three warehouses. Repeated deductions for the same roll are aggregated before stock validation.
-- Accepts sale kind, customer/account identity, date, note, discount, paid amount, item/roll IDs, quantities, and sale prices. The Worker assigns the invoice number from a server-controlled counter; it never trusts a number supplied by the employee.
-- The server checks each selected item/roll, warehouse, available quantity, sale price, invoice arithmetic (rounding the summed line products exactly like the installed app), and customer-account rules.
+- Accepts cash sale kind, optional customer display details, date, note, discount, paid amount, item/roll IDs, quantities, and sale prices. The paid amount must equal the final invoice total; zero-paid and partially paid invoices are rejected. Credit-account identifiers are rejected. The Worker assigns the invoice number from a server-controlled counter; it never trusts a number supplied by the employee.
+- The server checks each selected item/roll, warehouse, available quantity, sale price, invoice arithmetic (rounding the summed line products exactly like the installed app), and full cash payment. It does not load or expose customer credit accounts.
 - The employee payload must never contain cost fields. The Worker derives line cost from private owner records and stores `c` only in the legacy invoice document so manager profit reporting continues to work.
 - Writes a legacy-compatible `sal` document under the owner's UID, with `u`, `del:false`, and `d: JSON.stringify(invoice)`, plus a unique idempotency key.
 - The response contains only invoice number, total, paid/remaining amounts, and a safe confirmation. No cost or profit.
 
-### 3. Customer account and payment behavior
-- Employees may select existing customer accounts and create credit invoices for them.
-- The existing account calculation is preserved: invoice net and invoice-paid amounts are converted from SYP to USD using the invoice's saved `accountFxRate`; opening balances and customer payments are in USD.
-- A credit invoice must use an existing account. The Worker validates the account and records the sale with the same customer name/key convention used by the current app.
-- Employee payments, if enabled, are created through a separate idempotent Worker operation as legacy `customerPayment` records in USD. The Worker checks the current balance before accepting a payment.
-- Creating/deleting accounts, changing opening balances, editing old invoices, and voiding invoices remain manager-only in V1.
-- Customer name/phone and outstanding balance are employee-visible in V1 because the stated restriction is on purchase costs and profit. This visibility must be separately configurable if the owner wants it hidden.
+### 3. Cash-only employee boundary
+- Employee invoices must be fully paid in cash at creation: `paid` equals the final total after discount.
+- Zero-paid and partially paid invoices are rejected by the server, even if the request includes a valid registered customer account.
+- Any employee-supplied customer credit-account key is rejected. Employees cannot create credit invoices, receive customer payments, create or edit customer accounts, or change opening balances.
+- Optional customer name/phone text may be printed on a cash invoice, but it is not linked to a customer ledger and does not change any account balance.
+- Existing customer accounts, balances, payments, and all account administration remain manager-only and unchanged.
 
 ## Atomicity and concurrency
 The Worker must not validate stock from a stale client snapshot.
@@ -71,7 +70,7 @@ All reads must happen before writes. A repeated idempotency key with the same pa
 1. Prove the Worker reads and writes the exact existing wrapper shape and that the owner app's `onSnapshot` applies the new invoice without conflict or overwrite.
 2. Prove stock calculations match `js/inventory-core.js` for opening stock, `in`, `out`, negative `adj`, void sales, repeated roll lines, and missing historical roll references.
 3. Test 3-line and 4-line invoices spanning warehouses 1, 2, and 3; concurrent sales against the same roll; duplicate submission; stale price; insufficient stock; invalid roll/warehouse; employee deactivation; and token expiry.
-4. Test cash and credit invoices, partial payment, zero payment, discount, account lookup, customer payment, and USD/SYP conversion using the saved invoice rate.
+4. Test cash invoices with exact full payment, discounts, zero/partial-payment rejection, credit-account-key rejection, and USD/SYP conversion using the trusted saved invoice rate.
 5. Prove employee responses and catalog results contain no `buy`, `c`, cost, margin, profit, or manager-only records.
 6. Prove the manager sees the invoice and correct profit after sync, and existing local data remains unchanged.
 7. Test offline/reconnect and owner/employee on separate devices.
@@ -120,7 +119,7 @@ A production-safe rollout must route every stock-affecting owner operation (sale
 3. Read the owner-only exchange-rate document and an owner-wide stock/sales revision lock.
 4. Read the legacy `stk`, `mov`, and `sal` documents needed to reproduce the exact installed roll balance and invoice-number calculation.
 5. Check the idempotency receipt. If a prior matching receipt exists, return it without writing again; reject key reuse with a different payload.
-6. Validate selected material/roll IDs, warehouse, available quantity, catalog sale price, registered credit-account identity, totals, and saved exchange rate.
+6. Validate selected material/roll IDs, warehouse, available quantity, catalog sale price, full cash payment, totals, and saved exchange rate; reject any credit-account identifier.
 7. Derive private line costs from owner inventory and build the legacy invoice plus the exact `{u,del,d}` wrapper.
 8. Atomically create the new `sal` wrapper and idempotency receipt, and advance the revision lock. Re-check all reads on transaction retry.
 9. Return only the safe receipt. The employee must never receive the serialized legacy invoice or private cost fields.
@@ -168,7 +167,7 @@ Until all six gates pass, employee mode remains disabled and no production Worke
 ## Prototype modules now covered by local tests
 
 - `legacy-stock.mjs` mirrors the installed stock calculation, including signed adjustments, void invoices, all three warehouses, and ignored historical orphan references.
-- `employee-invoice.mjs` validates 1–4 lines, all three warehouses, repeated-roll aggregation, saved FX price rules, registered-account credit, partial payments, and server-only derivation of the legacy line-cost field. Its employee-safe response excludes costs and profit.
+- `employee-invoice.mjs` validates 1–4 cash-only lines, all three warehouses, repeated-roll aggregation, saved FX price rules, full payment, rejection of credit-account identifiers, and server-only derivation of the legacy line-cost field. Its employee-safe response excludes costs and profit.
 - `customer-credit.mjs` mirrors the current USD account balance calculation and validates USD customer-payment entries.
 - These are pure prototype helpers only. They are not yet called by a deployed API, and they do not prove Firestore transaction atomicity or app integration.
 
