@@ -230,14 +230,20 @@ async function beginTransaction(projectId, accessToken, env) {
 }
 async function readInTransaction(projectId, path, transaction, accessToken, env) {
   const name = docName(projectId, path);
-  const url = `${firestoreBase(env)}/${name}?transaction=${encodeURIComponent(transaction)}`;
-  try {
-    const result = await firestoreRequest(url, { method: "GET" }, accessToken);
-    return { exists: true, name, updateTime: result.updateTime, data: fromFields(result.fields) };
-  } catch (error) {
-    if (error.status === 404) return { exists: false, name };
-    throw error;
-  }
+  const url = `${firestoreBase(env)}/projects/${projectId}/databases/(default)/documents:batchGet`;
+  const result = await firestoreRequest(url, {
+    method: "POST",
+    body: JSON.stringify({ documents: [name], transaction })
+  }, accessToken);
+  const entry = Array.isArray(result) ? result[0] : result;
+  if (entry?.missing) return { exists: false, name };
+  if (!entry?.found) fail("invalid_firestore_read_response", 502);
+  return {
+    exists: true,
+    name,
+    updateTime: entry.found.updateTime,
+    data: fromFields(entry.found.fields)
+  };
 }
 async function commitTransaction(projectId, transaction, writes, accessToken, env) {
   const url = `${firestoreBase(env)}/projects/${projectId}/databases/(default)/documents:commit`;
