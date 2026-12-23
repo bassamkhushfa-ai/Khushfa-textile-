@@ -140,3 +140,36 @@ test("employee catalog is GET-only, authenticated and returns the read-only proj
   assert.equal(args.workspaceId, "configured-workspace");
   assert.equal((await handler(req({ method: "POST", path: "/api/employee/catalog" }), env)).status, 405);
 });
+
+
+test("owner employee endpoint derives the owner identity and never accepts a client role", async () => {
+  const { handler, calls } = setup({ updateEmployeeMembership: async args => {
+    calls.push(["membership", args]);
+    return { uid: args.employeeUid, role: "employee", active: args.active };
+  } });
+  const response = await handler(req({
+    path: "/api/manager/employees",
+    body: { employeeUid: "new_employee_123", active: true, role: "owner", ownerUid: "spoofed" }
+  }), env);
+  assert.equal(response.status, 200);
+  const call = calls.find(row => row[0] === "membership")[1];
+  assert.equal(call.actorUid, "employee-from-token");
+  assert.equal(call.ownerUid, "configured-owner");
+  assert.equal(call.workspaceId, "configured-workspace");
+  assert.equal(call.employeeUid, "new_employee_123");
+  assert.equal(call.active, true);
+  assert.equal(call.now, 123456);
+  assert.deepEqual((await response.json()).employee, { uid: "new_employee_123", role: "employee", active: true });
+});
+
+test("employee identity cannot administer memberships through the owner endpoint", async () => {
+  const { handler } = setup({ updateEmployeeMembership: async () => {
+    throw Object.assign(new Error("owner required"), { code: "manager_owner_required", status: 403 });
+  } });
+  const response = await handler(req({
+    path: "/api/manager/employees",
+    body: { employeeUid: "another_employee", active: false }
+  }), env);
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { ok: false, error: "manager_owner_required" });
+});
