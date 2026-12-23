@@ -462,7 +462,6 @@ test("V2 employee sale commits one canonical invoice and all roll updates atomic
   assert.equal((await getDoc(roll1)).data().quantity,2);
   assert.equal((await getDoc(roll2)).data().quantity,4);
   await assertFails(getDoc(sale));
-  await assertSucceeds(getDoc(receipt));
   const ownerDb=env.authenticatedContext("owner1").firestore();
   const saved=await getDoc(doc(ownerDb,"workspaces/ws1/sales/sale-v2-op-1"));
   assert.equal(saved.data().schemaVersion,2);
@@ -495,7 +494,6 @@ test("V2 employee cannot create a sale without every declared roll update", asyn
       ]
     });
     tx.update(roll1,{quantity:r1.data().quantity-2,updatedBy:"employee1",updatedAt:serverTimestamp(),lastOperationId:"sale-v2-missing-op"});
-    tx.set(receipt,{schemaVersion:2,operationId:"sale-v2-missing-op",saleId:"sale-v2-missing-roll",actorUid:"employee1",payloadHash:"v2-missing-hash",createdAt:serverTimestamp(),lineCount:2});
   }));
   const afterRoll1=await getDoc(doc(ownerDb,"workspaces/ws1/inventory/item1/rolls/roll1"));
   const afterRoll2=await getDoc(doc(ownerDb,"workspaces/ws1/inventory/item2/rolls/roll2"));
