@@ -189,8 +189,14 @@ async function firestoreRequest(url, options, accessToken) {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error("firestore_error");
-    error.code = response.status === 409 || response.status === 412 ? "stock_conflict" : "storage_error";
-    error.status = response.status === 404 ? 404 : (response.status === 409 || response.status === 412 ? 409 : 502);
+    const preconditionFailed = payload.error && (
+      payload.error.status === "FAILED_PRECONDITION" ||
+      payload.error.status === "ABORTED" ||
+      /FAILED_PRECONDITION|ABORTED/i.test(payload.error.message || "")
+    );
+    const conflict = response.status === 409 || response.status === 412 || preconditionFailed;
+    error.code = conflict ? "stock_conflict" : "storage_error";
+    error.status = response.status === 404 ? 404 : (conflict ? 409 : 502);
     throw error;
   }
   return payload;
