@@ -8,17 +8,17 @@
   function apply(input){
     if(!base||typeof base.prepare!=="function")throw fail("missing-v1-normalizer","The shared sale input normalizer is unavailable.");
     var p=base.prepare(input),sdk=input.sdk,db=input.db;
-    var receiptRef=sdk.doc(db,"workspaces",p.workspaceId,"operationReceipts",p.operationId);
-    var saleRef=sdk.doc(db,"workspaces",p.workspaceId,"sales",p.saleId);
+    var canonicalSaleId=p.operationId;
+    var saleRef=sdk.doc(db,"workspaces",p.workspaceId,"sales",canonicalSaleId);
     var rollRefs=p.rolls.map(function(roll){
       return {roll:roll,ref:sdk.doc(db,"workspaces",p.workspaceId,"inventory",roll.itemId,"rolls",roll.rollId)};
     });
     return sdk.runTransaction(db,async function(tx){
-      var receiptSnap=await tx.get(receiptRef);
-      if(receiptSnap.exists()){
-        var prior=receiptSnap.data();
-        if(prior.operationId===p.operationId&&prior.actorUid===p.actorUid&&prior.payloadHash===p.payloadHash&&prior.saleId===p.saleId)
-          return {status:"already-applied",saleId:p.saleId,operationId:p.operationId};
+      var priorSnap=await tx.get(saleRef);
+      if(priorSnap.exists()){
+        var prior=priorSnap.data();
+        if(prior.schemaVersion===2&&prior.operationId===p.operationId&&prior.actorUid===p.actorUid&&prior.payloadHash===p.payloadHash)
+          return {status:"already-applied",saleId:canonicalSaleId,operationId:p.operationId};
         throw fail("operation-id-conflict","This operation ID is already assigned to a different invoice.");
       }
       var reads=await Promise.all(rollRefs.map(function(x){return tx.get(x.ref);}));
@@ -46,22 +46,17 @@
         operationId:p.operationId,payloadHash:p.payloadHash,
         lineCount:lines.length,lines:lines,stockChanges:stockChanges
       };
-      // V2 has one canonical sale document, one small retry receipt, and one update per affected roll.
-      // No separate sale stock-event document is written.
+      // The canonical sale document is also the idempotency record. No receipt or stock-event document is written.
       tx.set(saleRef,saleDoc);
       rollRefs.forEach(function(entry,index){
         var before=Number(reads[index].data().quantity);
         var after=Math.round((before-entry.roll.quantity+Number.EPSILON)*100)/100;
         tx.update(entry.ref,{
           quantity:Math.max(0,after),updatedAt:createdAt,
-          updatedBy:p.actorUid,lastOperationId:p.saleId
+          updatedBy:p.actorUid,lastOperationId:canonicalSaleId
         });
       });
-      tx.set(receiptRef,{
-        schemaVersion:2,operationId:p.operationId,saleId:p.saleId,actorUid:p.actorUid,
-        payloadHash:p.payloadHash,createdAt:createdAt,lineCount:lines.length
-      });
-      return {status:"applied",saleId:p.saleId,operationId:p.operationId,
+      return {status:"applied",saleId:canonicalSaleId,operationId:p.operationId,
         total:p.total,lines:lines.length,rolls:stockChanges.length};
     });
   }
