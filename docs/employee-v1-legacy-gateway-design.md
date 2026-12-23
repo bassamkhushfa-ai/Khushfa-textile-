@@ -77,6 +77,56 @@ All reads must happen before writes. A repeated idempotency key with the same pa
 7. Test offline/reconnect and owner/employee on separate devices.
 8. Run against a dedicated staging project and a copied backup. Never test restore or migration on the live store.
 
+
+## Exact legacy integration contract discovered in the installed app
+
+The production sync listener in `js/firebase-sync.js` watches each collection at `users/{authenticatedUid}/{collection}`. Every normal collection document is a wrapper with:
+- `u`: numeric update timestamp;
+- `del`: boolean tombstone;
+- `d`: JSON string containing the complete legacy record.
+
+For a new employee sale, the trusted gateway must create a wrapper at:
+`users/{configuredOwnerUid}/sal/{serverAssignedSaleId}`
+with `{u: serverTimestampMs, del: false, d: JSON.stringify(legacyInvoice)}`.
+The owner app's existing `onSnapshot("sal")` listener will then deserialize and apply the invoice, provided the document ID is new and the wrapper timestamp is valid. Employee invoice IDs must use a reserved prefix (for example `emp_`) to avoid colliding with owner-generated IDs.
+
+Use the existing membership contract from the earlier employee-permissions design:
+`workspaces/{configuredWorkspaceId}/members/{employeeUid}`, requiring `role === "employee"` and `active === true`. The gateway obtains the employee UID from Firebase token verification, never from the request body. The workspace ID and owner UID are server configuration; the employee cannot select another owner's UID or workspace.
+
+A separate create-only idempotency receipt belongs outside the generic sync collections, for example:
+`users/{ownerUid}/employeeOperations/{operationId}`.
+The receipt stores the SHA-256 payload fingerprint, employee UID, resulting sale ID, invoice number, and safe totals. Same operation ID + same fingerprint returns the prior result; a different fingerprint is rejected.
+
+The invoice number must be assigned by the server using the same `max(parseInt(s.no, 10)) + 1` rule as the installed app's `nextNumber()`. It must not trust an employee-provided invoice number. Employee sale records must preserve the existing fields used by the manager app, including `kind: "rt" | "ws"`, `cust`, `phone`, `disc`, `paid`, `accountFxRate`, and line fields `mid`, `rid`, `name`, `num`, `roll`, `q`, `p`, and private `c`. The `c` value is derived only from owner-side inventory data and never returned to the employee.
+
+## Two production blockers found during integration review
+
+### Exchange rate is currently device-local
+
+The installed app's exchange rate is stored only in browser localStorage under `khushfa-stock-usd-syp-rate`, defaulting to 150. It is not part of the current Firebase sync collections. A Worker cannot safely know the manager's current rate from Firestore today, and it must not accept the rate from an employee request.
+
+Before any employee invoice is enabled, the manager app needs to publish the current rate to an owner-only Firestore settings document (for example `users/{ownerUid}/employeeGateway/settings`) whenever the manager changes it and on owner sign-in. The Worker reads that trusted value in the transaction. If it is absent or stale, employee invoice creation fails closed.
+
+### Concurrent owner sales and offline owner devices
+
+A Worker-only lock can serialize employee requests, but it cannot protect stock from the current manager app's direct/offline sales and stock movements. The manager app currently saves locally and later pushes records independently through `firebase-sync.js`; an offline manager sale is invisible to the Worker. Therefore a Worker that only handles employee sales cannot guarantee no overselling when the manager also sells or adjusts stock.
+
+A production-safe rollout must route every stock-affecting owner operation (sales, stock movements, roll/inventory changes) through the same transaction/lock protocol, or explicitly disable employee sales whenever an owner device can have unsynced stock changes. The latter cannot be reliably enforced from the server with the current offline-first client. This means owner-side sync integration is a required part of the gateway rollout, not an optional later enhancement.
+
+## Required server transaction sequence
+
+1. Verify Firebase ID token and derive employee UID.
+2. Read the configured workspace membership; reject inactive or non-employee members.
+3. Read the owner-only exchange-rate document and an owner-wide stock/sales revision lock.
+4. Read the legacy `stk`, `mov`, and `sal` documents needed to reproduce the exact installed roll balance and invoice-number calculation.
+5. Check the idempotency receipt. If a prior matching receipt exists, return it without writing again; reject key reuse with a different payload.
+6. Validate selected material/roll IDs, warehouse, available quantity, catalog sale price, registered credit-account identity, totals, and saved exchange rate.
+7. Derive private line costs from owner inventory and build the legacy invoice plus the exact `{u,del,d}` wrapper.
+8. Atomically create the new `sal` wrapper and idempotency receipt, and advance the revision lock. Re-check all reads on transaction retry.
+9. Return only the safe receipt. The employee must never receive the serialized legacy invoice or private cost fields.
+
+The transaction must also coordinate with manager-originated stock changes. Until the owner app's write path participates in the same lock/transaction protocol, this server sequence is a prototype design, not a production-safe guarantee.
+
 ## Backup-specific compatibility findings to resolve
 - The supplied backup contains historical movements whose roll IDs are no longer present in the current inventory. The installed app ignores these movements because its roll-balance map has no matching key. A migration preview must report these as non-blocking historical orphans, not treat them as stock that can be reassigned.
 - The backup contains sale lines with blank catalog wholesale/retail prices but a saved invoice price. The installed app permits an explicit line price. New employee sales for such an item must be blocked until an owner sets a valid catalog sale price; historical invoices must retain their saved line price and must not be repriced.
