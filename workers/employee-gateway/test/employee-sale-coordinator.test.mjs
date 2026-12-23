@@ -25,7 +25,8 @@ test("applies local receipt only after a committed server acknowledgement", asyn
     getIdToken: async () => { order.push("token"); return "firebase-token"; },
     sendSale: async ({ token, sale: sent }) => {
       assert.equal(token, "firebase-token");
-      assert.equal(sent, sale);
+      assert.deepEqual(sent, sale);
+      assert.equal(Object.isFrozen(sent), true);
       order.push("server-committed");
       return { ok: true, idempotencyKey: sale.idempotencyKey, receipt };
     },
