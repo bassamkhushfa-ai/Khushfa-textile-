@@ -1347,30 +1347,45 @@
     setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},4000);
   }
   function doBackup(){
+    var stage="حفظ بيانات المتجر";
     persist();fabPersist();
+    stage="قراءة الصور";
     allPhotos().catch(function(err){
       console.warn("Khushfa backup: photo store unavailable; exporting app data without photos.",err);
       return null;
     }).then(function(ph){
+      stage="تجهيز بيانات النسخة";
       var photosIncluded=!!ph;
       var data={app:"khushfa-measure",version:1,date:new Date().toISOString(),store:store,fabs:fabs,cats:cats,whs:whs,whf:whf,inv:invs,invg:invg,stk:skMat,stkg:skGrp,mov:skMov,sal:skSal,pur:skPur,photos:ph||{}};
-      var blob=new Blob([JSON.stringify(data)],{type:"application/json"});
+      var json=JSON.stringify(data);
+      stage="إنشاء ملف النسخة";
+      var blob=new Blob([json],{type:"application/json"});
       var name="khushfa-backup-"+ftoday()+".json";
-      try{localStorage.setItem(BKKEY,ftoday());}catch(e){}
-      bkInfo();
+      stage="تجهيز تنزيل الملف";
       function warnIfNeeded(){
         if(!photosIncluded)alert("تم إنشاء نسخة احتياطية لبيانات المتجر، لكن تعذّر تضمين الصور. احتفظ بالملف، ويمكن إعادة محاولة نسخ الصور لاحقاً.");
       }
       var file=null;
       try{file=new File([blob],name,{type:"application/json"});}catch(e){}
       if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
-        navigator.share({files:[file],title:name}).then(warnIfNeeded).catch(function(err){
-          if(!err||err.name!=="AbortError"){downloadBlob(blob,name);warnIfNeeded();}
+        stage="فتح مشاركة الملف";
+        navigator.share({files:[file],title:name}).then(function(){
+          try{localStorage.setItem(BKKEY,ftoday());}catch(e){}
+          bkInfo();warnIfNeeded();
+        }).catch(function(err){
+          if(err&&err.name==="AbortError")return;
+          try{downloadBlob(blob,name);localStorage.setItem(BKKEY,ftoday());bkInfo();warnIfNeeded();}
+          catch(downloadErr){console.error("Khushfa backup download failed:",downloadErr);alert("تعذّر تنزيل ملف النسخة الاحتياطية: "+(downloadErr&&downloadErr.message?downloadErr.message:String(downloadErr)));}
         });
-      }else{downloadBlob(blob,name);warnIfNeeded();}
+      }else{
+        downloadBlob(blob,name);
+        try{localStorage.setItem(BKKEY,ftoday());}catch(e){}
+        bkInfo();warnIfNeeded();
+      }
     }).catch(function(err){
-      console.error("Khushfa backup failed:",err);
-      alert("تعذّر إنشاء ملف النسخة الاحتياطية. تحقق من مساحة التخزين ثم أعد المحاولة.");
+      console.error("Khushfa backup failed at "+stage+":",err);
+      var detail=err&&err.message?err.message:String(err||"خطأ غير معروف");
+      alert("تعذّر إكمال النسخة الاحتياطية أثناء: "+stage+". السبب: "+detail);
     });
   }
   function restorePhotos(photos){
