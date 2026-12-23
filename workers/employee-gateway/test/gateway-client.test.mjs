@@ -52,7 +52,7 @@ test("non-success response returns the safe gateway error code", async () => {
   });
   await assert.rejects(() => send({
     token: "token",
-    request: { idempotencyKey: "manager_op_12345678", operation: "sale.create", payload: { changes: [] } }
+    request: { idempotencyKey: "manager_op_12345678", operation: "sale.create", payload: { expectedRevision: 1, changes: [{ collection: "mov", id: "move_1", record: { q: 1 } }] } }
   }), { code: "stock_revision_conflict", status: 409 });
 });
 
