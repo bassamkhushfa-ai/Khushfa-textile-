@@ -456,7 +456,7 @@ test("V2 employee sale commits one canonical invoice and all roll updates atomic
     tx.update(roll1,{quantity:r1.data().quantity-3,updatedBy:"employee1",updatedAt:serverTimestamp(),lastOperationId:"sale-v2-employee-1"});
     tx.update(roll2,{quantity:r2.data().quantity-1,updatedBy:"employee1",updatedAt:serverTimestamp(),lastOperationId:"sale-v2-employee-1"});
     tx.set(receipt,{
-      operationId:"sale-v2-op-1",saleId:"sale-v2-employee-1",
+      schemaVersion:2,operationId:"sale-v2-op-1",saleId:"sale-v2-employee-1",
       actorUid:"employee1",payloadHash:"v2-hash-1",
       createdAt:serverTimestamp(),lineCount:4
     });
@@ -498,7 +498,7 @@ test("V2 employee cannot create a sale without every declared roll update", asyn
       ]
     });
     tx.update(roll1,{quantity:r1.data().quantity-2,updatedBy:"employee1",updatedAt:serverTimestamp(),lastOperationId:"sale-v2-missing-roll"});
-    tx.set(receipt,{operationId:"sale-v2-missing-op",saleId:"sale-v2-missing-roll",actorUid:"employee1",payloadHash:"v2-missing-hash",createdAt:serverTimestamp(),lineCount:2});
+    tx.set(receipt,{schemaVersion:2,operationId:"sale-v2-missing-op",saleId:"sale-v2-missing-roll",actorUid:"employee1",payloadHash:"v2-missing-hash",createdAt:serverTimestamp(),lineCount:2});
   }));
   const afterRoll1=await getDoc(doc(ownerDb,"workspaces/ws1/inventory/item1/rolls/roll1"));
   const afterRoll2=await getDoc(doc(ownerDb,"workspaces/ws1/inventory/item2/rolls/roll2"));
