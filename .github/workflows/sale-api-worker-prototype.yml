@@ -8,9 +8,11 @@ on:
   push:
     branches:
       - feature/sale-cloudflare-worker-prototype
+      - feature/backup-ui-repair
   pull_request:
     branches:
       - feature/sale-cloudflare-worker-prototype
+      - feature/backup-ui-repair
 
 jobs:
   worker-unit-tests:
