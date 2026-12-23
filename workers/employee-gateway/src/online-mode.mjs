@@ -38,6 +38,33 @@ export function requireFreshOwnerSyncLease({
 }
 
 /**
+ * Employee lease metadata must live outside users/{owner}: the installed
+ * Firestore rules allow the owner client to write beneath users/{uid}.
+ * This document is intended for service-account writes only.
+ */
+export function requireTrustedOwnerSyncLease({ ownerUid, settings, lease, now, maxAgeMs = 30000 }) {
+  if (!settings || settings.employeeGatewayEnabled !== true) reject("employee_gateway_disabled", 403);
+  if (settings.onlineOnly !== true) reject("employee_online_mode_not_enabled", 403);
+  if (!lease || lease.ownerUid !== ownerUid || lease.enabled !== true) {
+    reject("manager_sync_lease_unavailable", 503);
+  }
+  const settingsRevision = Number(settings.stockRevision);
+  if (!Number.isSafeInteger(settingsRevision) || settingsRevision < 0 ||
+      !Number.isSafeInteger(lease.stockRevision) || lease.stockRevision !== settingsRevision) {
+    reject("manager_sync_revision_mismatch", 503);
+  }
+  requireFreshOwnerSyncLease({
+    enabled: lease.enabled,
+    ownerDeviceOnline: lease.ownerDeviceOnline,
+    lastSuccessfulSyncAt: lease.lastSuccessfulSyncAt,
+    now,
+    maxAgeMs,
+    pendingWrites: lease.pendingWrites
+  });
+  return true;
+}
+
+/**
  * Every stock-changing owner/employee operation must acquire the same
  * transaction lock. The caller must read the lock before writes and update
  * its revision in the same Firestore transaction as the legacy record.
