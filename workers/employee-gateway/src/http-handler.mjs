@@ -48,6 +48,7 @@ function cors(response, origin, allowedOrigin) {
 export function createEmployeeGatewayHandler({
   lookupIdentity = lookupFirebaseIdentity,
   createDb,
+  getServiceToken = createGoogleServiceAccessToken,
   createSale = createEmployeeLegacySale,
   now = () => Date.now()
 }) {
@@ -68,17 +69,19 @@ export function createEmployeeGatewayHandler({
     try {
       const token = bearer(request.headers.get("Authorization"));
       if (!token || token.length > 10000) fail("unauthorized", 401);
-      const identity = await lookupIdentity(token, env);
-      if (!identity || !identity.uid) fail("unauthorized", 401);
       const length = Number(request.headers.get("Content-Length") || 0);
       if (length > 64000) fail("request_too_large", 413);
-      let body;
-      try { body = await request.json(); } catch { fail("invalid_json", 400); }
-      if (!body || typeof body !== "object" || Array.isArray(body) || !body.sale || typeof body.sale !== "object") {
+      let raw, body;
+      try { raw = await request.text(); } catch { fail("invalid_json", 400); }
+      if (new TextEncoder().encode(raw).length > 64000) fail("request_too_large", 413);
+      try { body = JSON.parse(raw); } catch { fail("invalid_json", 400); }
+      if (!body || typeof body !== "object" || Array.isArray(body) || !body.sale || typeof body.sale !== "object" || Array.isArray(body.sale)) {
         fail("invalid_request", 400);
       }
+      const identity = await lookupIdentity(token, env);
+      if (!identity || !identity.uid) fail("unauthorized", 401);
       // Owner/workspace and actor identity are always server-derived.
-      const accessToken = await createGoogleServiceAccessToken(env);
+      const accessToken = await getServiceToken(env);
       const db = createDb({
         projectId: env.FIREBASE_PROJECT_ID,
         accessToken,
