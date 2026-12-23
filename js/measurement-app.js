@@ -1329,6 +1329,7 @@
   var BKKEY="khushfa-lastbackup";
   function bkInfo(){
     var el=document.getElementById("bkInfo"),t=null;
+    if(!el)return;
     try{t=localStorage.getItem(BKKEY);}catch(e){}
     el.textContent=t?"آخر نسخة احتياطية: "+t:"لم تُحفظ نسخة احتياطية بعد";
   }
