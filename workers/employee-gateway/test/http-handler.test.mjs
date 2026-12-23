@@ -123,3 +123,20 @@ test("manager route rejects an employee identity in the owner-only transaction l
   assert.equal(response.status, 403);
   assert.deepEqual(await response.json(), { ok: false, error: "manager_owner_required" });
 });
+
+test("employee catalog is GET-only, authenticated and returns the read-only projection", async () => {
+  const { handler, calls } = setup({ readCatalog: async args => {
+    calls.push(["catalog", args]);
+    return { stockRevision: 7, items: [{ id: "m1", name: "Fabric A", ws: "4", rt: "5", quantity: 12, rolls: [] }] };
+  } });
+  const response = await handler(req({ method: "GET", path: "/api/employee/catalog" }), env);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const body = await response.json();
+  assert.equal(body.catalog.items[0].name, "Fabric A");
+  const args = calls.find(row => row[0] === "catalog")[1];
+  assert.equal(args.actorUid, "employee-from-token");
+  assert.equal(args.ownerUid, "configured-owner");
+  assert.equal(args.workspaceId, "configured-workspace");
+  assert.equal((await handler(req({ method: "POST", path: "/api/employee/catalog" }), env)).status, 405);
+});
