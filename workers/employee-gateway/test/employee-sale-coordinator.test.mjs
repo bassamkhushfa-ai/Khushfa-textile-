@@ -94,3 +94,18 @@ test("deep-freezes a detached request and preserves the primary error if draft s
   mutableSale.lines[0].quantity = 999;
   assert.equal(sent.lines[0].quantity, 2);
 });
+
+
+test("preserves a committed sale and receipt when local application fails", async () => {
+  let preserved;
+  await assert.rejects(() => commitEmployeeCashSale({
+    enabled: true, online: true, sale,
+    getIdToken: async () => "firebase-token",
+    sendSale: async () => ({ ok: true, idempotencyKey: sale.idempotencyKey, receipt }),
+    applyCommittedReceipt: async () => { throw new Error("local_storage_failed"); },
+    preserveDraft: async (draft, cause) => { preserved = { draft, cause }; }
+  }), error => error.code === "local_apply_failed" && error.status === 503);
+  assert.equal(preserved.draft.idempotencyKey, sale.idempotencyKey);
+  assert.equal(preserved.cause.code, "local_apply_failed");
+  assert.equal(preserved.cause.committedReceipt, receipt);
+});
