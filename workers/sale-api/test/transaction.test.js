@@ -34,14 +34,14 @@ function requestBody() {
     workspaceId: "ws1",
     idempotencyKey: "invoice_test_001",
     saleNo: "1042",
-    gross: 76,
-    discount: 6,
-    total: 70,
+    gross: 11400,
+    discount: 900,
+    total: 10500,
     lines: [
-      { itemId: "itemA", rollId: "r1", partitionId: "p1", quantity: 2, price: 10 },
-      { itemId: "itemA", rollId: "r1", partitionId: "p1", quantity: 1, price: 10 },
-      { itemId: "itemA", rollId: "r2", partitionId: "p1", quantity: 3, price: 12 },
-      { itemId: "itemB", rollId: "r3", partitionId: "p2", quantity: 1, price: 10 }
+      { itemId: "itemA", rollId: "r1", partitionId: "p1", quantity: 2, price: 1500 },
+      { itemId: "itemA", rollId: "r1", partitionId: "p1", quantity: 1, price: 1500 },
+      { itemId: "itemA", rollId: "r2", partitionId: "p1", quantity: 3, price: 1800 },
+      { itemId: "itemB", rollId: "r3", partitionId: "p2", quantity: 1, price: 1500 }
     ],
     deductions: [
       { partitionId: "p1", rollId: "r1", quantity: 3 },
@@ -79,6 +79,8 @@ function setupFetch(options = {}) {
         let updateTime = "2026-12-23T07:00:00.000000Z";
         if (path.endsWith("/members/employee1")) {
           fields = { role: stringValue("employee"), active: { booleanValue: !options.disabled } };
+        } else if (path.endsWith("/settings/financial")) {
+          fields = options.missingFx ? undefined : { currency: stringValue("USD_SYP"), usdToSypRate: numberValue(150) };
         } else if (path.endsWith("/inventory/itemA") || path.endsWith("/inventory/itemB")) {
           fields = { wholesalePrice: stringValue("10"), retailPrice: stringValue("12") };
         } else if (path.endsWith("/inventory/itemA/rolls/r1") || path.endsWith("/inventory/itemA/rolls/r2")) {
@@ -104,6 +106,7 @@ function setupFetch(options = {}) {
         if (options.disabled) return response({ fields: { role: stringValue("employee"), active: { booleanValue: false } } });
         return response({ fields: { role: stringValue("employee"), active: { booleanValue: true } } });
       }
+      if (path.endsWith("/settings/financial")) return response({ fields: { currency: stringValue("USD_SYP"), usdToSypRate: numberValue(150) } });
       if (path.endsWith("/inventory/itemA")) {
         return response({ fields: { wholesalePrice: stringValue("10"), retailPrice: stringValue("12") } });
       }
@@ -177,7 +180,7 @@ test("commits a four-line two-warehouse sale as two stock writes plus one sale w
     assert.equal(p1Write.update.fields.balances.mapValue.fields.r2.integerValue, "7");
     assert.equal(p2Write.update.fields.balances.mapValue.fields.r3.integerValue, "7");
     const saleWrite = committed.find(x => x.currentDocument?.exists === false);
-    assert.equal(saleWrite.update.fields.gross.integerValue, "76");
+    assert.equal(saleWrite.update.fields.gross.integerValue, "11400");
     assert.equal("profit" in saleWrite.update.fields, false);
     assert.equal("purchaseCost" in saleWrite.update.fields, false);
   } finally {
