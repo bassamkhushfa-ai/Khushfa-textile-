@@ -24,6 +24,7 @@ function setup(overrides = {}) {
   const handler = createEmployeeGatewayHandler({
     lookupIdentity: async token => { calls.push(["auth", token]); return { uid: "employee-from-token" }; },
     createDb: options => { calls.push(["db", options]); return { trusted: true }; },
+    getServiceToken: async () => { calls.push(["service-token"]); return "google-access-token"; },
     createSale: async args => { calls.push(["sale", args]); return { status: "committed", saleId: "emp_op_1", total: 123 }; },
     now: () => 123456,
     ...overrides
@@ -38,10 +39,11 @@ test("employee route derives identity and owner/workspace only from verified ser
   const result = await response.json();
   assert.equal(result.ok, true);
   assert.equal(calls[0][0], "auth");
-  assert.equal(calls[2][1].actorUid, "employee-from-token");
-  assert.equal(calls[2][1].ownerUid, "configured-owner");
-  assert.equal(calls[2][1].workspaceId, "configured-workspace");
-  assert.equal(calls[2][1].now, 123456);
+  const saleCall = calls.find(row => row[0] === "sale");
+  assert.equal(saleCall[1].actorUid, "employee-from-token");
+  assert.equal(saleCall[1].ownerUid, "configured-owner");
+  assert.equal(saleCall[1].workspaceId, "configured-workspace");
+  assert.equal(saleCall[1].now, 123456);
 });
 
 test("request cannot spoof actor, owner, or workspace", async () => {
