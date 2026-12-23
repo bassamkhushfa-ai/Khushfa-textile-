@@ -63,6 +63,7 @@ function setupFetch(options = {}) {
       return response({ access_token: "fake-service-access-token" });
     }
     if (target.includes(":beginTransaction")) {
+      if (options.failBegin) throw new Error("simulated Firestore network outage");
       return response({ transaction: "fake-transaction" });
     }
     if (target.includes(":commit")) {
@@ -215,6 +216,18 @@ test("rejects a commit conflict instead of overwriting concurrent stock changes"
     const result = await worker.fetch(makeRequest(), env());
     assert.equal(result.status, 409);
     assert.equal((await result.json()).error, "stock_conflict");
+  } finally {
+    mock.restore();
+  }
+});
+
+test("returns a gateway timeout when Firestore is unreachable", async () => {
+  const mock = setupFetch({ failBegin: true });
+  try {
+    const result = await worker.fetch(makeRequest(), env());
+    assert.equal(result.status, 504);
+    assert.equal((await result.json()).error, "firestore_unavailable");
+    assert.equal(mock.calls.some(x => x.url.includes(":commit")), false);
   } finally {
     mock.restore();
   }
