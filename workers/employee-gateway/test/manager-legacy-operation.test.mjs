@@ -64,6 +64,20 @@ test("owner sale receives server invoice number and commits sale, revision, and 
   assert.equal(db.writes.length, 3);
 });
 
+test("fails closed when the shared invoice counter is missing or exhausted", async () => {
+  for (const nextInvoiceNumber of [undefined, 0, -1, "bad", Number.MAX_SAFE_INTEGER]) {
+    const setting = { ...settings };
+    if (nextInvoiceNumber !== undefined) setting.nextInvoiceNumber = nextInvoiceNumber;
+    else delete setting.nextInvoiceNumber;
+    const db = fakeDb({ setting, records: { stk: [material], mov: [], sal: [] } });
+    await assert.rejects(() => applyManagerLegacyOperation({
+      ...common, db, operationType: "stock.movement",
+      changes: [{ collection: "mov", id: "move_new", record: { id: "move_new", mid: "m1", rid: "r1", t: "in", q: "1" } }]
+    }), { code: "invoice_counter_missing" });
+    assert.equal(db.writes.length, 0);
+  }
+});
+
 test("rejects a manager sale that would oversell the existing roll", async () => {
   const db = fakeDb({ records: { stk: [material], mov: [], sal: [] } });
   const sale = { id: "sale_new", lines: [{ mid: "m1", rid: "r1", q: "11", p: "600" }] };
