@@ -18,7 +18,7 @@ test("assigns the next invoice number from existing legacy sales, not the employ
   assert.equal(nextLegacyInvoiceNumber([{ no: "3" }, { no: "18" }, { no: "customer account" }, { no: "12-A" }]), 19);
 });
 
-test("writes the exact Firebase sync wrapper and a separate idempotency receipt", () => {
+test("writes the exact Firebase sync wrapper and a separate idempotency receipt", async () => {
   const result = await buildLegacySaleWrite(prepared, materials, { invoiceNumber: 19, serverTimestamp: 1800000000000, actorUid: "employee_1" });
   assert.deepEqual(Object.keys(result.document).sort(), ["d", "del", "u"]);
   assert.equal(result.document.u, 1800000000000);
@@ -35,13 +35,13 @@ test("writes the exact Firebase sync wrapper and a separate idempotency receipt"
   assert.equal(result.receipt.remaining, 0);
 });
 
-test("fingerprint is deterministic and independent of the assigned invoice number", () => {
+test("fingerprint is deterministic and independent of the assigned invoice number", async () => {
   const a = await employeeInvoicePayloadFingerprint(prepared);
   const b = await employeeInvoicePayloadFingerprint({ ...prepared, saleNo: "another-number" });
   assert.equal(a, b);
 });
 
-test("rejects invalid server metadata", () => {
+test("rejects invalid server metadata", async () => {
   await assert.rejects(() => buildLegacySaleWrite(prepared, materials, { invoiceNumber: 0, serverTimestamp: 1800000000000, actorUid: "employee_1" }), { code: "invalid_server_invoice_number" });
   await assert.rejects(() => buildLegacySaleWrite(prepared, materials, { invoiceNumber: 19, serverTimestamp: 0, actorUid: "employee_1" }), { code: "invalid_server_timestamp" });
   await assert.rejects(() => buildLegacySaleWrite(prepared, materials, { invoiceNumber: 19, serverTimestamp: 1800000000000, actorUid: "other_employee" }), { code: "invalid_actor" });
