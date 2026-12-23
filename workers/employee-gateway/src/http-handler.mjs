@@ -1,4 +1,5 @@
 import { createEmployeeLegacySale } from "./employee-legacy-sale.mjs";
+import { editEmployeeSalePrices } from "./employee-sale-price-edit.mjs";
 import { readEmployeeCatalog } from "./employee-catalog.mjs";
 import { applyManagerLegacyOperation } from "./manager-legacy-operation.mjs";
 import { setEmployeeMembership } from "./employee-membership.mjs";
@@ -54,6 +55,7 @@ export function createEmployeeGatewayHandler({
   createDb,
   getServiceToken = createGoogleServiceAccessToken,
   createSale = createEmployeeLegacySale,
+  editSalePrices = editEmployeeSalePrices,
   readCatalog = readEmployeeCatalog,
   createManagerOperation = applyManagerLegacyOperation,
   updateEmployeeMembership = setEmployeeMembership,
@@ -72,10 +74,11 @@ export function createEmployeeGatewayHandler({
     const url = new URL(request.url);
     const employeeCatalogRoute = url.pathname === "/api/employee/catalog";
     const employeeSaleRoute = url.pathname === "/api/employee/sales";
+    const employeeSalePriceEditRoute = url.pathname === "/api/employee/sale-price-edits";
     const managerOperationRoute = url.pathname === "/api/manager/operations";
     const managerEmployeeRoute = url.pathname === "/api/manager/employees";
     const managerStateRoute = url.pathname === "/api/manager/state";
-    if (!employeeCatalogRoute && !employeeSaleRoute && !managerOperationRoute && !managerEmployeeRoute && !managerStateRoute) return cors(json({ error: "not_found" }, 404), origin, env.APP_ORIGIN);
+    if (!employeeCatalogRoute && !employeeSaleRoute && !employeeSalePriceEditRoute && !managerOperationRoute && !managerEmployeeRoute && !managerStateRoute) return cors(json({ error: "not_found" }, 404), origin, env.APP_ORIGIN);
     if (((employeeCatalogRoute || managerStateRoute) && request.method !== "GET") || (!(employeeCatalogRoute || managerStateRoute) && request.method !== "POST")) return cors(json({ error: "method_not_allowed" }, 405), origin, env.APP_ORIGIN);
     if (origin !== env.APP_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
 
@@ -92,6 +95,7 @@ export function createEmployeeGatewayHandler({
         try { body = JSON.parse(raw); } catch { fail("invalid_json", 400); }
         if (!body || typeof body !== "object" || Array.isArray(body)) fail("invalid_request", 400);
         if (employeeSaleRoute && (!body.sale || typeof body.sale !== "object" || Array.isArray(body.sale))) fail("invalid_request", 400);
+        if (employeeSalePriceEditRoute && (!body.operationId || !body.saleId || !Array.isArray(body.edits))) fail("invalid_request", 400);
         if (managerOperationRoute && (!body.operationId || !body.operationType || !Array.isArray(body.changes))) fail("invalid_request", 400);
         if (managerEmployeeRoute && (typeof body.employeeUid !== "string" || typeof body.active !== "boolean")) fail("invalid_request", 400);
       }
@@ -147,7 +151,7 @@ export function createEmployeeGatewayHandler({
 export default {
   fetch: createEmployeeGatewayHandler({
     createDb: options => createFirestoreRestClient(options),
-    createSale: createEmployeeLegacySale,
+    createSale: createEmployeeLegacySale,\n    editSalePrices: editEmployeeSalePrices,
     readCatalog: readEmployeeCatalog,
     createManagerOperation: applyManagerLegacyOperation
   })
