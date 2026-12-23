@@ -1,0 +1,102 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function memberPath(w) { return /databases/$(database)/documents/workspaces/$(w)/members/$(request.auth.uid); }
+    function activeEmployee(w) {
+      return request.auth != null && exists(memberPath(w))
+        && get(memberPath(w)).data.active == true
+        && get(memberPath(w)).data.role == 'employee';
+    }
+    function salePath(w, s) { return /databases/$(database)/documents/workspaces/$(w)/salesV3/$(s); }
+    function partitionPath(w, p) { return /databases/$(database)/documents/workspaces/$(w)/stockPartitionsV3/$(p); }
+    function saleHasChange(sale, partitionId, rollId) {
+      let c = sale.stockChanges;
+      return (c.size() > 0 && c[0].partitionId == partitionId && c[0].rollId == rollId)
+        || (c.size() > 1 && c[1].partitionId == partitionId && c[1].rollId == rollId)
+        || (c.size() > 2 && c[2].partitionId == partitionId && c[2].rollId == rollId)
+        || (c.size() > 3 && c[3].partitionId == partitionId && c[3].rollId == rollId);
+    }
+    function saleDelta(sale, partitionId, rollId) {
+      let c = sale.stockChanges;
+      return (c.size() > 0 && c[0].partitionId == partitionId && c[0].rollId == rollId ? c[0].delta : 0)
+        + (c.size() > 1 && c[1].partitionId == partitionId && c[1].rollId == rollId ? c[1].delta : 0)
+        + (c.size() > 2 && c[2].partitionId == partitionId && c[2].rollId == rollId ? c[2].delta : 0)
+        + (c.size() > 3 && c[3].partitionId == partitionId && c[3].rollId == rollId ? c[3].delta : 0);
+    }
+    function validSale(w, saleId, d) {
+      return d.keys().hasOnly(['schemaVersion','actorUid','operationId','payloadHash','total','lines','stockChanges','partitionIds'])
+        && d.schemaVersion == 3 && d.actorUid == request.auth.uid
+        && d.operationId == saleId && d.payloadHash is string
+        && d.total is number && d.total >= 0
+        && d.lines is list && d.lines.size() >= 1 && d.lines.size() <= 4
+        && d.stockChanges is list && d.stockChanges.size() <= 4
+        && d.partitionIds is list && d.partitionIds.size() <= 4
+        && d.partitionIds.toSet().size() == d.partitionIds.size()
+        && (d.partitionIds.size() < 1 || existsAfter(partitionPath(w, d.partitionIds[0])))
+        && (d.partitionIds.size() < 1 || getAfter(partitionPath(w, d.partitionIds[0])).data.lastSaleId == saleId)
+        && (d.partitionIds.size() < 2 || existsAfter(partitionPath(w, d.partitionIds[1])))
+        && (d.partitionIds.size() < 2 || getAfter(partitionPath(w, d.partitionIds[1])).data.lastSaleId == saleId)
+        && (d.partitionIds.size() < 3 || existsAfter(partitionPath(w, d.partitionIds[2])))
+        && (d.partitionIds.size() < 3 || getAfter(partitionPath(w, d.partitionIds[2])).data.lastSaleId == saleId)
+        && (d.partitionIds.size() < 4 || existsAfter(partitionPath(w, d.partitionIds[3])))
+        && (d.partitionIds.size() < 4 || getAfter(partitionPath(w, d.partitionIds[3])).data.lastSaleId == saleId);
+    }
+    function validPartitionUpdate(w, partitionId) {
+      let saleId = request.resource.data.lastSaleId;
+      let sp = salePath(w, saleId);
+      let sale = getAfter(sp).data;
+      let before = resource.data.balances;
+      let after = request.resource.data.balances;
+      return activeEmployee(w) && existsAfter(sp)
+        && sale.schemaVersion == 3 && sale.actorUid == request.auth.uid
+        && partitionId in sale.partitionIds
+        && request.resource.data.keys().hasOnly(['balances','lastSaleId','updatedAt'])
+        && request.resource.data.updatedAt is timestamp
+        && after.keys().hasOnly(before.keys().toList())
+        && before.keys().hasOnly(after.keys().toList())
+        && after.keys().hasOnly(['r1','r2','r3','r4','r5','r6','r7','r8'])
+        && (('r1' in before) == ('r1' in after))
+        && (('r2' in before) == ('r2' in after))
+        && (('r3' in before) == ('r3' in after))
+        && (('r4' in before) == ('r4' in after))
+        && (('r5' in before) == ('r5' in after))
+        && (('r6' in before) == ('r6' in after))
+        && (('r7' in before) == ('r7' in after))
+        && (('r8' in before) == ('r8' in after))
+        && (!('r1' in before) || (after.r1 is number && after.r1 >= 0
+          && (after.r1 == before.r1 || (saleHasChange(sale, partitionId, 'r1') && after.r1 == before.r1 + saleDelta(sale, partitionId, 'r1')))))
+        && (!('r2' in before) || (after.r2 is number && after.r2 >= 0
+          && (after.r2 == before.r2 || (saleHasChange(sale, partitionId, 'r2') && after.r2 == before.r2 + saleDelta(sale, partitionId, 'r2')))))
+        && (!('r3' in before) || (after.r3 is number && after.r3 >= 0
+          && (after.r3 == before.r3 || (saleHasChange(sale, partitionId, 'r3') && after.r3 == before.r3 + saleDelta(sale, partitionId, 'r3')))))
+        && (!('r4' in before) || (after.r4 is number && after.r4 >= 0
+          && (after.r4 == before.r4 || (saleHasChange(sale, partitionId, 'r4') && after.r4 == before.r4 + saleDelta(sale, partitionId, 'r4')))))
+        && (!('r5' in before) || (after.r5 is number && after.r5 >= 0
+          && (after.r5 == before.r5 || (saleHasChange(sale, partitionId, 'r5') && after.r5 == before.r5 + saleDelta(sale, partitionId, 'r5')))))
+        && (!('r6' in before) || (after.r6 is number && after.r6 >= 0
+          && (after.r6 == before.r6 || (saleHasChange(sale, partitionId, 'r6') && after.r6 == before.r6 + saleDelta(sale, partitionId, 'r6')))))
+        && (!('r7' in before) || (after.r7 is number && after.r7 >= 0
+          && (after.r7 == before.r7 || (saleHasChange(sale, partitionId, 'r7') && after.r7 == before.r7 + saleDelta(sale, partitionId, 'r7')))))
+        && (!('r8' in before) || (after.r8 is number && after.r8 >= 0
+          && (after.r8 == before.r8 || (saleHasChange(sale, partitionId, 'r8') && after.r8 == before.r8 + saleDelta(sale, partitionId, 'r8')))));
+    }
+    match /workspaces/{w}/members/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid
+        || (exists(memberPath(w)) && get(memberPath(w)).data.role == 'owner'));
+      allow read, write: if false;
+    }
+    match /workspaces/{w}/salesV3/{saleId} {
+      allow read: if request.auth != null && exists(memberPath(w))
+        && get(memberPath(w)).data.role == 'owner';
+      allow create: if activeEmployee(w) && validSale(w, saleId, request.resource.data);
+      allow update, delete: if false;
+    }
+    match /workspaces/{w}/stockPartitionsV3/{partitionId} {
+      allow read: if request.auth != null && exists(memberPath(w))
+        && get(memberPath(w)).data.active == true;
+      allow create, delete: if false;
+      allow update: if validPartitionUpdate(w, partitionId);
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
