@@ -1,0 +1,87 @@
+/**
+ * Browser transport for the owner transaction gateway.
+ * It deliberately performs no local persistence: callers apply the receipt
+ * only after commitOwnerOperation validates the acknowledgement.
+ */
+function fail(code, status = 503) {
+  const error = new Error(code);
+  error.code = code;
+  error.status = status;
+  throw error;
+}
+
+function validateEndpoint(value) {
+  let url;
+  try { url = new URL(String(value || "")); } catch { fail("gateway_endpoint_invalid", 500); }
+  if (url.protocol !== "https:" && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") {
+    fail("gateway_endpoint_must_use_https", 500);
+  }
+  if (url.username || url.password || url.search || url.hash) fail("gateway_endpoint_invalid", 500);
+  return url.toString().replace(/\/$/, "");
+}
+
+export function createManagerGatewaySender({
+  endpoint,
+  fetchImpl = fetch,
+  timeoutMs = 12000
+}) {
+  const base = validateEndpoint(endpoint);
+  if (typeof fetchImpl !== "function") fail("gateway_fetch_unavailable", 500);
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 30000) {
+    fail("gateway_timeout_invalid", 500);
+  }
+
+  return async function sendManagerOperation({ token, request }) {
+    if (typeof token !== "string" || !token) fail("manager_auth_required", 401);
+    if (!request || typeof request !== "object") fail("invalid_manager_request", 400);
+    const operationId = String(request.idempotencyKey || "");
+    const operationType = String(request.operation || "");
+    const payload = request.payload;
+    if (!/^[A-Za-z0-9_-]{8,100}$/.test(operationId)) fail("invalid_idempotency_key", 400);
+    if (!operationType || operationType.length > 80 || !payload || typeof payload !== "object") {
+      fail("invalid_manager_request", 400);
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let response;
+    try {
+      response = await fetchImpl(base + "/api/manager/operations", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + token,
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({
+          operationId,
+          operationType,
+          expectedRevision: payload.expectedRevision,
+          changes: payload.changes
+        }),
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        signal: controller.signal
+      });
+    } catch {
+      fail("gateway_transport_unavailable", 503);
+    } finally {
+      clearTimeout(timer);
+    }
+
+    let body;
+    try { body = await response.json(); } catch { fail("gateway_invalid_response", 502); }
+    if (!response.ok || !body || body.ok !== true || body.operationId !== operationId ||
+        !body.receipt || typeof body.receipt !== "object") {
+      const code = body && typeof body.error === "string" && /^[a-z0-9_]{2,80}$/.test(body.error)
+        ? body.error
+        : "gateway_operation_rejected";
+      fail(code, response.status >= 400 && response.status <= 599 ? response.status : 502);
+    }
+    return {
+      ok: true,
+      idempotencyKey: operationId,
+      receipt: body.receipt
+    };
+  };
+}
