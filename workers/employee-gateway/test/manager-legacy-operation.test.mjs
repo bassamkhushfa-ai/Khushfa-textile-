@@ -200,3 +200,39 @@ test("material deletion requires atomic removal of movements and rejects sales h
   }), { code: "material_has_sales_history" });
   assert.equal(saleDb.writes.length, 0);
 });
+
+test("rejects incomplete or multi-record manager operation shapes before transaction writes", async () => {
+  const cases = [
+    {
+      operationType: "stock.material.save",
+      changes: [
+        { collection: "stk", id: "m1", record: { ...material, id: "m1" } },
+        { collection: "stk", id: "m2", record: { id: "m2", rolls: [] } }
+      ],
+      code: "invalid_material_save_operation"
+    },
+    {
+      operationType: "sale.update",
+      changes: [{ collection: "sal", id: "sale_1", record: { id: "sale_1" } }],
+      code: "invalid_sale_update_operation"
+    },
+    {
+      operationType: "sale.void_restore",
+      changes: [{ collection: "sal", id: "sale_1", record: { id: "sale_1", lines: [] } }],
+      code: "invalid_sale_void_state"
+    },
+    {
+      operationType: "stock.roll.save",
+      changes: [{ collection: "mov", id: "move_1", record: { id: "move_1" } }],
+      code: "invalid_roll_save_operation"
+    }
+  ];
+  for (const item of cases) {
+    const db = fakeDb({ records: { stk: [material], mov: [], sal: [{ id: "sale_1", lines: [] }] } });
+    await assert.rejects(() => applyManagerLegacyOperation({
+      ...common, db, operationType: item.operationType, changes: item.changes
+    }), { code: item.code });
+    assert.equal(db.writes.length, 0);
+    assert.equal(db.reads.length, 0);
+  }
+});
