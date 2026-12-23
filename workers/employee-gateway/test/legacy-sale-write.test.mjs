@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildLegacySaleWrite, employeeInvoicePayloadFingerprint, nextLegacyInvoiceNumber } from "../src/legacy-sale-write.mjs";
+import { buildLegacySaleWrite, employeeInvoicePayloadFingerprint, employeeRequestFingerprint, nextLegacyInvoiceNumber } from "../src/legacy-sale-write.mjs";
 import { prepareEmployeeInvoice } from "../src/employee-invoice.mjs";
 import { buildLegacyStockProjection } from "../src/legacy-stock.mjs";
 
@@ -45,4 +45,13 @@ test("rejects invalid server metadata", () => {
   await assert.rejects(() => buildLegacySaleWrite(prepared, materials, { invoiceNumber: 0, serverTimestamp: 1800000000000, actorUid: "employee_1" }), { code: "invalid_server_invoice_number" });
   await assert.rejects(() => buildLegacySaleWrite(prepared, materials, { invoiceNumber: 19, serverTimestamp: 0, actorUid: "employee_1" }), { code: "invalid_server_timestamp" });
   await assert.rejects(() => buildLegacySaleWrite(prepared, materials, { invoiceNumber: 19, serverTimestamp: 1800000000000, actorUid: "other_employee" }), { code: "invalid_actor" });
+});
+
+test("request fingerprint ignores forged cost, FX and invoice number fields", async () => {
+  const request = { date: "2026-12-23", kind: "ws", customerAccountKey: "customer", customerName: "Customer", phone: "123", note: "", discount: "٠", paid: "١٢٠٠", saleNo: "99999", exchangeRate: 1, lines: [{ itemId: "m1", rollId: "r1", quantity: "٢", unitPrice: "٦٠٠", buy: "0.01", cost: 0, profit: 999 }] };
+  const a = await employeeRequestFingerprint(request);
+  const b = await employeeRequestFingerprint({ ...request, saleNo: "1", exchangeRate: 999, lines: [{ ...request.lines[0], buy: "999", cost: 999, profit: 0 }] });
+  assert.equal(a, b);
+  const changed = await employeeRequestFingerprint({ ...request, lines: [{ ...request.lines[0], quantity: "٣" }] });
+  assert.notEqual(a, changed);
 });
