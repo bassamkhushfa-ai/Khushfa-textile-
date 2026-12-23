@@ -13,9 +13,9 @@ function amount(value, code) {
       const point = digit.charCodeAt(0);
       return String(point >= 0x06f0 ? point - 0x06f0 : point - 0x0660);
     })
-    .replace(/[٬,\\s]/g, "")
+    .replace(/[٬,\s]/g, "")
     .replace(/٫/g, ".");
-  if (!/^(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(normalized)) fail(code);
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) fail(code);
   const n = Number(normalized);
   if (!Number.isFinite(n) || n < 0) fail(code);
   return Math.round((n + Number.EPSILON) * 100) / 100;
