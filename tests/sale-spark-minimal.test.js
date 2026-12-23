@@ -119,3 +119,32 @@ test("sale lines reject injected cost and profit fields", async () => {
     tx.set(r.sale, payload);
   }));
 });
+
+test("employee cannot reuse an existing sale ID", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const r = refs(db, "duplicate-sale");
+  await assertSucceeds(runTransaction(db, async (tx) => {
+    const stock = await tx.get(r.stock);
+    tx.update(r.stock, { balances: { ...stock.data().balances, r1: 17, r2: 6 }, lastSaleId: "duplicate-sale" });
+    tx.set(r.sale, saleData("duplicate-sale"));
+  }));
+  await assertFails(runTransaction(db, async (tx) => {
+    const stock = await tx.get(r.stock);
+    tx.update(r.stock, { balances: { ...stock.data().balances, r1: 14, r2: 2 }, lastSaleId: "duplicate-sale" });
+    tx.set(r.sale, saleData("duplicate-sale"));
+  }));
+});
+test("disabled employee cannot create a sale or change stock", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "workspaces/ws1/members/employee1"), {
+      role: "employee", active: false
+    });
+  });
+  const db = env.authenticatedContext("employee1").firestore();
+  const r = refs(db, "disabled-employee-sale");
+  await assertFails(runTransaction(db, async (tx) => {
+    const stock = await tx.get(r.stock);
+    tx.update(r.stock, { balances: { ...stock.data().balances, r1: 17, r2: 6 }, lastSaleId: "disabled-employee-sale" });
+    tx.set(r.sale, saleData("disabled-employee-sale"));
+  }));
+});
