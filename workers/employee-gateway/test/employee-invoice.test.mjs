@@ -2,23 +2,80 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildLegacyInvoiceRecord, prepareEmployeeInvoice } from "../src/employee-invoice.mjs";
 import { buildLegacyStockProjection } from "../src/legacy-stock.mjs";
+
 const materials = [
- { id: "m1", name: "Fabric A", num: "1", ws: "4", rt: "5", buy: "2.5", rolls: [{ id: "r1", name: "Roll 1", warehouse: "1", open: "20", buy: "2.4" }] },
- { id: "m2", name: "Fabric B", num: "2", ws: "6", rt: "7", buy: "3.5", rolls: [{ id: "r2", name: "Roll 2", warehouse: "2", open: "20", buy: "3.4" }] },
- { id: "m3", name: "Fabric C", num: "3", ws: "8", rt: "9", buy: "4.5", rolls: [{ id: "r3", name: "Roll 3", warehouse: "3", open: "20", buy: "4.4" }] }
+  { id: "m1", name: "Fabric A", num: "1", ws: "4", rt: "5", buy: "2.5", rolls: [{ id: "r1", name: "Roll 1", warehouse: "1", open: "20", buy: "2.4" }] },
+  { id: "m2", name: "Fabric B", num: "2", ws: "6", rt: "7", buy: "3.5", rolls: [{ id: "r2", name: "Roll 2", warehouse: "2", open: "20", buy: "3.4" }] },
+  { id: "m3", name: "Fabric C", num: "3", ws: "8", rt: "9", buy: "4.5", rolls: [{ id: "r3", name: "Roll 3", warehouse: "3", open: "20", buy: "4.4" }] }
 ];
 const stock = buildLegacyStockProjection({ stk: materials, mov: [], sal: [] });
-const baseSale = overrides => ({ idempotencyKey: "invoice_0001", saleNo: "101", date: "2026-12-23", kind: "ws", customerName: "", customerAccountKey: "", phone: "", note: "", discount: 0, paid: 0, lines: [{ itemId: "m1", rollId: "r1", quantity: 2, unitPrice: 600 }], ...overrides });
-const prepare = (sale, options = {}) => prepareEmployeeInvoice({ sale, materials, stockProjection: stock, customerAccounts: [{ key: "cust_1", name: "Customer", phone: "123" }], exchangeRate: 150, actorUid: "employee_1", ...options });
-test("accepts a three-line invoice spanning all three warehouses", () => { const result = prepare(baseSale({ lines: [{ itemId: "m1", rollId: "r1", quantity: 2, unitPrice: 600 }, { itemId: "m2", rollId: "r2", quantity: 3, unitPrice: 900 }, { itemId: "m3", rollId: "r3", quantity: 1, unitPrice: 1200 }], paid: 5100 })); assert.equal(result.lines.length, 3); assert.equal(result.warehouseCount, 3); assert.equal(result.total, 5100); });
-test("accepts four lines and aggregates repeated deductions for the same roll", () => { const result = prepare(baseSale({ lines: [{ itemId: "m1", rollId: "r1", quantity: 1, unitPrice: 600 }, { itemId: "m1", rollId: "r1", quantity: 2, unitPrice: 600 }, { itemId: "m2", rollId: "r2", quantity: 1, unitPrice: 900 }, { itemId: "m3", rollId: "r3", quantity: 1, unitPrice: 1200 }], paid: 3900 })); assert.equal(result.lines.length, 4); assert.equal(result.deductions.find(x => x.rollId === "r1").quantity, 3); });
-test("requires a registered customer account for a credit invoice but not a fully paid invoice", () => { assert.throws(() => prepare(baseSale({ paid: 0 })), { code: "registered_credit_account_required" }); const cash = prepare(baseSale({ paid: 1200 })); assert.equal(cash.remaining, 0); const credit = prepare(baseSale({ customerName: "Forged name", customerAccountKey: "cust_1", paid: 300 })); assert.equal(credit.remaining, 900); assert.equal(credit.customerName, "Customer"); assert.equal(credit.phone, "123"); });
-test("rejects stale price, blank catalog price, and insufficient stock", () => { assert.throws(() => prepare(baseSale({ paid: 1200, lines: [{ itemId: "m1", rollId: "r1", quantity: 2, unitPrice: 601 }] })), { code: "sale_price_mismatch" }); const noPrice = materials.map(item => item.id === "m1" ? { ...item, ws: "", rt: "" } : item); assert.throws(() => prepare(baseSale({ paid: 1200 }), { materials: noPrice }), { code: "catalog_sale_price_missing" }); assert.throws(() => prepare(baseSale({ paid: 1200, lines: [{ itemId: "m1", rollId: "r1", quantity: 25, unitPrice: 600 }] })), { code: "insufficient_stock" }); });
-test("legacy invoice stores cost server-side while employee response exposes no cost fields", () => { const prepared = prepare(baseSale({ paid: 1200 })); const legacy = buildLegacyInvoiceRecord(prepared, materials); assert.equal(legacy.lines[0].c, "2.4"); assert.equal(legacy.accountFxRate, "150"); const serialized = JSON.stringify(prepared.safeResponse); for (const forbidden of ["buy", "cost", "profit", "margin", "\"c\""]) assert.equal(serialized.includes(forbidden), false); });
-test("rejects unregistered credit account and invalid invoice arithmetic", () => { assert.throws(() => prepare(baseSale({ customerName: "Customer", customerAccountKey: "other", paid: 0 })), { code: "registered_credit_account_required" }); assert.throws(() => prepare(baseSale({ discount: 9999, paid: 0, customerName: "Customer", customerAccountKey: "cust_1" })), { code: "discount_exceeds_gross" }); assert.throws(() => prepare(baseSale({ paid: 9999 })), { code: "paid_exceeds_total" }); });
+const baseSale = overrides => ({
+  idempotencyKey: "invoice_0001", saleNo: "101", date: "2026-12-23",
+  kind: "ws", customerName: "", customerAccountKey: "", phone: "",
+  note: "", discount: 0, paid: 1200,
+  lines: [{ itemId: "m1", rollId: "r1", quantity: 2, unitPrice: 600 }],
+  ...overrides
+});
+const prepare = (sale, options = {}) => prepareEmployeeInvoice({
+  sale, materials, stockProjection: stock, exchangeRate: 150,
+  actorUid: "employee_1", ...options
+});
+
+test("accepts a three-line cash invoice spanning all three warehouses", () => {
+  const result = prepare(baseSale({ lines: [
+    { itemId: "m1", rollId: "r1", quantity: 2, unitPrice: 600 },
+    { itemId: "m2", rollId: "r2", quantity: 3, unitPrice: 900 },
+    { itemId: "m3", rollId: "r3", quantity: 1, unitPrice: 1200 }
+  ], paid: 5100 }));
+  assert.equal(result.lines.length, 3);
+  assert.equal(result.warehouseCount, 3);
+  assert.equal(result.total, 5100);
+  assert.equal(result.remaining, 0);
+});
+
+test("accepts four cash lines and aggregates repeated deductions for the same roll", () => {
+  const result = prepare(baseSale({ lines: [
+    { itemId: "m1", rollId: "r1", quantity: 1, unitPrice: 600 },
+    { itemId: "m1", rollId: "r1", quantity: 2, unitPrice: 600 },
+    { itemId: "m2", rollId: "r2", quantity: 1, unitPrice: 900 },
+    { itemId: "m3", rollId: "r3", quantity: 1, unitPrice: 1200 }
+  ], paid: 3900 }));
+  assert.equal(result.lines.length, 4);
+  assert.equal(result.deductions.find(x => x.rollId === "r1").quantity, 3);
+});
+
+test("rejects unpaid and partially paid invoices even when a registered account is supplied", () => {
+  assert.throws(() => prepare(baseSale({ paid: 0 })), { code: "cash_payment_required" });
+  assert.throws(() => prepare(baseSale({ paid: 300, customerAccountKey: "cust_1" })), { code: "cash_payment_required" });
+});
+
+test("rejects credit-account linkage even when the invoice is fully paid", () => {
+  assert.throws(() => prepare(baseSale({ customerAccountKey: "cust_1", paid: 1200 })), { code: "credit_not_supported" });
+});
+
+test("rejects stale price, blank catalog price, and insufficient stock", () => {
+  assert.throws(() => prepare(baseSale({ lines: [{ itemId: "m1", rollId: "r1", quantity: 2, unitPrice: 601 }] })), { code: "sale_price_mismatch" });
+  const noPrice = materials.map(item => item.id === "m1" ? { ...item, ws: "", rt: "" } : item);
+  assert.throws(() => prepare(baseSale({}), { materials: noPrice }), { code: "catalog_sale_price_missing" });
+  assert.throws(() => prepare(baseSale({ lines: [{ itemId: "m1", rollId: "r1", quantity: 25, unitPrice: 600 }] })), { code: "insufficient_stock" });
+});
+
+test("legacy invoice stores cost server-side while employee response exposes no cost fields", () => {
+  const prepared = prepare(baseSale({}));
+  const legacy = buildLegacyInvoiceRecord(prepared, materials);
+  assert.equal(legacy.lines[0].c, "2.4");
+  assert.equal(legacy.accountFxRate, "150");
+  const serialized = JSON.stringify(prepared.safeResponse);
+  for (const forbidden of ["buy", "cost", "profit", "margin", "\"c\""]) assert.equal(serialized.includes(forbidden), false);
+});
+
+test("rejects invalid invoice arithmetic", () => {
+  assert.throws(() => prepare(baseSale({ discount: 9999 })), { code: "discount_exceeds_gross" });
+  assert.throws(() => prepare(baseSale({ paid: 9999 })), { code: "paid_exceeds_total" });
+});
 
 test("rounds the invoice gross once after summing all unrounded line products", () => {
-  const result = prepare(baseSale({ paid: 0, customerName: "Customer", customerAccountKey: "cust_1", lines: [
+  const result = prepare(baseSale({ paid: 0.01, lines: [
     { itemId: "m1", rollId: "r1", quantity: 0.00001, unitPrice: 600 },
     { itemId: "m1", rollId: "r1", quantity: 0.00001, unitPrice: 600 }
   ] }));
@@ -26,7 +83,7 @@ test("rounds the invoice gross once after summing all unrounded line products", 
 });
 
 test("does not require or trust an employee-supplied invoice number", () => {
-  const sale = baseSale({ paid: 1200 });
+  const sale = baseSale({});
   delete sale.saleNo;
   const result = prepare(sale);
   assert.equal(result.saleNo, "");
@@ -35,10 +92,7 @@ test("does not require or trust an employee-supplied invoice number", () => {
 
 test("accepts Arabic-Indic quantity, unit price, paid amount and exchange rate digits", () => {
   const sale = baseSale({ paid: "١٢٠٠", lines: [{ itemId: "m1", rollId: "r1", quantity: "٢", unitPrice: "٦٠٠" }] });
-  const result = prepareEmployeeInvoice({
-    sale, materials, stockProjection: stock, customerAccounts: [{ key: "cust_1", name: "Customer" }],
-    exchangeRate: "١٥٠", actorUid: "employee_1"
-  });
+  const result = prepareEmployeeInvoice({ sale, materials, stockProjection: stock, exchangeRate: "١٥٠", actorUid: "employee_1" });
   assert.equal(result.lines[0].quantity, 2);
   assert.equal(result.total, 1200);
 });
