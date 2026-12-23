@@ -77,3 +77,20 @@ test("blocks disabled, offline, and unauthenticated employee writes", async () =
   await assert.rejects(() => commitEmployeeCashSale({ ...common, enabled: true, online: false }), /internet_connection_required/);
   await assert.rejects(() => commitEmployeeCashSale({ ...common, enabled: true, online: true, getIdToken: async () => "" }), /employee_auth_required/);
 });
+
+test("deep-freezes a detached request and preserves the primary error if draft storage fails", async () => {
+  const mutableSale = { ...sale, lines: [{ ...sale.lines[0] }] };
+  let sent;
+  await assert.rejects(() => commitEmployeeCashSale({
+    enabled: true, online: true, sale: mutableSale,
+    getIdToken: async () => "firebase-token",
+    sendSale: async ({ sale: request }) => { sent = request; throw new Error("transport"); },
+    applyCommittedReceipt: async () => { throw new Error("must_not_apply"); },
+    preserveDraft: async () => { throw new Error("storage_full"); }
+  }), error => error.code === "server_commit_unavailable");
+  assert.notEqual(sent, mutableSale);
+  assert.equal(Object.isFrozen(sent.lines), true);
+  assert.equal(Object.isFrozen(sent.lines[0]), true);
+  mutableSale.lines[0].quantity = 999;
+  assert.equal(sent.lines[0].quantity, 2);
+});
