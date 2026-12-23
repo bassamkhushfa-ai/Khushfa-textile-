@@ -1396,7 +1396,8 @@
       }
       var nj=Object.keys(data.store.jobs).length,nf=(data.fabs||[]).length;
       if(!confirm("سيتم دمج النسخة مع البيانات الحالية:\n"+nj+" زبون (ستائر/رول)\n"+nf+" زبون أقمشة\nلن يُحذف شيء من الموجود حالياً. متابعة؟"))return;
-      var photoIds=Object.keys(data.photos||{});\n      (photoIds.length?restorePhotos(data.photos):Promise.resolve()).then(function(){
+      var photoIds=Object.keys(data.photos||{});
+      (photoIds.length?restorePhotos(data.photos):Promise.resolve()).then(function(){
         Object.keys(data.store.jobs).forEach(function(id){
           var b=data.store.jobs[id],l=store.jobs[id];
           if(!b||typeof b!=="object")return;
