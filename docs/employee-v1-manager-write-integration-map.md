@@ -246,3 +246,12 @@ The browser transport `createManagerStateFetcher` calls this route with a bearer
 Unit coverage includes owner-only access, missing settings/revision, route method restrictions, transport errors, malformed responses, and allowlisted response projection. These tests use fake database/auth adapters. Real Firestore and deployed Worker integration remain untested.
 
 The application still does not import this transport or use its revision/counter in its manager UI. Do not enable Employee V1 or route production writes through the gateway until the manager draft/commit/apply flow and trusted sync lease are complete.
+
+
+## Security correction: employee sync lease is server-only
+
+The earlier employee catalog/sale gate read `ownerDeviceOnline`, `lastSuccessfulSyncAt`, and `pendingWrites` from `users/{owner}/employeeGateway/settings`. That document is writable by the owner client under the current owner-scoped Firestore rules, so those fields cannot be treated as trusted proof of a successful manager sync.
+
+The employee catalog and sale transaction now read a separate document at `employeeGatewayLeases/{ownerUid}`. This path is outside the owner-writable `users/{uid}` tree and is intended to be written only by the Worker service account (default-deny Firestore rules). The lease must identify the same owner, be enabled and online, have zero pending writes, be fresh, and carry the same stock revision as the settings document. Missing or mismatched lease data fails closed.
+
+No lease publisher/renewal endpoint exists yet, and no document was created in production. Therefore employee catalog/sale access remains unavailable until a trusted publisher is implemented and tested. Do not widen Firestore client rules to allow writes to `employeeGatewayLeases`.
