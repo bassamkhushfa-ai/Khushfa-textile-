@@ -170,3 +170,25 @@ test("rejects new movements and sale lines that point to missing rolls", async (
   assert.equal(movementDb.writes.length, 0);
   assert.equal(saleDb.writes.length, 0);
 });
+
+test("material deletion requires atomic removal of movements and rejects sales history", async () => {
+  const movement = { id: "move_old", mid: "m1", rid: "r1", t: "in", q: "10" };
+  const db = fakeDb({ records: { stk: [material], mov: [movement], sal: [] } });
+  const result = await applyManagerLegacyOperation({
+    ...common, db, operationType: "stock.material.delete",
+    changes: [
+      { collection: "stk", id: "m1", deleted: true },
+      { collection: "mov", id: "move_old", deleted: true }
+    ]
+  });
+  assert.equal(result.revision, 5);
+  assert.equal(db.writes.length, 4);
+  const saleDb = fakeDb({ records: {
+    stk: [material], mov: [], sal: [{ id: "sale_old", lines: [{ mid: "m1", rid: "r1", q: "1" }] }]
+  } });
+  await assert.rejects(() => applyManagerLegacyOperation({
+    ...common, db: saleDb, operationType: "stock.material.delete",
+    changes: [{ collection: "stk", id: "m1", deleted: true }]
+  }), { code: "material_has_sales_history" });
+  assert.equal(saleDb.writes.length, 0);
+});
