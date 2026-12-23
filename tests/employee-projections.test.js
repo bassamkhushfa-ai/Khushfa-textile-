@@ -12,14 +12,14 @@ test("employee projection exposes only allowlisted item and current roll fields"
   const result=projections.build([material],{"m1|r1":37.25},"employee-uid","server-time");
   assert.deepEqual(result.items[0],{
     id:"m1",
-    data:{name:"Curtain fabric",groupId:"g1",sku:"A-10",updatedAt:"server-time"}
+    data:{name:"Curtain fabric",groupId:"g1",sku:"A-10",wholesalePrice:"20",retailPrice:"25",updatedAt:"server-time"}
   });
   assert.deepEqual(result.rolls[0],{
     itemId:"m1",id:"r1",
     data:{name:"Roll 1",warehouse:"2",quantity:37.25,updatedAt:"server-time",updatedBy:"employee-uid"}
   });
   const serialized=JSON.stringify(result);
-  for(const secret of ["buy","ws","rt","open","cost","profit"])assert.equal(serialized.includes('"'+secret+'"'),false);
+  for(const secret of ["buy","ws","rt","open","cost","profit","purchasePrice","buyPrice"])assert.equal(serialized.includes('"'+secret+'"'),false);
 });
 
 test("external materials are excluded from employee inventory projections",()=>{
