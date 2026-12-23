@@ -1,0 +1,282 @@
+const MAX_LINES = 4;
+const MAX_DEDUCTIONS = 4;
+const MAX_PARTITIONS = 2;
+
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get("Origin");
+    if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }), env, origin);
+    if (new URL(request.url).pathname !== "/api/sales") return cors(json({ error: "not_found" }, 404), env, origin);
+    if (request.method !== "POST") return cors(json({ error: "method_not_allowed" }, 405), env, origin);
+    if (env.APP_ORIGIN && origin !== env.APP_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
+
+    try {
+      const token = bearer(request.headers.get("Authorization"));
+      if (!token) return cors(json({ error: "unauthorized" }, 401), env, origin);
+      const identity = await lookupFirebaseIdentity(token, env);
+      const body = await request.json();
+      const normalized = validateSaleRequest(body);
+      const result = await commitSale(normalized, identity.localId, env);
+      return cors(json({ ok: true, saleId: result.saleId, total: normalized.total }, 201), env, origin);
+    } catch (error) {
+      const status = error.status || 400;
+      return cors(json({ error: error.code || "sale_rejected" }, status), env, origin);
+    }
+  }
+};
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8" } });
+}
+function cors(response, env, origin) {
+  const headers = new Headers(response.headers);
+  if (origin && (!env.APP_ORIGIN || origin === env.APP_ORIGIN)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+    headers.set("Vary", "Origin");
+    headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+  }
+  return new Response(response.body, { status: response.status, headers });
+}
+function fail(code, status = 400) {
+  const error = new Error(code);
+  error.code = code;
+  error.status = status;
+  throw error;
+}
+function bearer(value) {
+  const match = /^Bearer\s+(.+)$/i.exec(value || "");
+  return match ? match[1] : null;
+}
+async function lookupFirebaseIdentity(idToken, env) {
+  if (!env.FIREBASE_WEB_API_KEY) fail("server_not_configured", 503);
+  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_WEB_API_KEY)}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ idToken })
+  });
+  if (!response.ok) fail("unauthorized", 401);
+  const payload = await response.json();
+  const user = payload.users && payload.users[0];
+  if (!user || !user.localId || user.disabled) fail("unauthorized", 401);
+  return { localId: user.localId };
+}
+function validateSaleRequest(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) fail("invalid_request");
+  const workspaceId = cleanId(input.workspaceId, "invalid_workspace");
+  const idempotencyKey = String(input.idempotencyKey || "");
+  if (!/^[A-Za-z0-9_-]{8,80}$/.test(idempotencyKey)) fail("invalid_idempotency_key");
+  const saleNo = String(input.saleNo || "").trim();
+  if (!saleNo || saleNo.length > 80) fail("invalid_sale_number");
+  const gross = money(input.gross, "invalid_gross");
+  const discount = money(input.discount, "invalid_discount");
+  const total = money(input.total, "invalid_total");
+  if (discount > gross || Math.abs(total - (gross - discount)) > 0.000001) fail("totals_mismatch");
+  if (!Array.isArray(input.lines) || input.lines.length < 1 || input.lines.length > MAX_LINES) fail("invalid_lines");
+  if (!Array.isArray(input.deductions) || input.deductions.length < 1 || input.deductions.length > MAX_DEDUCTIONS) fail("invalid_deductions");
+
+  const lines = input.lines.map(line => ({
+    itemId: cleanId(line.itemId, "invalid_item"),
+    rollId: cleanId(line.rollId, "invalid_roll"),
+    partitionId: cleanId(line.partitionId, "invalid_partition"),
+    quantity: positive(line.quantity, "invalid_quantity"),
+    price: money(line.price, "invalid_price")
+  }));
+  const deductions = input.deductions.map(change => ({
+    partitionId: cleanId(change.partitionId, "invalid_partition"),
+    rollId: cleanId(change.rollId, "invalid_roll"),
+    quantity: positive(change.quantity, "invalid_deduction")
+  }));
+  const partitions = new Set([...lines, ...deductions].map(x => x.partitionId));
+  if (partitions.size > MAX_PARTITIONS) fail("too_many_partitions");
+  if (Math.abs(lines.reduce((sum, line) => sum + line.quantity * line.price, 0) - gross) > 0.000001) fail("gross_mismatch");
+
+  const expected = new Map();
+  for (const line of lines) {
+    const key = line.partitionId + "/" + line.rollId;
+    expected.set(key, (expected.get(key) || 0) + line.quantity);
+  }
+  const actual = new Map();
+  for (const change of deductions) {
+    const key = change.partitionId + "/" + change.rollId;
+    if (actual.has(key)) fail("duplicate_deduction");
+    actual.set(key, change.quantity);
+  }
+  if (expected.size !== actual.size) fail("deductions_mismatch");
+  for (const [key, quantity] of expected) {
+    if (Math.abs((actual.get(key) || 0) - quantity) > 0.000001) fail("deductions_mismatch");
+  }
+  return { workspaceId, idempotencyKey, saleNo, gross, discount, total, lines, deductions };
+}
+function cleanId(value, code) {
+  const id = String(value || "");
+  if (!/^[A-Za-z0-9_-]{1,120}$/.test(id)) fail(code);
+  return id;
+}
+function money(value, code) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) fail(code);
+  return value;
+}
+function positive(value, code) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) fail(code);
+  return value;
+}
+function firestoreValue(value) {
+  if (value === null) return { nullValue: null };
+  if (typeof value === "string") return { stringValue: value };
+  if (typeof value === "number") return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
+  if (typeof value === "boolean") return { booleanValue: value };
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(firestoreValue) } };
+  const fields = {};
+  for (const [key, entry] of Object.entries(value)) fields[key] = firestoreValue(entry);
+  return { mapValue: { fields } };
+}
+function fromFirestoreValue(value) {
+  if (!value) return undefined;
+  if ("stringValue" in value) return value.stringValue;
+  if ("integerValue" in value) return Number(value.integerValue);
+  if ("doubleValue" in value) return value.doubleValue;
+  if ("booleanValue" in value) return value.booleanValue;
+  if ("mapValue" in value) return Object.fromEntries(Object.entries(value.mapValue.fields || {}).map(([k, v]) => [k, fromFirestoreValue(v)]));
+  if ("arrayValue" in value) return (value.arrayValue.values || []).map(fromFirestoreValue);
+  return undefined;
+}
+function fromFields(fields = {}) {
+  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, fromFirestoreValue(value)]));
+}
+function toFields(object) {
+  return Object.fromEntries(Object.entries(object).map(([key, value]) => [key, firestoreValue(value)]));
+}
+function docName(projectId, path) {
+  return `projects/${projectId}/databases/(default)/documents/${path}`;
+}
+async function firestoreRequest(url, options, accessToken) {
+  const response = await fetch(url, {
+    ...options,
+    headers: { Authorization: `Bearer ${accessToken}`, "content-type": "application/json", ...(options && options.headers) }
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error("firestore_error");
+    error.code = response.status === 409 || response.status === 412 ? "stock_conflict" : "storage_error";
+    error.status = response.status === 409 || response.status === 412 ? 409 : 502;
+    throw error;
+  }
+  return payload;
+}
+async function beginTransaction(projectId, accessToken) {
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:beginTransaction`;
+  const result = await firestoreRequest(url, { method: "POST", body: JSON.stringify({ options: { readWrite: {} } }) }, accessToken);
+  return result.transaction;
+}
+async function readInTransaction(projectId, path, transaction, accessToken) {
+  const name = docName(projectId, path);
+  const url = `https://firestore.googleapis.com/v1/${name}?transaction=${encodeURIComponent(transaction)}`;
+  try {
+    const result = await firestoreRequest(url, { method: "GET" }, accessToken);
+    return { exists: true, name, updateTime: result.updateTime, data: fromFields(result.fields) };
+  } catch (error) {
+    if (error.status === 404) return { exists: false, name };
+    throw error;
+  }
+}
+async function commitTransaction(projectId, transaction, writes, accessToken) {
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:commit`;
+  return firestoreRequest(url, { method: "POST", body: JSON.stringify({ writes, transaction }) }, accessToken);
+}
+async function serviceAccessToken(env) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claim = base64url(JSON.stringify({
+    iss: env.FIREBASE_CLIENT_EMAIL,
+    scope: "https://www.googleapis.com/auth/datastore",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600
+  }));
+  const unsigned = header + "." + claim;
+  const pem = String(env.FIREBASE_PRIVATE_KEY || "").replace(/\\n/g, "\n");
+  const der = pemToArrayBuffer(pem);
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
+  const assertion = unsigned + "." + base64urlBytes(new Uint8Array(signature));
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion })
+  });
+  if (!response.ok) fail("service_auth_failed", 502);
+  const result = await response.json();
+  return result.access_token;
+}
+function base64url(value) {
+  return btoa(unescape(encodeURIComponent(value))).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+function base64urlBytes(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+function pemToArrayBuffer(pem) {
+  const body = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
+  const binary = atob(body);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes.buffer;
+}
+async function commitSale(sale, uid, env) {
+  if (!env.FIREBASE_PROJECT_ID || !env.FIREBASE_CLIENT_EMAIL || !env.FIREBASE_PRIVATE_KEY) fail("server_not_configured", 503);
+  const accessToken = await serviceAccessToken(env);
+  const projectId = env.FIREBASE_PROJECT_ID;
+  const transaction = await beginTransaction(projectId, accessToken);
+  const memberPath = `workspaces/${sale.workspaceId}/members/${uid}`;
+  const member = await readInTransaction(projectId, memberPath, transaction, accessToken);
+  if (!member.exists || member.data.role !== "employee" || member.data.active !== true) fail("employee_inactive", 403);
+
+  const partitionIds = [...new Set(sale.deductions.map(x => x.partitionId))];
+  const partitions = new Map();
+  for (const partitionId of partitionIds) {
+    const path = `workspaces/${sale.workspaceId}/stockPartitions/${partitionId}`;
+    const partition = await readInTransaction(projectId, path, transaction, accessToken);
+    if (!partition.exists || !partition.data.balances || typeof partition.data.balances !== "object") fail("stock_partition_missing", 409);
+    partitions.set(partitionId, partition);
+  }
+
+  for (const change of sale.deductions) {
+    const partition = partitions.get(change.partitionId);
+    const current = partition.data.balances[change.rollId];
+    if (typeof current !== "number" || current < change.quantity) fail("insufficient_stock", 409);
+    partition.data.balances[change.rollId] = current - change.quantity;
+  }
+
+  const saleId = sale.idempotencyKey;
+  const salePath = `workspaces/${sale.workspaceId}/sales/${saleId}`;
+  const existingSale = await readInTransaction(projectId, salePath, transaction, accessToken);
+  if (existingSale.exists) fail("duplicate_sale", 409);
+
+  const writes = [];
+  for (const [partitionId, partition] of partitions) {
+    writes.push({
+      update: { name: partition.name, fields: toFields({ balances: partition.data.balances, lastSaleId: saleId }) },
+      updateMask: { fieldPaths: ["balances", "lastSaleId"] },
+      currentDocument: { updateTime: partition.updateTime }
+    });
+  }
+  const saleRecord = {
+    saleNo: sale.saleNo,
+    actorUid: uid,
+    createdAt: new Date().toISOString(),
+    gross: sale.gross,
+    discount: sale.discount,
+    total: sale.total,
+    lineCount: sale.lines.length,
+    lines: sale.lines,
+    deductions: sale.deductions
+  };
+  writes.push({
+    update: { name: docName(projectId, salePath), fields: toFields(saleRecord) },
+    currentDocument: { exists: false }
+  });
+  await commitTransaction(projectId, transaction, writes, accessToken);
+  return { saleId };
+}
