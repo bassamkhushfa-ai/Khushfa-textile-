@@ -17,7 +17,7 @@ export function nextLegacyInvoiceNumber(sales) {
  * { u: numeric timestamp, del: false, d: JSON.stringify(legacy invoice) }.
  * Call only inside the trusted server transaction after all checks pass.
  */
-export async function buildLegacySaleWrite(prepared, materials, { invoiceNumber, serverTimestamp, actorUid }) {
+export async function buildLegacySaleWrite(prepared, materials, { invoiceNumber, serverTimestamp, actorUid, payloadHash }) {
   const no = Number(invoiceNumber);
   const timestamp = Number(serverTimestamp);
   const uid = String(actorUid || "").trim();
@@ -35,7 +35,7 @@ export async function buildLegacySaleWrite(prepared, materials, { invoiceNumber,
     operationId: prepared.saleId,
     saleId: prepared.saleId,
     invoiceNumber: String(no),
-    payloadHash: await employeeInvoicePayloadFingerprint(prepared),
+    payloadHash: payloadHash || await employeeInvoicePayloadFingerprint(prepared),
     actorUid: uid,
     createdAt: timestamp,
     total: prepared.total,
@@ -62,6 +62,48 @@ export async function employeeInvoicePayloadFingerprint(prepared) {
       itemId: line.itemId, rollId: line.rollId, quantity: line.quantity,
       unitPrice: line.unitPrice, lineTotal: line.lineTotal
     }))
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return [...digest].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Fingerprint only the employee-editable allowlist; ignore supplied costs, FX, and invoice number. */
+export async function employeeRequestFingerprint(sale) {
+  function parse(value) {
+    const normalized = String(value == null ? "" : value).trim()
+      .replace(/[٠-٩۰-۹]/g, digit => {
+        const codePoint = digit.charCodeAt(0);
+        return String(codePoint >= 0x06f0 ? codePoint - 0x06f0 : codePoint - 0x0660);
+      })
+      .replace(/[٬,\\s]/g, "").replace(/٫/g, ".");
+    const n = Number.parseFloat(normalized);
+    if (!Number.isFinite(n)) throw Object.assign(new Error("invalid_request_number"), { code: "invalid_request_number" });
+    return n;
+  }
+  if (!sale || !Array.isArray(sale.lines) || sale.lines.length < 1 || sale.lines.length > 4) {
+    throw Object.assign(new Error("invalid_request_lines"), { code: "invalid_request_lines" });
+  }
+  const payload = {
+    date: String(sale.date || "").trim(),
+    kind: String(sale.kind || ""),
+    customerAccountKey: String(sale.customerAccountKey || "").trim(),
+    customerName: String(sale.customerName || "").trim(),
+    phone: String(sale.phone || "").trim(),
+    note: String(sale.note || "").trim(),
+    discount: parse(sale.discount == null ? 0 : sale.discount),
+    paid: parse(sale.paid == null ? 0 : sale.paid),
+    lines: sale.lines.map(line => {
+      if (!line || typeof line !== "object" || line.external) {
+        throw Object.assign(new Error("external_line_not_supported"), { code: "external_line_not_supported" });
+      }
+      return {
+        itemId: String(line.itemId || ""),
+        rollId: String(line.rollId || ""),
+        quantity: parse(line.quantity),
+        unitPrice: parse(line.unitPrice)
+      };
+    })
   };
   const bytes = new TextEncoder().encode(JSON.stringify(payload));
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
