@@ -1862,7 +1862,8 @@
   function skHtmlSettings(){return skTop("المزيد")
       +'<section class="sk-module-group"><h3>إدارة الزبائن</h3><div class="sk-module-grid"><button type="button" class="sk-module primary" data-act="accounts"><span class="sk-module-icon">💳</span><b>بطاقة حساب</b><small>إنشاء حسابات البيع الآجل وإدخال رصيد أول المدة ومتابعة الدفعات</small></button></div></section>'
       +'<section class="sk-module-group"><h3>المشتريات</h3><div class="sk-module-grid"><button type="button" class="sk-module primary" data-act="purchase"><span class="sk-module-icon">🛒</span><b>فاتورة شراء</b><small>إدخال المشتريات وإضافة الرولات إلى مجموعة مواد خارجية</small></button></div></section>'
-      +'<section class="job"><h3>إعدادات العملة</h3><p style="color:var(--mute)">سعر الصرف مخفي عن شاشة العمل والفواتير، ويمكن تغييره من هنا فقط.</p><div class="kv"><span>السعر الحالي</span><b>1 دولار = '+fmoney(skRate())+' ليرة سورية جديدة</b></div><button type="button" class="primary" data-act="fx">تعديل سعر الصرف</button></section>';}
+      +'<section class="job"><h3>إعدادات العملة</h3><p style="color:var(--mute)">سعر الصرف مخفي عن شاشة العمل والفواتير، ويمكن تغييره من هنا فقط.</p><div class="kv"><span>السعر الحالي</span><b>1 دولار = '+fmoney(skRate())+' ليرة سورية جديدة</b></div><button type="button" class="primary" data-act="fx">تعديل سعر الصرف</button></section>'
+      +'<section class="job"><h3>النسخ الاحتياطي للبيانات</h3><p style="color:var(--mute)">احفظ نسخة من بيانات المتجر وصوره على جهازك، أو استرجع نسخة سابقة مع دمج البيانات دون حذف الموجود حالياً.</p><div class="bar"><button type="button" class="primary" data-act="backup">💾 إنشاء نسخة احتياطية</button><button type="button" data-act="restore">📥 استرجاع نسخة احتياطية</button></div><input id="backupRestoreInput" type="file" accept=".json,application/json" hidden></section>';}
   function skHtmlHome(){
     return skTop("مركز إدارة خشفة")
       +'<div class="sk-overview">'
@@ -2489,6 +2490,8 @@
     if(a==="back"){history.back();}
     else if(a==="home"){khushfaGoHome();}
     else if(a==="fx"){var nr=prompt("سعر الصرف الجديد: كم ليرة سورية جديدة تساوي 1 دولار؟",String(skRate()));if(nr===null)return;var rv=skN(nr);if(!(rv>0)){alert("أدخل سعر صرف أكبر من صفر.");return;}skCurrency.setRate(rv);skRender();alert("تم تحديث سعر الصرف إلى 1 دولار = "+fmoney(rv)+" ليرة سورية جديدة.");}
+    else if(a==="backup"){doBackup();}
+    else if(a==="restore"){var restoreInput=document.getElementById("backupRestoreInput");if(restoreInput)restoreInput.click();}
     else if(a==="inventoryHome"){stkGo("inventoryHome");}
     else if(a==="salesHome"){stkGo("salesHome");}
     else if(a==="wh"){stkGo("grp");}
@@ -2567,6 +2570,7 @@
   });
   stkView.addEventListener("change",function(e){
     var t=e.target;
+    if(t&&t.id==="backupRestoreInput"){var backupFile=t.files&&t.files[0];t.value="";if(backupFile)doRestore(backupFile);return;}
     if(skScreen==="purchase"&&skPurchaseDraft&&t.hasAttribute("data-pi")){var pl=skPurchaseDraft.lines[+t.getAttribute("data-pi")],pk=t.getAttribute("data-pk");if(pl&&pk)pl[pk]=t.value;return;}
     var it=t.closest?t.closest(".fitem[data-i]"):null;
     /* يتم اعتماد الأمتار واختيار الرول من زر واضح داخل السطر. */
