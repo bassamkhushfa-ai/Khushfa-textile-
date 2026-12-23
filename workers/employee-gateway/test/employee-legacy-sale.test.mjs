@@ -102,6 +102,22 @@ test("fails closed when the owner device is offline or sync lease is stale", asy
   assert.equal(staleDb.writes.length, 0);
 });
 
+test("rejects non-integer or coerced authoritative transaction settings", async () => {
+  const invalidCases = [
+    [{ ...settings, stockRevision: "7" }, "stock_revision_missing"],
+    [{ ...settings, stockRevision: 7.5 }, "stock_revision_missing"],
+    [{ ...settings, stockRevision: Number.MAX_SAFE_INTEGER + 1 }, "stock_revision_missing"],
+    [{ ...settings, nextInvoiceNumber: "1" }, "invoice_counter_missing"],
+    [{ ...settings, nextInvoiceNumber: 1.5 }, "invoice_counter_missing"],
+    [{ ...settings, usdToSypRate: "150" }, "workspace_exchange_rate_missing"]
+  ];
+  for (const [setting, code] of invalidCases) {
+    const db = fakeDb({ setting, records: { stk: materials, mov: [], sal: [] } });
+    await assert.rejects(() => createEmployeeLegacySale({ db, ownerUid: owner, workspaceId: workspace, actorUid: employee, sale, now: 120000 }), { code });
+    assert.equal(db.writes.length, 0);
+  }
+});
+
 test("fails closed when the shared invoice counter is missing or exhausted", async () => {
   for (const nextInvoiceNumber of [undefined, 0, -1, "bad", Number.MAX_SAFE_INTEGER]) {
     const setting = { ...settings };
