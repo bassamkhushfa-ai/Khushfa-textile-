@@ -52,7 +52,8 @@ function validateChanges(operationType, changes) {
     if (!change || typeof change !== "object" || !COLLECTIONS.has(change.collection) || !allowed.has(change.collection)) {
       fail("manager_collection_not_allowed", 403);
     }
-    const id = safeId(change.id, "invalid_record_id");
+    const id = String(change.id || "");
+    if (!/^[A-Za-z0-9_-]{1,120}$/.test(id)) fail("invalid_record_id", 400);
     const key = change.collection + "/" + id;
     if (seen.has(key)) fail("duplicate_manager_change", 400);
     seen.add(key);
