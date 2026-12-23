@@ -13,7 +13,7 @@ function base(overrides = {}) {
     getIdToken: async () => { events.push("token"); return "verified-id-token"; },
     sendOperation: async ({ token, request }) => {
       events.push("send:" + token + ":" + request.idempotencyKey);
-      return { ok: true, idempotencyKey: request.idempotencyKey, receipt: { recordId: "emp_manager_op_1", revision: 8 } };
+      return { ok: true, idempotencyKey: request.idempotencyKey, receipt: { operationId: request.idempotencyKey, status: "committed", recordId: "emp_manager_op_1", revision: 8 } };
     },
     applyCommittedResult: async result => { events.push("apply:" + result.receipt.revision); },
     preserveDraft: async request => { events.push("draft:" + request.idempotencyKey); }
@@ -78,4 +78,22 @@ test("deep-freezes a detached manager request and keeps the commit error if draf
   assert.equal(Object.isFrozen(sent.payload.sale.lines[0]), true);
   payload.sale.lines[0].quantity = 999;
   assert.equal(sent.payload.sale.lines[0].quantity, 3);
+});
+
+test("does not apply local state for a receipt that is not committed or belongs to another operation", async () => {
+  for (const receipt of [
+    { operationId: "manager_op_12345678", status: "pending", revision: 8 },
+    { operationId: "another_operation_123", status: "committed", revision: 8 }
+  ]) {
+    const { options, events } = base({
+      sendOperation: async ({ request }) => ({
+        ok: true, idempotencyKey: request.idempotencyKey, receipt
+      })
+    });
+    await assert.rejects(() => commitOwnerOperation(options), {
+      code: "invalid_server_acknowledgement", status: 502
+    });
+    assert.equal(events.some(event => event.startsWith("apply:")), false);
+    assert.deepEqual(events.slice(-1), ["draft:manager_op_12345678"]);
+  }
 });
