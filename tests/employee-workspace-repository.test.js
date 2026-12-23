@@ -19,6 +19,7 @@ test("repository exposes only allowlisted item and roll fields",()=>{
   listeners[0].next({forEach:function(fn){
     fn({id:"fabric-1",data:function(){return {
       name:"Curtain fabric",groupId:"curtains",sku:"A-1",
+      wholesalePrice:24,retailPrice:30,
       buy:19.5,cost:12,profit:7,creditBalance:900
     };}});
   }});
@@ -31,9 +32,13 @@ test("repository exposes only allowlisted item and roll fields",()=>{
     };}});
   }});
   assert.equal(latest.length,1);
-  assert.deepEqual(Object.keys(latest[0]).sort(),["groupId","id","name","rolls","sku"]);
+  assert.deepEqual(Object.keys(latest[0]).sort(),["groupId","id","name","retailPrice","rolls","sku","wholesalePrice"]);
   assert.deepEqual(Object.keys(latest[0].rolls[0]).sort(),["id","name","quantity","updatedAt","updatedBy","warehouse"]);
+  assert.equal(latest[0].wholesalePrice,"24");
+  assert.equal(latest[0].retailPrice,"30");
   assert.equal("buy" in latest[0],false);
+  assert.equal("cost" in latest[0],false);
+  assert.equal("profit" in latest[0],false);
   assert.equal("cost" in latest[0].rolls[0],false);
   repo.dispose();
 });
