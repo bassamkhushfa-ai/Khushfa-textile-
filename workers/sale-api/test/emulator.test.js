@@ -113,6 +113,24 @@ test.before(() => {
 });
 test.after(() => { globalThis.fetch = nativeFetch; });
 
+test("Firestore Emulator supports transactional document reads through REST", async () => {
+  await put("diagnostics/read_probe", { value: "ready" });
+  const begin = await nativeFetch(`${BASE}:beginTransaction`, {
+    method: "POST",
+    headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+    body: JSON.stringify({ options: { readWrite: {} } })
+  });
+  assert.equal(begin.ok, true, await begin.text());
+  const transaction = (await begin.json()).transaction;
+  const read = await nativeFetch(`${BASE}/diagnostics/read_probe?transaction=${encodeURIComponent(transaction)}`, {
+    headers: { Authorization: "Bearer owner" },
+    signal: AbortSignal.timeout(5000)
+  });
+  assert.equal(read.ok, true, await read.text());
+  const doc = await read.json();
+  assert.equal(fromFs(doc.fields.value), "ready");
+});
+
 test("Firestore Emulator commits a four-line sale across two warehouses atomically", async () => {
   await seedWorkspace("ws_atomic");
   const result = await worker.fetch(request(sale("ws_atomic")), env());
