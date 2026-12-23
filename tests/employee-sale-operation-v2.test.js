@@ -44,7 +44,7 @@ function seed(){return {
   "workspaces/ws1/inventory/fabric-2/rolls/roll-2":{quantity:4}
 };}
 
-test("V2 commits one sale document, one idempotency document, and one update per affected roll",async()=>{
+test("V2 commits one canonical sale document, and one update per affected roll",async()=>{
   const fake=fakeSdk(seed());
   const result=await sale.apply(input(fake));
   assert.equal(result.status,"applied");
@@ -53,7 +53,7 @@ test("V2 commits one sale document, one idempotency document, and one update per
   assert.equal(result.rolls,2);
   assert.equal(fake.store.get("workspaces/ws1/inventory/fabric-1/rolls/roll-1").quantity,5);
   assert.equal(fake.store.get("workspaces/ws1/inventory/fabric-2/rolls/roll-2").quantity,3);
-  const invoice=fake.store.get("workspaces/ws1/sales/sale-v2-1");
+  const invoice=fake.store.get("workspaces/ws1/sales/op-v2-1");
   assert.equal(invoice.schemaVersion,2);
   assert.equal(invoice.lines.length,4);
   assert.deepEqual(invoice.stockChanges,[
@@ -62,7 +62,7 @@ test("V2 commits one sale document, one idempotency document, and one update per
   ]);
   assert.equal("eventIds" in invoice,false);
   assert.equal(fake.store.has("workspaces/ws1/stockEvents/sale_op-v2-1"),false);
-  assert.equal(invoice.payloadHash,invoice.payloadHash);
+  assert.equal(invoice.operationId,"op-v2-1");
   assert.equal(fake.stats.sets.length,1);
   assert.equal(fake.stats.updates.length,2);
   assert.equal(invoice.lines.some(line=>"cost" in line||"buy" in line||"profit" in line),false);
