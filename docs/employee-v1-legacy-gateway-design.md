@@ -38,8 +38,8 @@ A Worker can preserve the existing invoice record shape and let the manager's cu
 `POST /api/employee/sales`
 - Employee may create a new invoice only; no update, void, or delete.
 - Supports 1–4 invoice lines and all three warehouses. Repeated deductions for the same roll are aggregated before stock validation.
-- Accepts sale kind, customer/account identity, date, note, discount, paid amount, item/roll IDs, quantities, and sale prices.
-- The server checks each selected item/roll, warehouse, available quantity, sale price, invoice arithmetic, and customer-account rules.
+- Accepts sale kind, customer/account identity, date, note, discount, paid amount, item/roll IDs, quantities, and sale prices. The Worker assigns the invoice number from a server-controlled counter; it never trusts a number supplied by the employee.
+- The server checks each selected item/roll, warehouse, available quantity, sale price, invoice arithmetic (rounding the summed line products exactly like the installed app), and customer-account rules.
 - The employee payload must never contain cost fields. The Worker derives line cost from private owner records and stores `c` only in the legacy invoice document so manager profit reporting continues to work.
 - Writes a legacy-compatible `sal` document under the owner's UID, with `u`, `del:false`, and `d: JSON.stringify(invoice)`, plus a unique idempotency key.
 - The response contains only invoice number, total, paid/remaining amounts, and a safe confirmation. No cost or profit.
