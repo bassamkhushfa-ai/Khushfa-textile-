@@ -109,7 +109,6 @@ export async function applyManagerLegacyOperation({
     requireOnlineRequest({ requestOnline: true, ownerOnlineOnly: settings.data.onlineOnly === true });
     const revision = Number(settings.data.stockRevision);
     if (!Number.isSafeInteger(revision) || revision < 0) fail("stock_revision_missing", 503);
-    if (revision !== expectedRevision) fail("stock_revision_conflict", 409);
 
     const receiptPath = "users/" + owner + "/managerOperations/" + opId;
     const prior = await tx.get(receiptPath);
@@ -117,6 +116,7 @@ export async function applyManagerLegacyOperation({
       if (prior.data.actorUid !== actor || prior.data.payloadHash !== payloadHash) fail("idempotency_key_reused", 409);
       return prior.data.safeReceipt;
     }
+    if (revision !== expectedRevision) fail("stock_revision_conflict", 409);
 
     const parent = "users/" + owner;
     const [stockDocs, movementDocs, saleDocs] = await Promise.all([
