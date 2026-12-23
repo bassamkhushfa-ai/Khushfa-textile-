@@ -76,7 +76,16 @@ export async function commitOwnerOperation({
     reject("invalid_server_acknowledgement", 502);
   }
 
-  // This is the first point at which the app may change its local snapshot.
-  await applyCommittedResult(result);
+  // The server has committed. If applying its receipt locally fails, retain the
+  // exact request and receipt so an idempotent retry can safely reconcile state.
+  try {
+    await applyCommittedResult(result);
+  } catch {
+    await preserveSafely(preserveDraft, request, {
+      code: "local_apply_failed",
+      committedReceipt: result.receipt
+    });
+    reject("local_apply_failed", 503);
+  }
   return result.receipt;
 }
