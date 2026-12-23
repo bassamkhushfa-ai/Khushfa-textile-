@@ -66,7 +66,8 @@ function validateChanges(operationType, changes) {
   if (operationType === "purchase.receive" && (!collections.has("stk") || !collections.has("mov") || !collections.has("pur"))) {
     fail("incomplete_purchase_operation", 400);
   }
-  if (operationType === "sale.create" && (changes.length !== 1 || changes[0].collection !== "sal" || changes[0].deleted)) {
+  if (operationType === "sale.create" && (changes.length !== 1 || changes[0].collection !== "sal" || changes[0].deleted ||
+      !Array.isArray(changes[0].record.lines) || changes[0].record.lines.length < 1)) {
     fail("invalid_sale_create_operation", 400);
   }
   if (operationType === "sale.void_restore" && (changes.length !== 1 || changes[0].collection !== "sal" || changes[0].deleted)) {
@@ -83,6 +84,40 @@ function applySnapshot(collection, rows, changes) {
     else map.set(String(change.id), change.record);
   }
   return [...map.values()];
+}
+function quantity(value) {
+  const normalized = String(value == null ? "" : value).trim()
+    .replace(/[٠-٩۰-۹]/g, digit => {
+      const code = digit.charCodeAt(0);
+      return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
+    }).replace(/٫/g, ".").replace(/,/g, ".");
+  const number = Number(normalized);
+  return Number.isFinite(number) ? number : NaN;
+}
+function validateNewReferences(changes, snapshot) {
+  const materials = new Map(snapshot.stk.map(item => [String(item.id), item]));
+  for (const change of changes) {
+    if (change.deleted) continue;
+    if (change.collection === "mov") {
+      const movement = change.record;
+      if (!["in", "out", "adj"].includes(movement.t)) fail("invalid_movement_type", 400);
+      const item = materials.get(String(movement.mid || ""));
+      const roll = item && (item.rolls || []).find(row => String(row.id) === String(movement.rid || ""));
+      const q = quantity(movement.q);
+      if (!item || !roll) fail("movement_inventory_reference_missing", 409);
+      if (!Number.isFinite(q) || (movement.t === "adj" ? q === 0 : q <= 0)) fail("invalid_movement_quantity", 400);
+    }
+    if (change.collection === "sal" && Array.isArray(change.record.lines)) {
+      for (const line of change.record.lines) {
+        if (line.external) continue;
+        const item = materials.get(String(line.mid || ""));
+        const roll = item && (item.rolls || []).find(row => String(row.id) === String(line.rid || ""));
+        if (!item || !roll) fail("sale_inventory_reference_missing", 409);
+        const q = quantity(line.q);
+        if (!Number.isFinite(q) || q <= 0) fail("invalid_sale_quantity", 400);
+      }
+    }
+  }
 }
 
 /**
@@ -155,6 +190,7 @@ export async function applyManagerLegacyOperation({
       mov: applySnapshot("mov", current.mov, changeRows),
       sal: applySnapshot("sal", current.sal, changeRows)
     };
+    validateNewReferences(changeRows, nextSnapshot);
     const projection = buildLegacyStockProjection(nextSnapshot);
     if (projection.diagnostics.negativeBalanceCount) fail("stock_would_become_negative", 409);
 
