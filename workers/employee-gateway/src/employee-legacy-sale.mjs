@@ -11,13 +11,19 @@ function safeId(value, code) {
   return id;
 }
 function unwrapCollection(documents) {
-  return documents.filter(doc => doc.data && doc.data.del !== true && typeof doc.data.d === "string")
-    .map(doc => {
-      let record;
-      try { record = JSON.parse(doc.data.d); } catch { fail("legacy_record_corrupt", 503); }
-      if (!record || typeof record !== "object" || Array.isArray(record)) fail("legacy_record_corrupt", 503);
-      return record;
-    });
+  const rows = [];
+  for (const doc of documents) {
+    if (!doc || !doc.data) fail("legacy_record_corrupt", 503);
+    if (doc.data.del === true) continue;
+    if (typeof doc.data.u !== "number" || !Number.isFinite(doc.data.u) || typeof doc.data.d !== "string") {
+      fail("legacy_record_corrupt", 503);
+    }
+    let record;
+    try { record = JSON.parse(doc.data.d); } catch { fail("legacy_record_corrupt", 503); }
+    if (!record || typeof record !== "object" || Array.isArray(record)) fail("legacy_record_corrupt", 503);
+    rows.push(record);
+  }
+  return rows;
 }
 function registeredAccounts(sales, rate) {
   const all = buildCustomerCreditSnapshot(sales, rate);
