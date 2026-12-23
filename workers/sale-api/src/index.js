@@ -57,7 +57,8 @@ async function lookupFirebaseIdentity(idToken, env) {
   const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_WEB_API_KEY)}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ idToken })
+    body: JSON.stringify({ idToken }),
+    signal: AbortSignal.timeout(12000)
   });
   if (!response.ok) fail("unauthorized", 401);
   const payload = await response.json();
@@ -184,7 +185,8 @@ function docName(projectId, path) {
 async function firestoreRequest(url, options, accessToken) {
   const response = await fetch(url, {
     ...options,
-    headers: { Authorization: `Bearer ${accessToken}`, "content-type": "application/json", ...(options && options.headers) }
+    headers: { Authorization: `Bearer ${accessToken}`, "content-type": "application/json", ...(options && options.headers) },
+    signal: AbortSignal.timeout(12000)
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -244,7 +246,8 @@ async function serviceAccessToken(env) {
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion })
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
+    signal: AbortSignal.timeout(12000)
   });
   if (!response.ok) fail("service_auth_failed", 502);
   const result = await response.json();
