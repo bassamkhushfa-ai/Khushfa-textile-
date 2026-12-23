@@ -64,7 +64,7 @@ function validateChanges(operationType, changes) {
     if (change.deleted !== true && String(change.record.id || "") !== id) fail("manager_record_id_mismatch", 400);
   }
   const collections = new Set(changes.map(change => change.collection));
-  if (operationType === "purchase.receive" && (!collections.has("stk") || !collections.has("mov") || !collections.has("pur"))) {
+  if (operationType === "purchase.receive" && (!collections.has("stkg") || !collections.has("stk") || !collections.has("mov") || !collections.has("pur"))) {
     fail("incomplete_purchase_operation", 400);
   }
   if (operationType === "sale.create" && (changes.length !== 1 || changes[0].collection !== "sal" || changes[0].deleted ||
