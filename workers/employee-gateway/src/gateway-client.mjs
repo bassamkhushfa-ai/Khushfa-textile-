@@ -38,7 +38,7 @@ export function createManagerGatewaySender({
     const operationType = String(request.operation || "");
     const payload = request.payload;
     if (!/^[A-Za-z0-9_-]{8,100}$/.test(operationId)) fail("invalid_idempotency_key", 400);
-    if (!operationType || operationType.length > 80 || !payload || typeof payload !== "object") {
+    if (!operationType || operationType.length > 80 || !payload || typeof payload !== "object" ||\n        !Number.isSafeInteger(payload.expectedRevision) || payload.expectedRevision < 0 ||\n        !Array.isArray(payload.changes) || payload.changes.length < 1 || payload.changes.length > 20) {
       fail("invalid_manager_request", 400);
     }
 
@@ -76,7 +76,7 @@ export function createManagerGatewaySender({
       const code = body && typeof body.error === "string" && /^[a-z0-9_]{2,80}$/.test(body.error)
         ? body.error
         : "gateway_operation_rejected";
-      fail(code, response.status >= 400 && response.status <= 599 ? response.status : 502);
+      fail(code, response.ok ? 502 : (response.status >= 400 && response.status <= 599 ? response.status : 502));
     }
     return {
       ok: true,
