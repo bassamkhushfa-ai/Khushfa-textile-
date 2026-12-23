@@ -413,38 +413,16 @@ service cloud.firestore {
         && data.lineCount is int && data.lineCount >= 1 && data.lineCount <= 4
         && data.lines is list && data.lines.size() == data.lineCount
         && data.stockChanges is list && data.stockChanges.size() <= 4
-        && data.lines[0].lineId is string && data.lines[0].quantity is number
-        && data.lines[0].quantity > 0 && data.lines[0].unitPrice is number
-        && data.lines[0].lineTotal is number
-        && data.lines[0].lineTotal >= 0
-        && data.lines[0].lineTotal <= data.lines[0].quantity * data.lines[0].unitPrice + 0.01
-        && data.lines[0].lineTotal >= data.lines[0].quantity * data.lines[0].unitPrice - 0.01
-        && data.lines[0].external is bool
         && validSaleV2Line(data, data.lines[0])
-        && (data.lineCount < 2 || (data.lines[1].lineId is string
-          && data.lines[1].quantity is number && data.lines[1].quantity > 0
-          && data.lines[1].unitPrice is number && data.lines[1].lineTotal is number
-          && data.lines[1].lineTotal >= 0
-          && data.lines[1].lineTotal <= data.lines[1].quantity * data.lines[1].unitPrice + 0.01
-          && data.lines[1].lineTotal >= data.lines[1].quantity * data.lines[1].unitPrice - 0.01
-          && data.lines[1].external is bool
-          && validSaleV2Line(data, data.lines[1])))
-        && (data.lineCount < 3 || (data.lines[2].lineId is string
-          && data.lines[2].quantity is number && data.lines[2].quantity > 0
-          && data.lines[2].unitPrice is number && data.lines[2].lineTotal is number
-          && data.lines[2].lineTotal >= 0
-          && data.lines[2].lineTotal <= data.lines[2].quantity * data.lines[2].unitPrice + 0.01
-          && data.lines[2].lineTotal >= data.lines[2].quantity * data.lines[2].unitPrice - 0.01
-          && data.lines[2].external is bool
-          && validSaleV2Line(data, data.lines[2])))
-        && (data.lineCount < 4 || (data.lines[3].lineId is string
-          && data.lines[3].quantity is number && data.lines[3].quantity > 0
-          && data.lines[3].unitPrice is number && data.lines[3].lineTotal is number
-          && data.lines[3].lineTotal >= 0
-          && data.lines[3].lineTotal <= data.lines[3].quantity * data.lines[3].unitPrice + 0.01
-          && data.lines[3].lineTotal >= data.lines[3].quantity * data.lines[3].unitPrice - 0.01
-          && data.lines[3].external is bool
-          && validSaleV2Line(data, data.lines[3])))
+        && (data.lineCount < 2 || validSaleV2Line(data, data.lines[1]))
+        && (data.lineCount < 3 || validSaleV2Line(data, data.lines[2]))
+        && (data.lineCount < 4 || validSaleV2Line(data, data.lines[3]))
+        && (data.lineCount < 2 || data.lines[0].lineId != data.lines[1].lineId)
+        && (data.lineCount < 3 || (data.lines[0].lineId != data.lines[2].lineId
+          && (data.lineCount < 2 || data.lines[1].lineId != data.lines[2].lineId)))
+        && (data.lineCount < 4 || (data.lines[0].lineId != data.lines[3].lineId
+          && data.lines[1].lineId != data.lines[3].lineId
+          && data.lines[2].lineId != data.lines[3].lineId))
         && data.gross == data.lines[0].lineTotal
           + (data.lineCount > 1 ? data.lines[1].lineTotal : 0)
           + (data.lineCount > 2 ? data.lines[2].lineTotal : 0)
@@ -471,11 +449,10 @@ service cloud.firestore {
             && (data.lineCount < 3 || data.lines[2].external)
             && (data.lineCount < 4 || data.lines[3].external))
           : true)
-        && (data.stockChanges.size() < 1 || validSaleV2RollAfter(workspaceId, saleId, data, data.stockChanges[0]))
-        && (data.stockChanges.size() < 2 || validSaleV2RollAfter(workspaceId, saleId, data, data.stockChanges[1]))
-        && (data.stockChanges.size() < 3 || validSaleV2RollAfter(workspaceId, saleId, data, data.stockChanges[2]))
-        && (data.stockChanges.size() < 4 || validSaleV2RollAfter(workspaceId, saleId, data, data.stockChanges[3]))
-        ;
+        && (data.stockChanges.size() < 1 || validSaleV2RollAfter(workspaceId, saleId, data.stockChanges[0]))
+        && (data.stockChanges.size() < 2 || validSaleV2RollAfter(workspaceId, saleId, data.stockChanges[1]))
+        && (data.stockChanges.size() < 3 || validSaleV2RollAfter(workspaceId, saleId, data.stockChanges[2]))
+        && (data.stockChanges.size() < 4 || validSaleV2RollAfter(workspaceId, saleId, data.stockChanges[3]));
     }
 
     function employeeSaleV2RollUpdate(workspaceId, itemId, rollId) {
