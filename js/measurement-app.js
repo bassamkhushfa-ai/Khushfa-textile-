@@ -2671,14 +2671,21 @@
     else if(a==="salesend"){if(skDraft&&skDraft.id){var sp2=skSalBy(skDraft.id);if(sp2)sendToLaptop(skSaleSlip(sp2));}else alert("احفظ الفاتورة أولاً");}
     else if(a==="per"){skPeriod=b.getAttribute("data-k");skRender();}
   }
-  stkView.addEventListener("focusin",function(e){
-    var t=e.target;if(t&&t.hasAttribute&&t.hasAttribute("data-price-usd"))t.value=t.getAttribute("data-price-usd")||"";
-  });
-  stkView.addEventListener("focusout",function(e){
+  /* Use document-level capture for price fields: mobile WebViews can miss
+     delegated focusout on a view whose contents are replaced during navigation. */
+  document.addEventListener("focus",function(e){
+    var t=e.target;if(t&&t.hasAttribute&&t.hasAttribute("data-price-usd")){
+      t.value=t.getAttribute("data-price-usd")||"";
+      t.setAttribute("data-price-editing","1");
+    }
+  },true);
+  document.addEventListener("blur",function(e){
     var t=e.target;if(!t||!t.hasAttribute||!t.hasAttribute("data-price-usd"))return;
-    var raw=String(t.value||"").trim();t.setAttribute("data-price-usd",raw);
+    var raw=String(t.value||"").trim();
+    t.setAttribute("data-price-usd",raw);
     t.value=raw===""?"":fmoney(skUsdToSyp(raw));
-  });
+    t.removeAttribute("data-price-editing");
+  },true);
   stkView.addEventListener("input",function(e){
     var t=e.target;
     if(t.id==="skQ"){skQ=t.value;skSearch(skQ);return;}
