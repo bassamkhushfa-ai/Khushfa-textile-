@@ -67,7 +67,8 @@ service cloud.firestore {
         && request.resource.data.email == resource.data.email
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
         && request.resource.data.active is bool;
-      allow delete: if isManager(storeId) && resource.data.role == "employee";
+      // Keep membership records for auditability; deactivate instead of deleting.
+      allow delete: if false;
     }
 
     match /stores/{storeId}/invites/{inviteId} {
