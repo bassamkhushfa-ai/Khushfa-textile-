@@ -2046,11 +2046,15 @@
   }
   function skHtmlSaleType(){
     return skTop("نوع فاتورة المبيع")
-      +'<div class="sk-home-hero sales"><span class="hero-icon">🧾</span><div><h3>اختر نوع الفاتورة</h3><p>حدد القسم الذي تريد إصدار الفاتورة منه.</p></div></div>'
-      +'<section class="sk-module-group"><div class="sk-module-grid">'
-      +'<button type="button" class="sk-module primary" data-act="saleTypeSofa"><span class="sk-module-icon">🛋️</span><b>أقمشة كنب وتشكيلات</b><small>نفس واجهة البيع الحالية والمستودع والفواتير المعتادة.</small></button>'
-      +'<button type="button" class="sk-module" data-act="saleTypeRoller"><span class="sk-module-icon">🪟</span><b>ستائر رول ودبل رول</b><small>فتح سجلات الرول القديمة ومتابعتها دون إنشاء مخزون منفصل.</small></button>'
-      +'</div></section>';
+      +'<div class="kh-sale-type-intro"><span>اختر نوع الفاتورة</span><small>حدد القسم الذي تريد إصدار الفاتورة منه.</small></div>'
+      +'<section class="kh-sale-type-grid">'
+      +'<button type="button" class="kh-sale-type-card" data-act="saleTypeSofa" aria-label="أقمشة كنب وتشكيلات">'
+      +'<img class="kh-sale-type-photo" src="https://images.yybcdn.com/sites/98500/98906/1776929096905840044591988736.png" alt="أقمشة تنجيد ولفائف قماش الكنب" loading="eager">'
+      +'<span class="kh-sale-type-overlay"></span><span class="kh-sale-type-copy"><b>أقمشة كنب وتشكيلات</b><small>فواتير الأقمشة والمفروشات والمستودع المعتاد</small></span><span class="kh-sale-type-arrow">‹</span></button>'
+      +'<button type="button" class="kh-sale-type-card" data-act="saleTypeRoller" aria-label="ستائر رول ودبل رول">'
+      +'<img class="kh-sale-type-photo" src="https://d4n0y8dshd77z.cloudfront.net/listings/73907600/lg/img-1769618884-40d8ffcc8e62.jpg" alt="ستائر رول مزدوجة على نافذة" loading="eager">'
+      +'<span class="kh-sale-type-overlay"></span><span class="kh-sale-type-copy"><b>ستائر رول ودبل رول</b><small>متابعة سجلات وبيانات الرول الموجودة</small></span><span class="kh-sale-type-arrow">‹</span></button>'
+      +'</section>';
   }
   /* ---------- warehouse: groups ---------- */
   function skImportable(){
