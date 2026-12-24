@@ -16,6 +16,7 @@ const ACCOUNT_TYPES = new Set([
 
 const { projectEmployeeSale } = require('./employee-sale-projection');
 const { projectEmployeeInventory } = require('./employee-inventory-projection');
+const { projectEmployeeMovements } = require('./employee-movement-projection');
 
 const FINANCE_KEYS = new Set([
   'buy', 'c', 'cost', 'costusd', 'purchasecost', 'purchaseprice',
@@ -135,6 +136,7 @@ function adaptLegacySnapshot(snapshot) {
     const q = numeric(movement.q, 'INVALID_MOVEMENT_QUANTITY:' + (movement.id || key));
     if (movement.t === 'in') roll.remainingMeters += q;
     else if (movement.t === 'out') roll.remainingMeters -= q;
+    else if (movement.t === 'adj') roll.remainingMeters += q;
     else throw new Error('UNKNOWN_MOVEMENT_TYPE:' + (movement.id || movement.t));
   }
 
@@ -227,9 +229,10 @@ function adaptLegacySnapshot(snapshot) {
     .map(m => ({ materialId: String(m.id), defaultPurchaseCostPerMeter: numeric(m.buy, 'INVALID_MATERIAL_COST:' + m.id) }));
 
   const publicCollections = {};
-  for (const name of ['jobs', 'fabs', 'cats', 'whs', 'whf', 'inv', 'invg', 'stkg', 'mov']) {
+  for (const name of ['jobs', 'fabs', 'cats', 'whs', 'whf', 'inv', 'invg', 'stkg']) {
     publicCollections[name] = cleanEmployee(source[name]);
   }
+  publicCollections.mov = projectEmployeeMovements(source.mov);
   publicCollections.stk = projectEmployeeInventory(source.stk);
   publicCollections.sal = employeeSales;
   publicCollections.customerAccounts = employeeCustomerAccounts;
