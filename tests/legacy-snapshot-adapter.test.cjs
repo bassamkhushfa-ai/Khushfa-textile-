@@ -15,13 +15,13 @@ snapshot.stk.push({
 });
 snapshot.mov.push({ id: 'mov-1', mid: 'mat-1', rid: 'roll-1', t: 'in', q: '3' });
 snapshot.sal.push(
-  { id: 'sale-1', no: '1', type: 'wholesale', currency: 'USD', disc: '2', paid: '10',
+  { id: 'sale-1', no: '1', type: 'wholesale', kind: 'ws', cust: 'Customer', currency: 'USD', disc: '2', paid: '10',
     lines: [{ mid: 'mat-1', rid: 'roll-1', q: '4', p: '12', c: '8.5', name: 'بالمن 1' }],
     priceEdits: [{ lineIndex: 0, oldPrice: '11', newPrice: '12' }] },
   { id: 'sale-void', no: '2', void: true, lines: [{ mid: 'mat-1', rid: 'roll-2', q: '2', p: '13', c: '9' }] },
-  { id: 'account-1', type: 'customerAccount', customerKey: 'cust-1', cust: 'Customer' },
-  { id: 'opening-1', type: 'customerOpeningBalance', currency: 'USD', customerKey: 'cust-1', amount: '50' },
-  { id: 'payment-1', type: 'customerPayment', currency: 'USD', customerKey: 'cust-1', amount: '10' },
+  { id: 'account-1', type: 'customerAccount', customerKey: 'customer', cust: 'Customer' },
+  { id: 'opening-1', type: 'customerOpeningBalance', currency: 'USD', customerKey: 'customer', cust: 'Customer', amount: '50' },
+  { id: 'payment-1', type: 'customerPayment', currency: 'USD', customerKey: 'customer', cust: 'Customer', amount: '10' },
   { id: 'deleted-1', type: 'customerAccountDeleted', customerKey: 'cust-old' }
 );
 snapshot.pur.push({ id: 'purchase-1', lines: [{ mid: 'mat-1', rid: 'roll-1', q: '3', buy: '8.5' }] });
@@ -62,14 +62,14 @@ assert.equal(hasForbiddenFinanceKey(employee), false);
 const finance = result.managerFinance;
 assert.equal(finance.saleCosts[0].lines[0].c, 8.5);
 assert.equal(finance.saleCosts[0].discount, 2);
-assert.equal(finance.customerLedger.length, 2);
+assert.equal(finance.customerLedger.length, 4);
 assert.equal(finance.accountControlRecords[0].id, 'deleted-1');
 assert.equal(finance.legacySal.length, 6);
 assert.equal(finance.purchases[0].lines[0].buy, '8.5');
 assert.equal(finance.rollCosts.length, 2);
 assert.equal(invoiceTotals(finance.saleCosts).totals.get('sale-1'), 46);
 assert.equal(invoiceTotals(finance.saleCosts).profits.get('sale-1'), 12);
-assert.equal(customerBalances(finance.customerLedger).get('cust-1|USD'), 40);
+assert.equal(customerBalances(finance.customerLedger).get('customer|USD'), 76);
 
 const balances = new Map(finance.inventory.map(r => [r.rollId, r.remainingMeters]));
 assert.equal(balances.get('roll-1'), 14);
