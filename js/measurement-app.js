@@ -1864,7 +1864,7 @@
      The original USD value remains attached to the field and in application data. */
   function skPriceF(id,label,val){
     var raw=val==null?"":String(val),shown=raw===""?"":fmoney(skUsdToSyp(raw));
-    return '<div><label for="'+id+'">'+label+'</label><input id="'+id+'" type="text" inputmode="decimal" data-price-usd="'+esc(raw)+'" value="'+esc(shown)+'"><small style="color:var(--mute)">ل.س جديدة — اكتب السعر بالدولار عند التعديل</small></div>';
+    return '<div><label for="'+id+'">'+label+'</label><input id="'+id+'" type="text" inputmode="decimal" data-price-usd="'+esc(raw)+'" value="'+esc(shown)+'"><small style="color:var(--mute)">ل.س جديدة</small></div>';
   }
   function skReadPriceUsd(id){var el=document.getElementById(id);return el?(el.getAttribute("data-price-usd")!=null?el.getAttribute("data-price-usd"):el.value):"";}
   function skRender(){
@@ -2096,7 +2096,7 @@
       +'<div class="full"><label>المجموعة التي ستُضاف إليها المادة</label><select data-pi="'+i+'" data-pk="gid"><option value="">— اختر المجموعة —</option>'+groupOptions+'</select></div>'
       +'<div class="full"><label>اسم المادة</label><input data-pi="'+i+'" data-pk="name" value="'+esc(l.name)+'" placeholder="اسم المادة"></div>'
       +'<div><label>الكمية (متر)</label><input type="number" min="0" step="any" inputmode="decimal" data-pi="'+i+'" data-pk="q" value="'+esc(l.q)+'"></div>'
-      +'<div><label>سعر الشراء للمتر</label><input type="text" inputmode="decimal" data-price-usd="'+esc(l.buy)+'" data-pi="'+i+'" data-pk="buy" value="'+esc(l.buy===""?"":fmoney(skUsdToSyp(l.buy)))+'"><small style="color:var(--mute)">ل.س جديدة — اكتب بالدولار عند التعديل</small></div>'
+      +'<div><label>سعر الشراء للمتر</label><input type="text" inputmode="decimal" data-price-usd="'+esc(l.buy)+'" data-pi="'+i+'" data-pk="buy" value="'+esc(l.buy===""?"":fmoney(skUsdToSyp(l.buy)))+'"><small style="color:var(--mute)">ل.س جديدة</small></div>'
       +'<div><label>رقم المستودع</label><select data-pi="'+i+'" data-pk="warehouse"><option value="1"'+(String(l.warehouse)==="1"?" selected":"")+'>1</option><option value="2"'+(String(l.warehouse)==="2"?" selected":"")+'>2</option><option value="3"'+(String(l.warehouse)==="3"?" selected":"")+'>3</option></select></div>'
       +'<div class="full"><button type="button" class="del" data-act="purchaseremoverow">حذف هذا السطر</button></div></div></div>';}).join("");
     var hist=skPur.slice().sort(function(a,b){return (b.ts||0)-(a.ts||0);}).map(function(p){return '<button type="button" class="job" data-act="purchaseopen" data-id="'+esc(p.id)+'" style="display:block;width:100%;text-align:right;margin:7px 0"><b>فاتورة #'+esc(p.no||"—")+'</b><div>'+esc(p.supplier||"مورد غير محدد")+' · '+esc(p.d||"") +'</div><small>'+(p.lines||[]).length+' مادة · إجمالي '+skInvoiceCash((p.lines||[]).reduce(function(t,x){return t+fnum(x.q)*fnum(x.buy);},0))+'</small></button>';}).join("");
@@ -2233,7 +2233,7 @@
     var title=m?esc(m.name)+(m.num?'/'+esc(m.num):'')+(external?' — طلب خارجي':(rr?' — '+esc(rr.name)+' — مستودع '+esc(String(rr.warehouse||m.warehouse||"1")):' — اختر الرول')):'مادة محذوفة';
     return '<div class="fitem" data-i="'+i+'"><div class="fitem-h"><span>'+title+'</span>'+(saved?'':'<button type="button" data-act="lndel" aria-label="حذف السطر" style="width:34px;height:34px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--danger);color:var(--danger)">✕</button>')+'</div>'
       +'<div class="fitem-v">'+(external?'مبيع خارجي — لا يُخصم من المستودع':'المتوفر في الرول: <b>'+fmoney(available)+' م</b>')+' <span data-lw style="color:var(--danger);font-weight:700" hidden>⚠️ أكثر من المتوفر</span></div>'
-      +'<div><label>سعر المتر</label><input data-ln="p" data-price-usd="'+esc(l.p)+'" type="text" inputmode="decimal" value="'+esc(l.p)+'" placeholder="'+(m?fmoney(skPrice(m,skDraft.kind)):"")+'"'+(saved&&!priceEditing?' readonly':'')+'><small style="color:var(--mute)">ل.س جديدة — اكتب السعر بالدولار عند التعديل</small></div></div>'
+      +'<div><label>سعر المتر</label><input data-ln="p" data-price-usd="'+esc(l.p)+'" type="text" inputmode="decimal" value="'+esc(l.p)+'" placeholder="'+(m?fmoney(skPrice(m,skDraft.kind)):"")+'"'+(saved&&!priceEditing?' readonly':'')+'><small style="color:var(--mute)">ل.س جديدة</small></div></div>'
       +'<div class="fitem-v" data-lt></div>'+(group?'<button type="button" class="primary" data-act="alloc" style="width:100%;margin-top:8px">اختيار الرول وتأكيد القص</button>'+skAllocPanel(i):'')+'</div>';
   }
   function skAllocPanel(index){
