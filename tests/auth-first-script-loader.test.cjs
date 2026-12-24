@@ -1,0 +1,22 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const vm=require("node:vm");
+const sandbox={};
+vm.runInNewContext(fs.readFileSync("js/auth-first-script-loader.js","utf8"),sandbox);
+const api=sandbox.KHRuntimeScriptLoader;
+(async function(){
+  const calls=[];
+  const loader=api.create({async loadScript(path,session){calls.push({path,session});}});
+  await assert.rejects(loader.start(null),/validated session/);
+  assert.equal(calls.length,0,"no script may load without a validated session");
+  const session={uid:"employee-uid",storeId:"manager-uid",role:"employee"};
+  const result=await loader.start(session);
+  assert.deepEqual(Array.from(result),Array.from(api.manifest));
+  assert.deepEqual(calls.map(x=>x.path),Array.from(api.manifest));
+  assert.ok(calls.every(x=>x.session.uid==="employee-uid"&&x.session.role==="employee"));
+  assert.equal(loader.loaded().length,api.manifest.length);
+  await assert.rejects(loader.start(session),/already started/);
+  loader.reset();
+  assert.equal(loader.loaded().length,0);
+  console.log("Auth-first script loader tests passed");
+})().catch(e=>{console.error(e);process.exitCode=1;});
