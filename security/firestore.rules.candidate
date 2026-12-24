@@ -53,6 +53,10 @@ service cloud.firestore {
       ]);
     }
 
+    function hasOnlyCustomerIdentityFields(data) {
+      return data.keys().hasOnly(["id", "customerKey", "name", "phone"]);
+    }
+
     // Existing per-user data remains available exactly as before during migration.
     match /users/{uid}/{document=**} {
       allow read, write: if signedIn() && request.auth.uid == uid;
@@ -171,11 +175,16 @@ service cloud.firestore {
       allow delete: if hasActiveMembership(storeId);
     }
     match /stores/{storeId}/customerAccounts/{accountId} {
-      // Customer balances remain operational for employees; cost/profit data does not.
+      // Only identity-only records are stored here. Employee access is read-only.
+      // Balances, opening balances, payments and ledger data belong elsewhere.
       allow read: if hasActiveMembership(storeId);
-      allow create, update: if hasActiveMembership(storeId)
-        && hasNoSaleFinanceFields(request.resource.data);
-      allow delete: if hasActiveMembership(storeId);
+      allow create, update: if isManager(storeId)
+        && hasOnlyCustomerIdentityFields(request.resource.data)
+        && request.resource.data.id == accountId
+        && request.resource.data.customerKey is string
+        && request.resource.data.name is string
+        && (!("phone" in request.resource.data) || request.resource.data.phone is string);
+      allow delete: if isManager(storeId);
     }
 
     // Financial documents are manager-only at the document authorization layer.
