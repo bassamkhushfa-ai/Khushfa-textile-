@@ -140,9 +140,8 @@ function adaptLegacySnapshot(snapshot) {
       const p = numeric(line.p, 'INVALID_SALE_PRICE:' + record.id + ':' + index);
       const c = numeric(line.c, 'INVALID_HISTORICAL_LINE_COST:' + record.id + ':' + index);
       linesForFinance.push({
-        lineIndex: index, materialId: String(line.mid || ''),
-        rollId: String(line.rid || ''), quantity: q,
-        salePrice: p, historicalUnitCost: c,
+        lineIndex: index, mid: String(line.mid || ''),
+        rid: String(line.rid || ''), q, p, c,
         external: !!line.external
       });
       linesForEmployee.push(cleanEmployee(line));
@@ -157,7 +156,7 @@ function adaptLegacySnapshot(snapshot) {
     const discount = numeric(record.disc == null || record.disc === '' ? 0 : record.disc, 'INVALID_SALE_DISCOUNT:' + record.id);
     employeeSales.push({ ...cleanEmployee(record), lines: linesForEmployee });
     managerSaleFinance.push({
-      invoiceId: String(record.id), void: !!record.void, currency: String(record.currency || 'USD'),
+      id: String(record.id), invoiceId: String(record.id), void: !!record.void, currency: String(record.currency || 'USD'),
       discount, lines: linesForFinance
     });
   }
