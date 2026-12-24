@@ -48,6 +48,5 @@ employee.clearScope(["one"]);
 assert.equal(employee.get("one"),null);
 assert.equal(employee.get("two"),"2","explicit clear must not remove unlisted keys");
 
-const missingRemove = I.createStore({getItem(){return null;},setItem(){}},authorized("u","s","employee"));
-assert.throws(() => missingRemove.remove("x"), /storage-required/);
+assert.throws(() => I.createStore({getItem(){return null;},setItem(){}},authorized("u","s","employee")), /storage-required/);
 console.log("employee local isolation extended tests: PASS");
