@@ -133,12 +133,26 @@ service cloud.firestore {
         && !request.resource.data.keys().hasAny(["lines"]);
       allow delete: if hasActiveMembership(storeId);
     }
+    match /stores/{storeId}/sales/{saleId}/lines/{lineId} {
+      allow read: if hasActiveMembership(storeId);
+      allow create, update: if hasActiveMembership(storeId)
+        && hasNoSaleFinanceFields(request.resource.data);
+      allow delete: if hasActiveMembership(storeId);
+    }
+
     match /stores/{storeId}/inventory/{materialId} {
       allow read: if hasActiveMembership(storeId);
       // Roll details live in a subcollection; do not embed unchecked roll maps.
       allow create, update: if hasActiveMembership(storeId)
         && hasNoInventoryFinanceFields(request.resource.data)
         && !request.resource.data.keys().hasAny(["rolls"]);
+      allow delete: if hasActiveMembership(storeId);
+    }
+
+    match /stores/{storeId}/inventory/{materialId}/rolls/{rollId} {
+      allow read: if hasActiveMembership(storeId);
+      allow create, update: if hasActiveMembership(storeId)
+        && hasNoInventoryFinanceFields(request.resource.data);
       allow delete: if hasActiveMembership(storeId);
     }
     match /stores/{storeId}/movements/{movementId} {
