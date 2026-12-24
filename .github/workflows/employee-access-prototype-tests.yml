@@ -17,6 +17,7 @@ jobs:
       - name: Run isolated security and finance unit tests
         run: |
           node tests/finance-partition.test.cjs
+          node tests/legacy-sal-partition.test.cjs
           node tests/employee-session-gate.test.cjs
           node tests/employee-auth-bootstrap.test.cjs
           node tests/employee-invitations.test.cjs
