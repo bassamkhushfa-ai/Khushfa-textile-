@@ -5,6 +5,12 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function verifiedEmail() {
+      return signedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
     function memberPath(storeId, memberUid) {
       return /databases/$(database)/documents/stores/$(storeId)/members/$(memberUid);
     }
@@ -30,14 +36,13 @@ service cloud.firestore {
     }
 
     match /stores/{storeId}/members/{memberUid} {
-      // A member may read only their own membership; managers may list/read members.
       allow get: if signedIn()
         && (request.auth.uid == memberUid || isManager(storeId));
       allow list: if isManager(storeId);
 
-      // Employee membership is created only as part of accepting a matching,
-      // manager-issued invitation in the same atomic batch/transaction.
-      allow create: if signedIn()
+      // Employee membership is created only in the same atomic operation
+      // that accepts a live, email-matching invitation.
+      allow create: if verifiedEmail()
         && request.auth.uid == memberUid
         && request.resource.data.keys().hasOnly([
           "uid", "email", "role", "active", "inviteId", "createdAt"
@@ -50,10 +55,19 @@ service cloud.firestore {
         && existsAfter(invitePath(storeId, request.resource.data.inviteId))
         && getAfter(invitePath(storeId, request.resource.data.inviteId)).data.status == "accepted"
         && getAfter(invitePath(storeId, request.resource.data.inviteId)).data.email == request.auth.token.email
-        && getAfter(invitePath(storeId, request.resource.data.inviteId)).data.acceptedBy == request.auth.uid;
+        && getAfter(invitePath(storeId, request.resource.data.inviteId)).data.acceptedBy == request.auth.uid
+        && getAfter(invitePath(storeId, request.resource.data.inviteId)).data.expiresAt > request.time;
 
-      // Membership changes, including deactivation and role changes, are manager-only.
-      allow update, delete: if isManager(storeId);
+      // Client managers may only change the active flag of employee accounts.
+      // Manager memberships and role assignments are never editable by clients.
+      allow update: if isManager(storeId)
+        && resource.data.role == "employee"
+        && request.resource.data.role == "employee"
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
+        && request.resource.data.active is bool;
+      allow delete: if isManager(storeId) && resource.data.role == "employee";
     }
 
     match /stores/{storeId}/invites/{inviteId} {
@@ -61,27 +75,28 @@ service cloud.firestore {
         || (signedIn() && resource.data.email == request.auth.token.email);
       allow list: if isManager(storeId);
 
-      // Managers may issue employee invitations only.
       allow create: if isManager(storeId)
         && request.resource.data.keys().hasOnly([
-          "email", "role", "status", "createdAt", "createdBy"
+          "email", "role", "status", "createdAt", "createdBy", "expiresAt"
         ])
         && request.resource.data.email is string
         && request.resource.data.role == "employee"
         && request.resource.data.status == "pending"
-        && request.resource.data.createdBy == request.auth.uid;
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(30, "d");
 
-      // Manager may revoke; invited user may accept only if the corresponding
-      // membership is created atomically in the same operation.
       allow update: if (
           isManager(storeId)
           && resource.data.status == "pending"
           && request.resource.data.status == "revoked"
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "revokedAt"])
         ) || (
-          signedIn()
+          verifiedEmail()
           && resource.data.status == "pending"
           && resource.data.email == request.auth.token.email
+          && resource.data.expiresAt > request.time
           && request.resource.data.status == "accepted"
           && request.resource.data.acceptedBy == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "acceptedBy", "acceptedAt"])
@@ -89,12 +104,11 @@ service cloud.firestore {
           && getAfter(memberPath(storeId, request.auth.uid)).data.inviteId == inviteId
         );
 
-      allow delete: if isManager(storeId);
+      allow delete: if isManager(storeId) && resource.data.status == "pending";
     }
 
-    // Intentionally deny access to the future shared-store data area until the
-    // app has migrated and split employee-visible records from manager-only
-    // financial fields (purchase costs, profits, and other restricted values).
+    // Shared business data remains denied until role-safe projections and
+    // manager-only financial collections are fully implemented and tested.
     match /stores/{storeId}/{document=**} {
       allow read, write: if false;
     }
