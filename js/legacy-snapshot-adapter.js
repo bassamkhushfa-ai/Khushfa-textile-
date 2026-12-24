@@ -149,7 +149,7 @@ function adaptLegacySnapshot(snapshot) {
     if (ACCOUNT_TYPES.has(record.type)) {
       if (record.type === 'customerAccount' && !deletedCustomerKeys.has(String(record.customerKey || normalizeCustomerName(record.cust || '')))) employeeCustomerAccounts.push(cleanEmployee(record));
       if (record.type === 'customerAccountDeleted') accountControlRecords.push(clone(record));
-      if (record.type === 'customerOpeningBalance' || record.type === 'customerPayment') {
+      if ((record.type === 'customerOpeningBalance' || record.type === 'customerPayment') && !deletedCustomerKeys.has(String(record.customerKey || normalizeCustomerName(record.cust || '')))) {
         customerLedger.push({
           id: String(record.id),
           customerId: String(record.customerKey || record.cust || ''),
