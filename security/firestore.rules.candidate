@@ -126,14 +126,19 @@ service cloud.firestore {
     // These documents must contain no purchase-cost or profit fields.
     match /stores/{storeId}/sales/{saleId} {
       allow read: if hasActiveMembership(storeId);
+      // Keep invoice headers flat. Line items live in a subcollection so
+      // every line can be checked independently for forbidden finance fields.
       allow create, update: if hasActiveMembership(storeId)
-        && hasNoSaleFinanceFields(request.resource.data);
+        && hasNoSaleFinanceFields(request.resource.data)
+        && !request.resource.data.keys().hasAny(["lines"]);
       allow delete: if hasActiveMembership(storeId);
     }
     match /stores/{storeId}/inventory/{materialId} {
       allow read: if hasActiveMembership(storeId);
+      // Roll details live in a subcollection; do not embed unchecked roll maps.
       allow create, update: if hasActiveMembership(storeId)
-        && hasNoInventoryFinanceFields(request.resource.data);
+        && hasNoInventoryFinanceFields(request.resource.data)
+        && !request.resource.data.keys().hasAny(["rolls"]);
       allow delete: if hasActiveMembership(storeId);
     }
     match /stores/{storeId}/movements/{movementId} {
