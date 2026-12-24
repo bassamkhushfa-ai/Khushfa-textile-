@@ -12,7 +12,7 @@ All collections must be present. The legacy bridge exposes `jobs` as the `store.
 ## Projections
 
 - `employee.collections`: operational records, employee-visible stock with purchase-cost keys removed, sale invoices with line-level historical cost removed, and customer account names. Purchase invoices and customer opening/payment ledger entries are not included.
-- `managerFinance.saleCosts`: invoice/line IDs, quantities, sale prices, historical unit costs, discounts, and void state.
+- `managerFinance.saleCosts`: invoice/line IDs, quantities, sale prices, historical unit costs, discounts, and void state. External-sale lines may have an explicitly unknown cost; their revenue is retained, but profit is marked incomplete rather than inventing a cost.
 - `managerFinance.customerLedger`: opening balances, invoice charges (net of discount), invoice-paid amounts, and separate customer payments. Customer names are normalized using the same Arabic/Unicode normalization rules as the legacy account module. Deleted-account tombstones suppress the account balance projection while preserving historical invoices.
 - `managerFinance.purchases`, `rollCosts`, `materialCosts`, `legacySal`, and `legacyInventoryRecords`: manager-only historical source records/costs retained for later migration reconciliation.
 - `managerFinance.inventory`: read-only roll balances calculated from opening meters, inbound/outbound movements, and non-void sales. Voided invoices do not consume stock.
@@ -24,7 +24,7 @@ Employee sale records retain `priceEdits` so the employee price-edit workflow ca
 - The input is deep-cloned; the source snapshot is never mutated.
 - No local storage, IndexedDB, Firebase, network, or production data is accessed.
 - The adapter reports a source manifest containing counts and sorted record IDs for every legacy collection.
-- Missing costs, unknown movement types, missing roll references, duplicate IDs, and unclassified sales fail closed rather than silently dropping data.
+- Missing historical costs on inventory-backed sale lines, unknown movement types, missing roll references, duplicate IDs, and unclassified sales fail closed rather than silently dropping data. External-sale lines are the exception: unknown cost is preserved as unknown and profit is flagged incomplete.
 - This is not yet a complete production migration: no real `KAPP.snap()` data has been read, no normalized adapter output has been reconciled against store data, and no store-scoped sync runtime consumes these projections.
 - Before runtime integration, validate all legacy variants and edge cases (especially old records without `rid`, unusual sale types, deleted customer accounts, and any historic lines without `c`) using a user-approved backup copy, never by writing to production.
 - Firestore rules, runtime auth, data paths, and the published app remain unchanged.
