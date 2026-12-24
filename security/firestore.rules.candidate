@@ -1,0 +1,102 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberPath(storeId, memberUid) {
+      return /databases/$(database)/documents/stores/$(storeId)/members/$(memberUid);
+    }
+
+    function invitePath(storeId, inviteId) {
+      return /databases/$(database)/documents/stores/$(storeId)/invites/$(inviteId);
+    }
+
+    function hasActiveMembership(storeId) {
+      return signedIn()
+        && exists(memberPath(storeId, request.auth.uid))
+        && get(memberPath(storeId, request.auth.uid)).data.active == true;
+    }
+
+    function isManager(storeId) {
+      return hasActiveMembership(storeId)
+        && get(memberPath(storeId, request.auth.uid)).data.role == "manager";
+    }
+
+    // Existing per-user data remains available exactly as before during migration.
+    match /users/{uid}/{document=**} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /stores/{storeId}/members/{memberUid} {
+      // A member may read only their own membership; managers may list/read members.
+      allow get: if signedIn()
+        && (request.auth.uid == memberUid || isManager(storeId));
+      allow list: if isManager(storeId);
+
+      // Employee membership is created only as part of accepting a matching,
+      // manager-issued invitation in the same atomic batch/transaction.
+      allow create: if signedIn()
+        && request.auth.uid == memberUid
+        && request.resource.data.keys().hasOnly([
+          "uid", "email", "role", "active", "inviteId", "createdAt"
+        ])
+        && request.resource.data.uid == memberUid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == "employee"
+        && request.resource.data.active == true
+        && request.resource.data.inviteId is string
+        && existsAfter(invitePath(storeId, request.resource.data.inviteId))
+        && getAfter(invitePath(storeId, request.resource.data.inviteId)).data.status == "accepted"
+        && getAfter(invitePath(storeId, request.resource.data.inviteId)).data.email == request.auth.token.email
+        && getAfter(invitePath(storeId, request.resource.data.inviteId)).data.acceptedBy == request.auth.uid;
+
+      // Membership changes, including deactivation and role changes, are manager-only.
+      allow update, delete: if isManager(storeId);
+    }
+
+    match /stores/{storeId}/invites/{inviteId} {
+      allow get: if isManager(storeId)
+        || (signedIn() && resource.data.email == request.auth.token.email);
+      allow list: if isManager(storeId);
+
+      // Managers may issue employee invitations only.
+      allow create: if isManager(storeId)
+        && request.resource.data.keys().hasOnly([
+          "email", "role", "status", "createdAt", "createdBy"
+        ])
+        && request.resource.data.email is string
+        && request.resource.data.role == "employee"
+        && request.resource.data.status == "pending"
+        && request.resource.data.createdBy == request.auth.uid;
+
+      // Manager may revoke; invited user may accept only if the corresponding
+      // membership is created atomically in the same operation.
+      allow update: if (
+          isManager(storeId)
+          && resource.data.status == "pending"
+          && request.resource.data.status == "revoked"
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "revokedAt"])
+        ) || (
+          signedIn()
+          && resource.data.status == "pending"
+          && resource.data.email == request.auth.token.email
+          && request.resource.data.status == "accepted"
+          && request.resource.data.acceptedBy == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "acceptedBy", "acceptedAt"])
+          && existsAfter(memberPath(storeId, request.auth.uid))
+          && getAfter(memberPath(storeId, request.auth.uid)).data.inviteId == inviteId
+        );
+
+      allow delete: if isManager(storeId);
+    }
+
+    // Intentionally deny access to the future shared-store data area until the
+    // app has migrated and split employee-visible records from manager-only
+    // financial fields (purchase costs, profits, and other restricted values).
+    match /stores/{storeId}/{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
