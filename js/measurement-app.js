@@ -1725,7 +1725,10 @@
       x.currency="USD";x.accountFxRate=String(fx);skCurrencyMigrationChanged=true;
     }
   });
-  if(skCurrencyMigrationChanged)ledSave(LED.sal);
+  if(skCurrencyMigrationChanged){
+    try{localStorage.setItem(SKS,JSON.stringify(skSal));}
+    catch(currencySaveError){console.error("Khushfa USD migration could not be saved locally:",currencySaveError);alert("تعذر حفظ تحويل العملة محلياً. لا تتابع إدخال فواتير جديدة قبل إنشاء نسخة احتياطية.");}
+  }
   function skCash(v){return fmoney(v)+" ل.س جديدة";}
   function skUsdCash(v){return "$"+fmoney(v);}
   function skInvoiceCash(v){return skCash(skUsdToSyp(v));}
