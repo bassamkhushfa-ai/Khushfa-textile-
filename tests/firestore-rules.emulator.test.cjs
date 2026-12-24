@@ -187,3 +187,60 @@ test("manager cannot delete membership; deactivation is the supported action", a
     return deleteDoc(doc(managerDb, "stores", STORE, "members", EMPLOYEE));
   })());
 });
+
+test("active employee can use operational projections but cannot access finance", async () => {
+  await seedInvite();
+  await acceptInvite();
+  const employeeDb = db(EMPLOYEE, "staff@example.com");
+  const managerDb = db(MANAGER, "manager@example.com");
+
+  await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public"), {
+    id: "sale-public", total: "90", lines: [{ name: "Fabric", q: "3", p: "30" }]
+  }));
+  await assertSucceeds(getDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public")));
+  await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "inventory", "material-public"), {
+    id: "material-public", name: "Fabric", qty: "20", sale: "30"
+  }));
+  await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "movements", "move-public"), {
+    id: "move-public", materialId: "material-public", qty: "3", type: "sale"
+  }));
+  await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "customerAccounts", "customer-1"), {
+    id: "customer-1", name: "Customer", balance: "50"
+  }));
+
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "privateFinanceSales", "sale-public")));
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "privateFinanceInventory", "material-public")));
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "purchases", "purchase-1")));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "privateFinanceSales", "forged"), {
+    saleId: "forged", profit: "999"
+  }));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "sales", "leaks-profit"), {
+    id: "leaks-profit", total: "10", profit: "999"
+  }));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "inventory", "leaks-buy"), {
+    id: "leaks-buy", name: "Fabric", buy: "4"
+  }));
+
+  await assertSucceeds(setDoc(doc(managerDb, "stores", STORE, "privateFinanceSales", "sale-public"), {
+    saleId: "sale-public", profit: "30", lines: [{ c: "20" }]
+  }));
+  await assertSucceeds(getDoc(doc(managerDb, "stores", STORE, "privateFinanceSales", "sale-public")));
+  await assertSucceeds(setDoc(doc(managerDb, "stores", STORE, "privateFinanceInventory", "material-public"), {
+    materialId: "material-public", buy: "10"
+  }));
+  await assertSucceeds(setDoc(doc(managerDb, "stores", STORE, "purchases", "purchase-1"), {
+    id: "purchase-1", supplier: "Supplier", total: "40"
+  }));
+});
+
+test("inactive employee and active member from another store cannot access operational data", async () => {
+  await seedMember(EMPLOYEE, {
+    uid: EMPLOYEE, email: "staff@example.com", role: "employee", active: false
+  });
+  const employeeDb = db(EMPLOYEE, "staff@example.com");
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "sales", "sale-1")));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "sales", "sale-1"), {
+    id: "sale-1", total: "10"
+  }));
+  await assertFails(getDoc(doc(employeeDb, "stores", "another-store", "sales", "sale-1")));
+});
