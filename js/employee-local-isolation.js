@@ -22,7 +22,7 @@
     return input.uid===input.legacyOwnerUid;
   }
   function createStore(storage,input){
-    if(!storage||typeof storage.getItem!=="function"||typeof storage.setItem!=="function")fail("storage-required");
+    if(!storage||typeof storage.getItem!=="function"||typeof storage.setItem!=="function"||typeof storage.removeItem!=="function")fail("storage-required");
     var prefix=scope(input);
     return Object.freeze({
       key:function(name){return prefix+clean(name,"key");},
