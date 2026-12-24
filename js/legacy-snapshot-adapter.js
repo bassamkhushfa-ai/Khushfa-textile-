@@ -15,8 +15,9 @@ const ACCOUNT_TYPES = new Set([
 ]);
 
 const FINANCE_KEYS = new Set([
-  'buy', 'c', 'cost', 'purchasecost', 'historicalcost',
-  'profit', 'margin', 'grossprofit', 'netprofit'
+  'buy', 'c', 'cost', 'costusd', 'purchasecost', 'purchaseprice',
+  'purchasetotal', 'historicalcost', 'profit', 'profitusd', 'margin',
+  'grossprofit', 'netprofit'
 ]);
 
 function clone(value) {
