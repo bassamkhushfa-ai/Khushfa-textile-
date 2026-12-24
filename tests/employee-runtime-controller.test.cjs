@@ -1,8 +1,6 @@
 const assert = require("node:assert/strict");
-require("../js/employee-session-gate.js");
-require("../js/employee-runtime-controller.js");
-const gateApi = globalThis.KSEmployeeSessionGate;
-const controllerApi = globalThis.KHEmployeeRuntimeController;
+const gateApi = require("../js/employee-session-gate.js").KSEmployeeSessionGate;
+const controllerApi = require("../js/employee-runtime-controller.js").KHEmployeeRuntimeController;
 
 (async function(){
   const gate = gateApi.create();
