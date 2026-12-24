@@ -25,7 +25,7 @@ const create = sandbox.KHAuthFirstBootstrap.create;
   authListener({uid:"staff",emailVerified:true});
   await new Promise(r=>setImmediate(r));
   assert.equal(app.status().status,"ready");
-  assert.deepEqual(JSON.parse(JSON.stringify(loaded[0])),{uid:"staff",storeId:"store-owner-uid",role:"employee"});
+  assert.deepEqual(JSON.parse(JSON.stringify(loaded[0])),{uid:"staff",storeId:"store-owner-uid",role:"employee",emailVerified:true,membershipActive:true});
 
   authListener(null);
   await new Promise(r=>setImmediate(r));
