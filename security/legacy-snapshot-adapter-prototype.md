@@ -13,7 +13,7 @@ All collections must be present. The legacy bridge exposes `jobs` as the `store.
 
 - `employee.collections`: operational records, employee-visible stock with purchase-cost keys removed, sale invoices with line-level historical cost removed, and customer account names. Purchase invoices and customer opening/payment ledger entries are not included.
 - `managerFinance.saleCosts`: invoice/line IDs, quantities, sale prices, historical unit costs, discounts, and void state.
-- `managerFinance.customerLedger`: opening balances and payments, including void state.
+- `managerFinance.customerLedger`: opening balances, invoice charges (net of discount), invoice-paid amounts, and separate customer payments. Customer names are normalized using the same Arabic/Unicode normalization rules as the legacy account module. Deleted-account tombstones suppress the account balance projection while preserving historical invoices.
 - `managerFinance.purchases`, `rollCosts`, `materialCosts`, `legacySal`, and `legacyInventoryRecords`: manager-only historical source records/costs retained for later migration reconciliation.
 - `managerFinance.inventory`: read-only roll balances calculated from opening meters, inbound/outbound movements, and non-void sales. Voided invoices do not consume stock.
 
