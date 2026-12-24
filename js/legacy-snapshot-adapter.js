@@ -26,9 +26,9 @@ function clone(value) {
 
 function normalizeCustomerName(value) {
   return String(value == null ? '' : value).normalize('NFKC').toLowerCase()
-    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
-    .replace(/[\\u200B-\\u200F\\uFEFF]/g, '')
-    .replace(/\\s+/g, '')
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[\u200B-\u200F\uFEFF]/g, '')
+    .replace(/\s+/g, '')
     .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
     .replace(/[٠-٩۰-۹]/g, d => {
       const code = d.charCodeAt(0);
