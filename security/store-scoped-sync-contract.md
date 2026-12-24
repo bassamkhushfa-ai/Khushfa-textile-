@@ -8,8 +8,10 @@ A verified session is expected to contain `uid`, `storeId`, `role`, `membershipA
 
 Operational collections are scoped to one store and shared by its active manager and employees:
 
-- `stores/{storeId}/sales/{saleId}` — public invoice projection; no purchase cost, profit, margin, or private finance metadata.
-- `stores/{storeId}/inventory/{materialId}` — public stock projection; no purchase cost fields.
+- `stores/{storeId}/sales/{saleId}` — public invoice header only; line arrays are rejected.
+- `stores/{storeId}/sales/{saleId}/lines/{lineId}` — public line projection, independently checked for forbidden purchase-cost/profit fields.
+- `stores/{storeId}/inventory/{materialId}` — public stock projection; embedded roll maps are rejected.
+- `stores/{storeId}/inventory/{materialId}/rolls/{rollId}` — public roll projection, independently checked for purchase-cost fields.
 - `stores/{storeId}/movements/{movementId}` — operational stock movements, after classification.
 - `stores/{storeId}/customerLedger/{entryId}` — customer balances and payments, subject to a separate field-level privacy review.
 - `stores/{storeId}/jobs/{jobId}` — operational measurement/job records, subject to photo and personal-data isolation.
@@ -20,7 +22,7 @@ Manager-only collections:
 - `stores/{storeId}/privateFinanceInventory/{materialId}` — purchase costs for materials/rolls.
 - `stores/{storeId}/purchases/{purchaseId}` — purchase invoices and supplier costs.
 
-The employee contract may construct paths only for the operational allowlist. It rejects private collection access. The manager contract may construct both operational and private paths.
+The employee contract may construct paths only for the operational allowlist. It rejects private collection access. The candidate rules also reject embedded `lines` and `rolls` arrays so that each line/roll can be authorized and checked as its own document. The manager contract may construct both operational and private paths.
 
 ## Important security boundary
 
