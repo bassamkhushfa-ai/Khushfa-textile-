@@ -26,6 +26,14 @@ snapshot.sal.push(
 );
 snapshot.pur.push({ id: 'purchase-1', lines: [{ mid: 'mat-1', rid: 'roll-1', q: '3', buy: '8.5' }] });
 
+function hasForbiddenFinanceKey(value) {
+  if (Array.isArray(value)) return value.some(hasForbiddenFinanceKey);
+  if (!value || typeof value !== 'object') return false;
+  return Object.entries(value).some(([key, child]) =>
+    ['buy', 'c', 'cost', 'purchasecost', 'historicalcost', 'profit', 'margin', 'grossprofit', 'netprofit'].includes(key.toLowerCase()) || hasForbiddenFinanceKey(child)
+  );
+}
+
 const original = JSON.stringify(snapshot);
 const result = adaptLegacySnapshot(snapshot);
 
@@ -46,6 +54,8 @@ assert.equal(employee.sal[0].lines[0].c, undefined);
 assert.equal(employee.sal[0].priceEdits[0].newPrice, '12');
 assert.equal(employee.customerAccounts[0].cust, 'Customer');
 assert.equal(employee.customerAccounts[0].amount, undefined);
+assert.equal(Object.hasOwn(employee, 'pur'), false);
+assert.equal(hasForbiddenFinanceKey(employee), false);
 
 const finance = result.managerFinance;
 assert.equal(finance.saleCosts[0].lines[0].c, 8.5);
