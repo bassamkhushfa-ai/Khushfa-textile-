@@ -16,6 +16,7 @@ jobs:
           node-version: 22
       - name: Run isolated security and finance unit tests
         run: |
+          node tests/auth-first-bootstrap.test.cjs
           node tests/finance-partition.test.cjs
           node tests/legacy-sal-partition.test.cjs
           node tests/employee-session-gate.test.cjs
