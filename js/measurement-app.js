@@ -402,6 +402,7 @@
     var k=e.target.getAttribute("data-k");if(state.kind!=="roller"||(k!=="pm"&&k!=="ins"))return;
     var sec=e.target.closest("[data-ri]"),wEl=e.target.closest("[data-wi]");if(!sec||!wEl)return;
     var w=state.rooms[+sec.getAttribute("data-ri")].wins[+wEl.getAttribute("data-wi")];e.target.value=rollerInputDisplay(w[k]);
+    if(state.saved){save();syncRollerAccounting(state);}
   });
   box.addEventListener("change",function(e){
     var f=e.target.getAttribute("data-file");if(!f)return;
@@ -525,6 +526,7 @@
       var f=document.querySelector('[data-h="name"]');f.scrollIntoView({behavior:"smooth",block:"center"});f.focus();return;
     }
     state.saved=true;state.savedAt=Date.now();save();
+    if(state.kind==="roller")syncRollerAccounting(state);
     applyLock();renderStatus();window.scrollTo({top:0,behavior:"smooth"});
   });
   document.getElementById("status").addEventListener("click",function(e){
@@ -1672,7 +1674,7 @@
     var id="rollerjob-"+j.id,ex=skSal.filter(function(x){return x&&x.id===id;})[0];
     if(!lines.length){if(ex&&!ex.void){ex.void=true;ledSave(LED.sal);}return;}
     var discUsd=rn(j.head.disc),paidUsd=rn(j.head.deposit)+rn(j.head.deposit2);
-    var rec={id:id,no:ex?ex.no:skNextNo(),ts:ex?(ex.ts||Date.now()):Date.now(),d:j.head.date||ftoday(),cust:(j.head.name||"").trim(),phone:j.head.phone||"",kind:"roller",type:"rollerJob",currency:"USD",rollerJobId:j.id,disc:String(r2(discUsd)),paid:String(r2(paidUsd)),note:"فاتورة ستائر رول — مرتبطة بسجل القياسات رقم "+j.id,void:false,lines:lines};
+    var rec={id:id,no:ex?ex.no:skNextNo(),ts:ex?(ex.ts||Date.now()):Date.now(),d:j.head.date||ftoday(),cust:(j.head.name||"").trim(),phone:j.head.phone||"",kind:"roller",type:"rollerJob",currency:"USD",rollerJobId:j.id,disc:String(r2(discUsd)),paid:String(r2(paidUsd)),note:"فاتورة ستائر رول — مرتبطة بسجل القياسات رقم "+j.id,void:ex?!!ex.void:false,lines:lines};
     if(ex){for(var k in rec)ex[k]=rec[k];}else skSal.push(rec);
     ledSave(LED.sal);
   }
