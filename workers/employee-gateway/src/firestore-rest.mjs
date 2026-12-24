@@ -123,8 +123,11 @@ export function createFirestoreRestClient({ projectId, accessToken, emulatorHost
             const parent = cleanPath(parentPath);
             const collection = String(collectionId || "");
             if (!/^[A-Za-z0-9_-]{1,150}$/.test(collection)) fail("invalid_collection_id", 400);
+            // Fetch one beyond the supported snapshot size. The manager
+            // transaction rejects the sentinel row instead of trusting a
+            // potentially incomplete collection snapshot.
             const result = await request(documents + "/" + parent + ":runQuery", {
-              structuredQuery: { from: [{ collectionId: collection }] },
+              structuredQuery: { from: [{ collectionId: collection }], limit: 501 },
               transaction
             });
             return (Array.isArray(result) ? result : []).filter(row => row && row.document).map(row => {
