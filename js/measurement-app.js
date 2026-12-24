@@ -2623,7 +2623,7 @@
         var lm=skMatBy(l.mid),rr=lm&&(lm.rolls||[]).filter(function(x){return String(x.id)===String(l.rid);})[0];
         var lc=(l.c!=null&&l.c!=="")?l.c:(rr&&rr.buy!=null&&rr.buy!==""?rr.buy:(lm?lm.buy:0));
         if(!l.external&&!(lm&&lm.external))cost+=fnum(l.q)*fnum(lc);
-        var o=by[l.mid]=by[l.mid]||{name:l.name,num:l.num,q:0,v:0};o.q+=fnum(l.q);o.v+=fnum(l.q)*skLinePrice(l,s.kind);
+        var o=by[l.mid]=by[l.mid]||{name:l.name,num:l.num,q:0,v:0,unit:l.roller?"م²":"م"};o.q+=fnum(l.q);o.v+=fnum(l.q)*skLinePrice(l,s.kind);
       });
     });
     var top=Object.keys(by).map(function(k){return by[k];}).sort(function(a,b){return b.q-a.q;}).slice(0,8);
@@ -2641,7 +2641,7 @@
     var h=skTop("📊 التقارير والنواقص");
     h+='<div class="bar" style="margin-bottom:10px">'+pbtn("day","اليوم")+pbtn("month","هذا الشهر")+pbtn("all","الكل")+'</div>';
     h+='<section class="job"><h2>المبيعات ('+sales.length+' فاتورة)</h2>'+kv("الإجمالي",skUsdCash(r2(g)))+kv("الحسم",skUsdCash(r2(dc)))+kv("الصافي",skUsdCash(r2(net)))+kv("المقبوض",skUsdCash(r2(paid)))+kv("غير المقبوض",skUsdCash(r2(net-paid)))+kv("تكلفة المواد المباعة",skUsdCash(r2(cost)))+kv("الربح التقريبي",skUsdCash(r2(net-cost)))+'<small style="color:var(--mute)">الربح يُحسب من أسعار الشراء المُدخلة للمواد.</small></section>';
-    h+='<section class="job"><h2>الأكثر مبيعاً</h2>'+(top.length?top.map(function(o){return kv(esc(o.name)+(o.num?' ('+esc(o.num)+')':''),fmoney(r2(o.q))+' م');}).join(""):'<p style="color:var(--mute);margin:0">لا مبيعات في هذه الفترة.</p>')+'</section>';
+    h+='<section class="job"><h2>الأكثر مبيعاً</h2>'+(top.length?top.map(function(o){return kv(esc(o.name)+(o.num?' ('+esc(o.num)+')':''),fmoney(r2(o.q))+' '+(o.unit||'م'));}).join(""):'<p style="color:var(--mute);margin:0">لا مبيعات في هذه الفترة.</p>')+'</section>';
     h+='<section class="job"><h2>ذمم الزبائن (المتبقي عليهم)</h2>'+(dl.length?dl.map(function(o){return kv(esc(o.n)+(o.p?' <small>'+esc(o.p)+'</small>':''),skUsdCash(r2(o.v)));}).join(""):'<p style="color:var(--mute);margin:0">لا توجد ذمم.</p>')+'</section>';
     h+='<section class="job"><h2>نواقص المستودع</h2>'+(low.length?low.map(function(m){return '<div class="ledfold"><button type="button" class="fopen" data-act="mat" data-id="'+esc(m.id)+'">'+esc(m.name)+(m.num?'/'+esc(m.num):'')+' — <b>'+(mp[m.id]<=0?'نفد':fmoney(mp[m.id])+' م')+'</b></button></div>';}).join(""):'<p style="color:var(--mute);margin:0">لا توجد نواقص.</p>')+'</section>';
     h+='<section class="job"><h2>قيمة المخزون الحالي</h2>'+kv("بسعر الشراء",skUsdCash(r2(sv)))+kv("بسعر المفرق",skUsdCash(r2(sr)))+'</section>';
