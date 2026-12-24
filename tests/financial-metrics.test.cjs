@@ -28,6 +28,16 @@ const target = clone(source);
 assert.equal(inventoryTotals(source.rolls).get('m1|r1|1'), 12.5);
 assert.equal(invoiceTotals(source.sales).totals.get('s1'), 75);
 assert.equal(invoiceTotals(source.sales).profits.get('s1'), 18.5);
+const externalInvoice = invoiceTotals([{
+  id: 'external-sale', discount: 2,
+  lines: [
+    { q: 2, p: 10, c: 5 },
+    { q: 1, p: 20, c: null, external: true }
+  ]
+}]);
+assert.equal(externalInvoice.totals.get('external-sale'), 38);
+assert.equal(externalInvoice.profits.get('external-sale'), 8);
+assert.equal(externalInvoice.profitCompleteness.get('external-sale'), false);
 assert.equal(customerBalances(source.customerLedger).get('c1|USD'), 105);
 assert.equal(reconcileFinancials(source, target).passed, true);
 
@@ -48,6 +58,7 @@ changedSaleTotal.sales[0].lines[0].p = 13;
 assert.ok(reconcileFinancials(source, changedSaleTotal).mismatches.some(x => x.code === 'INVOICE_TOTAL_MISMATCH'));
 
 assert.throws(() => invoiceTotals([{ id: 'bad', lines: [{ q: 1, p: 2 }] }]), /INVALID_HISTORICAL_LINE_COST/);
+assert.throws(() => invoiceTotals([{ id: 'bad-external-flag', lines: [{ q: 1, p: 2, external: false }] }]), /INVALID_HISTORICAL_LINE_COST/);
 assert.equal(invoiceTotals([{ id: 'voided', void: true, lines: [] }]).totals.has('voided'), false);
 assert.throws(() => customerBalances([{ customerId: 'c1', currency: 'USD', kind: 'mystery', amount: 1 }]), /UNKNOWN_CUSTOMER_LEDGER_KIND/);
 console.log('financial-metrics tests passed');
