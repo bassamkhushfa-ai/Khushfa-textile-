@@ -1,0 +1,27 @@
+const assert = require("node:assert/strict");
+const G = require("../js/employee-session-gate.js").KSEmployeeSessionGate;
+assert.ok(G, "session gate API should be exported");
+const identity = {uid:"u1",email:"staff@example.com",storeId:"khushfa"};
+const active = {uid:"u1",email:"staff@example.com",role:"employee",active:true};
+assert.equal(G.validateMembership(identity,active).allowed,true);
+assert.equal(G.validateMembership(identity,{...active,active:false}).reason,"membership-inactive");
+assert.equal(G.validateMembership(identity,{...active,uid:"u2"}).reason,"membership-uid-mismatch");
+assert.equal(G.validateMembership(identity,{...active,email:"other@example.com"}).reason,"membership-email-mismatch");
+assert.equal(G.validateMembership(identity,{...active,role:"owner"}).reason,"membership-role-invalid");
+assert.equal(G.validateMembership({...identity,storeId:""},active).reason,"missing-trusted-store-id");
+(async()=>{
+ const gate=G.create();
+ const ok=await gate.verify(identity,async(storeId,uid)=>({...active}));
+ assert.equal(ok.allowed,true);
+ const fail=await gate.verify(identity,async()=>{throw new Error("offline");});
+ assert.equal(fail.allowed,false);
+ assert.equal(fail.reason,"membership-verification-failed");
+ gate.reset();
+ assert.equal(gate.status().allowed,false);
+ let release;
+ const pending=gate.verify(identity,()=>new Promise(resolve=>{release=resolve;}));
+ gate.reset();
+ release(active);
+ assert.equal((await pending).reason,"stale-session-result");
+ console.log("employee-session-gate tests: PASS");
+})().catch(e=>{console.error(e);process.exitCode=1;});
