@@ -21,6 +21,7 @@ jobs:
           node tests/auth-first-script-loader.test.cjs
           node tests/finance-partition.test.cjs
           node tests/employee-sale-projection.test.cjs
+          node tests/employee-inventory-projection.test.cjs
           node tests/legacy-sal-partition.test.cjs
           node tests/employee-session-gate.test.cjs
           node tests/employee-auth-bootstrap.test.cjs
