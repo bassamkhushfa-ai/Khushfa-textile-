@@ -25,7 +25,7 @@ snapshot.sal.push(
   { id: 'deleted-1', type: 'customerAccountDeleted', customerKey: 'oldcustomer' },
   { id: 'opening-old', type: 'customerOpeningBalance', currency: 'USD', customerKey: 'oldcustomer', cust: 'Old Customer', amount: '25' },
   { id: 'payment-old', type: 'customerPayment', currency: 'USD', customerKey: 'oldcustomer', cust: 'Old Customer', amount: '5' },
-  { id: 'sale-old', no: '3', type: 'wholesale', kind: 'ws', cust: 'Old Customer', currency: 'USD', disc: '0', paid: '0', lines: [] },
+  { id: 'sale-old', no: '3', type: 'wholesale', kind: 'ws', cust: 'Old Customer', currency: 'USD', disc: '0', paid: '0', lines: [{ mid: 'external-1', rid: '', q: '1', p: '20', c: '', external: true }] },
   { id: 'payment-orphan', type: 'customerPayment', currency: 'USD', customerKey: 'orphan', cust: 'Orphan', amount: '99' },
   { id: 'payment-void', type: 'customerPayment', currency: 'USD', customerKey: 'customer', cust: 'Customer', amount: '99', void: true }
 );
@@ -77,6 +77,8 @@ assert.equal(finance.purchases[0].lines[0].buy, '8.5');
 assert.equal(finance.rollCosts.length, 2);
 assert.equal(invoiceTotals(finance.saleCosts).totals.get('sale-1'), 46);
 assert.equal(invoiceTotals(finance.saleCosts).profits.get('sale-1'), 12);
+assert.equal(invoiceTotals(finance.saleCosts).totals.get('sale-old'), 20);
+assert.equal(invoiceTotals(finance.saleCosts).profitCompleteness.get('sale-old'), false);
 assert.equal(customerBalances(finance.customerLedger).get('customer|USD'), 76);
 
 const balances = new Map(finance.inventory.map(r => [r.rollId, r.remainingMeters]));
