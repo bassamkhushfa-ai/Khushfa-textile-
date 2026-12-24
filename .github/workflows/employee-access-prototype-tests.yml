@@ -25,6 +25,7 @@ jobs:
           node tests/employee-auth-bootstrap.test.cjs
           node tests/employee-invitations.test.cjs
           node tests/employee-local-isolation.test.cjs
+          node tests/employee-local-isolation-extended.test.cjs
           node tests/employee-runtime-controller.test.cjs
           node tests/employee-photo-isolation.test.cjs
           node tests/store-sync-contract.test.cjs
