@@ -1924,6 +1924,7 @@
     var h="";
     if(skScreen==="inventoryHome")h=skHtmlInventoryHome();
     else if(skScreen==="salesHome")h=skHtmlSalesHome();
+    else if(skScreen==="saleType")h=skHtmlSaleType();
     else if(skScreen==="grp")h=skHtmlGroups();
     else if(skScreen==="mats")h=skHtmlMats(skArg);
     else if(skScreen==="mat")h=skHtmlMat(skArg);
@@ -1961,7 +1962,7 @@
   }
   window.__skRefresh=function(){
     if(stkView.hidden)return;
-    if(["home","inventoryHome","salesHome","grp","mats","sales","accounts","purchase","purchaseview","accountnew","account","rep","log","settings"].indexOf(skScreen)<0)return;
+    if(["home","inventoryHome","salesHome","saleType","grp","mats","sales","accounts","purchase","purchaseview","accountnew","account","rep","log","settings"].indexOf(skScreen)<0)return;
     var a=document.activeElement;if(a&&a.tagName==="INPUT"&&stkView.contains(a))return;
     skRender();
   };
@@ -2041,6 +2042,14 @@
       +'<button type="button" class="sk-module primary" data-act="newsale"><span class="sk-module-icon">➕</span><b>فاتورة بيع جديدة</b><small>بيع من المستودع أو طلب خارجي</small></button>'
       +'<button type="button" class="sk-module" data-act="sales"><span class="sk-module-icon">📋</span><b>الفواتير والمبيعات</b><small>مراجعة الفواتير والمدفوعات</small></button>'
       +'<button type="button" class="sk-module" data-act="accounts"><span class="sk-module-icon">👥</span><b>حسابات الزبائن</b><small>البيع الآجل والدفعات وكشف الحساب</small></button>'
+      +'</div></section>';
+  }
+  function skHtmlSaleType(){
+    return skTop("نوع فاتورة المبيع")
+      +'<div class="sk-home-hero sales"><span class="hero-icon">🧾</span><div><h3>اختر نوع الفاتورة</h3><p>حدد القسم الذي تريد إصدار الفاتورة منه.</p></div></div>'
+      +'<section class="sk-module-group"><div class="sk-module-grid">'
+      +'<button type="button" class="sk-module primary" data-act="saleTypeSofa"><span class="sk-module-icon">🛋️</span><b>أقمشة كنب وتشكيلات</b><small>نفس واجهة البيع الحالية والمستودع والفواتير المعتادة.</small></button>'
+      +'<button type="button" class="sk-module" data-act="saleTypeRoller"><span class="sk-module-icon">🪟</span><b>ستائر رول ودبل رول</b><small>فتح سجلات الرول القديمة ومتابعتها دون إنشاء مخزون منفصل.</small></button>'
       +'</div></section>';
   }
   /* ---------- warehouse: groups ---------- */
@@ -2679,11 +2688,15 @@
     else if(a==="rep"){stkGo("rep");}
     else if(a==="newsale"){
       if(skDraft&&!skDraft.id&&skDraft.lines.length&&confirm("لديك فاتورة غير محفوظة. هل تريد متابعتها؟")){stkGo("sale");return;}
-      skPriceEditMode=false;skDraft=skNewDraft();
-      if(skScreen==="sale"){skRender();return;}
-      stkGo("sale");
+      stkGo("saleType");
     }
-    else if(a==="salenew"){skPriceEditMode=false;skDraft=skNewDraft();skRender();window.scrollTo(0,0);}
+    else if(a==="saleTypeSofa"){
+      skPriceEditMode=false;skDraft=skNewDraft();skAlloc=null;stkGo("sale");
+    }
+    else if(a==="saleTypeRoller"){
+      section="roller";showList();push("list");
+    }
+    else if(a==="salenew"){stkGo("saleType");}
     else if(a==="saleopen"){var s=skSalBy(id);if(s){skPriceEditMode=false;skDraft=JSON.parse(JSON.stringify(s));stkGo("sale");}}
     else if(a==="salepriceedit"){if(skDraft&&skDraft.id&&!skDraft.void){skPriceEditMode=true;skRender();}}
     else if(a==="salepricecancel"){if(skDraft&&skDraft.id){var original=skSalBy(skDraft.id);if(original)skDraft=JSON.parse(JSON.stringify(original));skPriceEditMode=false;skRender();}}
