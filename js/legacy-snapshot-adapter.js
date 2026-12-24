@@ -140,24 +140,35 @@ function adaptLegacySnapshot(snapshot) {
   const customerLedger = [];
   const accountControlRecords = [];
   const employeeCustomerAccounts = [];
+  const activeCustomerKeys = new Set();
+  const pendingCustomerPayments = [];
   const deletedCustomerKeys = new Set(source.sal
-    .filter(record => record && record.type === 'customerAccountDeleted')
+    .filter(record => record && !record.void && record.type === 'customerAccountDeleted')
     .map(record => String(record.customerKey || normalizeCustomerName(record.cust || '')))
     .filter(Boolean));
 
   for (const record of source.sal) {
     if (ACCOUNT_TYPES.has(record.type)) {
-      if (record.type === 'customerAccount' && !deletedCustomerKeys.has(String(record.customerKey || normalizeCustomerName(record.cust || '')))) employeeCustomerAccounts.push(cleanEmployee(record));
-      if (record.type === 'customerAccountDeleted') accountControlRecords.push(clone(record));
-      if ((record.type === 'customerOpeningBalance' || record.type === 'customerPayment') && !deletedCustomerKeys.has(String(record.customerKey || normalizeCustomerName(record.cust || '')))) {
+      const customerName = String(record.cust || '').trim();
+      const customerKey = String(record.customerKey || normalizeCustomerName(customerName));
+      if (record.type === 'customerAccount' && !record.void && customerName && customerKey && !deletedCustomerKeys.has(customerKey)) {
+        activeCustomerKeys.add(customerKey);
+        employeeCustomerAccounts.push(cleanEmployee(record));
+      }
+      if (record.type === 'customerAccountDeleted' && !record.void) accountControlRecords.push(clone(record));
+      if (record.type === 'customerOpeningBalance' && !record.void && customerName && customerKey && !deletedCustomerKeys.has(customerKey)) {
+        activeCustomerKeys.add(customerKey);
         customerLedger.push({
-          id: String(record.id),
-          customerId: String(record.customerKey || normalizeCustomerName(record.cust || '')),
+          id: String(record.id), customerId: customerKey,
+          currency: String(record.currency || 'USD'), kind: 'opening',
+          amount: numeric(record.amount, 'INVALID_CUSTOMER_LEDGER_AMOUNT:' + record.id), void: false
+        });
+      }
+      if (record.type === 'customerPayment' && !record.void && customerName && customerKey && !deletedCustomerKeys.has(customerKey)) {
+        pendingCustomerPayments.push({
+          id: String(record.id), customerId: customerKey,
           currency: String(record.currency || 'USD'),
-          kind: record.type === 'customerOpeningBalance' ? 'opening' : 'payment',
-          amount: numeric(record.amount, 'INVALID_CUSTOMER_LEDGER_AMOUNT:' + record.id),
-          void: !!record.void,
-          _customerKey: String(record.customerKey || normalizeCustomerName(record.cust || ''))
+          amount: numeric(record.amount, 'INVALID_CUSTOMER_LEDGER_AMOUNT:' + record.id)
         });
       }
       continue;
@@ -189,7 +200,8 @@ function adaptLegacySnapshot(snapshot) {
     }
     const discount = numeric(record.disc == null || record.disc === '' ? 0 : record.disc, 'INVALID_SALE_DISCOUNT:' + record.id);
     const customerKey = String(record.customerKey || normalizeCustomerName(record.cust || ''));
-    if (!record.void && customerKey && !deletedCustomerKeys.has(customerKey)) {
+    if (!record.void && String(record.cust || '').trim() && customerKey && !deletedCustomerKeys.has(customerKey)) {
+      activeCustomerKeys.add(customerKey);
       const gross = linesForFinance.reduce((sum, line) => sum + line.q * line.p, 0);
       const net = Math.round((gross - discount + Number.EPSILON) * 100) / 100;
       const paid = numeric(record.paid == null || record.paid === '' ? 0 : record.paid, 'INVALID_CUSTOMER_INVOICE_PAID:' + record.id);
@@ -201,6 +213,12 @@ function adaptLegacySnapshot(snapshot) {
       id: String(record.id), invoiceId: String(record.id), void: !!record.void, currency: String(record.currency || 'USD'),
       discount, lines: linesForFinance
     });
+  }
+
+  for (const payment of pendingCustomerPayments) {
+    if (activeCustomerKeys.has(payment.customerId)) {
+      customerLedger.push({ ...payment, kind: 'payment', void: false });
+    }
   }
 
   const privateMaterialCosts = materials.filter(m => !m.external && m.buy != null && m.buy !== '')
@@ -224,7 +242,7 @@ function adaptLegacySnapshot(snapshot) {
     employee: Object.freeze({ collections: Object.freeze(publicCollections) }),
     managerFinance: Object.freeze({
       saleCosts: Object.freeze(managerSaleFinance),
-      customerLedger: Object.freeze(customerLedger.map(({ _customerKey, ...entry }) => entry)),
+      customerLedger: Object.freeze(customerLedger),
       accountControlRecords: Object.freeze(accountControlRecords),
       legacySal: Object.freeze(source.sal),
       legacyInventoryRecords: Object.freeze(source.stk),
