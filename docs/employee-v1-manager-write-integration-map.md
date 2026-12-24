@@ -255,3 +255,19 @@ The earlier employee catalog/sale gate read `ownerDeviceOnline`, `lastSuccessful
 The employee catalog and sale transaction now read a separate document at `employeeGatewayLeases/{ownerUid}`. This path is outside the owner-writable `users/{uid}` tree and is intended to be written only by the Worker service account (default-deny Firestore rules). The lease must identify the same owner, be enabled and online, have zero pending writes, be fresh, and carry the same stock revision as the settings document. Missing or mismatched lease data fails closed.
 
 No lease publisher/renewal endpoint exists yet, and no document was created in production. Therefore employee catalog/sale access remains unavailable until a trusted publisher is implemented and tested. Do not widen Firestore client rules to allow writes to `employeeGatewayLeases`.
+
+
+## Snapshot bound and lease rejection tests — 2026-12-24
+
+The first manager transaction snapshot now has a strict temporary bound of 500 documents per collection for `stk`, `mov`, and `sal`. The Firestore REST query requests 501 rows so the extra row acts as an overflow sentinel. If any collection returns more than 500 rows, or an invalid list result, the operation fails with `manager_snapshot_too_large` before any writes. A 501-stock-record regression test verifies that no writes occur.
+
+This is a fail-closed safety bound, not pagination and not a complete reconciliation design. Workspaces exceeding 500 documents in any one of these collections cannot use this manager transaction path until bounded pagination/reconciliation is implemented and tested. Do not describe this guard as proving that a full snapshot was read for larger collections.
+
+The employee saved-price-edit tests now also cover:
+- lease stock-revision mismatch;
+- a lease belonging to another owner;
+- expired and future-dated lease timestamps;
+- nonzero pending writes;
+- malformed string-encoded stock revision.
+
+Each rejected lease case verifies that no invoice/settings/operation writes occur. These are unit tests with fake Firestore adapters; they do not prove a real publisher exists. The trusted lease publisher, manager write-path integration, and staging Firestore verification remain blocking items.
