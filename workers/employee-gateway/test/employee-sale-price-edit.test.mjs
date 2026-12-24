@@ -111,3 +111,25 @@ test("rejects a no-op price edit without writing", async () => {
   await assert.rejects(() => editEmployeeSalePrices({ db, ...args, edits: [{ lineIndex: 0, newPrice: 1500 }] }), { code: "no_price_change" });
   assert.equal(db.writes.length, 0);
 });
+
+
+test("rejects stale, mismatched, foreign, or unconfirmed owner sync leases without writes", async () => {
+  const cases = [
+    [{ ...lease, stockRevision: 6 }, "manager_sync_revision_mismatch"],
+    [{ ...lease, ownerUid: "another_owner" }, "manager_sync_lease_unavailable"],
+    [{ ...lease, lastSuccessfulSyncAt: 80000 }, "manager_sync_lease_expired"],
+    [{ ...lease, lastSuccessfulSyncAt: 120001 }, "manager_sync_lease_expired"],
+    [{ ...lease, pendingWrites: 1 }, "manager_has_unsynced_changes"]
+  ];
+  for (const [ownerLease, code] of cases) {
+    const db = fakeDb({ ownerLease });
+    await assert.rejects(() => editEmployeeSalePrices({ db, ...args }), { code });
+    assert.equal(db.writes.length, 0, code + " must not write");
+  }
+});
+
+test("rejects a malformed owner revision before changing a saved invoice", async () => {
+  const db = fakeDb({ setting: { ...settings, stockRevision: "7" } });
+  await assert.rejects(() => editEmployeeSalePrices({ db, ...args }), { code: "stock_revision_missing" });
+  assert.equal(db.writes.length, 0);
+});
