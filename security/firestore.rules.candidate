@@ -138,7 +138,7 @@ service cloud.firestore {
     // Operational projections are shared by active managers and employees.
     // These documents must contain no purchase-cost or profit fields.
     match /stores/{storeId}/sales/{saleId} {
-      allow read: if hasActiveMembership(storeId);
+      allow read: if hasActiveMembership(storeId) && hasNoSaleFinanceFields(resource.data);
       // Keep invoice headers flat. Line items live in a subcollection so
       // every line can be checked independently for forbidden finance fields.
       allow create, update: if hasActiveMembership(storeId)
@@ -147,14 +147,14 @@ service cloud.firestore {
       allow delete: if hasActiveMembership(storeId);
     }
     match /stores/{storeId}/sales/{saleId}/lines/{lineId} {
-      allow read: if hasActiveMembership(storeId);
+      allow read: if hasActiveMembership(storeId) && hasNoSaleFinanceFields(resource.data);
       allow create, update: if hasActiveMembership(storeId)
         && hasNoSaleFinanceFields(request.resource.data);
       allow delete: if hasActiveMembership(storeId);
     }
 
     match /stores/{storeId}/inventory/{materialId} {
-      allow read: if hasActiveMembership(storeId);
+      allow read: if hasActiveMembership(storeId) && hasNoInventoryFinanceFields(resource.data);
       // Roll details live in a subcollection; do not embed unchecked roll maps.
       allow create, update: if hasActiveMembership(storeId)
         && hasNoInventoryFinanceFields(request.resource.data)
@@ -163,13 +163,13 @@ service cloud.firestore {
     }
 
     match /stores/{storeId}/inventory/{materialId}/rolls/{rollId} {
-      allow read: if hasActiveMembership(storeId);
+      allow read: if hasActiveMembership(storeId) && hasNoInventoryFinanceFields(resource.data);
       allow create, update: if hasActiveMembership(storeId)
         && hasNoInventoryFinanceFields(request.resource.data);
       allow delete: if hasActiveMembership(storeId);
     }
     match /stores/{storeId}/movements/{movementId} {
-      allow read: if hasActiveMembership(storeId);
+      allow read: if hasActiveMembership(storeId) && hasNoMovementFinanceFields(resource.data);
       allow create, update: if hasActiveMembership(storeId)
         && hasNoMovementFinanceFields(request.resource.data);
       allow delete: if hasActiveMembership(storeId);
@@ -177,7 +177,7 @@ service cloud.firestore {
     match /stores/{storeId}/customerAccounts/{accountId} {
       // Only identity-only records are stored here. Employee access is read-only.
       // Balances, opening balances, payments and ledger data belong elsewhere.
-      allow read: if hasActiveMembership(storeId);
+      allow read: if hasActiveMembership(storeId) && hasOnlyCustomerIdentityFields(resource.data);
       allow create, update: if isManager(storeId)
         && hasOnlyCustomerIdentityFields(request.resource.data)
         && request.resource.data.id == accountId
