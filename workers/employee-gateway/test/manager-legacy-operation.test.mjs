@@ -298,3 +298,17 @@ test("validates quantities on external manager sale lines too", async () => {
     assert.equal(db.writes.length, 0);
   }
 });
+
+test("fails closed when a manager snapshot exceeds the supported document bound", async () => {
+  const oversizedStock = Array.from({ length: 501 }, (_, index) => ({
+    ...material, id: "m" + index, rolls: []
+  }));
+  const db = fakeDb({ records: { stk: oversizedStock, mov: [], sal: [] } });
+  await assert.rejects(() => applyManagerLegacyOperation({
+    ...common, db, operationType: "stock.movement",
+    changes: [{ collection: "mov", id: "move_new", record: {
+      id: "move_new", mid: "m1", rid: "r1", t: "in", q: "1"
+    } }]
+  }), { code: "manager_snapshot_too_large" });
+  assert.equal(db.writes.length, 0);
+});

@@ -287,3 +287,77 @@ export function createManagerStateFetcher({
     };
   };
 }
+
+
+
+/**
+ * Browser transport for editing unit prices on an already-saved employee sale.
+ * Only line indexes and new unit prices are sent; no local invoice mutation
+ * occurs here. The caller must wait for this committed receipt before refresh.
+ */
+export function createEmployeeSalePriceEditor({
+  endpoint,
+  fetchImpl = fetch,
+  timeoutMs = 12000
+}) {
+  const base = validateEndpoint(endpoint);
+  if (typeof fetchImpl !== "function") fail("gateway_fetch_unavailable", 500);
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 30000) {
+    fail("gateway_timeout_invalid", 500);
+  }
+
+  return async function editEmployeeSalePricesRequest({ token, operationId, saleId, edits }) {
+    if (typeof token !== "string" || !token) fail("employee_auth_required", 401);
+    const op = String(operationId || "");
+    const sale = String(saleId || "");
+    if (!/^[A-Za-z0-9_-]{8,100}$/.test(op)) fail("invalid_idempotency_key", 400);
+    if (!/^[A-Za-z0-9_-]{1,120}$/.test(sale)) fail("invalid_sale_id", 400);
+    if (!Array.isArray(edits) || edits.length < 1 || edits.length > 4) fail("invalid_price_edits", 400);
+    const safeEdits = edits.map(edit => {
+      if (!edit || typeof edit !== "object" || Array.isArray(edit) ||
+          !Number.isSafeInteger(edit.lineIndex) || edit.lineIndex < 0) fail("invalid_price_edit", 400);
+      const raw = String(edit.newPrice == null ? "" : edit.newPrice).trim();
+      if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)) fail("invalid_unit_price", 400);
+      const newPrice = Number(raw);
+      if (!Number.isFinite(newPrice) || newPrice <= 0) fail("invalid_unit_price", 400);
+      return { lineIndex: edit.lineIndex, newPrice: Math.round((newPrice + Number.EPSILON) * 100) / 100 };
+    });
+    if (new Set(safeEdits.map(edit => edit.lineIndex)).size !== safeEdits.length) {
+      fail("duplicate_price_edit", 400);
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let response;
+    try {
+      response = await fetchImpl(base + "/api/employee/sale-price-edits", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + token,
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({ operationId: op, saleId: sale, edits: safeEdits }),
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        signal: controller.signal
+      });
+    } catch {
+      fail("gateway_transport_unavailable", 503);
+    } finally {
+      clearTimeout(timer);
+    }
+
+    let body;
+    try { body = await response.json(); } catch { fail("gateway_invalid_response", 502); }
+    if (!response.ok || !body || body.ok !== true || body.operationId !== op ||
+        !body.receipt || typeof body.receipt !== "object" ||
+        body.receipt.status !== "committed" || body.receipt.operationId !== op) {
+      const code = body && typeof body.error === "string" && /^[a-z0-9_]{2,80}$/.test(body.error)
+        ? body.error
+        : "gateway_price_edit_rejected";
+      fail(code, response.ok ? 502 : (response.status >= 400 && response.status <= 599 ? response.status : 502));
+    }
+    return { ok: true, operationId: op, receipt: body.receipt };
+  };
+}

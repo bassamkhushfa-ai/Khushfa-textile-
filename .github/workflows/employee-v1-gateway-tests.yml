@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/employee-v1-credit-ledger-contract
+      - feature/employee-sale-price-edit-gateway
     paths:
       - "workers/employee-gateway/**"
       - "js/firebase-sync.js"

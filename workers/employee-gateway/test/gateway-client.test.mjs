@@ -329,3 +329,93 @@ test("manager state fetcher fails closed for invalid state, authorization and tr
     code: "manager_auth_required", status: 401
   });
 });
+
+
+
+import { createEmployeeSalePriceEditor } from "../src/gateway-client.mjs";
+
+test("employee price editor sends only line index and new unit price and accepts committed receipt", async () => {
+  let sent;
+  const edit = createEmployeeSalePriceEditor({
+    endpoint: "https://khushfa-worker.example.workers.dev",
+    fetchImpl: async (url, init) => {
+      sent = { url, init, body: JSON.parse(init.body) };
+      return response(200, {
+        ok: true,
+        operationId: "price_edit_12345678",
+        receipt: {
+          operationId: "price_edit_12345678", saleId: "sale_123",
+          revision: 8, changedLineCount: 1, status: "committed"
+        }
+      });
+    }
+  });
+  const result = await edit({
+    token: "firebase-id-token",
+    operationId: "price_edit_12345678",
+    saleId: "sale_123",
+    edits: [{ lineIndex: 1, newPrice: "17.50", quantity: 900, cost: 0, profit: 999 }]
+  });
+  assert.equal(sent.url, "https://khushfa-worker.example.workers.dev/api/employee/sale-price-edits");
+  assert.equal(sent.init.method, "POST");
+  assert.equal(sent.init.credentials, "omit");
+  assert.equal(sent.init.redirect, "error");
+  assert.equal(sent.init.headers.authorization, "Bearer firebase-id-token");
+  assert.deepEqual(sent.body, {
+    operationId: "price_edit_12345678",
+    saleId: "sale_123",
+    edits: [{ lineIndex: 1, newPrice: 17.5 }]
+  });
+  assert.deepEqual(result, {
+    ok: true,
+    operationId: "price_edit_12345678",
+    receipt: {
+      operationId: "price_edit_12345678", saleId: "sale_123",
+      revision: 8, changedLineCount: 1, status: "committed"
+    }
+  });
+});
+
+test("employee price editor rejects malformed edits and never acknowledges an uncommitted response", async () => {
+  const edit = createEmployeeSalePriceEditor({
+    endpoint: "https://khushfa-worker.example.workers.dev",
+    fetchImpl: async () => response(200, {
+      ok: true,
+      operationId: "price_edit_12345678",
+      receipt: { operationId: "price_edit_12345678", status: "pending" }
+    })
+  });
+  const base = {
+    token: "token", operationId: "price_edit_12345678",
+    saleId: "sale_123", edits: [{ lineIndex: 0, newPrice: 12 }]
+  };
+  await assert.rejects(() => edit({ ...base, edits: [{ lineIndex: -1, newPrice: 12 }] }), {
+    code: "invalid_price_edit", status: 400
+  });
+  await assert.rejects(() => edit({ ...base, edits: [{ lineIndex: 0, newPrice: 0 }] }), {
+    code: "invalid_unit_price", status: 400
+  });
+  await assert.rejects(() => edit({ ...base, edits: [{ lineIndex: 0, newPrice: 12 }, { lineIndex: 0, newPrice: 13 }] }), {
+    code: "duplicate_price_edit", status: 400
+  });
+  await assert.rejects(() => edit(base), {
+    code: "gateway_price_edit_rejected", status: 502
+  });
+});
+
+test("employee price editor fails closed on authorization and transport errors", async () => {
+  const offline = createEmployeeSalePriceEditor({
+    endpoint: "https://khushfa-worker.example.workers.dev",
+    fetchImpl: async () => { throw new Error("offline"); }
+  });
+  const request = {
+    token: "token", operationId: "price_edit_12345678",
+    saleId: "sale_123", edits: [{ lineIndex: 0, newPrice: 12 }]
+  };
+  await assert.rejects(() => offline({ ...request, token: "" }), {
+    code: "employee_auth_required", status: 401
+  });
+  await assert.rejects(() => offline(request), {
+    code: "gateway_transport_unavailable", status: 503
+  });
+});

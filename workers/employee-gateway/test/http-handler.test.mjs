@@ -94,6 +94,27 @@ test("fails closed when server configuration is incomplete", async () => {
   assert.deepEqual(calls, []);
 });
 
+test("employee saved-sale price edit route passes only verified actor and configured workspace", async () => {
+  const { handler, calls } = setup({ editSalePrices: async args => {
+    calls.push(["price-edit", args]);
+    return { status: "committed", saleId: args.saleId, changedLineCount: args.edits.length };
+  } });
+  const response = await handler(req({
+    path: "/api/employee/sale-price-edits",
+    body: { operationId: "price_edit_123", saleId: "sale_123", edits: [{ lineIndex: 0, newPrice: 1800 }],
+      actorUid: "spoofed", ownerUid: "spoofed", workspaceId: "spoofed", cost: 0, profit: 999 }
+  }), env);
+  assert.equal(response.status, 200);
+  const call = calls.find(row => row[0] === "price-edit")[1];
+  assert.equal(call.actorUid, "employee-from-token");
+  assert.equal(call.ownerUid, "configured-owner");
+  assert.equal(call.workspaceId, "configured-workspace");
+  assert.equal(call.saleId, "sale_123");
+  assert.deepEqual(call.edits, [{ lineIndex: 0, newPrice: 1800 }]);
+  assert.equal(call.now, 123456);
+  assert.equal(calls.some(row => row[0] === "manager"), false);
+});
+
 test("manager route uses verified identity and sends only server-configured owner", async () => {
   const { handler, calls } = setup();
   const response = await handler(req({
