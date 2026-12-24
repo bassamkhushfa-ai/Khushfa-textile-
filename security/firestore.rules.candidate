@@ -108,8 +108,33 @@ service cloud.firestore {
       allow delete: if isManager(storeId) && resource.data.status == "pending";
     }
 
-    // Shared business data remains denied until role-safe projections and
-    // manager-only financial collections are fully implemented and tested.
+    // Operational projections are shared by active managers and employees.
+    // These documents must contain no purchase-cost or profit fields.
+    match /stores/{storeId}/sales/{saleId} {
+      allow read, write: if hasActiveMembership(storeId);
+    }
+    match /stores/{storeId}/inventory/{materialId} {
+      allow read, write: if hasActiveMembership(storeId);
+    }
+    match /stores/{storeId}/movements/{movementId} {
+      allow read, write: if hasActiveMembership(storeId);
+    }
+    match /stores/{storeId}/customerAccounts/{accountId} {
+      allow read, write: if hasActiveMembership(storeId);
+    }
+
+    // Financial documents are manager-only at the document authorization layer.
+    match /stores/{storeId}/privateFinanceSales/{saleId} {
+      allow read, write: if isManager(storeId);
+    }
+    match /stores/{storeId}/privateFinanceInventory/{materialId} {
+      allow read, write: if isManager(storeId);
+    }
+    match /stores/{storeId}/purchases/{purchaseId} {
+      allow read, write: if isManager(storeId);
+    }
+
+    // Everything not explicitly allow-listed above remains denied.
     match /stores/{storeId}/{document=**} {
       allow read, write: if false;
     }
