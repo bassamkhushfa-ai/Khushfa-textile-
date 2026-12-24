@@ -23,9 +23,9 @@ The current client stores these collections under `users/{uid}/{collection}/{id}
 Under a single store namespace:
 
 - `stores/{storeId}/sales/{saleId}`: employee-readable sale invoice projection. Contains customer, date, invoice number, kind, quantities, sale prices, discounts, paid amount, status/void marker, and sale-price edit history. It MUST NOT contain `c`, purchase-cost fields, profit, or private finance references that reveal values.
-- `stores/{storeId}/privateFinance/sales/{saleId}`: manager-only finance companion. Contains per-line historical unit cost keyed by stable line identity (prefer line id; legacy fallback is deterministic `mid|rid|lineIndex`), external-item marker where needed for calculation, cost currency/rate metadata, and any manager-only derived totals. Keep historical cost immutable when later stock purchase prices change.
+- `stores/{storeId}/privateFinanceSales/{saleId}`: manager-only finance companion. Contains per-line historical unit cost keyed by stable line identity (prefer line id; legacy fallback is deterministic `mid|rid|lineIndex`), external-item marker where needed for calculation, cost currency/rate metadata, and any manager-only derived totals. Keep historical cost immutable when later stock purchase prices change.
 - `stores/{storeId}/inventory/{materialId}`: employee-readable operational projection: material/roll ids, names, group, quantities/warehouse metadata and sale prices. No `buy` fields.
-- `stores/{storeId}/privateFinance/inventory/{materialId}`: manager-only purchase prices for material and each roll, keyed by material/roll id.
+- `stores/{storeId}/privateFinanceInventory/{materialId}`: manager-only purchase prices for material and each roll, keyed by material/roll id.
 - `stores/{storeId}/purchases/{purchaseId}`: manager-only purchase invoices, including supplier and line buy prices. No employee read.
 - `stores/{storeId}/movements/{movementId}`: operational stock movement records only; verify every movement writer and reader before moving this collection.
 - Customer accounts and ledger events must be classified by type before migration. Keep customer names, balances, opening balances, payments and invoice references available to the screens that need them, but do not put sale-line cost or profit into employee-readable documents. Do not blanket-move the entire mixed `sal` collection.
