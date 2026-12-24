@@ -7,9 +7,9 @@ const empty = () => [];
 const snapshot = Object.fromEntries(LEGACY_COLLECTIONS.map(name => [name, empty()]));
 snapshot.jobs = { 'job-1': { id: 'job-1', name: 'Customer job' }, 'job-2': { name: 'Second job', costUsd: '2', purchasePrice: '3', nested: { profitUsd: '1' } } };
 snapshot.stk.push({
-  id: 'mat-1', name: 'بالمن 1', buy: '8.5', open: '20',
+  id: 'mat-1', gid: 'grp-1', name: 'بالمن 1', num: '1', warehouse: '1', buy: '8.5', open: '20', ws: '12', rt: '15', secretCost: { profit: 4 },
   rolls: [
-    { id: 'roll-1', name: 'Roll 1', open: '15', warehouse: '1', buy: '8.5' },
+    { id: 'roll-1', name: 'Roll 1', open: '15', warehouse: '1', buy: '8.5', hidden: { margin: 3 } },
     { id: 'roll-2', name: 'Roll 2', open: '5', warehouse: '2', buy: '9' }
   ]
 });
@@ -55,7 +55,15 @@ assert.equal(employee.jobs[0].id, 'job-1');
 assert.equal(employee.jobs.find(job => job.name === 'Second job').id, 'job-2');
 assert.equal(employee.stk[0].id, 'mat-1');
 assert.equal(employee.stk[0].buy, undefined);
+assert.equal(employee.stk[0].gid, 'grp-1');
+assert.equal(employee.stk[0].num, '1');
+assert.equal(employee.stk[0].warehouse, '1');
+assert.equal(employee.stk[0].ws, '12');
+assert.equal(employee.stk[0].rt, '15');
+assert.equal(employee.stk[0].secretCost, undefined);
 assert.equal(employee.stk[0].rolls[0].buy, undefined);
+assert.equal(employee.stk[0].rolls[0].hidden, undefined);
+assert.equal(employee.stk[0].rolls[0].warehouse, '1');
 assert.equal(employee.sal.length, 3);
 assert.equal(employee.sal[0].lines[0].c, undefined);
 assert.equal(employee.sal[0].priceEdits[0].newPrice, '12');
