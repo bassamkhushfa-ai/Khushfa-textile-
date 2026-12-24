@@ -47,7 +47,7 @@ test('customer identity reads enforce exact fields, required values and document
   };
   assert.throws(() => gateway.employeeReadPath('customerAccounts', 'account-1', {
     ...identity, openingBalance: 500
-  }), /CUSTOMER_IDENTITY_SCHEMA_INVALID/);
+  }), /EMPLOYEE_FINANCIAL_FIELD_FORBIDDEN/);
   assert.throws(() => gateway.employeeReadPath('customerAccounts', 'different-id', identity),
     /CUSTOMER_IDENTITY_SCHEMA_INVALID/);
   assert.throws(() => gateway.employeeReadPath('customerAccounts', 'account-1', {
