@@ -18,6 +18,7 @@ const { projectEmployeeSale } = require('./employee-sale-projection');
 const { projectEmployeeInventory } = require('./employee-inventory-projection');
 const { projectEmployeeMovements } = require('./employee-movement-projection');
 const { projectEmployeeStockGroups } = require('./employee-stock-group-projection');
+const { projectEmployeeCustomerIdentity } = require('./employee-customer-identity-projection');
 
 const FINANCE_KEYS = new Set([
   'buy', 'c', 'cost', 'costusd', 'purchasecost', 'purchaseprice',
@@ -159,7 +160,7 @@ function adaptLegacySnapshot(snapshot) {
       const customerKey = String(record.customerKey || normalizeCustomerName(customerName));
       if (record.type === 'customerAccount' && !record.void && customerName && customerKey && !deletedCustomerKeys.has(customerKey)) {
         activeCustomerKeys.add(customerKey);
-        employeeCustomerAccounts.push(cleanEmployee(record));
+        employeeCustomerAccounts.push(record);
       }
       if (record.type === 'customerAccountDeleted' && !record.void) accountControlRecords.push(clone(record));
       if (record.type === 'customerOpeningBalance' && !record.void && customerName && customerKey && !deletedCustomerKeys.has(customerKey)) {
@@ -237,7 +238,7 @@ function adaptLegacySnapshot(snapshot) {
   publicCollections.mov = projectEmployeeMovements(source.mov);
   publicCollections.stk = projectEmployeeInventory(source.stk);
   publicCollections.sal = employeeSales;
-  publicCollections.customerAccounts = employeeCustomerAccounts;
+  publicCollections.customerAccounts = projectEmployeeCustomerIdentity(employeeCustomerAccounts);
 
   return Object.freeze({
     mode: 'legacy-kapp-snapshot-adapter',
