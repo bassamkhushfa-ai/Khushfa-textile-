@@ -1,5 +1,5 @@
 /* Runtime script loader prototype. Not connected to index.html.
- * It only loads application scripts when called with a validated session.
+ * It only loads application scripts after verified auth and active membership.
  */
 (function(root){
   "use strict";
@@ -17,30 +17,37 @@
   function create(options){
     options=options||{};
     if(typeof options.loadScript!=="function")throw new TypeError("loadScript callback required");
-    var started=false,loaded=[];
+    var started=false,failed=false,loaded=[];
     async function start(session){
+      if(failed)throw new Error("runtime loader failed; create a fresh loader after resolving the load error");
       if(started)throw new Error("runtime loader already started");
       if(!session||typeof session.uid!=="string"||!session.uid||
          typeof session.storeId!=="string"||!session.storeId||
-         (session.role!=="manager"&&session.role!=="employee")){
-        throw new Error("validated session required");
+         (session.role!=="manager"&&session.role!=="employee")||
+         session.emailVerified!==true||session.membershipActive!==true){
+        throw new Error("verified active membership session required");
       }
       started=true;
       try{
         for(var i=0;i<manifest.length;i++){
           await options.loadScript(manifest[i],Object.freeze({
-            uid:session.uid,storeId:session.storeId,role:session.role
+            uid:session.uid,storeId:session.storeId,role:session.role,
+            emailVerified:true,membershipActive:true
           }));
           loaded.push(manifest[i]);
         }
         return Object.freeze(loaded.slice());
       }catch(error){
-        started=false;
+        // A script may already have executed; do not retry and execute it twice.
+        failed=true;
         throw error;
       }
     }
-    function reset(){started=false;loaded=[];}
-    return Object.freeze({start:start,reset:reset,loaded:function(){return loaded.slice();}});
+    function reset(){
+      if(failed)throw new Error("cannot reset a partially loaded runtime; reload the page");
+      started=false;loaded=[];
+    }
+    return Object.freeze({start:start,reset:reset,loaded:function(){return loaded.slice();},failed:function(){return failed;}});
   }
   root.KHRuntimeScriptLoader=Object.freeze({manifest:Object.freeze(manifest.slice()),create:create});
 })(typeof window!=="undefined"?window:this);
