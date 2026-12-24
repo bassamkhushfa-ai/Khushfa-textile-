@@ -70,7 +70,7 @@ beforeEach(async () => {
 
 test("unauthorized users cannot read shared store documents", async () => {
   const employeeDb = db(EMPLOYEE, "staff@example.com");
-  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "privateFinance", "sales", "s1")));
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "privateFinanceSales", "s1")));
   await assertFails(getDoc(doc(employeeDb, "stores", STORE, "sales", "s1")));
 });
 
