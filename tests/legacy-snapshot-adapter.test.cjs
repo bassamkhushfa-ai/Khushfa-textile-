@@ -13,7 +13,10 @@ snapshot.stk.push({
     { id: 'roll-2', name: 'Roll 2', open: '5', warehouse: '2', buy: '9' }
   ]
 });
-snapshot.mov.push({ id: 'mov-1', mid: 'mat-1', rid: 'roll-1', t: 'in', q: '3' });
+snapshot.mov.push(
+  { id: 'mov-1', mid: 'mat-1', rid: 'roll-1', t: 'in', q: '3', note: 'فاتورة شراء — مورد سري', buy: '8.5' },
+  { id: 'mov-2', mid: 'mat-1', rid: 'roll-2', t: 'adj', q: '-2', note: 'تصحيح جرد', profit: 10 }
+);
 snapshot.sal.push(
   { id: 'sale-1', no: '1', type: 'wholesale', kind: 'ws', cust: 'Customer', currency: 'USD', disc: '2', paid: '10',
     lines: [{ mid: 'mat-1', rid: 'roll-1', q: '4', p: '12', c: '8.5', name: 'بالمن 1' }],
@@ -64,6 +67,13 @@ assert.equal(employee.stk[0].secretCost, undefined);
 assert.equal(employee.stk[0].rolls[0].buy, undefined);
 assert.equal(employee.stk[0].rolls[0].hidden, undefined);
 assert.equal(employee.stk[0].rolls[0].warehouse, '1');
+assert.equal(employee.mov.length, 2);
+assert.equal(employee.mov[0].id, 'mov-1');
+assert.equal(employee.mov[0].note, undefined);
+assert.equal(employee.mov[0].buy, undefined);
+assert.equal(employee.mov[1].t, 'adj');
+assert.equal(employee.mov[1].q, '-2');
+assert.equal(employee.mov[1].profit, undefined);
 assert.equal(employee.sal.length, 3);
 assert.equal(employee.sal[0].lines[0].c, undefined);
 assert.equal(employee.sal[0].priceEdits[0].newPrice, '12');
@@ -91,8 +101,10 @@ assert.equal(customerBalances(finance.customerLedger).get('customer|USD'), 76);
 
 const balances = new Map(finance.inventory.map(r => [r.rollId, r.remainingMeters]));
 assert.equal(balances.get('roll-1'), 14);
+assert.equal(balances.get('roll-2'), 3); // signed stock adjustment is applied
 assert.equal(balances.get('roll-2'), 5); // void invoice does not consume stock
 assert.equal(inventoryTotals(finance.inventory).get('mat-1|roll-1|1'), 14);
+assert.equal(inventoryTotals(finance.inventory).get('mat-1|roll-2|2'), 3);
 
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, pur: undefined }), /LEGACY_COLLECTION_REQUIRED:pur/);
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, jobs: { 'job-key': { id: 'different-id' } } }), /JOB_KEY_ID_MISMATCH/);
