@@ -5,7 +5,7 @@ const { inventoryTotals, invoiceTotals, customerBalances } = require('../js/fina
 
 const empty = () => [];
 const snapshot = Object.fromEntries(LEGACY_COLLECTIONS.map(name => [name, empty()]));
-snapshot.jobs.push({ id: 'job-1', name: 'Customer job' });
+snapshot.jobs = { 'job-1': { id: 'job-1', name: 'Customer job' } };
 snapshot.stk.push({
   id: 'mat-1', name: 'بالمن 1', buy: '8.5', open: '20',
   rolls: [
@@ -75,6 +75,7 @@ assert.equal(balances.get('roll-2'), 5); // void invoice does not consume stock
 assert.equal(inventoryTotals(finance.inventory).get('mat-1|roll-1|1'), 14);
 
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, pur: undefined }), /LEGACY_COLLECTION_REQUIRED:pur/);
+assert.throws(() => adaptLegacySnapshot({ ...snapshot, jobs: { 'job-key': { id: 'different-id' } } }), /JOB_KEY_ID_MISMATCH/);
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, mov: [{ id: 'bad-mov', mid: 'missing', rid: 'x', t: 'in', q: 1 }] }), /MOVEMENT_ROLL_NOT_FOUND/);
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, sal: [{ id: 'bad-sale', lines: [{ q: 1, p: 2 }] }] }), /INVALID_HISTORICAL_LINE_COST/);
 console.log('legacy snapshot adapter tests passed');
