@@ -2671,21 +2671,30 @@
     else if(a==="salesend"){if(skDraft&&skDraft.id){var sp2=skSalBy(skDraft.id);if(sp2)sendToLaptop(skSaleSlip(sp2));}else alert("احفظ الفاتورة أولاً");}
     else if(a==="per"){skPeriod=b.getAttribute("data-k");skRender();}
   }
-  /* Use document-level capture for price fields: mobile WebViews can miss
-     delegated focusout on a view whose contents are replaced during navigation. */
-  document.addEventListener("focus",function(e){
-    var t=e.target;if(t&&t.hasAttribute&&t.hasAttribute("data-price-usd")){
-      t.value=t.getAttribute("data-price-usd")||"";
-      t.setAttribute("data-price-editing","1");
-    }
-  },true);
-  document.addEventListener("blur",function(e){
-    var t=e.target;if(!t||!t.hasAttribute||!t.hasAttribute("data-price-usd"))return;
+  /* Price fields: use bubbling focusin/focusout, and keep the raw USD value
+     synchronized while editing. This is reliable in mobile browsers/WebViews. */
+  function skPriceBegin(t){
+    if(!t||!t.hasAttribute||!t.hasAttribute("data-price-usd"))return;
+    if(t.getAttribute("data-price-editing")==="1")return;
+    t.value=t.getAttribute("data-price-usd")||"";
+    t.setAttribute("data-price-editing","1");
+  }
+  function skPriceEnd(t){
+    if(!t||!t.hasAttribute||!t.hasAttribute("data-price-usd")||t.getAttribute("data-price-editing")!=="1")return;
     var raw=String(t.value||"").trim();
     t.setAttribute("data-price-usd",raw);
     t.value=raw===""?"":fmoney(skUsdToSyp(raw));
     t.removeAttribute("data-price-editing");
+  }
+  document.addEventListener("focusin",function(e){skPriceBegin(e.target);});
+  document.addEventListener("input",function(e){
+    var t=e.target;
+    if(t&&t.hasAttribute&&t.hasAttribute("data-price-usd")&&t.getAttribute("data-price-editing")==="1"){
+      t.setAttribute("data-price-usd",String(t.value||"").trim());
+    }
   },true);
+  document.addEventListener("focusout",function(e){skPriceEnd(e.target);});
+  document.addEventListener("change",function(e){skPriceEnd(e.target);});
   stkView.addEventListener("input",function(e){
     var t=e.target;
     if(t.id==="skQ"){skQ=t.value;skSearch(skQ);return;}
