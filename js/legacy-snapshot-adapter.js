@@ -14,6 +14,8 @@ const ACCOUNT_TYPES = new Set([
   'customerAccountDeleted'
 ]);
 
+const { projectEmployeeSale } = require('./employee-sale-projection');
+
 const FINANCE_KEYS = new Set([
   'buy', 'c', 'cost', 'costusd', 'purchasecost', 'purchaseprice',
   'purchasetotal', 'historicalcost', 'profit', 'profitusd', 'margin',
@@ -209,7 +211,7 @@ function adaptLegacySnapshot(snapshot) {
       customerLedger.push({ id: String(record.id) + ':charge', customerId: customerKey, currency: 'USD', kind: 'charge', amount: net, void: false });
       if (paid > 0) customerLedger.push({ id: String(record.id) + ':invoice-paid', customerId: customerKey, currency: 'USD', kind: 'payment', amount: paid, void: false });
     }
-    employeeSales.push({ ...cleanEmployee(record), lines: linesForEmployee });
+    employeeSales.push(projectEmployeeSale(record));
     managerSaleFinance.push({
       id: String(record.id), invoiceId: String(record.id), void: !!record.void, currency: String(record.currency || 'USD'),
       discount, lines: linesForFinance
