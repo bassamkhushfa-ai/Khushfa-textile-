@@ -28,6 +28,8 @@ jobs:
           npm init -y
           npm install --no-save playwright
           npx playwright install --with-deps chromium
+      - name: Test USD internal accounting and SYP invoice conversion
+        run: node .github/tests/usd-currency-account.cjs
       - name: Test actual restorePhotosSafe function in Chromium
         run: node .github/tests/backup-restore-browser.cjs
       - name: Test complete production restore in Chromium
