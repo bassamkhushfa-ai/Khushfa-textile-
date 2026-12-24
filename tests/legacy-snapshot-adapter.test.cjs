@@ -104,7 +104,7 @@ assert.equal(customerBalances(finance.customerLedger).get('customer|USD'), 76);
 const balances = new Map(finance.inventory.map(r => [r.rollId, r.remainingMeters]));
 assert.equal(balances.get('roll-1'), 14);
 assert.equal(balances.get('roll-2'), 3); // signed stock adjustment is applied
-assert.equal(balances.get('roll-2'), 5); // void invoice does not consume stock
+assert.equal(balances.get('roll-2'), 3); // signed inventory adjustment reduces stock; void invoice does not consume stock
 assert.equal(inventoryTotals(finance.inventory).get('mat-1|roll-1|1'), 14);
 assert.equal(inventoryTotals(finance.inventory).get('mat-1|roll-2|2'), 3);
 
