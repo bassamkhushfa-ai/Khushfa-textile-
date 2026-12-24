@@ -26,6 +26,7 @@ jobs:
           node tests/employee-local-isolation.test.cjs
           node tests/employee-runtime-controller.test.cjs
           node tests/employee-photo-isolation.test.cjs
+          node tests/store-sync-contract.test.cjs
       - name: Install isolated Firestore emulator test dependencies
         run: npm install --no-save firebase@10.12.2 @firebase/rules-unit-testing@3.0.4 firebase-tools@14
       - name: Run Firestore security rules against Emulator
