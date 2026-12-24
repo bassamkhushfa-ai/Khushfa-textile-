@@ -79,7 +79,7 @@ function invoiceTotals(invoices) {
 
 function customerBalances(entries) {
   if (!Array.isArray(entries)) throw new Error('CUSTOMER_LEDGER_REQUIRED');
-  return sumBy(entries, entry => {
+  const balances = sumBy(entries, entry => {
     if (entry.customerId == null || entry.currency == null) throw new Error('CUSTOMER_LEDGER_IDENTITY_REQUIRED');
     return [entry.customerId, entry.currency].join('|');
   }, entry => {
@@ -90,6 +90,8 @@ function customerBalances(entries) {
     if (entry.void) return 0;
     return entry.kind === 'payment' ? -amount : amount;
   });
+  for (const [key, value] of balances.entries()) balances.set(key, Math.max(0, round(value, 2)));
+  return balances;
 }
 
 function reconcileFinancials(source, target, tolerance = 0.0001) {
@@ -103,6 +105,12 @@ function reconcileFinancials(source, target, tolerance = 0.0001) {
   const salesB = invoiceTotals(target.sales);
   mismatches.push(...compareMaps(salesA.totals, salesB.totals, 'INVOICE_TOTAL_MISMATCH'));
   mismatches.push(...compareMaps(salesA.profits, salesB.profits, 'HISTORICAL_PROFIT_MISMATCH'));
+  const profitKeys = [...new Set([...salesA.profitCompleteness.keys(), ...salesB.profitCompleteness.keys()])].sort();
+  for (const key of profitKeys) {
+    if (salesA.profitCompleteness.get(key) !== salesB.profitCompleteness.get(key)) {
+      mismatches.push({ key, source: salesA.profitCompleteness.get(key), target: salesB.profitCompleteness.get(key), code: 'PROFIT_COMPLETENESS_MISMATCH' });
+    }
+  }
 
   const customersA = customerBalances(source.customerLedger);
   const customersB = customerBalances(target.customerLedger);
