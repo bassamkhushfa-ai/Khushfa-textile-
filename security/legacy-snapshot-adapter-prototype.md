@@ -7,7 +7,7 @@ Status: fixture-only, read-only prototype. Not loaded by the app and not connect
 The adapter accepts the exact collection names exposed by the legacy `KAPP.snap()` bridge:
 `jobs`, `fabs`, `cats`, `whs`, `whf`, `inv`, `invg`, `stk`, `stkg`, `mov`, `sal`, and `pur`.
 
-Every collection must be present as an array. Every record must have a unique, non-empty `id` within its collection. Unknown or incomplete inventory, movement, sale, and ledger records fail closed.
+All collections must be present. The legacy bridge exposes `jobs` as the `store.jobs` object map keyed by job ID; the adapter converts that map into records and verifies that any embedded `id` matches its map key. The other legacy collections are arrays. Every record must have a unique, non-empty `id` within its collection. Unknown or incomplete inventory, movement, sale, and ledger records fail closed.
 
 ## Projections
 
