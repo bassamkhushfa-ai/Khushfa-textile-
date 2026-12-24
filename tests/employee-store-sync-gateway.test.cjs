@@ -27,6 +27,21 @@ test('employee can access validated operational sales, inventory and movements',
   }), 'stores/manager-uid/movements/m-1');
 });
 
+test('employee can read identity-only customer accounts but cannot write them', () => {
+  const gateway = createEmployeeStoreSyncGateway(employee);
+  const identity = {
+    id: 'account-1', customerKey: 'customer-1',
+    name: 'زبون تجريبي', phone: '0990000000'
+  };
+  assert.equal(gateway.employeeReadPath('customerAccounts', 'account-1', identity),
+    'stores/manager-uid/customerAccounts/account-1');
+  assert.throws(() => gateway.employeeWritePath('customerAccounts', 'account-1', identity),
+    /EMPLOYEE_COLLECTION_READ_ONLY/);
+  assert.throws(() => gateway.employeeReadPath('customerAccounts', 'account-1', {
+    ...identity, openingBalance: 500
+  }), /EMPLOYEE_FINANCIAL_FIELD_FORBIDDEN/);
+});
+
 test('employee gateway rejects purchase costs and profits before returning a path', () => {
   const gateway = createEmployeeStoreSyncGateway(employee);
   assert.throws(() => gateway.employeeReadPath('sales', 's-2', {
