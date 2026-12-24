@@ -47,6 +47,7 @@ function invoiceTotals(invoices) {
   if (!Array.isArray(invoices)) throw new Error('INVOICES_REQUIRED');
   const totals = new Map();
   const profits = new Map();
+  const profitCompleteness = new Map();
   for (const invoice of invoices) {
     if (invoice && invoice.void) continue;
     if (!invoice || invoice.id == null || !Array.isArray(invoice.lines)) {
@@ -54,20 +55,26 @@ function invoiceTotals(invoices) {
     }
     let total = 0;
     let profit = 0;
+    let complete = true;
     for (const line of invoice.lines) {
       const q = finiteNumber(line.q, 'INVALID_LINE_QUANTITY');
       const p = finiteNumber(line.p, 'INVALID_LINE_PRICE');
-      const c = finiteNumber(line.c, 'INVALID_HISTORICAL_LINE_COST');
       if (q < 0) throw new Error('NEGATIVE_LINE_QUANTITY');
       total += q * p;
+      if (line.external) {
+        complete = false;
+        continue;
+      }
+      const c = finiteNumber(line.c, 'INVALID_HISTORICAL_LINE_COST');
       profit += q * (p - c);
     }
     const discount = finiteNumber(invoice.discount == null ? 0 : invoice.discount, 'INVALID_INVOICE_DISCOUNT');
     if (discount < 0) throw new Error('NEGATIVE_INVOICE_DISCOUNT');
     totals.set(String(invoice.id), round(total - discount, 2));
     profits.set(String(invoice.id), round(profit - discount, 2));
+    profitCompleteness.set(String(invoice.id), complete);
   }
-  return { totals, profits };
+  return { totals, profits, profitCompleteness };
 }
 
 function customerBalances(entries) {
