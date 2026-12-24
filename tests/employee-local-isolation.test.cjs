@@ -1,6 +1,5 @@
 const assert = require("node:assert/strict");
-require("../js/employee-local-isolation.js");
-const I = globalThis.KHLocalIsolation;
+const I = require("../js/employee-local-isolation.js").KHLocalIsolation;
 assert.ok(I);
 
 assert.equal(I.mayReadLegacy({
