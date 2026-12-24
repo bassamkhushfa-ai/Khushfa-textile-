@@ -6,7 +6,7 @@
  * read/write Firestore, or replace the production sync implementation.
  */
 const PUBLIC_COLLECTIONS = Object.freeze([
-  'sales', 'inventory', 'movements', 'customerLedger', 'jobs'
+  'sales', 'inventory', 'movements', 'customerAccounts', 'customerLedger', 'jobs'
 ]);
 const PRIVATE_COLLECTIONS = Object.freeze([
   'privateFinanceSales', 'privateFinanceInventory', 'purchases'
