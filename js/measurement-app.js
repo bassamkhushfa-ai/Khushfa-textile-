@@ -2328,9 +2328,22 @@
       if(!edits.length){alert("لم يتم تغيير أي سعر في الفاتورة.");return;}
       rec.priceEdits=(Array.isArray(ex.priceEdits)?ex.priceEdits:[]).concat(edits);
     }
+    var savedInvoiceSnapshot=ex?JSON.stringify(ex):null;
     if(ex){for(var k in rec)ex[k]=rec[k];}
     else{rec.id=ledNewId();rec.no=skNextNo();rec.ts=Date.now();skSal.push(rec);ex=rec;}
     ledSave(LED.sal);
+    if(savedInvoiceSnapshot){
+      var localWriteOk=false;
+      try{var storedSales=JSON.parse(localStorage.getItem(SKS)||"[]"),storedInvoice=storedSales.filter(function(x){return x&&String(x.id)===String(ex.id);})[0];localWriteOk=!!storedInvoice&&JSON.stringify(storedInvoice)===JSON.stringify(ex);}catch(storageError){localWriteOk=false;}
+      if(!localWriteOk){
+        var originalInvoice=JSON.parse(savedInvoiceSnapshot);
+        Object.keys(ex).forEach(function(key){delete ex[key];});
+        Object.keys(originalInvoice).forEach(function(key){ex[key]=originalInvoice[key];});
+        skDraft=JSON.parse(JSON.stringify(ex));skPriceEditMode=false;skRender();
+        alert("تعذّر تأكيد حفظ التعديل على هذا الجهاز. أعد المحاولة بعد التأكد من وجود مساحة تخزين كافية؛ لم يتم اعتماد التعديل.");
+        return;
+      }
+    }
     skPriceEditMode=false;
     skDraft=JSON.parse(JSON.stringify(ex));
     skRender();
