@@ -2378,6 +2378,7 @@
   }
   function skSaleSave(){
     var s=skDraft;if(!s)return;
+    if(s.type==="rollerJob"){alert("عدّل أسعار فاتورة الرول من سجل القياسات المرتبط بها، وليس من شاشة المبيعات.");return;}
     if(s.lines.some(function(l){return l.awaitingAllocation;})){alert("أكمل اختيار الرول أو احذف المادة غير المكتملة أولاً.");return;}
     var lines=s.lines.filter(function(l){return l.mid&&skNum(l.q)>0;});
     if(!lines.length){alert("أضف مادة واحدة على الأقل واكتب عدد الأمتار");return;}
@@ -2426,6 +2427,7 @@
   }
   function skSaleVoid(){
     var s=skDraft,ex=s&&s.id?skSalBy(s.id):null;if(!ex)return;
+    if(ex.type==="rollerJob"){alert("إلغاء فاتورة الرول يتم من سجل القياسات المرتبط بها.");return;}
     if(skPriceEditMode){alert("احفظ تعديل السعر أو ألغِ وضع التعديل أولاً.");return;}
     if(ex.void){
       var bad=skShort({id:ex.id,lines:ex.lines});
