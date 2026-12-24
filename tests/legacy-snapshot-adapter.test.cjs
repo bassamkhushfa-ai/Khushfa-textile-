@@ -6,6 +6,7 @@ const { inventoryTotals, invoiceTotals, customerBalances } = require('../js/fina
 const empty = () => [];
 const snapshot = Object.fromEntries(LEGACY_COLLECTIONS.map(name => [name, empty()]));
 snapshot.jobs = { 'job-1': { id: 'job-1', name: 'Customer job' }, 'job-2': { name: 'Second job', costUsd: '2', purchasePrice: '3', nested: { profitUsd: '1' } } };
+snapshot.stkg.push({ id: 'grp-1', name: 'بالمن', buy: 8, secret: { profit: 2 } });
 snapshot.stk.push({
   id: 'mat-1', gid: 'grp-1', name: 'بالمن 1', num: '1', warehouse: '1', buy: '8.5', open: '20', ws: '12', rt: '15', secretCost: { profit: 4 },
   rolls: [
@@ -56,6 +57,7 @@ assert.equal(result.sourceManifest.sal.count, 11);
 const employee = result.employee.collections;
 assert.equal(employee.jobs[0].id, 'job-1');
 assert.equal(employee.jobs.find(job => job.name === 'Second job').id, 'job-2');
+assert.deepEqual(employee.stkg, [{ id: 'grp-1', name: 'بالمن' }]);
 assert.equal(employee.stk[0].id, 'mat-1');
 assert.equal(employee.stk[0].buy, undefined);
 assert.equal(employee.stk[0].gid, 'grp-1');
