@@ -37,9 +37,25 @@ test('employee can read identity-only customer accounts but cannot write them', 
     'stores/manager-uid/customerAccounts/account-1');
   assert.throws(() => gateway.employeeWritePath('customerAccounts', 'account-1', identity),
     /EMPLOYEE_COLLECTION_READ_ONLY/);
+});
+
+test('customer identity reads enforce exact fields, required values and document id binding', () => {
+  const gateway = createEmployeeStoreSyncGateway(employee);
+  const identity = {
+    id: 'account-1', customerKey: 'customer-1',
+    name: 'زبون تجريبي', phone: '0990000000'
+  };
   assert.throws(() => gateway.employeeReadPath('customerAccounts', 'account-1', {
     ...identity, openingBalance: 500
-  }), /EMPLOYEE_FINANCIAL_FIELD_FORBIDDEN/);
+  }), /CUSTOMER_IDENTITY_SCHEMA_INVALID/);
+  assert.throws(() => gateway.employeeReadPath('customerAccounts', 'different-id', identity),
+    /CUSTOMER_IDENTITY_SCHEMA_INVALID/);
+  assert.throws(() => gateway.employeeReadPath('customerAccounts', 'account-1', {
+    id: 'account-1', customerKey: '', name: 'زبون'
+  }), /CUSTOMER_IDENTITY_SCHEMA_INVALID/);
+  assert.throws(() => gateway.employeeReadPath('customerAccounts', 'account-1', {
+    ...identity, notes: 'unexpected private metadata'
+  }), /CUSTOMER_IDENTITY_SCHEMA_INVALID/);
 });
 
 test('employee gateway rejects purchase costs and profits before returning a path', () => {
