@@ -79,8 +79,9 @@ assert.equal(employee.mov[1].profit, undefined);
 assert.equal(employee.sal.length, 3);
 assert.equal(employee.sal[0].lines[0].c, undefined);
 assert.equal(employee.sal[0].priceEdits[0].newPrice, '12');
-assert.equal(employee.customerAccounts[0].cust, 'Customer');
+assert.deepEqual(employee.customerAccounts[0], { id: 'account-1', customerKey: 'customer', name: 'Customer' });
 assert.equal(employee.customerAccounts[0].amount, undefined);
+assert.equal(employee.customerAccounts[0].balance, undefined);
 assert.equal(Object.hasOwn(employee, 'pur'), false);
 assert.equal(hasForbiddenFinanceKey(employee), false);
 
