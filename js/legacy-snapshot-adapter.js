@@ -41,6 +41,23 @@ function cleanEmployee(value, parentKey) {
   return out;
 }
 
+function normalizeLegacyCollection(value, name) {
+  if (Array.isArray(value)) return clone(value);
+  // KAPP.snap() exposes jobs as store.jobs, an object keyed by job ID.
+  if (name === 'jobs' && value && typeof value === 'object') {
+    return Object.entries(value).map(([key, record]) => {
+      if (!record || typeof record !== 'object' || Array.isArray(record)) {
+        throw new Error('INVALID_JOB_RECORD:' + key);
+      }
+      const copy = clone(record);
+      if (copy.id == null) copy.id = key;
+      if (String(copy.id) !== String(key)) throw new Error('JOB_KEY_ID_MISMATCH:' + key);
+      return copy;
+    });
+  }
+  throw new Error('LEGACY_COLLECTION_REQUIRED:' + name);
+}
+
 function assertUniqueIds(records, collection) {
   const seen = new Set();
   for (const record of records) {
@@ -57,8 +74,7 @@ function adaptLegacySnapshot(snapshot) {
   if (!snapshot || typeof snapshot !== 'object') throw new Error('SNAPSHOT_REQUIRED');
   const source = {};
   for (const name of LEGACY_COLLECTIONS) {
-    if (!Array.isArray(snapshot[name])) throw new Error('LEGACY_COLLECTION_REQUIRED:' + name);
-    source[name] = clone(snapshot[name]);
+    source[name] = normalizeLegacyCollection(snapshot[name], name);
     assertUniqueIds(source[name], name);
   }
 
