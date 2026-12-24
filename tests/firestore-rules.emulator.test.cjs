@@ -1,0 +1,141 @@
+const { readFileSync } = require("node:fs");
+const {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds
+} = require("@firebase/rules-unit-testing");
+const {
+  doc, setDoc, getDoc, updateDoc, writeBatch, Timestamp
+} = require("firebase/firestore");
+const { before, after, beforeEach, test } = require("node:test");
+const assert = require("node:assert/strict");
+
+const PROJECT = "demo-khushfa-rules";
+const STORE = "manager-uid";
+const MANAGER = "manager-uid";
+const EMPLOYEE = "staff-uid";
+const OTHER = "other-uid";
+let env;
+
+const managerMember = {
+  uid: MANAGER, email: "manager@example.com",
+  role: "manager", active: true, createdAt: Timestamp.now()
+};
+const inviteData = (overrides = {}) => ({
+  email: "staff@example.com", role: "employee", status: "pending",
+  createdAt: Timestamp.now(), createdBy: MANAGER,
+  expiresAt: Timestamp.fromMillis(Date.now() + 5 * 24 * 60 * 60 * 1000),
+  ...overrides
+});
+function db(uid, email, verified = true) {
+  return env.authenticatedContext(uid, {
+    email, email_verified: verified
+  }).firestore();
+}
+async function seedInvite(id = "invite-1", data = inviteData()) {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "stores", STORE, "invites", id), data);
+  });
+}
+async function seedMember(uid, data) {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "stores", STORE, "members", uid), data);
+  });
+}
+async function acceptInvite({ inviteId = "invite-1", uid = EMPLOYEE, email = "staff@example.com", verified = true } = {}) {
+  const fdb = db(uid, email, verified);
+  const batch = writeBatch(fdb);
+  batch.update(doc(fdb, "stores", STORE, "invites", inviteId), {
+    status: "accepted", acceptedBy: uid, acceptedAt: Timestamp.now()
+  });
+  batch.set(doc(fdb, "stores", STORE, "members", uid), {
+    uid, email, role: "employee", active: true, inviteId, createdAt: Timestamp.now()
+  });
+  await batch.commit();
+}
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: PROJECT,
+    firestore: { rules: readFileSync("security/firestore.rules.candidate", "utf8") }
+  });
+});
+after(async () => { if (env) await env.cleanup(); });
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "stores", STORE, "members", MANAGER), managerMember);
+  });
+});
+
+test("unauthorized users cannot read shared store documents", async () => {
+  const employeeDb = db(EMPLOYEE, "staff@example.com");
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "privateFinance", "sales", "s1")));
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "sales", "s1")));
+});
+
+test("a matching verified employee accepts invite with paired atomic writes", async () => {
+  await seedInvite();
+  await acceptInvite();
+  const employeeDb = db(EMPLOYEE, "staff@example.com");
+  await assertSucceeds(getDoc(doc(employeeDb, "stores", STORE, "members", EMPLOYEE)));
+});
+
+test("invite cannot be accepted without creating membership in the same batch", async () => {
+  await seedInvite();
+  const fdb = db(EMPLOYEE, "staff@example.com");
+  await assertFails(updateDoc(doc(fdb, "stores", STORE, "invites", "invite-1"), {
+    status: "accepted", acceptedBy: EMPLOYEE, acceptedAt: Timestamp.now()
+  }));
+});
+
+test("membership cannot be created without accepting invite in the same batch", async () => {
+  await seedInvite();
+  const fdb = db(EMPLOYEE, "staff@example.com");
+  await assertFails(setDoc(doc(fdb, "stores", STORE, "members", EMPLOYEE), {
+    uid: EMPLOYEE, email: "staff@example.com", role: "employee",
+    active: true, inviteId: "invite-1", createdAt: Timestamp.now()
+  }));
+});
+
+test("unverified, mismatched-email, expired and replayed invitations are rejected", async () => {
+  await seedInvite();
+  await assertFails(acceptInvite({ verified: false }));
+  await assertFails(acceptInvite({ email: "intruder@example.com" }));
+  await seedInvite("expired", inviteData({ expiresAt: Timestamp.fromMillis(Date.now() - 1000) }));
+  await assertFails(acceptInvite({ inviteId: "expired" }));
+  await acceptInvite();
+  await assertFails(acceptInvite());
+});
+
+test("employee cannot create invitations or deactivate another member", async () => {
+  await seedInvite();
+  await acceptInvite();
+  const employeeDb = db(EMPLOYEE, "staff@example.com");
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "invites", "bad"), inviteData({
+    createdBy: EMPLOYEE
+  })));
+  await seedMember(OTHER, {
+    uid: OTHER, email: "other@example.com", role: "employee", active: true
+  });
+  await assertFails(updateDoc(doc(employeeDb, "stores", STORE, "members", OTHER), { active: false }));
+});
+
+test("manager can deactivate an employee but cannot change their role", async () => {
+  await seedMember(EMPLOYEE, {
+    uid: EMPLOYEE, email: "staff@example.com", role: "employee", active: true
+  });
+  const managerDb = db(MANAGER, "manager@example.com");
+  await assertSucceeds(updateDoc(doc(managerDb, "stores", STORE, "members", EMPLOYEE), { active: false }));
+  await assertFails(updateDoc(doc(managerDb, "stores", STORE, "members", EMPLOYEE), { role: "manager" }));
+});
+
+test("employee cannot self-assign manager role or create a manager membership", async () => {
+  const employeeDb = db(EMPLOYEE, "staff@example.com");
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "members", EMPLOYEE), {
+    uid: EMPLOYEE, email: "staff@example.com", role: "manager",
+    active: true, inviteId: "invite-1", createdAt: Timestamp.now()
+  }));
+});
+
+console.log("Firestore rules emulator tests loaded");
