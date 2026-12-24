@@ -222,8 +222,17 @@ test("active employee can use operational projections but cannot access finance"
   await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "movements", "move-public"), {
     id: "move-public", materialId: "material-public", qty: "3", type: "sale"
   }));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "movements", "move-leak"), {
+    id: "move-leak", materialId: "material-public", qty: "3", type: "sale", buy: "8"
+  }));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "movements", "move-profit"), {
+    id: "move-profit", materialId: "material-public", qty: "3", type: "sale", profit: "999"
+  }));
   await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "customerAccounts", "customer-1"), {
     id: "customer-1", name: "Customer", balance: "50"
+  }));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "customerAccounts", "customer-leak"), {
+    id: "customer-leak", name: "Customer", balance: "50", profit: "500"
   }));
 
   await assertFails(getDoc(doc(employeeDb, "stores", STORE, "privateFinanceSales", "sale-public")));
@@ -261,4 +270,15 @@ test("inactive employee and active member from another store cannot access opera
     id: "sale-1", total: "10"
   }));
   await assertFails(getDoc(doc(employeeDb, "stores", "another-store", "sales", "sale-1")));
+});
+
+test("unverified active members cannot read or write shared store data", async () => {
+  await seedMember(EMPLOYEE, {
+    uid: EMPLOYEE, email: "staff@example.com", role: "employee", active: true
+  });
+  const unverifiedDb = db(EMPLOYEE, "staff@example.com", false);
+  await assertFails(getDoc(doc(unverifiedDb, "stores", STORE, "sales", "sale-1")));
+  await assertFails(setDoc(doc(unverifiedDb, "stores", STORE, "sales", "sale-1"), {
+    id: "sale-1", total: "10"
+  }));
 });
