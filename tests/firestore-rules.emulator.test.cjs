@@ -300,7 +300,7 @@ test("employee cannot read manager-seeded operational documents containing direc
     await setDoc(doc(fdb, "stores", STORE, "sales", "legacy-sale-finance"), {
       id: "legacy-sale-finance", total: "90", profit: "40"
     });
-    await setDoc(doc(fdb, "stores", STORE, "sales", "lines", "legacy-line-finance"), {
+    await setDoc(doc(fdb, "stores", STORE, "sales", "legacy-sale-finance", "lines", "legacy-line-finance"), {
       name: "Fabric", q: "3", p: "30", c: "10"
     });
     await setDoc(doc(fdb, "stores", STORE, "inventory", "legacy-material-finance"), {
@@ -318,7 +318,7 @@ test("employee cannot read manager-seeded operational documents containing direc
   });
   const employeeDb = db(EMPLOYEE, "staff@example.com");
   await assertFails(getDoc(doc(employeeDb, "stores", STORE, "sales", "legacy-sale-finance")));
-  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "sales", "lines", "legacy-line-finance")));
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "sales", "legacy-sale-finance", "lines", "legacy-line-finance")));
   await assertFails(getDoc(doc(employeeDb, "stores", STORE, "inventory", "legacy-material-finance")));
   await assertFails(getDoc(doc(employeeDb, "stores", STORE, "inventory", "legacy-material-finance", "rolls", "legacy-roll-finance")));
   await assertFails(getDoc(doc(employeeDb, "stores", STORE, "movements", "legacy-movement-finance")));
