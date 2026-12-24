@@ -2,6 +2,7 @@ import { buildLegacyStockProjection } from "./legacy-stock.mjs";
 import { nextStockRevision, requireOnlineRequest } from "./online-mode.mjs";
 
 const COLLECTIONS = new Set(["stk", "stkg", "mov", "sal", "pur"]);
+const MAX_SNAPSHOT_DOCUMENTS = 500;
 const OPERATION_COLLECTIONS = Object.freeze({
   "sale.create": new Set(["sal"]),
   "sale.update": new Set(["sal"]),
@@ -188,6 +189,11 @@ export async function applyManagerLegacyOperation({
     const [stockDocs, movementDocs, saleDocs] = await Promise.all([
       tx.list(parent, "stk"), tx.list(parent, "mov"), tx.list(parent, "sal")
     ]);
+    // Never calculate stock from a silently truncated Firestore query result.
+    // The REST adapter fetches at most MAX_SNAPSHOT_DOCUMENTS + 1 as a sentinel.
+    if ([stockDocs, movementDocs, saleDocs].some(rows =>
+      !Array.isArray(rows) || rows.length > MAX_SNAPSHOT_DOCUMENTS
+    )) fail("manager_snapshot_too_large", 503);
     const current = {
       stk: unwrap(stockDocs), mov: unwrap(movementDocs), sal: unwrap(saleDocs)
     };
