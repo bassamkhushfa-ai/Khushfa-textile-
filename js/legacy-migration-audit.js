@@ -25,8 +25,10 @@ function buildLegacyAudit(snapshot) {
   }));
 
   const warehouseMeters = {};
+  let rawRemainingMeters = 0;
   for (const roll of finance.inventory) {
-    warehouseMeters[roll.warehouse] = (warehouseMeters[roll.warehouse] || 0) + roll.remainingMeters;
+    rawRemainingMeters += roll.remainingMeters;
+    warehouseMeters[roll.warehouse] = (warehouseMeters[roll.warehouse] || 0) + Math.max(0, roll.remainingMeters);
   }
   for (const key of Object.keys(warehouseMeters)) {
     warehouseMeters[key] = Math.round((warehouseMeters[key] + Number.EPSILON) * 10000) / 10000;
@@ -56,7 +58,8 @@ function buildLegacyAudit(snapshot) {
     inventory: Object.freeze({
       rollCount: finance.inventory.length,
       materialRollWarehouseCount: invTotals.size,
-      totalRemainingMeters: Math.round(([...invTotals.values()].reduce((a, b) => a + b, 0) + Number.EPSILON) * 10000) / 10000,
+      totalRemainingMeters: Math.round((Object.values(warehouseMeters).reduce((a, b) => a + b, 0) + Number.EPSILON) * 10000) / 10000,
+      rawNetRemainingMeters: Math.round((rawRemainingMeters + Number.EPSILON) * 10000) / 10000,
       metersByWarehouse: Object.freeze(warehouseMeters)
     }),
     sales: Object.freeze({
