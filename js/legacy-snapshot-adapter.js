@@ -15,6 +15,7 @@ const ACCOUNT_TYPES = new Set([
 ]);
 
 const { projectEmployeeSale } = require('./employee-sale-projection');
+const { projectEmployeeInventory } = require('./employee-inventory-projection');
 
 const FINANCE_KEYS = new Set([
   'buy', 'c', 'cost', 'costusd', 'purchasecost', 'purchaseprice',
@@ -180,7 +181,6 @@ function adaptLegacySnapshot(snapshot) {
       throw new Error('UNCLASSIFIED_SAL_RECORD:' + record.id);
     }
     const linesForFinance = [];
-    const linesForEmployee = [];
     for (let index = 0; index < record.lines.length; index++) {
       const line = record.lines[index];
       const q = numeric(line.q, 'INVALID_SALE_QUANTITY:' + record.id + ':' + index);
@@ -192,7 +192,6 @@ function adaptLegacySnapshot(snapshot) {
         lineIndex: index, mid: String(line.mid || ''),
         rid: String(line.rid || ''), q, p, c, external
       });
-      linesForEmployee.push(cleanEmployee(line));
 
       if (!record.void && !line.external && materialById.has(String(line.mid))) {
         const key = String(line.mid) + '|' + String(line.rid || '');
@@ -231,7 +230,7 @@ function adaptLegacySnapshot(snapshot) {
   for (const name of ['jobs', 'fabs', 'cats', 'whs', 'whf', 'inv', 'invg', 'stkg', 'mov']) {
     publicCollections[name] = cleanEmployee(source[name]);
   }
-  publicCollections.stk = cleanEmployee(source.stk);
+  publicCollections.stk = projectEmployeeInventory(source.stk);
   publicCollections.sal = employeeSales;
   publicCollections.customerAccounts = employeeCustomerAccounts;
 
