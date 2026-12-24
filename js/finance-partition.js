@@ -5,12 +5,16 @@
   "use strict";
   var VERSION=1;
   function copy(value){return value==null?value:JSON.parse(JSON.stringify(value));}
+  function takeFields(obj,keys){var out={};keys.forEach(function(k){if(obj&&Object.prototype.hasOwnProperty.call(obj,k))out[k]=copy(obj[k]);});return out;}
+  function restoreFields(target,fields){Object.keys(fields||{}).forEach(function(k){target[k]=copy(fields[k]);});return target;}
+  var SALE_KEYS=["c","buy","cost","costUsd","unitCost","purchaseCost","purchasePrice","profit","profitUsd","margin","grossProfit","netProfit"];
+  var MATERIAL_KEYS=["buy","cost","costUsd","purchaseCost","purchasePrice","profit","profitUsd","margin"];
   function lineKey(line,index){
     if(line&&line.id!=null&&String(line.id)!=="")return "line:"+String(line.id);
     return "legacy:"+String(line&&line.mid||"")+":"+String(line&&line.rid||"")+":"+String(index);
   }
   function splitSale(sale){
-    var pub=copy(sale||{}),finance={schemaVersion:VERSION,saleId:String((sale&&sale.id)||""),lines:[]};
+    var pub=copy(sale||{}),finance={schemaVersion:VERSION,saleId:String((sale&&sale.id)||""),fields:takeFields(sale,["cost","costUsd","profit","profitUsd","purchaseCost","purchaseTotal","margin","grossProfit","netProfit"]),lines:[]};
     pub.lines=(Array.isArray(pub.lines)?pub.lines:[]).map(function(line,index){
       var out=copy(line||{}),key=lineKey(line,index);
       finance.lines.push({key:key,c:line&&line.c!=null?String(line.c):"",external:!!(line&&line.external)});
@@ -32,8 +36,8 @@
     return out;
   }
   function splitMaterial(material){
-    var pub=copy(material||{}),finance={schemaVersion:VERSION,materialId:String((material&&material.id)||""),buy:material&&material.buy!=null?String(material.buy):"",rolls:[]};
-    ["buy","cost","costUsd","purchaseCost","purchasePrice","profit","profitUsd","margin"].forEach(function(k){delete pub[k];});
+    var pub=copy(material||{}),finance={schemaVersion:VERSION,materialId:String((material&&material.id)||""),fields:takeFields(material,MATERIAL_KEYS),buy:material&&material.buy!=null?String(material.buy):"",rolls:[]};
+    MATERIAL_KEYS.forEach(function(k){delete pub[k];});
     pub.rolls=(Array.isArray(pub.rolls)?pub.rolls:[]).map(function(roll){
       var out=copy(roll||{}),id=String((roll&&roll.id)||"");
       finance.rolls.push({rollId:id,buy:roll&&roll.buy!=null?String(roll.buy):""});
