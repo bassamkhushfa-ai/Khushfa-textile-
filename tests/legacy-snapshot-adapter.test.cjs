@@ -5,7 +5,7 @@ const { inventoryTotals, invoiceTotals, customerBalances } = require('../js/fina
 
 const empty = () => [];
 const snapshot = Object.fromEntries(LEGACY_COLLECTIONS.map(name => [name, empty()]));
-snapshot.jobs = { 'job-1': { id: 'job-1', name: 'Customer job' }, 'job-2': { name: 'Second job' } };
+snapshot.jobs = { 'job-1': { id: 'job-1', name: 'Customer job' }, 'job-2': { name: 'Second job', costUsd: '2', purchasePrice: '3', nested: { profitUsd: '1' } } };
 snapshot.stk.push({
   id: 'mat-1', name: 'بالمن 1', buy: '8.5', open: '20',
   rolls: [
@@ -30,7 +30,7 @@ function hasForbiddenFinanceKey(value) {
   if (Array.isArray(value)) return value.some(hasForbiddenFinanceKey);
   if (!value || typeof value !== 'object') return false;
   return Object.entries(value).some(([key, child]) =>
-    ['buy', 'c', 'cost', 'purchasecost', 'historicalcost', 'profit', 'margin', 'grossprofit', 'netprofit'].includes(key.toLowerCase()) || hasForbiddenFinanceKey(child)
+    ['buy', 'c', 'cost', 'costusd', 'purchasecost', 'purchaseprice', 'purchasetotal', 'historicalcost', 'profit', 'profitusd', 'margin', 'grossprofit', 'netprofit'].includes(key.toLowerCase()) || hasForbiddenFinanceKey(child)
   );
 }
 
