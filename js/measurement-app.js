@@ -1860,6 +1860,13 @@
     o=o||{};
     return '<div'+(o.full?' class="full"':'')+'><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+(o.t||"text")+'"'+(o.im?' inputmode="'+o.im+'"':'')+(o.t==="number"?' step="any" min="0"':'')+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+' value="'+esc(val==null?"":val)+'"></div>';
   }
+  /* Price inputs accept USD while focused, then show SYP-new after blur.
+     The original USD value remains attached to the field and in application data. */
+  function skPriceF(id,label,val){
+    var raw=val==null?"":String(val),shown=raw===""?"":fmoney(skUsdToSyp(raw));
+    return '<div><label for="'+id+'">'+label+'</label><input id="'+id+'" type="text" inputmode="decimal" data-price-usd="'+esc(raw)+'" value="'+esc(shown)+'"><small style="color:var(--mute)">ل.س جديدة — اكتب السعر بالدولار عند التعديل</small></div>';
+  }
+  function skReadPriceUsd(id){var el=document.getElementById(id);return el?(el.getAttribute("data-price-usd")!=null?el.getAttribute("data-price-usd"):el.value):"";}
   function skRender(){
     var h="";
     if(skScreen==="inventoryHome")h=skHtmlInventoryHome();
@@ -2002,7 +2009,7 @@
   }
   function skMatRow(m,mp,sg){
     var st=mp[m.id],g=skGrpBy(m.gid);
-    return '<div class="ledfold"><button type="button" class="fopen" data-act="mat" data-id="'+esc(m.id)+'">'+(skIsLow(m,mp)?'⚠️ ':'')+esc(m.name)+(m.num?'/'+esc(m.num):'')+' — <b>'+(m.external?'طلب خارجي — خارج المخزون':fmoney(st)+' م')+'</b><br><small>مستودع '+esc(String(m.warehouse||"1"))+' | جملة '+(fnum(m.ws)?skUsdCash(m.ws):'—')+' | مفرق '+(fnum(m.rt)?skUsdCash(m.rt):'—')+(sg&&g?' | 📁 '+esc(g.name):'')+'</small></button></div>';
+    return '<div class="ledfold"><button type="button" class="fopen" data-act="mat" data-id="'+esc(m.id)+'">'+(skIsLow(m,mp)?'⚠️ ':'')+esc(m.name)+(m.num?'/'+esc(m.num):'')+' — <b>'+(m.external?'طلب خارجي — خارج المخزون':fmoney(st)+' م')+'</b><br><small>مستودع '+esc(String(m.warehouse||"1"))+' | جملة '+(fnum(m.ws)?skInvoiceCash(m.ws):'—')+' | مفرق '+(fnum(m.rt)?skInvoiceCash(m.rt):'—')+(sg&&g?' | 📁 '+esc(g.name):'')+'</small></button></div>';
   }
   function skSearch(q){
     var res=document.getElementById("skRes"),gl=document.getElementById("skGL");if(!res||!gl)return;
@@ -2035,9 +2042,9 @@
       +'<div><label for="mWarehouse">رقم المستودع</label><select id="mWarehouse"><option value="1"'+(String(m.warehouse||"1")==="1"?" selected":"")+'>1</option><option value="2"'+(String(m.warehouse||"1")==="2"?" selected":"")+'>2</option><option value="3"'+(String(m.warehouse||"1")==="3"?" selected":"")+'>3</option></select></div>'
       +'<div><label for="mGrp">المجموعة</label><select id="mGrp">'+skGrp.slice().sort(skByName).map(function(g){return '<option value="'+esc(g.id)+'"'+(String(g.id)===String(m.gid)?' selected':'')+'>'+esc(g.name)+'</option>';}).join("")+'</select></div>'
       +(isNew?skF("mOpen","الكمية الموجودة الآن (م)",m.open,{t:"number",im:"decimal"}):'<div class="full"><label>الرولات</label>'+(m.rolls||[]).map(function(r){return '<div class="kv"><span>'+esc(r.name||"رول")+' — مستودع '+esc(String(r.warehouse||m.warehouse||"1"))+' <button type="button" data-act="rollwh" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">تغيير</button> <button type="button" class="del" data-act="rolldel" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">حذف الرول</button></span><b>'+fmoney(skRollStockMap()[m.id+"|"+r.id]||0)+' م</b></div>';}).join("")+'</div>')
-      +skF("mBuy","سعر الشراء / متر",m.buy,{t:"number",im:"decimal"})
-      +skF("mWs","سعر البيع جملة / متر",m.ws,{t:"number",im:"decimal"})
-      +skF("mRt","سعر البيع مفرق / متر",m.rt,{t:"number",im:"decimal"})
+      +skPriceF("mBuy","سعر الشراء / متر",m.buy)
+      +skPriceF("mWs","سعر البيع جملة / متر",m.ws)
+      +skPriceF("mRt","سعر البيع مفرق / متر",m.rt)
       +'<div class="full"><small style="color:var(--mute)">أدخل أسعار المواد. سعر الصرف الحالي: 1 = '+fmoney(skRate())+' ليرة سورية جديدة. ستظهر الأسعار والفواتير بالليرة السورية الجديدة.</small></div>'
       +skF("mMin","تنبيه عند نزول الرصيد إلى (م)",m.min,{t:"number",im:"decimal"})
       +'</div>';
@@ -2052,7 +2059,7 @@
     var a=skArg||{},m=a.id?skMatBy(a.id):null,g=function(i){return document.getElementById(i);};
     var name=g("mName").value.trim();if(!name){alert("اكتب اسم المادة");return;}if(invNorm(name)==="بالمن1")name="بالمن 1";
     var gid=g("mGrp")?g("mGrp").value:"";if(!gid&&a.gid)gid=a.gid;if(!gid||!skGrpBy(gid)){alert("تعذر تحديد المجموعة. ارجع إلى مجموعات المستودع وتأكد من وجود مجموعة ثم حاول مجدداً.");return;}
-    var o={gid:gid,name:name,num:g("mNum").value.trim(),warehouse:g("mWarehouse").value,open:g("mOpen")?g("mOpen").value:(m?String(m.open||""):""),buy:g("mBuy").value,ws:g("mWs").value,rt:g("mRt").value,min:g("mMin").value},bad=false;
+    var o={gid:gid,name:name,num:g("mNum").value.trim(),warehouse:g("mWarehouse").value,open:g("mOpen")?g("mOpen").value:(m?String(m.open||""):""),buy:skReadPriceUsd("mBuy"),ws:skReadPriceUsd("mWs"),rt:skReadPriceUsd("mRt"),min:g("mMin").value},bad=false;
     ["open","buy","ws","rt","min"].forEach(function(k){if(o[k]!==""&&fnum(o[k])<0)bad=true;});
     if(bad){alert("القيم يجب ألا تكون سالبة");return;}
     var savedMaterialId=m?m.id:"",savedRollId="";
@@ -2089,7 +2096,7 @@
       +'<div class="full"><label>المجموعة التي ستُضاف إليها المادة</label><select data-pi="'+i+'" data-pk="gid"><option value="">— اختر المجموعة —</option>'+groupOptions+'</select></div>'
       +'<div class="full"><label>اسم المادة</label><input data-pi="'+i+'" data-pk="name" value="'+esc(l.name)+'" placeholder="اسم المادة"></div>'
       +'<div><label>الكمية (متر)</label><input type="number" min="0" step="any" inputmode="decimal" data-pi="'+i+'" data-pk="q" value="'+esc(l.q)+'"></div>'
-      +'<div><label>سعر الشراء للمتر ($)</label><input type="number" min="0" step="any" inputmode="decimal" data-pi="'+i+'" data-pk="buy" value="'+esc(l.buy)+'"></div>'
+      +'<div><label>سعر الشراء للمتر</label><input type="text" inputmode="decimal" data-price-usd="'+esc(l.buy)+'" data-pi="'+i+'" data-pk="buy" value="'+esc(l.buy===""?"":fmoney(skUsdToSyp(l.buy)))+'"><small style="color:var(--mute)">ل.س جديدة — اكتب بالدولار عند التعديل</small></div>'
       +'<div><label>رقم المستودع</label><select data-pi="'+i+'" data-pk="warehouse"><option value="1"'+(String(l.warehouse)==="1"?" selected":"")+'>1</option><option value="2"'+(String(l.warehouse)==="2"?" selected":"")+'>2</option><option value="3"'+(String(l.warehouse)==="3"?" selected":"")+'>3</option></select></div>'
       +'<div class="full"><button type="button" class="del" data-act="purchaseremoverow">حذف هذا السطر</button></div></div></div>';}).join("");
     var hist=skPur.slice().sort(function(a,b){return (b.ts||0)-(a.ts||0);}).map(function(p){return '<button type="button" class="job" data-act="purchaseopen" data-id="'+esc(p.id)+'" style="display:block;width:100%;text-align:right;margin:7px 0"><b>فاتورة #'+esc(p.no||"—")+'</b><div>'+esc(p.supplier||"مورد غير محدد")+' · '+esc(p.d||"") +'</div><small>'+(p.lines||[]).length+' مادة · إجمالي '+skInvoiceCash((p.lines||[]).reduce(function(t,x){return t+fnum(x.q)*fnum(x.buy);},0))+'</small></button>';}).join("");
@@ -2664,12 +2671,20 @@
     else if(a==="salesend"){if(skDraft&&skDraft.id){var sp2=skSalBy(skDraft.id);if(sp2)sendToLaptop(skSaleSlip(sp2));}else alert("احفظ الفاتورة أولاً");}
     else if(a==="per"){skPeriod=b.getAttribute("data-k");skRender();}
   }
+  stkView.addEventListener("focusin",function(e){
+    var t=e.target;if(t&&t.hasAttribute&&t.hasAttribute("data-price-usd"))t.value=t.getAttribute("data-price-usd")||"";
+  });
+  stkView.addEventListener("focusout",function(e){
+    var t=e.target;if(!t||!t.hasAttribute||!t.hasAttribute("data-price-usd"))return;
+    var raw=String(t.value||"").trim();t.setAttribute("data-price-usd",raw);
+    t.value=raw===""?"":fmoney(skUsdToSyp(raw));
+  });
   stkView.addEventListener("input",function(e){
     var t=e.target;
     if(t.id==="skQ"){skQ=t.value;skSearch(skQ);return;}
     if(t.id==="skSq"){skSalesList(t.value);return;}
     if(t.id==="skAq"){skAccountsList(t.value);return;}
-    if(skScreen==="purchase"&&skPurchaseDraft){if(t.id==="pSupplier")skPurchaseDraft.supplier=t.value;else if(t.id==="pNo")skPurchaseDraft.no=t.value;else if(t.id==="pDate")skPurchaseDraft.d=t.value;else if(t.id==="pNotes")skPurchaseDraft.notes=t.value;else if(t.hasAttribute("data-pi")){var pli=skPurchaseDraft.lines[+t.getAttribute("data-pi")],pk=t.getAttribute("data-pk");if(pli&&pk)pli[pk]=t.value;}if(t.id==="pSupplier"||t.id==="pNo"||t.id==="pDate"||t.id==="pNotes"||t.hasAttribute("data-pi"))return;}
+    if(skScreen==="purchase"&&skPurchaseDraft){if(t.id==="pSupplier")skPurchaseDraft.supplier=t.value;else if(t.id==="pNo")skPurchaseDraft.no=t.value;else if(t.id==="pDate")skPurchaseDraft.d=t.value;else if(t.id==="pNotes")skPurchaseDraft.notes=t.value;else if(t.hasAttribute("data-pi")){var pli=skPurchaseDraft.lines[+t.getAttribute("data-pi")],pk=t.getAttribute("data-pk");if(pli&&pk){pli[pk]=t.value;if(pk==="buy")t.setAttribute("data-price-usd",t.value);}}if(t.id==="pSupplier"||t.id==="pNo"||t.id==="pDate"||t.id==="pNotes"||t.hasAttribute("data-pi"))return;}
     if(t.hasAttribute("data-sf")&&skDraft){skDraft[t.getAttribute("data-sf")]=t.value;skSaleUpd();return;}
     var it=t.closest?t.closest(".fitem[data-i]"):null;
     if(it&&t.hasAttribute("data-ln")&&skDraft){var l=skDraft.lines[+it.getAttribute("data-i")];if(l){l[t.getAttribute("data-ln")]=t.value;skSaleUpd();}}
@@ -2677,7 +2692,7 @@
   stkView.addEventListener("change",function(e){
     var t=e.target;
     if(t&&t.id==="backupRestoreInput"){var backupFile=t.files&&t.files[0];t.value="";if(backupFile)doRestore(backupFile);return;}
-    if(skScreen==="purchase"&&skPurchaseDraft&&t.hasAttribute("data-pi")){var pl=skPurchaseDraft.lines[+t.getAttribute("data-pi")],pk=t.getAttribute("data-pk");if(pl&&pk)pl[pk]=t.value;return;}
+    if(skScreen==="purchase"&&skPurchaseDraft&&t.hasAttribute("data-pi")){var pl=skPurchaseDraft.lines[+t.getAttribute("data-pi")],pk=t.getAttribute("data-pk");if(pl&&pk&&pk!=="buy")pl[pk]=t.value;return;}
     var it=t.closest?t.closest(".fitem[data-i]"):null;
     /* يتم اعتماد الأمتار واختيار الرول من زر واضح داخل السطر. */
     if(t.getAttribute&&t.getAttribute("data-sf")==="cust"&&skDraft){
