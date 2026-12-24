@@ -18,3 +18,4 @@ jobs:
         run: |
           node tests/finance-partition.test.cjs
           node tests/employee-session-gate.test.cjs
+          node tests/employee-auth-bootstrap.test.cjs
