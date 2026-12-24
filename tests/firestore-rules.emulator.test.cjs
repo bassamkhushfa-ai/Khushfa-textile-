@@ -195,11 +195,29 @@ test("active employee can use operational projections but cannot access finance"
   const managerDb = db(MANAGER, "manager@example.com");
 
   await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public"), {
-    id: "sale-public", total: "90", lines: [{ name: "Fabric", q: "3", p: "30" }]
+    id: "sale-public", total: "90", customer: "Customer", date: "2026-12-24"
   }));
   await assertSucceeds(getDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public")));
+  await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "lines", "line-1"), {
+    name: "Fabric", q: "3", p: "30"
+  }));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "lines", "line-leak"), {
+    name: "Fabric", q: "3", p: "30", c: "10"
+  }));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "sales", "embedded-lines"), {
+    id: "embedded-lines", total: "30", lines: [{ name: "Fabric", c: "10" }]
+  }));
   await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "inventory", "material-public"), {
     id: "material-public", name: "Fabric", qty: "20", sale: "30"
+  }));
+  await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "inventory", "material-public", "rolls", "roll-1"), {
+    id: "roll-1", qty: "20", warehouse: 1
+  }));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "inventory", "material-public", "rolls", "roll-leak"), {
+    id: "roll-leak", qty: "20", buy: "4"
+  }));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "inventory", "embedded-rolls"), {
+    id: "embedded-rolls", name: "Fabric", rolls: [{ qty: "20", buy: "4" }]
   }));
   await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "movements", "move-public"), {
     id: "move-public", materialId: "material-public", qty: "3", type: "sale"
