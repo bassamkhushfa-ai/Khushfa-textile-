@@ -5,7 +5,7 @@
    not a replacement for Firestore Security Rules. */
 
 const HEADER_FIELDS = Object.freeze([
-  'id', 'no', 'ts', 'd', 'cust', 'phone', 'kind', 'type',
+  'id', 'no', 'ts', 'd', 'cust', 'customerKey', 'phone', 'kind', 'type',
   'currency', 'disc', 'paid', 'note', 'void', 'rollerJobId'
 ]);
 const LINE_FIELDS = Object.freeze([
