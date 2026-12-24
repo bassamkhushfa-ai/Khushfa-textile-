@@ -13,6 +13,25 @@ const EMPLOYEE_OPERATIONAL_COLLECTIONS = Object.freeze([
 const EMPLOYEE_READ_ONLY_COLLECTIONS = Object.freeze([
   'customerAccounts'
 ]);
+const CUSTOMER_IDENTITY_FIELDS = new Set([
+  'id', 'customerKey', 'name', 'phone'
+]);
+
+function validateCustomerIdentity(id, projection) {
+  validateEmployeeProjection(projection);
+  const keys = Object.keys(projection);
+  if (keys.some(key => !CUSTOMER_IDENTITY_FIELDS.has(key)) ||
+      !keys.includes('id') || !keys.includes('customerKey') ||
+      !keys.includes('name')) {
+    throw new Error('CUSTOMER_IDENTITY_SCHEMA_INVALID');
+  }
+  if (typeof id !== 'string' || projection.id !== id ||
+      typeof projection.customerKey !== 'string' || !projection.customerKey.trim() ||
+      typeof projection.name !== 'string' || !projection.name.trim() ||
+      (Object.hasOwn(projection, 'phone') && typeof projection.phone !== 'string')) {
+    throw new Error('CUSTOMER_IDENTITY_SCHEMA_INVALID');
+  }
+}
 
 function createEmployeeStoreSyncGateway(session) {
   const contract = createStoreSyncContract(session);
@@ -24,7 +43,11 @@ function createEmployeeStoreSyncGateway(session) {
         !EMPLOYEE_READ_ONLY_COLLECTIONS.includes(collection)) {
       throw new Error('EMPLOYEE_COLLECTION_NOT_APPROVED');
     }
-    validateEmployeeProjection(projection);
+    if (EMPLOYEE_READ_ONLY_COLLECTIONS.includes(collection)) {
+      validateCustomerIdentity(id, projection);
+    } else {
+      validateEmployeeProjection(projection);
+    }
     return contract.publicDocumentPath(collection, id);
   }
 
