@@ -24,6 +24,18 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+function normalizeCustomerName(value) {
+  return String(value == null ? '' : value).normalize('NFKC').toLowerCase()
+    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+    .replace(/[\\u200B-\\u200F\\uFEFF]/g, '')
+    .replace(/\\s+/g, '')
+    .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/[٠-٩۰-۹]/g, d => {
+      const code = d.charCodeAt(0);
+      return String(code >= 0x06F0 ? code - 0x06F0 : code - 0x0660);
+    });
+}
+
 function numeric(value, code) {
   const n = Number(value);
   if (!Number.isFinite(n)) throw new Error(code);
@@ -128,10 +140,14 @@ function adaptLegacySnapshot(snapshot) {
   const customerLedger = [];
   const accountControlRecords = [];
   const employeeCustomerAccounts = [];
+  const deletedCustomerKeys = new Set(source.sal
+    .filter(record => record && record.type === 'customerAccountDeleted')
+    .map(record => String(record.customerKey || normalizeCustomerName(record.cust || '')))
+    .filter(Boolean));
 
   for (const record of source.sal) {
     if (ACCOUNT_TYPES.has(record.type)) {
-      if (record.type === 'customerAccount') employeeCustomerAccounts.push(cleanEmployee(record));
+      if (record.type === 'customerAccount' && !deletedCustomerKeys.has(String(record.customerKey || normalizeCustomerName(record.cust || '')))) employeeCustomerAccounts.push(cleanEmployee(record));
       if (record.type === 'customerAccountDeleted') accountControlRecords.push(clone(record));
       if (record.type === 'customerOpeningBalance' || record.type === 'customerPayment') {
         customerLedger.push({
@@ -140,7 +156,8 @@ function adaptLegacySnapshot(snapshot) {
           currency: String(record.currency || 'USD'),
           kind: record.type === 'customerOpeningBalance' ? 'opening' : 'payment',
           amount: numeric(record.amount, 'INVALID_CUSTOMER_LEDGER_AMOUNT:' + record.id),
-          void: !!record.void
+          void: !!record.void,
+          _customerKey: String(record.customerKey || normalizeCustomerName(record.cust || ''))
         });
       }
       continue;
@@ -171,6 +188,14 @@ function adaptLegacySnapshot(snapshot) {
       }
     }
     const discount = numeric(record.disc == null || record.disc === '' ? 0 : record.disc, 'INVALID_SALE_DISCOUNT:' + record.id);
+    const customerKey = String(record.customerKey || normalizeCustomerName(record.cust || ''));
+    if (!record.void && customerKey && !deletedCustomerKeys.has(customerKey)) {
+      const gross = linesForFinance.reduce((sum, line) => sum + line.q * line.p, 0);
+      const net = Math.round((gross - discount + Number.EPSILON) * 100) / 100;
+      const paid = numeric(record.paid == null || record.paid === '' ? 0 : record.paid, 'INVALID_CUSTOMER_INVOICE_PAID:' + record.id);
+      customerLedger.push({ id: String(record.id) + ':charge', customerId: customerKey, currency: 'USD', kind: 'charge', amount: net, void: false });
+      if (paid > 0) customerLedger.push({ id: String(record.id) + ':invoice-paid', customerId: customerKey, currency: 'USD', kind: 'payment', amount: paid, void: false });
+    }
     employeeSales.push({ ...cleanEmployee(record), lines: linesForEmployee });
     managerSaleFinance.push({
       id: String(record.id), invoiceId: String(record.id), void: !!record.void, currency: String(record.currency || 'USD'),
@@ -199,7 +224,7 @@ function adaptLegacySnapshot(snapshot) {
     employee: Object.freeze({ collections: Object.freeze(publicCollections) }),
     managerFinance: Object.freeze({
       saleCosts: Object.freeze(managerSaleFinance),
-      customerLedger: Object.freeze(customerLedger),
+      customerLedger: Object.freeze(customerLedger.map(({ _customerKey, ...entry }) => entry)),
       accountControlRecords: Object.freeze(accountControlRecords),
       legacySal: Object.freeze(source.sal),
       legacyInventoryRecords: Object.freeze(source.stk),
