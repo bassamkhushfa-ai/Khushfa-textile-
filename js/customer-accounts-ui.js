@@ -46,7 +46,7 @@
       h+='<section class="job"><h2>'+d.escape(a.name)+'</h2>'+(a.phone?'<div>الهاتف: <b dir="ltr">'+d.escape(a.phone)+'</b></div>':'')
         +kv("رصيد أول المدة",d.cashUsd(a.openingBalance))+kv("عدد الفواتير",String(a.count))+kv("إجمالي الفواتير",d.cashUsd(a.net))
         +kv("الدفعات المسجلة داخل الفواتير",d.cashUsd(a.invoicePaid))+kv("الدفعات اللاحقة على الحساب",d.cashUsd(a.payments))
-        +kv("الرصيد المتبقي",d.cashUsd(a.balance))+kv("سعر الصرف الحالي","1$ = "+d.cashSyp(d.rate()))+'</section>';
+        +kv("الرصيد المتبقي",d.cashUsd(a.balance))+'</section>';
       h+='<section class="job noprint"><h2>تسجيل دفعة جديدة</h2><div class="fgrid">'
         +'<div><label>المبلغ المستلم — دولار أمريكي ($)</label><input id="skPayAmount" type="number" min="0" step="any" inputmode="decimal"></div>'
         +'<div><label>تاريخ الدفعة</label><input id="skPayDate" type="date" value="'+d.today()+'"></div>'
@@ -61,7 +61,7 @@
         +'<div class="full"><label for="skOpeningNote">ملاحظات</label><input id="skOpeningNote" type="text" value="'+d.escape(openingLatest&&openingLatest.note?openingLatest.note:"")+'" placeholder="اختياري"></div>'
         +'</div><button type="button" class="primary" data-act="accountopening">حفظ تعديل رصيد أول المدة</button></div>';
       h+='</section><section class="job"><h2>الفواتير</h2>';
-      h+=invoices.length?invoices.map(function(s){var t=d.saleTotals(s),fx=Number(s.accountFxRate)||d.rate()||1;return '<div class="fitem"><b>فاتورة رقم '+d.escape(s.no)+'</b><div class="fitem-v">التاريخ: '+d.escape(s.d||"-")+' — الصافي: <b>'+d.cashUsd(t.net/fx)+'</b> <small>('+d.cashSyp(t.net)+')</small><br>المدفوع عند إصدار الفاتورة: '+d.cashUsd(t.paid/fx)+' — المتبقي عند الإصدار: '+d.cashUsd(t.rem/fx)+'</div></div>';}).join(""):'<p>لا توجد فواتير.</p>';
+      h+=invoices.length?invoices.map(function(s){var t=d.saleTotals(s);return '<div class="fitem"><b>فاتورة رقم '+d.escape(s.no)+'</b><div class="fitem-v">التاريخ: '+d.escape(s.d||"-")+' — الصافي: <b>'+d.cashUsd(t.net)+'</b><br>المدفوع عند إصدار الفاتورة: '+d.cashUsd(t.paid)+' — المتبقي عند الإصدار: '+d.cashUsd(t.rem)+'</div></div>';}).join(""):'<p>لا توجد فواتير.</p>';
       h+='</section><section class="job"><h2>سجل الدفعات</h2>';
       h+=payments.length?payments.map(function(p){return '<div class="fitem"><b>'+d.cashUsd(p.amount)+'</b><div class="fitem-v">'+d.escape(p.d||"-")+(p.note?' — '+d.escape(p.note):'')+'</div></div>';}).join(""):'<p>لم تُسجل دفعات على الحساب بعد.</p>';
       h+='</section><div class="bar noprint"><button type="button" data-act="accountprint">🖨️ طباعة كشف الحساب</button><button type="button" class="del" data-act="accountdelete">🗑️ حذف حساب الزبون</button></div>';
