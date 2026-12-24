@@ -20,6 +20,7 @@
   function ringsOf(w){var n=Math.ceil(fabricOf(w)*RINGS_PER_M);return n%2?n+1:n;}
   var ROLL=["رول عادي","دبل رول","زيبرا (ليل ونهار)","بلاك أوت","سن سكرين"];
   var CTRL=["سلسلة","موتور","زنبرك"];
+  var ROLLER_PRODUCTS=[{id:"zeniz",name:"رول زينيز",cost:9},{id:"anc",name:"رول ANC",cost:8.5},{id:"wam",name:"رول WAM",cost:10},{id:"zeniz-heavy",name:"دبل رول زينيز تقيل",cost:13},{id:"zeniz-double",name:"دبل رول زينيز",cost:12},{id:"mixed-double",name:"دبل رول مشكل",cost:14}];
   var PC=["قطعة واحدة","قطعتان","3 قطع","4 قطع","5 قطع","6 قطع","7 قطع","8 قطع","9 قطع","10 قطع"],LAY=["طبقة واحدة","طبقتان","3 طبقات"],SIDES=["يمين","شمال"],ADD=25;
   var measureUtils=window.KhushfaMeasureUtils;
   var pieceArea=measureUtils.pieceArea,finalH=measureUtils.finalH;
@@ -66,7 +67,7 @@
   }
 
   /* ---------- state ---------- */
-  function blankW(){var o={w:"",h:"",hb:HB[0],hd:"",type:CURTAIN[0],lining:false,velvet:false,mount:MOUNT[0],model:MODELS[0],full:"2",fabric:"",photos:[],note:"",rt:ROLL[0],ctrl:CTRL[0],color:"",meters:"",dim:"",item:"",lm:"",pc:PC[0],w2:"",h2:"",sd:SIDES[0],sd2:SIDES[1],pm:"",ins:"",lay:LAY[0],chm:"",vlm:"",pcn:"",rl1:"",rp1:"",rl2:"",rp2:"",rl3:"",rp3:""};for(var i=3;i<=10;i++){o["w"+i]="";o["h"+i]="";o["sd"+i]=i%2?SIDES[0]:SIDES[1];}return o;}
+  function blankW(){var o={w:"",h:"",hb:HB[0],hd:"",type:CURTAIN[0],lining:false,velvet:false,mount:MOUNT[0],model:MODELS[0],full:"2",fabric:"",photos:[],note:"",rt:ROLL[0],rollerProduct:"",ctrl:CTRL[0],color:"",meters:"",dim:"",item:"",lm:"",pc:PC[0],w2:"",h2:"",sd:SIDES[0],sd2:SIDES[1],pm:"",ins:"",lay:LAY[0],chm:"",vlm:"",pcn:"",rl1:"",rp1:"",rl2:"",rp2:"",rl3:"",rp3:""};for(var i=3;i<=10;i++){o["w"+i]="";o["h"+i]="";o["sd"+i]=i%2?SIDES[0]:SIDES[1];}return o;}
   function pcN(w){var n=parseInt(w.pcn,10);if(!(n>0))return 0;return Math.min(n,100);}
   function morePieces(w){for(var i=2;i<=100;i++){if(w["w"+i]||w["h"+i])return true;}return false;}
   function blankP(){return{fab:"",chf:"",vel:"",lin:"",rod:"",tail:"",ltail:"",inst:"",bases:"",basev:"",ring:""};}
@@ -134,6 +135,8 @@
   }
   function rollVal(w){var pm=parseFloat(w.pm)||0;return Math.round(fabricOf(w)*pm*100)/100;}
   function rollTot(w){return rollVal(w)+(parseFloat(w.ins)||0);}
+  function rollerProduct(w){return ROLLER_PRODUCTS.filter(function(p){return p.id===w.rollerProduct;})[0]||null;}
+  function rollerCost(w){var p=rollerProduct(w);return p?Math.round(fabricOf(w)*p.cost*100)/100:0;}
   function liningDef(w,f){var c=parseFloat(w.chm)||0;return(w.velvet&&c>0)?c:f;}
   function velvetText(w){return "شيفون: "+(w.chm||"-")+" م — مخمل: "+(w.vlm||"-")+" م";}
   function openVelvet(w,wEl,fresh){
@@ -283,11 +286,12 @@
         '<div class="calc full">الارتفاع النهائي (+25 سم): <b data-fh="'+n+'">'+finalH(w["h"+x])+'</b> سم<br>المساحة المحسوبة (أقل شيء 2 م²): <b data-pa="'+n+'">'+(pieceArea(w["w"+x],w["h"+x])||"-")+'</b> م²</div>'+
         (w.ctrl===CTRL[0]?(w["sd"+x]===undefined&&(w["sd"+x]=n%2?SIDES[0]:SIDES[1]),sel("sd"+x,"جهة السلسلة",SIDES,"full")):"");
       };
-      mid='<div class="full"><label>عدد القطع في النافذة (حتى 100)</label><input data-k="pcn" inputmode="numeric" placeholder="اكتب العدد" value="'+esc(w.pcn)+'"></div>'+sel("rt","نوع الرول",ROLL)+sel("mount","مكان التركيب",MOUNT)+sel("ctrl","طريقة التحكم",CTRL,"full")+(function(){var h="";for(var i=1;i<=cnt;i++)h+=piece(i);return h;})()+
-        '<div class="unit"><label>سعر المتر</label><input data-k="pm" data-pr inputmode="decimal" value="'+esc(w.pm)+'"><span>$</span></div>'+
-        '<div class="unit"><label>قيمة الستارة</label><input data-rv data-pr readonly value="'+(rollVal(w)>0?money(rollVal(w)):"")+'"></div>'+
-        '<div class="unit"><label>أجور التركيب</label><input data-k="ins" data-pr inputmode="decimal" value="'+esc(w.ins)+'"><span>$</span></div>'+
-        '<div class="unit"><label>صافي الفاتورة</label><input data-rn data-pr readonly value="'+(rollTot(w)>0?money(rollTot(w)):"")+'"></div>'+
+      mid='<div class="full"><label>نوع القماش</label><select data-k="rollerProduct"><option value="">اختر نوع الرول</option>'+ROLLER_PRODUCTS.map(function(p){return '<option value="'+p.id+'"'+(w.rollerProduct===p.id?' selected':'')+'>'+p.name+'</option>';}).join("")+'</select></div>'+
+        '<div class="full"><label>عدد القطع في النافذة (حتى 100)</label><input data-k="pcn" inputmode="numeric" placeholder="اكتب العدد" value="'+esc(w.pcn)+'"></div>'+sel("rt","نوع الرول",ROLL)+sel("mount","مكان التركيب",MOUNT)+sel("ctrl","طريقة التحكم",CTRL,"full")+(function(){var h="";for(var i=1;i<=cnt;i++)h+=piece(i);return h;})()+
+        '<div class="unit"><label>سعر المتر</label><input data-k="pm" data-pr inputmode="decimal" value="'+rollerInputDisplay(w.pm)+'"></div>'+
+        '<div class="unit"><label>قيمة الستارة</label><input data-rv data-pr readonly value="'+(rollVal(w)>0?displayMoney(rollVal(w)):"")+'"></div>'+
+        '<div class="unit"><label>أجور التركيب</label><input data-k="ins" data-pr inputmode="decimal" value="'+rollerInputDisplay(w.ins)+'"></div>'+
+        '<div class="unit"><label>صافي الفاتورة</label><input data-rn data-pr readonly value="'+(rollTot(w)>0?displayMoney(rollTot(w)):"")+'"></div>'+
         ph("القماش / اللون");
     }else if(kd==="sofa"){
       mid=inp("item","القطعة","مثال: كنب 3 مقاعد").replace('<div>','<div class="full">')+inp("dim","الأبعاد","الطول × العرض × الارتفاع").replace('<div>','<div class="full">')+
@@ -347,7 +351,7 @@
     var t=0,n=0;
     var pt=0;
     state.rooms.forEach(function(r){t+=roomFabric(r);n+=r.wins.length;if(state.kind==="curtain")pt+=priceCalc(r).total;if(state.kind==="roller")r.wins.forEach(function(w){pt+=rollTot(w);});});
-    document.getElementById("sum").textContent="عدد الغرف: "+state.rooms.length+" — عدد "+(state.kind==="sofa"?"القطع":"النوافذ")+": "+n+" — "+K().tp+": "+(Math.round(t*10)/10)+" "+K().cu+(pt>0?" — إجمالي القيمة: "+money(pt):"");
+    document.getElementById("sum").textContent="عدد الغرف: "+state.rooms.length+" — عدد "+(state.kind==="sofa"?"القطع":"النوافذ")+": "+n+" — "+K().tp+": "+(Math.round(t*10)/10)+" "+K().cu+(pt>0?" — إجمالي القيمة: "+displayMoney(pt):"");
   }
 
   /* ---------- events ---------- */
@@ -380,8 +384,8 @@
     if(k==="hb")wEl.querySelector("[data-hdet]").hidden=!needsDetail(w.hb);
     wEl.querySelector("[data-calc]").textContent=fabricOf(w);
     sec.querySelectorAll("[data-prg]").forEach(function(el){el.value=ringsOf(r.wins[+el.getAttribute("data-prg")]);});
-    var rvEl=wEl.querySelector("[data-rv]");if(rvEl)rvEl.value=rollVal(w)>0?money(rollVal(w)):"";
-    var rnEl=wEl.querySelector("[data-rn]");if(rnEl)rnEl.value=rollTot(w)>0?money(rollTot(w)):"";
+    var rvEl=wEl.querySelector("[data-rv]");if(rvEl)rvEl.value=rollVal(w)>0?displayMoney(rollVal(w)):"";
+    var rnEl=wEl.querySelector("[data-rn]");if(rnEl)rnEl.value=rollTot(w)>0?displayMoney(rollTot(w)):"";
     wEl.querySelectorAll("[data-pa]").forEach(function(el){var n=el.getAttribute("data-pa"),x=n==="1"?"":n;el.textContent=pieceArea(w["w"+x],w["h"+x])||"-";});
     wEl.querySelectorAll("[data-fh]").forEach(function(el){var n=el.getAttribute("data-fh"),x=n==="1"?"":n;el.textContent=finalH(w["h"+x]);});
     sec.querySelector("[data-rsum]").textContent=roomFabric(r);
@@ -389,6 +393,16 @@
     summary();save();
   });
 
+  box.addEventListener("focusin",function(e){
+    var k=e.target.getAttribute("data-k");if(state.kind!=="roller"||(k!=="pm"&&k!=="ins"))return;
+    var sec=e.target.closest("[data-ri]"),wEl=e.target.closest("[data-wi]");if(!sec||!wEl)return;
+    var w=state.rooms[+sec.getAttribute("data-ri")].wins[+wEl.getAttribute("data-wi")];e.target.value=w[k]||"";
+  });
+  box.addEventListener("focusout",function(e){
+    var k=e.target.getAttribute("data-k");if(state.kind!=="roller"||(k!=="pm"&&k!=="ins"))return;
+    var sec=e.target.closest("[data-ri]"),wEl=e.target.closest("[data-wi]");if(!sec||!wEl)return;
+    var w=state.rooms[+sec.getAttribute("data-ri")].wins[+wEl.getAttribute("data-wi")];e.target.value=rollerInputDisplay(w[k]);
+  });
   box.addEventListener("change",function(e){
     var f=e.target.getAttribute("data-file");if(!f)return;
     var sec=e.target.closest("[data-ri]"),wEl=e.target.closest("[data-wi]");
@@ -503,6 +517,9 @@
   document.getElementById("fThanks").addEventListener("click",function(){doThanks(document.getElementById("fCust").value,document.getElementById("fPhone").value);});
 
   document.getElementById("saveJob").addEventListener("click",function(){
+    if(state.kind==="roller"&&state.rooms.some(function(r){return r.wins.some(function(w){return rollTot(w)>0&&!rollerProduct(w);});})){
+      alert("اختر نوع الرول لكل نافذة لها قيمة قبل حفظ الفاتورة.");return;
+    }
     if(!(state.head.name||"").trim()){
       alert("اكتب اسم الزبون أولاً حتى تجده في قائمة الزبائن.");
       var f=document.querySelector('[data-h="name"]');f.scrollIntoView({behavior:"smooth",block:"center"});f.focus();return;
@@ -609,6 +626,7 @@
     id=b.getAttribute("data-deljob");
     if(id)twoStep("هل تريد حذف هذا الزبون؟","سيتم حذف الزبون وكل قياساته وصوره نهائياً ولا يمكن التراجع.",function(){
       store.jobs[id].rooms.forEach(function(r){r.wins.forEach(function(w){dropPhotos(w.photos);});});
+      voidRollerAccounting(id);
       delete store.jobs[id];
       if(id===state.id){
         if(Object.keys(store.jobs).length)state=store.jobs[latestId()];
@@ -1615,7 +1633,7 @@
       }else if(kd==="roller"){
         r.wins.forEach(function(w,wi){
           var v=rollTot(w);
-          if(v>0){total+=v;items.push({t:rm+" - نافذة "+(wi+1),s:(w.rt||"رول")+" — "+fabricOf(w)+" م² × "+money(rn(w.pm))+(rn(w.ins)?" + تركيب "+money(rn(w.ins)):""),v:money(v)});
+          if(v>0){total+=v;var rp=rollerProduct(w),dm=displayMoney;items.push({t:rm+" - نافذة "+(wi+1),s:(rp?rp.name:(w.rt||"رول"))+" — "+fabricOf(w)+" م² × "+dm(rn(w.pm))+(rn(w.ins)?" + تركيب "+dm(rn(w.ins)):""),v:dm(v)});
             var cn=pcN(w);for(var pi=1;pi<=cn;pi++){var xx=pi===1?"":String(pi),pw=w["w"+xx],ph=w["h"+xx];if(!pw&&!ph)continue;
               items.push({t:"   قطعة "+pi,s:"العرض "+(pw||"-")+" سم × الطول "+finalH(ph)+" سم",v:pieceArea(pw,ph)+" م²"});}}
         });
@@ -1630,7 +1648,37 @@
     if(d1)tot.push(["العربون",money(d1)]);
     if(d2)tot.push(["الدفعة الثانية"+(j.head.deposit2date?" ("+j.head.deposit2date+")":""),money(d2)]);
     if(d1||d2)tot.push(["المتبقي",money(total-d1-d2),"rb"]);
+    var dm=kd==="roller"?displayMoney:money;
+    if(kd==="roller"){
+      tot=[["الإجمالي",dm(total),dc?"":"rb"]];
+      if(dc){tot.push(["الحسم",dm(dc)]);tot.push(["الصافي",dm(total-dc),"rb"]);total-=dc;}
+      if(d1)tot.push(["العربون",dm(d1)]);
+      if(d2)tot.push(["الدفعة الثانية"+(j.head.deposit2date?" ("+j.head.deposit2date+")":""),dm(d2)]);
+      if(d1||d2)tot.push(["المتبقي",dm(total-d1-d2),"rb"]);
+    }
     return {kind:KINDS[kd].t,name:j.head.name,phone:j.head.phone,addr:j.head.addr,date:j.head.date,items:items,tot:tot,note:[kd==="roller"?"موعد التسليم":"موعد التركيب",j.head.install]};
+  }
+  function syncRollerAccounting(j){
+    if(!j||j.kind!=="roller"||!j.saved||!Array.isArray(skSal))return;
+    var lines=[];
+    (j.rooms||[]).forEach(function(room){
+      (room.wins||[]).forEach(function(w){
+        var area=fabricOf(w),price=rn(w.pm),install=rn(w.ins),product=rollerProduct(w);
+        if(!(area>0)||!(price>0)||!product)return;
+        lines.push({mid:"roller-"+product.id,rid:"",name:product.name,num:"",roll:"",external:true,q:String(area),p:String(r2(area*price)),c:String(product.cost),roller:true});
+        if(install>0)lines.push({mid:"roller-install",name:"أجور تركيب الرول",external:true,q:"1",p:String(r2(install)),c:"0",roller:true});
+      });
+    });
+    var id="rollerjob-"+j.id,ex=skSal.filter(function(x){return x&&x.id===id;})[0];
+    if(!lines.length){if(ex&&!ex.void){ex.void=true;ledSave(LED.sal);}return;}
+    var discUsd=rn(j.head.disc),paidUsd=rn(j.head.deposit)+rn(j.head.deposit2);
+    var rec={id:id,no:ex?ex.no:skNextNo(),ts:ex?(ex.ts||Date.now()):Date.now(),d:j.head.date||ftoday(),cust:(j.head.name||"").trim(),phone:j.head.phone||"",kind:"roller",type:"rollerJob",currency:"USD",rollerJobId:j.id,disc:String(r2(discUsd)),paid:String(r2(paidUsd)),note:"فاتورة ستائر رول — مرتبطة بسجل القياسات رقم "+j.id,void:false,lines:lines};
+    if(ex){for(var k in rec)ex[k]=rec[k];}else skSal.push(rec);
+    ledSave(LED.sal);
+  }
+  function voidRollerAccounting(jobId){
+    var id="rollerjob-"+jobId,ex=skSal.filter(function(x){return x&&x.id===id;})[0];
+    if(ex&&!ex.void){ex.void=true;ledSave(LED.sal);}
   }
   function fabReceipt(f){
     var items=itemsOf(f).map(function(x){
@@ -1730,6 +1778,8 @@
     catch(currencySaveError){console.error("Khushfa USD migration could not be saved locally:",currencySaveError);alert("تعذر حفظ تحويل العملة محلياً. لا تتابع إدخال فواتير جديدة قبل إنشاء نسخة احتياطية.");}
   }
   function skCash(v){return fmoney(v)+" ل.س جديدة";}
+  function displayMoney(v){return state&&state.kind==="roller"?skCash(skUsdToSyp(v)):money(v);}
+  function rollerInputDisplay(v){var n=parseFloat(v)||0;return n?String(Math.round(skUsdToSyp(n))):"";}
   function skUsdCash(v){return fmoney(v);}
   function skInvoiceCash(v){return skCash(skUsdToSyp(v));}
   function skById(arr,id){for(var i=0;i<arr.length;i++)if(arr[i]&&String(arr[i].id)===String(id))return arr[i];return null;}
@@ -1737,7 +1787,7 @@
   function skGrpBy(id){return skById(skGrp,id);}
   function skSalBy(id){return skById(skSal,id);}
   function skByName(a,b){return String(a.name||"").localeCompare(String(b.name||""),"ar");}
-  function skKindName(k){return k==="ws"?"جملة":"مفرق";}
+  function skKindName(k){return k==="roller"?"ستائر رول":k==="ws"?"جملة":"مفرق";}
   function skPriceUsd(m,k){var a=fnum(k==="ws"?m.ws:m.rt),b=fnum(k==="ws"?m.rt:m.ws);return a>0?a:b;}
   function skPrice(m,k){return skPriceUsd(m,k);}
   function skLinePrice(l,kind){
@@ -1748,6 +1798,7 @@
     var t=skSaleTotals(s),costUsd=0,hasExternal=false;
     (s.lines||[]).forEach(function(l){
       var m=skMatBy(l.mid);
+      if(l.roller){costUsd+=fnum(l.q)*fnum(l.c);return;}
       if(l.external||(m&&m.external)){hasExternal=true;return;}
       var r=m&&(m.rolls||[]).filter(function(x){return String(x.id)===String(l.rid);})[0];
       var unit=(l.c!=null&&l.c!=="")?l.c:(r&&r.buy!=null&&r.buy!==""?r.buy:(m?m.buy:0));
@@ -2732,5 +2783,5 @@
   });
 
   bkInfo();
-  load();fill();render();renderStatus();updateTool();history.replaceState({v:"home",sec:section,d:0},"");showHome();
+  load();Object.keys(store.jobs).forEach(function(id){var j=store.jobs[id];if(j&&j.kind==="roller"&&j.saved)syncRollerAccounting(j);});fill();render();renderStatus();updateTool();history.replaceState({v:"home",sec:section,d:0},"");showHome();
 })();
