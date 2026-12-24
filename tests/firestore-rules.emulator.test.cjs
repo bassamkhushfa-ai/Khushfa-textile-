@@ -5,7 +5,7 @@ const {
   assertSucceeds
 } = require("@firebase/rules-unit-testing");
 const {
-  doc, setDoc, getDoc, updateDoc, writeBatch, Timestamp
+  doc, collection, setDoc, getDoc, getDocs, updateDoc, writeBatch, Timestamp
 } = require("firebase/firestore");
 const { before, after, beforeEach, test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -139,3 +139,51 @@ test("employee cannot self-assign manager role or create a manager membership", 
 });
 
 console.log("Firestore rules emulator tests loaded");
+
+test("inactive manager cannot invite or deactivate members", async () => {
+  await seedMember(MANAGER, { ...managerMember, active: false });
+  await seedMember(EMPLOYEE, {
+    uid: EMPLOYEE, email: "staff@example.com", role: "employee", active: true
+  });
+  const managerDb = db(MANAGER, "manager@example.com");
+  await assertFails(setDoc(doc(managerDb, "stores", STORE, "invites", "inactive-manager"), inviteData()));
+  await assertFails(updateDoc(doc(managerDb, "stores", STORE, "members", EMPLOYEE), { active: false }));
+});
+
+test("revoked invitation cannot be accepted", async () => {
+  await seedInvite();
+  const managerDb = db(MANAGER, "manager@example.com");
+  await updateDoc(doc(managerDb, "stores", STORE, "invites", "invite-1"), {
+    status: "revoked", revokedAt: Timestamp.now()
+  });
+  await assertFails(acceptInvite());
+});
+
+test("an existing member cannot be overwritten by invitation acceptance", async () => {
+  await seedInvite();
+  await seedMember(EMPLOYEE, {
+    uid: EMPLOYEE, email: "staff@example.com", role: "employee", active: false
+  });
+  await assertFails(acceptInvite());
+});
+
+test("employees cannot list the member directory but managers can", async () => {
+  await seedMember(EMPLOYEE, {
+    uid: EMPLOYEE, email: "staff@example.com", role: "employee", active: true
+  });
+  const employeeDb = db(EMPLOYEE, "staff@example.com");
+  const managerDb = db(MANAGER, "manager@example.com");
+  await assertFails(getDocs(collection(employeeDb, "stores", STORE, "members")));
+  await assertSucceeds(getDocs(collection(managerDb, "stores", STORE, "members")));
+});
+
+test("manager cannot delete membership; deactivation is the supported action", async () => {
+  await seedMember(EMPLOYEE, {
+    uid: EMPLOYEE, email: "staff@example.com", role: "employee", active: true
+  });
+  const managerDb = db(MANAGER, "manager@example.com");
+  await assertFails((async () => {
+    const { deleteDoc } = require("firebase/firestore");
+    return deleteDoc(doc(managerDb, "stores", STORE, "members", EMPLOYEE));
+  })());
+});
