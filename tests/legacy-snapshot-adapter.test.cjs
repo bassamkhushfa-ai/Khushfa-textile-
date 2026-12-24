@@ -25,7 +25,9 @@ snapshot.sal.push(
   { id: 'deleted-1', type: 'customerAccountDeleted', customerKey: 'oldcustomer' },
   { id: 'opening-old', type: 'customerOpeningBalance', currency: 'USD', customerKey: 'oldcustomer', cust: 'Old Customer', amount: '25' },
   { id: 'payment-old', type: 'customerPayment', currency: 'USD', customerKey: 'oldcustomer', cust: 'Old Customer', amount: '5' },
-  { id: 'sale-old', no: '3', type: 'wholesale', kind: 'ws', cust: 'Old Customer', currency: 'USD', disc: '0', paid: '0', lines: [] }
+  { id: 'sale-old', no: '3', type: 'wholesale', kind: 'ws', cust: 'Old Customer', currency: 'USD', disc: '0', paid: '0', lines: [] },
+  { id: 'payment-orphan', type: 'customerPayment', currency: 'USD', customerKey: 'orphan', cust: 'Orphan', amount: '99' },
+  { id: 'payment-void', type: 'customerPayment', currency: 'USD', customerKey: 'customer', cust: 'Customer', amount: '99', void: true }
 );
 snapshot.pur.push({ id: 'purchase-1', lines: [{ mid: 'mat-1', rid: 'roll-1', q: '3', buy: '8.5' }] });
 
@@ -67,8 +69,10 @@ assert.equal(finance.saleCosts[0].lines[0].c, 8.5);
 assert.equal(finance.saleCosts[0].discount, 2);
 assert.equal(finance.customerLedger.length, 4);
 assert.equal(finance.customerLedger.some(entry => entry.customerId === 'oldcustomer'), false);
+assert.equal(finance.customerLedger.some(entry => entry.customerId === 'orphan'), false);
+assert.equal(finance.customerLedger.some(entry => entry.id === 'payment-void'), false);
 assert.equal(finance.accountControlRecords[0].id, 'deleted-1');
-assert.equal(finance.legacySal.length, 9);
+assert.equal(finance.legacySal.length, 11);
 assert.equal(finance.purchases[0].lines[0].buy, '8.5');
 assert.equal(finance.rollCosts.length, 2);
 assert.equal(invoiceTotals(finance.saleCosts).totals.get('sale-1'), 46);
