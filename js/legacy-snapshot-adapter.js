@@ -183,11 +183,12 @@ function adaptLegacySnapshot(snapshot) {
       const line = record.lines[index];
       const q = numeric(line.q, 'INVALID_SALE_QUANTITY:' + record.id + ':' + index);
       const p = numeric(line.p, 'INVALID_SALE_PRICE:' + record.id + ':' + index);
-      const c = numeric(line.c, 'INVALID_HISTORICAL_LINE_COST:' + record.id + ':' + index);
+      const external = !!(line.external || (materialById.get(String(line.mid)) || {}).external);
+      const c = external && (line.c == null || line.c === '')
+        ? null : numeric(line.c, 'INVALID_HISTORICAL_LINE_COST:' + record.id + ':' + index);
       linesForFinance.push({
         lineIndex: index, mid: String(line.mid || ''),
-        rid: String(line.rid || ''), q, p, c,
-        external: !!line.external
+        rid: String(line.rid || ''), q, p, c, external
       });
       linesForEmployee.push(cleanEmployee(line));
 
