@@ -2696,7 +2696,7 @@
     else if(a==="saleTypeRoller"){
       section="roller";showList();push("list");
     }
-    else if(a==="salenew"){skPriceEditMode=false;skDraft=skNewDraft();skRender();window.scrollTo(0,0);}
+    else if(a==="salenew"){stkGo("saleType");}
     else if(a==="saleopen"){var s=skSalBy(id);if(s){skPriceEditMode=false;skDraft=JSON.parse(JSON.stringify(s));stkGo("sale");}}
     else if(a==="salepriceedit"){if(skDraft&&skDraft.id&&!skDraft.void){skPriceEditMode=true;skRender();}}
     else if(a==="salepricecancel"){if(skDraft&&skDraft.id){var original=skSalBy(skDraft.id);if(original)skDraft=JSON.parse(JSON.stringify(original));skPriceEditMode=false;skRender();}}
