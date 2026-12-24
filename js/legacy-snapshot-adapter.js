@@ -109,11 +109,13 @@ function adaptLegacySnapshot(snapshot) {
   const employeeSales = [];
   const managerSaleFinance = [];
   const customerLedger = [];
+  const accountControlRecords = [];
   const employeeCustomerAccounts = [];
 
   for (const record of source.sal) {
     if (ACCOUNT_TYPES.has(record.type)) {
       if (record.type === 'customerAccount') employeeCustomerAccounts.push(cleanEmployee(record));
+      if (record.type === 'customerAccountDeleted') accountControlRecords.push(clone(record));
       if (record.type === 'customerOpeningBalance' || record.type === 'customerPayment') {
         customerLedger.push({
           id: String(record.id),
@@ -182,6 +184,9 @@ function adaptLegacySnapshot(snapshot) {
     managerFinance: Object.freeze({
       saleCosts: Object.freeze(managerSaleFinance),
       customerLedger: Object.freeze(customerLedger),
+      accountControlRecords: Object.freeze(accountControlRecords),
+      legacySal: Object.freeze(source.sal),
+      legacyInventoryRecords: Object.freeze(source.stk),
       purchases: Object.freeze(source.pur),
       rollCosts: Object.freeze(rollCosts),
       materialCosts: Object.freeze(privateMaterialCosts),
