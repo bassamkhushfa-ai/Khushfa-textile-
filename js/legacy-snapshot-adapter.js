@@ -1,0 +1,193 @@
+'use strict';
+
+/* Read-only adapter for the legacy KAPP.snap() shape.
+   It creates employee-safe operational projections and manager-only finance
+   projections. It never mutates the input snapshot or accesses production. */
+
+const LEGACY_COLLECTIONS = Object.freeze([
+  'jobs', 'fabs', 'cats', 'whs', 'whf', 'inv', 'invg',
+  'stk', 'stkg', 'mov', 'sal', 'pur'
+]);
+
+const ACCOUNT_TYPES = new Set([
+  'customerAccount', 'customerOpeningBalance', 'customerPayment',
+  'customerAccountDeleted'
+]);
+
+const FINANCE_KEYS = new Set([
+  'buy', 'c', 'cost', 'purchasecost', 'historicalcost',
+  'profit', 'margin', 'grossprofit', 'netprofit'
+]);
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function numeric(value, code) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) throw new Error(code);
+  return n;
+}
+
+function cleanEmployee(value, parentKey) {
+  if (Array.isArray(value)) return value.map(item => cleanEmployee(item, parentKey));
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  for (const [key, child] of Object.entries(value)) {
+    const normalized = key.toLowerCase();
+    if (FINANCE_KEYS.has(normalized)) continue;
+    out[key] = cleanEmployee(child, key);
+  }
+  return out;
+}
+
+function assertUniqueIds(records, collection) {
+  const seen = new Set();
+  for (const record of records) {
+    if (!record || record.id == null || String(record.id).trim() === '') {
+      throw new Error('RECORD_ID_REQUIRED:' + collection);
+    }
+    const id = String(record.id);
+    if (seen.has(id)) throw new Error('DUPLICATE_RECORD_ID:' + collection + ':' + id);
+    seen.add(id);
+  }
+}
+
+function adaptLegacySnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') throw new Error('SNAPSHOT_REQUIRED');
+  const source = {};
+  for (const name of LEGACY_COLLECTIONS) {
+    if (!Array.isArray(snapshot[name])) throw new Error('LEGACY_COLLECTION_REQUIRED:' + name);
+    source[name] = clone(snapshot[name]);
+    assertUniqueIds(source[name], name);
+  }
+
+  const materials = source.stk;
+  const materialById = new Map(materials.map(m => [String(m.id), m]));
+  const rollByKey = new Map();
+  const rollCosts = [];
+  const normalizedRolls = [];
+
+  for (const material of materials) {
+    if (material.external) continue;
+    if (!Array.isArray(material.rolls)) throw new Error('MATERIAL_ROLLS_REQUIRED:' + material.id);
+    const rollIds = new Set();
+    for (const roll of material.rolls) {
+      if (!roll || roll.id == null || String(roll.id).trim() === '') {
+        throw new Error('ROLL_ID_REQUIRED:' + material.id);
+      }
+      const rid = String(roll.id);
+      if (rollIds.has(rid)) throw new Error('DUPLICATE_ROLL_ID:' + material.id + ':' + rid);
+      rollIds.add(rid);
+      const key = String(material.id) + '|' + rid;
+      if (rollByKey.has(key)) throw new Error('DUPLICATE_ROLL_KEY:' + key);
+      const warehouse = String(roll.warehouse || material.warehouse || '1');
+      const openingMeters = numeric(roll.open == null ? 0 : roll.open, 'INVALID_ROLL_OPENING:' + key);
+      rollByKey.set(key, { materialId: String(material.id), rollId: rid, warehouse, openingMeters });
+      normalizedRolls.push({ materialId: String(material.id), rollId: rid, warehouse, openingMeters, remainingMeters: openingMeters });
+      if (roll.buy != null && roll.buy !== '') {
+        rollCosts.push({ materialId: String(material.id), rollId: rid, warehouse, purchaseCostPerMeter: numeric(roll.buy, 'INVALID_ROLL_COST:' + key) });
+      } else if (material.buy != null && material.buy !== '') {
+        rollCosts.push({ materialId: String(material.id), rollId: rid, warehouse, purchaseCostPerMeter: numeric(material.buy, 'INVALID_MATERIAL_COST:' + material.id) });
+      } else {
+        throw new Error('ROLL_COST_MISSING:' + key);
+      }
+    }
+  }
+
+  const balanceByKey = new Map(normalizedRolls.map(r => [r.materialId + '|' + r.rollId, r]));
+  for (const movement of source.mov) {
+    const key = String(movement.mid) + '|' + String(movement.rid || '');
+    const roll = balanceByKey.get(key);
+    if (!roll) throw new Error('MOVEMENT_ROLL_NOT_FOUND:' + (movement.id || key));
+    const q = numeric(movement.q, 'INVALID_MOVEMENT_QUANTITY:' + (movement.id || key));
+    if (movement.t === 'in') roll.remainingMeters += q;
+    else if (movement.t === 'out') roll.remainingMeters -= q;
+    else throw new Error('UNKNOWN_MOVEMENT_TYPE:' + (movement.id || movement.t));
+  }
+
+  const employeeSales = [];
+  const managerSaleFinance = [];
+  const customerLedger = [];
+  const employeeCustomerAccounts = [];
+
+  for (const record of source.sal) {
+    if (ACCOUNT_TYPES.has(record.type)) {
+      if (record.type === 'customerAccount') employeeCustomerAccounts.push(cleanEmployee(record));
+      if (record.type === 'customerOpeningBalance' || record.type === 'customerPayment') {
+        customerLedger.push({
+          id: String(record.id),
+          customerId: String(record.customerKey || record.cust || ''),
+          currency: String(record.currency || 'USD'),
+          kind: record.type === 'customerOpeningBalance' ? 'opening' : 'payment',
+          amount: numeric(record.amount, 'INVALID_CUSTOMER_LEDGER_AMOUNT:' + record.id),
+          void: !!record.void
+        });
+      }
+      continue;
+    }
+
+    if (!Array.isArray(record.lines)) {
+      throw new Error('UNCLASSIFIED_SAL_RECORD:' + record.id);
+    }
+    const linesForFinance = [];
+    const linesForEmployee = [];
+    for (let index = 0; index < record.lines.length; index++) {
+      const line = record.lines[index];
+      const q = numeric(line.q, 'INVALID_SALE_QUANTITY:' + record.id + ':' + index);
+      const p = numeric(line.p, 'INVALID_SALE_PRICE:' + record.id + ':' + index);
+      const c = numeric(line.c, 'INVALID_HISTORICAL_LINE_COST:' + record.id + ':' + index);
+      linesForFinance.push({
+        lineIndex: index, materialId: String(line.mid || ''),
+        rollId: String(line.rid || ''), quantity: q,
+        salePrice: p, historicalUnitCost: c,
+        external: !!line.external
+      });
+      linesForEmployee.push(cleanEmployee(line));
+
+      if (!record.void && !line.external && materialById.has(String(line.mid))) {
+        const key = String(line.mid) + '|' + String(line.rid || '');
+        const roll = balanceByKey.get(key);
+        if (!roll) throw new Error('SALE_ROLL_NOT_FOUND:' + record.id + ':' + index);
+        roll.remainingMeters -= q;
+      }
+    }
+    const discount = numeric(record.disc == null || record.disc === '' ? 0 : record.disc, 'INVALID_SALE_DISCOUNT:' + record.id);
+    employeeSales.push({ ...cleanEmployee(record), lines: linesForEmployee });
+    managerSaleFinance.push({
+      invoiceId: String(record.id), void: !!record.void, currency: String(record.currency || 'USD'),
+      discount, lines: linesForFinance
+    });
+  }
+
+  const privateMaterialCosts = materials.filter(m => !m.external && m.buy != null && m.buy !== '')
+    .map(m => ({ materialId: String(m.id), defaultPurchaseCostPerMeter: numeric(m.buy, 'INVALID_MATERIAL_COST:' + m.id) }));
+
+  const publicCollections = {};
+  for (const name of ['jobs', 'fabs', 'cats', 'whs', 'whf', 'inv', 'invg', 'stkg', 'mov']) {
+    publicCollections[name] = cleanEmployee(source[name]);
+  }
+  publicCollections.stk = cleanEmployee(source.stk);
+  publicCollections.sal = employeeSales;
+  publicCollections.customerAccounts = employeeCustomerAccounts;
+
+  return Object.freeze({
+    mode: 'legacy-kapp-snapshot-adapter',
+    readOnly: true,
+    writesPerformed: 0,
+    sourceManifest: Object.freeze(Object.fromEntries(LEGACY_COLLECTIONS.map(name => [
+      name, Object.freeze({ count: source[name].length, ids: Object.freeze(source[name].map(x => String(x.id)).sort()) })
+    ]))),
+    employee: Object.freeze({ collections: Object.freeze(publicCollections) }),
+    managerFinance: Object.freeze({
+      saleCosts: Object.freeze(managerSaleFinance),
+      customerLedger: Object.freeze(customerLedger),
+      purchases: Object.freeze(source.pur),
+      rollCosts: Object.freeze(rollCosts),
+      materialCosts: Object.freeze(privateMaterialCosts),
+      inventory: Object.freeze(normalizedRolls.map(r => Object.freeze({ ...r, remainingMeters: Math.round((r.remainingMeters + Number.EPSILON) * 10000) / 10000 })))
+    })
+  });
+}
+
+module.exports = { LEGACY_COLLECTIONS, adaptLegacySnapshot };
