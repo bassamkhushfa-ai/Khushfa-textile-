@@ -39,7 +39,11 @@ assert.equal(externalInvoice.totals.get('external-sale'), 38);
 assert.equal(externalInvoice.profits.get('external-sale'), 8);
 assert.equal(externalInvoice.profitCompleteness.get('external-sale'), false);
 assert.equal(customerBalances(source.customerLedger).get('c1|USD'), 105);
+assert.equal(customerBalances([{ customerId: 'c2', currency: 'USD', kind: 'payment', amount: 25 }]).get('c2|USD'), 0);
 assert.equal(reconcileFinancials(source, target).passed, true);
+const profitFlagChanged = clone(target);
+profitFlagChanged.sales[0].lines[0].external = true;
+assert.ok(reconcileFinancials(source, profitFlagChanged).mismatches.some(x => x.code === 'PROFIT_COMPLETENESS_MISMATCH'));
 
 const changedMeters = clone(target);
 changedMeters.rolls[0].remainingMeters = 11.5;
