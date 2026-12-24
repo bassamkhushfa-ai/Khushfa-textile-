@@ -20,7 +20,7 @@ service cloud.firestore {
     }
 
     function hasActiveMembership(storeId) {
-      return signedIn()
+      return verifiedEmail()
         && exists(memberPath(storeId, request.auth.uid))
         && get(memberPath(storeId, request.auth.uid)).data.active == true;
     }
@@ -40,7 +40,16 @@ service cloud.firestore {
     function hasNoInventoryFinanceFields(data) {
       return !data.keys().hasAny([
         "buy", "cost", "costUsd", "purchaseCost", "purchasePrice",
-        "profit", "profitUsd", "margin"
+        "purchaseTotal", "supplierCost", "supplierPrice",
+        "profit", "profitUsd", "grossProfit", "netProfit", "margin"
+      ]);
+    }
+
+    function hasNoMovementFinanceFields(data) {
+      return !data.keys().hasAny([
+        "c", "buy", "cost", "costUsd", "purchaseCost", "purchasePrice",
+        "purchaseTotal", "supplierCost", "supplierPrice",
+        "profit", "profitUsd", "grossProfit", "netProfit", "margin"
       ]);
     }
 
@@ -156,10 +165,17 @@ service cloud.firestore {
       allow delete: if hasActiveMembership(storeId);
     }
     match /stores/{storeId}/movements/{movementId} {
-      allow read, write: if hasActiveMembership(storeId);
+      allow read: if hasActiveMembership(storeId);
+      allow create, update: if hasActiveMembership(storeId)
+        && hasNoMovementFinanceFields(request.resource.data);
+      allow delete: if hasActiveMembership(storeId);
     }
     match /stores/{storeId}/customerAccounts/{accountId} {
-      allow read, write: if hasActiveMembership(storeId);
+      // Customer balances remain operational for employees; cost/profit data does not.
+      allow read: if hasActiveMembership(storeId);
+      allow create, update: if hasActiveMembership(storeId)
+        && hasNoSaleFinanceFields(request.resource.data);
+      allow delete: if hasActiveMembership(storeId);
     }
 
     // Financial documents are manager-only at the document authorization layer.
