@@ -26,6 +26,7 @@ jobs:
           node tests/employee-stock-group-projection.test.cjs
           node tests/employee-customer-identity-projection.test.cjs
           node tests/employee-customer-picker.test.cjs
+          node tests/employee-sale-customer-binding.test.cjs
           node tests/legacy-sal-partition.test.cjs
           node tests/employee-session-gate.test.cjs
           node tests/employee-auth-bootstrap.test.cjs
