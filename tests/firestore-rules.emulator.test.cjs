@@ -290,3 +290,37 @@ test("unverified active members cannot read or write shared store data", async (
     id: "sale-1", total: "10"
   }));
 });
+
+
+test("employee cannot read manager-seeded operational documents containing direct financial fields", async () => {
+  await seedInvite();
+  await acceptInvite();
+  await env.withSecurityRulesDisabled(async context => {
+    const fdb = context.firestore();
+    await setDoc(doc(fdb, "stores", STORE, "sales", "legacy-sale-finance"), {
+      id: "legacy-sale-finance", total: "90", profit: "40"
+    });
+    await setDoc(doc(fdb, "stores", STORE, "sales", "lines", "legacy-line-finance"), {
+      name: "Fabric", q: "3", p: "30", c: "10"
+    });
+    await setDoc(doc(fdb, "stores", STORE, "inventory", "legacy-material-finance"), {
+      id: "legacy-material-finance", name: "Fabric", buy: "4"
+    });
+    await setDoc(doc(fdb, "stores", STORE, "inventory", "legacy-material-finance", "rolls", "legacy-roll-finance"), {
+      id: "legacy-roll-finance", qty: "20", purchaseCost: "4"
+    });
+    await setDoc(doc(fdb, "stores", STORE, "movements", "legacy-movement-finance"), {
+      id: "legacy-movement-finance", materialId: "m1", qty: "3", profit: "999"
+    });
+    await setDoc(doc(fdb, "stores", STORE, "customerAccounts", "legacy-customer-finance"), {
+      id: "legacy-customer-finance", customerKey: "key-1", name: "Customer", openingBalance: "50"
+    });
+  });
+  const employeeDb = db(EMPLOYEE, "staff@example.com");
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "sales", "legacy-sale-finance")));
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "sales", "lines", "legacy-line-finance")));
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "inventory", "legacy-material-finance")));
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "inventory", "legacy-material-finance", "rolls", "legacy-roll-finance")));
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "movements", "legacy-movement-finance")));
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "customerAccounts", "legacy-customer-finance")));
+});
