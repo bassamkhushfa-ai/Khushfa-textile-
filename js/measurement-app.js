@@ -1970,8 +1970,8 @@
     return skTop("المبيعات")
       +'<div class="sk-home-hero sales"><span class="hero-icon">🧾</span><div><h3>إدارة المبيعات</h3><p>إصدار الفواتير ومتابعة المبيعات الخارجية وحسابات الزبائن والدفعات.</p></div></div>'
       +'<div class="sk-overview">'
-      +'<div class="sk-stat"><small>مبيعات اليوم</small><b>'+skCash(tn)+'</b><span>'+tc+' فاتورة</span></div>'
-      +'<div class="sk-stat"><small>الدفعات المستلمة اليوم</small><b>'+skCash(receipts)+'</b><span>مقبوضات</span></div>'
+      +'<div class="sk-stat"><small>مبيعات اليوم</small><b>'+skUsdCash(tn)+'</b><span>'+tc+' فاتورة</span></div>'
+      +'<div class="sk-stat"><small>الدفعات المستلمة اليوم</small><b>'+skUsdCash(receipts)+'</b><span>مقبوضات</span></div>'
       +'<div class="sk-stat"><small>إجمالي الفواتير</small><b>'+skNum(skSal.filter(function(s){return s.type!=="customerPayment"&&s.type!=="customerAccount"&&s.type!=="customerOpeningBalance"&&!s.void;}).length)+'</b><span>فاتورة غير ملغاة</span></div>'
       +'</div>'
       +'<section class="sk-module-group"><h3>عمليات المبيعات</h3><div class="sk-module-grid">'
@@ -2287,7 +2287,7 @@
       h+='<div class="bar noprint" style="margin-bottom:8px"><button type="button" class="rcptbtn" data-act="saleprint">🖨️ طباعة 80 مم</button><button type="button" class="phonebtn" data-act="salesend">💻 إرسال للابتوب</button></div>';
       h+='<div class="bar noprint">'+(!priceEditing?'<button type="button" data-act="salenew">+ فاتورة جديدة</button>':'')+(!priceEditing?'<button type="button" class="del" data-act="salevoid">'+(s.void?'استعادة الفاتورة':'إلغاء الفاتورة')+'</button>':'')+'</div>';
       if(Array.isArray(s.priceEdits)&&s.priceEdits.length){
-        h+='<section class="job"><h3>سجل تعديل الأسعار</h3>'+s.priceEdits.slice().reverse().map(function(e){return '<div class="kv"><span>'+esc(e.item||"مادة")+'<br><small>'+new Date(e.at||0).toLocaleString("ar")+'</small></span><b>'+skCash(fnum(e.oldPrice))+' ← '+skCash(fnum(e.newPrice))+'</b></div>';}).join("")+'</section>';
+        h+='<section class="job"><h3>سجل تعديل الأسعار</h3>'+s.priceEdits.slice().reverse().map(function(e){return '<div class="kv"><span>'+esc(e.item||"مادة")+'<br><small>'+new Date(e.at||0).toLocaleString("ar")+'</small></span><b>'+skInvoiceCash(fnum(e.oldPrice))+' ← '+skInvoiceCash(fnum(e.newPrice))+'</b></div>';}).join("")+'</section>';
       }
     }
     return h;
@@ -2464,7 +2464,7 @@
     var lim=q?arr.length:Math.min(arr.length,300),h="",last=null,dn={},dc={};
     arr.slice(0,lim).forEach(function(s){if(!s.void){dn[s.d]=(dn[s.d]||0)+skSaleTotals(s).net;}dc[s.d]=(dc[s.d]||0)+1;});
     arr.slice(0,lim).forEach(function(s){
-      if(s.d!==last){last=s.d;h+='<div class="fday">'+esc(s.d?dayLabel(s.d):"بدون تاريخ")+'<small>'+dc[s.d]+' فاتورة — المبيعات: '+skCash(dn[s.d]||0)+'</small></div>';}
+      if(s.d!==last){last=s.d;h+='<div class="fday">'+esc(s.d?dayLabel(s.d):"بدون تاريخ")+'<small>'+dc[s.d]+' فاتورة — المبيعات: '+skInvoiceCash(dn[s.d]||0)+'</small></div>';}
       var t=skSaleTotals(s);
       h+='<div class="ledfold"><button type="button" class="fopen" data-act="saleopen" data-id="'+esc(s.id)+'"'+(s.void?' style="opacity:.6;text-decoration:line-through"':'')+'>#'+esc(s.no)+' — '+esc(s.cust||"بدون اسم")+' — <b>'+skInvoiceCash(t.net)+'</b><br><small>'+skKindName(s.kind)+' — '+s.lines.length+' مادة'+(t.rem>0?' — المتبقي '+skInvoiceCash(t.rem):'')+(s.void?' — ملغاة':'')+'</small></button></div>';
     });
