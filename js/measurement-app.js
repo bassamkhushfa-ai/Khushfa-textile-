@@ -157,8 +157,8 @@
   }
   var priceOpen={};
   function curOf(){return (state&&(state.kind||"curtain")==="curtain"&&state.head&&state.head.cur==="syp")?"syp":"usd";}
-  function curSym(){return curOf()==="syp"?"ل.س":"$";}
-  function moneyC(x,c){x=+x||0;if(c==="syp")return Math.round(x).toLocaleString("en-US")+" ل.س";return "$"+(Math.round(x*100)/100);}
+  function curSym(){return curOf()==="syp"?"ل.س":"";}
+  function moneyC(x,c){x=+x||0;if(c==="syp")return Math.round(x).toLocaleString("en-US")+" ل.س";return (Math.round(x*100)/100).toLocaleString("en-US");}
   function money(x){return moneyC(x,curOf());}
   function roundRod(m){if(!(m>0))return 0;if(m>2&&m<=2.5)return 2.5;return Math.ceil(m-1e-9);}
   function rodRows(m){
@@ -629,7 +629,7 @@
   function arNum(v){return parseFloat(String(v||"").replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632;}).replace(/[٬,\s]/g,"").replace("٫","."));}
   document.getElementById("curSel").addEventListener("change",function(e){
     var to=e.target.value,from=curOf();if(to===from)return;
-    var msg=to==="syp"?"التحويل إلى الليرة السورية.\nأدخل سعر الصرف (كم ليرة = 1 دولار) ليتم تحويل الأسعار المدخلة تلقائياً.\n\nأو اتركه فارغاً (أو 0) لتغيير العملة فقط وإدخال الأسعار بالليرة يدوياً بدون تحويل.":"التحويل إلى الدولار.\nأدخل سعر الصرف (كم ليرة = 1 دولار) ليتم تحويل الأسعار المدخلة تلقائياً.\n\nأو اتركه فارغاً (أو 0) لتغيير العملة فقط وإدخال الأسعار بالدولار يدوياً بدون تحويل.";
+    var msg=to==="syp"?"التحويل إلى الليرة السورية.\nأدخل سعر الصرف (معامل التحويل) ليتم تحويل الأسعار المدخلة تلقائياً.\n\nأو اتركه فارغاً (أو 0) لتغيير العملة فقط وإدخال الأسعار بالليرة يدوياً بدون تحويل.":"تغيير طريقة عرض العملة.\nأدخل سعر الصرف (معامل التحويل) ليتم تحويل الأسعار المدخلة تلقائياً.\n\nأو اتركه فارغاً (أو 0) لتغيير العملة فقط وإدخال القيم يدوياً بدون تحويل.";
     var ans=window.prompt(msg,state.head.rate||"");
     if(ans===null){e.target.value=from;return;}
     var rate=arNum(ans),noConv=!(rate>0);
@@ -1730,7 +1730,7 @@
     catch(currencySaveError){console.error("Khushfa USD migration could not be saved locally:",currencySaveError);alert("تعذر حفظ تحويل العملة محلياً. لا تتابع إدخال فواتير جديدة قبل إنشاء نسخة احتياطية.");}
   }
   function skCash(v){return fmoney(v)+" ل.س جديدة";}
-  function skUsdCash(v){return "$"+fmoney(v);}
+  function skUsdCash(v){return fmoney(v);}
   function skInvoiceCash(v){return skCash(skUsdToSyp(v));}
   function skById(arr,id){for(var i=0;i<arr.length;i++)if(arr[i]&&String(arr[i].id)===String(id))return arr[i];return null;}
   function skMatBy(id){return skById(skMat,id);}
@@ -1937,7 +1937,7 @@
   function skHtmlSettings(){return skTop("المزيد")
       +'<section class="sk-module-group"><h3>إدارة الزبائن</h3><div class="sk-module-grid"><button type="button" class="sk-module primary" data-act="accounts"><span class="sk-module-icon">💳</span><b>بطاقة حساب</b><small>إنشاء حسابات البيع الآجل وإدخال رصيد أول المدة ومتابعة الدفعات</small></button></div></section>'
       +'<section class="sk-module-group"><h3>المشتريات</h3><div class="sk-module-grid"><button type="button" class="sk-module primary" data-act="purchase"><span class="sk-module-icon">🛒</span><b>فاتورة شراء</b><small>إدخال المشتريات وإضافة الرولات إلى مجموعة مواد خارجية</small></button></div></section>'
-      +'<section class="job"><h3>إعدادات العملة</h3><p style="color:var(--mute)">سعر الصرف مخفي عن شاشة العمل والفواتير، ويمكن تغييره من هنا فقط.</p><div class="kv"><span>السعر الحالي</span><b>1 دولار = '+fmoney(skRate())+' ليرة سورية جديدة</b></div><button type="button" class="primary" data-act="fx">تعديل سعر الصرف</button></section>'
+      +'<section class="job"><h3>إعدادات العملة</h3><p style="color:var(--mute)">سعر الصرف مخفي عن شاشة العمل والفواتير، ويمكن تغييره من هنا فقط.</p><div class="kv"><span>السعر الحالي</span><b>1 = '+fmoney(skRate())+' ليرة سورية جديدة</b></div><button type="button" class="primary" data-act="fx">تعديل سعر الصرف</button></section>'
       +'<section class="job"><h3>النسخ الاحتياطي للبيانات</h3><p style="color:var(--mute)">احفظ نسخة من بيانات المتجر وصوره على جهازك، أو استرجع نسخة سابقة مع دمج البيانات دون حذف الموجود حالياً.</p><div class="bar"><button type="button" class="primary" data-act="backup">💾 إنشاء نسخة احتياطية</button><button type="button" data-act="restore">📥 استرجاع نسخة احتياطية</button></div><input id="backupRestoreInput" type="file" accept=".json,application/json" hidden></section>';}
   function skHtmlHome(){
     return skTop("مركز إدارة خشفة")
@@ -2035,10 +2035,10 @@
       +'<div><label for="mWarehouse">رقم المستودع</label><select id="mWarehouse"><option value="1"'+(String(m.warehouse||"1")==="1"?" selected":"")+'>1</option><option value="2"'+(String(m.warehouse||"1")==="2"?" selected":"")+'>2</option><option value="3"'+(String(m.warehouse||"1")==="3"?" selected":"")+'>3</option></select></div>'
       +'<div><label for="mGrp">المجموعة</label><select id="mGrp">'+skGrp.slice().sort(skByName).map(function(g){return '<option value="'+esc(g.id)+'"'+(String(g.id)===String(m.gid)?' selected':'')+'>'+esc(g.name)+'</option>';}).join("")+'</select></div>'
       +(isNew?skF("mOpen","الكمية الموجودة الآن (م)",m.open,{t:"number",im:"decimal"}):'<div class="full"><label>الرولات</label>'+(m.rolls||[]).map(function(r){return '<div class="kv"><span>'+esc(r.name||"رول")+' — مستودع '+esc(String(r.warehouse||m.warehouse||"1"))+' <button type="button" data-act="rollwh" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">تغيير</button> <button type="button" class="del" data-act="rolldel" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">حذف الرول</button></span><b>'+fmoney(skRollStockMap()[m.id+"|"+r.id]||0)+' م</b></div>';}).join("")+'</div>')
-      +skF("mBuy","سعر الشراء / متر (دولار $)",m.buy,{t:"number",im:"decimal"})
-      +skF("mWs","سعر البيع جملة / متر (دولار $)",m.ws,{t:"number",im:"decimal"})
-      +skF("mRt","سعر البيع مفرق / متر (دولار $)",m.rt,{t:"number",im:"decimal"})
-      +'<div class="full"><small style="color:var(--mute)">أدخل أسعار المواد بالدولار. سعر الصرف الحالي: 1$ = '+fmoney(skRate())+' ليرة سورية جديدة. ستظهر الأسعار والفواتير بالليرة السورية الجديدة.</small></div>'
+      +skF("mBuy","سعر الشراء / متر",m.buy,{t:"number",im:"decimal"})
+      +skF("mWs","سعر البيع جملة / متر",m.ws,{t:"number",im:"decimal"})
+      +skF("mRt","سعر البيع مفرق / متر",m.rt,{t:"number",im:"decimal"})
+      +'<div class="full"><small style="color:var(--mute)">أدخل أسعار المواد. سعر الصرف الحالي: 1 = '+fmoney(skRate())+' ليرة سورية جديدة. ستظهر الأسعار والفواتير بالليرة السورية الجديدة.</small></div>'
       +skF("mMin","تنبيه عند نزول الرصيد إلى (م)",m.min,{t:"number",im:"decimal"})
       +'</div>';
     if(!isNew&&!m.external)h+='<div class="calc">الرصيد الحالي: <b>'+fmoney(skStockMap()[m.id])+' م</b></div>';
@@ -2138,7 +2138,7 @@
   function skIn(m){
     var a=prompt("كم متراً في الرول الجديد من «"+m.name+"»؟","");if(a===null)return;
     var q=skN(a);if(!(q>0)){alert("اكتب عدد أمتار أكبر من صفر");return;}
-    var p=prompt("سعر الشراء الجديد للمتر بالدولار ($) — اتركه كما هو إذا لم يتغيّر",m.buy||"");
+    var p=prompt("سعر الشراء الجديد للمتر — اتركه كما هو إذا لم يتغيّر",m.buy||"");
     var rollBuy=fnum(m.buy);
     if(p!==null&&skN(p)>0){rollBuy=skN(p);if(rollBuy!==fnum(m.buy)){m.buy=String(rollBuy);ledSave(LED.stk);}}
     var wh=prompt("في أي مستودع تريد وضع الرول الجديد؟ أدخل 1 أو 2 أو 3",String(m.warehouse||"1"));if(wh===null)return;wh=String(wh).trim();if(["1","2","3"].indexOf(wh)<0){alert("رقم المستودع يجب أن يكون 1 أو 2 أو 3");return;}var rid="r"+ledNewId();m.rolls=m.rolls||[];m.rolls.push({id:rid,name:"رول "+(m.rolls.length+1),open:"0",warehouse:wh,buy:String(rollBuy)});ledSave(LED.stk);
@@ -2226,7 +2226,7 @@
     var title=m?esc(m.name)+(m.num?'/'+esc(m.num):'')+(external?' — طلب خارجي':(rr?' — '+esc(rr.name)+' — مستودع '+esc(String(rr.warehouse||m.warehouse||"1")):' — اختر الرول')):'مادة محذوفة';
     return '<div class="fitem" data-i="'+i+'"><div class="fitem-h"><span>'+title+'</span>'+(saved?'':'<button type="button" data-act="lndel" aria-label="حذف السطر" style="width:34px;height:34px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--danger);color:var(--danger)">✕</button>')+'</div>'
       +'<div class="fitem-v">'+(external?'مبيع خارجي — لا يُخصم من المستودع':'المتوفر في الرول: <b>'+fmoney(available)+' م</b>')+' <span data-lw style="color:var(--danger);font-weight:700" hidden>⚠️ أكثر من المتوفر</span></div>'
-      +'<div class="fgrid"><div><label>عدد الأمتار</label><input data-ln="q" type="text" inputmode="decimal" value="'+esc(l.q)+'" placeholder="مثال: 12.5"'+(saved?' readonly':'')+'></div><div'+(group?' hidden':'')+'><label>سعر المتر (دولار $)</label><input data-ln="p" type="number" inputmode="decimal" step="any" min="0" value="'+esc(l.p)+'" placeholder="'+(m?fmoney(skPrice(m,skDraft.kind)):"")+'"'+(saved&&!priceEditing?' readonly':'')+'></div></div>'
+      +'<div class="fgrid"><div><label>عدد الأمتار</label><input data-ln="q" type="text" inputmode="decimal" value="'+esc(l.q)+'" placeholder="مثال: 12.5"'+(saved?' readonly':'')+'></div><div'+(group?' hidden':'')+'><label>سعر المتر</label><input data-ln="p" type="number" inputmode="decimal" step="any" min="0" value="'+esc(l.p)+'" placeholder="'+(m?fmoney(skPrice(m,skDraft.kind)):"")+'"'+(saved&&!priceEditing?' readonly':'')+'></div></div>'
       +'<div class="fitem-v" data-lt></div>'+(group?'<button type="button" class="primary" data-act="alloc" style="width:100%;margin-top:8px">اختيار الرول وتأكيد القص</button>'+skAllocPanel(i):'')+'</div>';
   }
   function skAllocPanel(index){
@@ -2283,7 +2283,7 @@
       +'<div><label>التاريخ</label><input data-sf="d" type="date" value="'+esc(s.d)+'"'+(saved?' readonly':'')+'></div></div></section>';
     h+='<div id="skLines">'+s.lines.map(function(l,i){return skLineHtml(l,i,mp);}).join("")+'</div>';
     if(!saved)h+='<div class="bar noprint" style="margin:8px 0"><button type="button" class="primary" data-act="lnadd">+ مادة من المستودع</button><button type="button" data-act="lnexternal">+ مادة خارجية (Order)</button></div>';
-    h+='<section class="job"><div class="fgrid"><div><label>الحسم (دولار $)</label><input data-sf="disc" type="number" inputmode="decimal" step="any" min="0" value="'+esc(s.disc)+'"'+(saved?' readonly':'')+'></div><div><label>المدفوع (دولار $)</label><input data-sf="paid" type="number" inputmode="decimal" step="any" min="0" value="'+esc(s.paid)+'"'+(saved?' readonly':'')+'></div><div class="full"><label>ملاحظات</label><input data-sf="note" value="'+esc(s.note)+'"'+(saved?' readonly':'')+'></div></div><div class="calc" id="skTot"></div><div class="calc" id="skProfit"></div></section>';
+    h+='<section class="job"><div class="fgrid"><div><label>الحسم</label><input data-sf="disc" type="number" inputmode="decimal" step="any" min="0" value="'+esc(s.disc)+'"'+(saved?' readonly':'')+'></div><div><label>المدفوع</label><input data-sf="paid" type="number" inputmode="decimal" step="any" min="0" value="'+esc(s.paid)+'"'+(saved?' readonly':'')+'></div><div class="full"><label>ملاحظات</label><input data-sf="note" value="'+esc(s.note)+'"'+(saved?' readonly':'')+'></div></div><div class="calc" id="skTot"></div><div class="calc" id="skProfit"></div></section>';
     if(!saved)h+='<div class="bar" style="margin-bottom:8px"><button type="button" class="primary" data-act="salesave">💾 حفظ الفاتورة</button></div>';
     else if(!s.void)h+='<div class="bar" style="margin-bottom:8px">'+(priceEditing?'<button type="button" class="primary" data-act="salesave">💾 حفظ تعديل السعر</button><button type="button" data-act="salepricecancel">إلغاء التعديل</button>':'<button type="button" class="primary" data-act="salepriceedit">✏️ تعديل أسعار المواد</button>')+'</div>';
     if(s.id){
@@ -2526,7 +2526,7 @@
     }else if(amount>0){
       skSal.push({id:ledNewId(),type:"customerOpeningBalance",currency:"USD",customerKey:a.key,cust:a.name,phone:a.phone,amount:String(r2(amount)),d:date,note:note,ts:Date.now()});
     }
-    ledSave(LED.sal);skRender();alert("تم تحديث رصيد أول المدة بالدولار دون التأثير على الفواتير أو الدفعات.");
+    ledSave(LED.sal);skRender();alert("تم تحديث رصيد أول المدة دون التأثير على الفواتير أو الدفعات.");
   }
 
   function skAccountDelete(){
@@ -2593,7 +2593,7 @@
     var cur=(skScreen==="mat"&&skArg&&skArg.id)?skMatBy(skArg.id):null;
     if(a==="back"){history.back();}
     else if(a==="home"){khushfaGoHome();}
-    else if(a==="fx"){var nr=prompt("سعر الصرف الجديد: كم ليرة سورية جديدة تساوي 1 دولار؟",String(skRate()));if(nr===null)return;var rv=skN(nr);if(!(rv>0)){alert("أدخل سعر صرف أكبر من صفر.");return;}skCurrency.setRate(rv);skRender();alert("تم تحديث سعر الصرف إلى 1 دولار = "+fmoney(rv)+" ليرة سورية جديدة.");}
+    else if(a==="fx"){var nr=prompt("سعر الصرف الجديد: أدخل عدد الليرات السورية الجديدة لكل وحدة حساب.",String(skRate()));if(nr===null)return;var rv=skN(nr);if(!(rv>0)){alert("أدخل سعر صرف أكبر من صفر.");return;}skCurrency.setRate(rv);skRender();alert("تم تحديث سعر الصرف إلى "+fmoney(rv)+" ليرة سورية جديدة لكل وحدة حساب.");}
     else if(a==="backup"){doBackup();}
     else if(a==="restore"){var restoreInput=document.getElementById("backupRestoreInput");if(restoreInput)restoreInput.click();}
     else if(a==="inventoryHome"){stkGo("inventoryHome");}

@@ -13,7 +13,7 @@
         +'<section class="job"><p style="color:var(--mute);margin-top:0">أنشئ حساباً واحداً لكل زبون. أدخل الرصيد المستحق عليه قبل بدء استخدام التطبيق في خانة رصيد أول المدة.</p><div class="fgrid">'
         +'<div class="full"><label for="skNewAccountName">اسم الزبون</label><input id="skNewAccountName" type="text" autocomplete="name" placeholder="اسم الزبون"></div>'
         +'<div><label for="skNewAccountPhone">رقم الهاتف</label><input id="skNewAccountPhone" type="tel" inputmode="tel" placeholder="اختياري"></div>'
-        +'<div><label for="skNewAccountOpening">رصيد أول المدة (دولار $)</label><input id="skNewAccountOpening" type="number" min="0" step="any" inputmode="decimal" value="0"></div>'
+        +'<div><label for="skNewAccountOpening">رصيد أول المدة</label><input id="skNewAccountOpening" type="number" min="0" step="any" inputmode="decimal" value="0"></div>'
         +'<div><label for="skNewAccountDate">تاريخ الرصيد</label><input id="skNewAccountDate" type="date" value="'+d.today()+'"></div>'
         +'<div class="full"><label for="skNewAccountNote">ملاحظات</label><input id="skNewAccountNote" type="text" placeholder="اختياري"></div>'
         +'</div><button type="button" class="primary" data-act="accountsave">حفظ الحساب</button></section>';
@@ -48,7 +48,7 @@
         +kv("الدفعات المسجلة داخل الفواتير",d.cashUsd(a.invoicePaid))+kv("الدفعات اللاحقة على الحساب",d.cashUsd(a.payments))
         +kv("الرصيد المتبقي",d.cashUsd(a.balance))+'</section>';
       h+='<section class="job noprint"><h2>تسجيل دفعة جديدة</h2><div class="fgrid">'
-        +'<div><label>المبلغ المستلم — دولار أمريكي ($)</label><input id="skPayAmount" type="number" min="0" step="any" inputmode="decimal"></div>'
+        +'<div><label>المبلغ المستلم</label><input id="skPayAmount" type="number" min="0" step="any" inputmode="decimal"></div>'
         +'<div><label>تاريخ الدفعة</label><input id="skPayDate" type="date" value="'+d.today()+'"></div>'
         +'<div class="full"><label>ملاحظات</label><input id="skPayNote" placeholder="اختياري"></div></div>'
         +'<button type="button" class="primary" data-act="accountpay">حفظ الدفعة</button></section>';
@@ -56,7 +56,7 @@
       h+=openings.length?openings.map(function(p){return '<div class="fitem"><b>'+d.cashUsd(p.amount)+'</b><div class="fitem-v">'+d.escape(p.d||"-")+(p.note?' — '+d.escape(p.note):'')+'</div></div>';}).join(""):'<p>لا يوجد رصيد افتتاحي مسجل.</p>';
       var openingLatest=openings.length?openings[0]:null;
       h+='<div class="noprint" style="margin-top:12px"><div class="fgrid">'
-        +'<div><label for="skOpeningAmount">قيمة رصيد أول المدة الجديدة ($)</label><input id="skOpeningAmount" type="number" min="0" step="any" inputmode="decimal" value="'+d.escape(String(a.openingBalance))+'"></div>'
+        +'<div><label for="skOpeningAmount">قيمة رصيد أول المدة الجديدة</label><input id="skOpeningAmount" type="number" min="0" step="any" inputmode="decimal" value="'+d.escape(String(a.openingBalance))+'"></div>'
         +'<div><label for="skOpeningDate">تاريخ الرصيد</label><input id="skOpeningDate" type="date" value="'+d.escape(openingLatest&&openingLatest.d?openingLatest.d:d.today())+'"></div>'
         +'<div class="full"><label for="skOpeningNote">ملاحظات</label><input id="skOpeningNote" type="text" value="'+d.escape(openingLatest&&openingLatest.note?openingLatest.note:"")+'" placeholder="اختياري"></div>'
         +'</div><button type="button" class="primary" data-act="accountopening">حفظ تعديل رصيد أول المدة</button></div>';
