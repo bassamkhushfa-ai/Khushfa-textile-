@@ -14,9 +14,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run isolated security and finance tests
+      - name: Run isolated security and finance unit tests
         run: |
           node tests/finance-partition.test.cjs
           node tests/employee-session-gate.test.cjs
           node tests/employee-auth-bootstrap.test.cjs
           node tests/employee-invitations.test.cjs
+      - name: Install isolated Firestore emulator test dependencies
+        run: npm install --no-save firebase@10.12.2 @firebase/rules-unit-testing@3.0.4 firebase-tools@14
+      - name: Run Firestore security rules against Emulator
+        run: npx firebase emulators:exec --config firebase.rules-test.json --project demo-khushfa-rules --only firestore "node --test tests/firestore-rules.emulator.test.cjs"
