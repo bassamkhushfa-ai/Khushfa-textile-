@@ -24,8 +24,10 @@ const context = {
   fnum: n => Number.parseFloat(n) || 0,
   skUsdToSyp: n => (Number(n) || 0) * rate,
   fmoney: n => String(Math.round((Number(n) + Number.EPSILON) * 100) / 100),
-  ledSave: () => { saved++; },
-  LED: { sal: "sales" }
+  localStorage: { setItem: (key, value) => { saved++; context.savedKey = key; context.savedValue = value; } },
+  console: { error: () => {} },
+  alert: () => {},
+  SKS: "khushfa-sales"
 };
 const start = measurement.indexOf("  /* One-time migration: legacy sales invoices were stored in SYP.");
 const end = measurement.indexOf("  function skById", start);
@@ -42,7 +44,9 @@ assert.equal(oldInvoice.priceEdits[0].newPrice, "14");
 assert.equal(alreadyUsdInvoice.lines[0].p, "10", "USD invoices must not be converted again");
 assert.equal(saved, 1, "migration should persist once");
 
+assert.equal(context.skInvoiceCash(10), "1500 ل.س جديدة");
 rate = 200;
+assert.equal(context.skInvoiceCash(10), "2000 ل.س جديدة");
 assert.equal(oldInvoice.lines[0].p, "10", "changing FX must not alter stored USD prices");
 assert.equal(oldInvoice.disc, "2");
 assert.equal(oldInvoice.paid, "3");
