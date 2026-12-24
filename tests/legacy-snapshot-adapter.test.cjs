@@ -1,0 +1,65 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { LEGACY_COLLECTIONS, adaptLegacySnapshot } = require('../js/legacy-snapshot-adapter');
+
+const empty = () => [];
+const snapshot = Object.fromEntries(LEGACY_COLLECTIONS.map(name => [name, empty()]));
+snapshot.jobs.push({ id: 'job-1', name: 'Customer job' });
+snapshot.stk.push({
+  id: 'mat-1', name: 'بالمن 1', buy: '8.5', open: '20',
+  rolls: [
+    { id: 'roll-1', name: 'Roll 1', open: '15', warehouse: '1', buy: '8.5' },
+    { id: 'roll-2', name: 'Roll 2', open: '5', warehouse: '2', buy: '9' }
+  ]
+});
+snapshot.mov.push({ id: 'mov-1', mid: 'mat-1', rid: 'roll-1', t: 'in', q: '3' });
+snapshot.sal.push(
+  { id: 'sale-1', no: '1', type: 'wholesale', currency: 'USD', disc: '2', paid: '10',
+    lines: [{ mid: 'mat-1', rid: 'roll-1', q: '4', p: '12', c: '8.5', name: 'بالمن 1' }],
+    priceEdits: [{ lineIndex: 0, oldPrice: '11', newPrice: '12' }] },
+  { id: 'sale-void', no: '2', void: true, lines: [{ mid: 'mat-1', rid: 'roll-2', q: '2', p: '13', c: '9' }] },
+  { id: 'account-1', type: 'customerAccount', customerKey: 'cust-1', cust: 'Customer' },
+  { id: 'opening-1', type: 'customerOpeningBalance', currency: 'USD', customerKey: 'cust-1', amount: '50' },
+  { id: 'payment-1', type: 'customerPayment', currency: 'USD', customerKey: 'cust-1', amount: '10' },
+  { id: 'deleted-1', type: 'customerAccountDeleted', customerKey: 'cust-old' }
+);
+snapshot.pur.push({ id: 'purchase-1', lines: [{ mid: 'mat-1', rid: 'roll-1', q: '3', buy: '8.5' }] });
+
+const original = JSON.stringify(snapshot);
+const result = adaptLegacySnapshot(snapshot);
+
+assert.equal(result.mode, 'legacy-kapp-snapshot-adapter');
+assert.equal(result.readOnly, true);
+assert.equal(result.writesPerformed, 0);
+assert.deepEqual(JSON.stringify(snapshot), original);
+assert.deepEqual(result.sourceManifest.stk.ids, ['mat-1']);
+assert.equal(result.sourceManifest.sal.count, 6);
+
+const employee = result.employee.collections;
+assert.equal(employee.jobs[0].id, 'job-1');
+assert.equal(employee.stk[0].id, 'mat-1');
+assert.equal(employee.stk[0].buy, undefined);
+assert.equal(employee.stk[0].rolls[0].buy, undefined);
+assert.equal(employee.sal.length, 2);
+assert.equal(employee.sal[0].lines[0].c, undefined);
+assert.equal(employee.sal[0].priceEdits[0].newPrice, '12');
+assert.equal(employee.customerAccounts[0].cust, 'Customer');
+assert.equal(employee.customerAccounts[0].amount, undefined);
+
+const finance = result.managerFinance;
+assert.equal(finance.saleCosts[0].lines[0].historicalUnitCost, 8.5);
+assert.equal(finance.saleCosts[0].discount, 2);
+assert.equal(finance.customerLedger.length, 2);
+assert.equal(finance.accountControlRecords[0].id, 'deleted-1');
+assert.equal(finance.legacySal.length, 6);
+assert.equal(finance.purchases[0].lines[0].buy, '8.5');
+assert.equal(finance.rollCosts.length, 2);
+
+const balances = new Map(finance.inventory.map(r => [r.rollId, r.remainingMeters]));
+assert.equal(balances.get('roll-1'), 14);
+assert.equal(balances.get('roll-2'), 5); // void invoice does not consume stock
+
+assert.throws(() => adaptLegacySnapshot({ ...snapshot, pur: undefined }), /LEGACY_COLLECTION_REQUIRED:pur/);
+assert.throws(() => adaptLegacySnapshot({ ...snapshot, mov: [{ id: 'bad-mov', mid: 'missing', rid: 'x', t: 'in', q: 1 }] }), /MOVEMENT_ROLL_NOT_FOUND/);
+assert.throws(() => adaptLegacySnapshot({ ...snapshot, sal: [{ id: 'bad-sale', lines: [{ q: 1, p: 2 }] }] }), /INVALID_HISTORICAL_LINE_COST/);
+console.log('legacy snapshot adapter tests passed');
