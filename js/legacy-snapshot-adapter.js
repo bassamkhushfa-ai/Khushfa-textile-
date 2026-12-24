@@ -152,7 +152,7 @@ function adaptLegacySnapshot(snapshot) {
       if ((record.type === 'customerOpeningBalance' || record.type === 'customerPayment') && !deletedCustomerKeys.has(String(record.customerKey || normalizeCustomerName(record.cust || '')))) {
         customerLedger.push({
           id: String(record.id),
-          customerId: String(record.customerKey || record.cust || ''),
+          customerId: String(record.customerKey || normalizeCustomerName(record.cust || '')),
           currency: String(record.currency || 'USD'),
           kind: record.type === 'customerOpeningBalance' ? 'opening' : 'payment',
           amount: numeric(record.amount, 'INVALID_CUSTOMER_LEDGER_AMOUNT:' + record.id),
