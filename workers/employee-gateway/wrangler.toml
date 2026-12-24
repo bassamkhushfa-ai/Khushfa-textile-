@@ -1,0 +1,9 @@
+name = "khushfa-employee-gateway"
+main = "src/http-handler.mjs"
+compatibility_date = "2026-12-24"
+workers_dev = true
+
+# Configure the required environment values in the Cloudflare dashboard:
+# APP_ORIGIN, FIREBASE_PROJECT_ID, OWNER_UID, WORKSPACE_ID.
+# Store FIREBASE_WEB_API_KEY, FIREBASE_CLIENT_EMAIL, and FIREBASE_PRIVATE_KEY
+# as Worker secrets. Never commit service-account credentials.
