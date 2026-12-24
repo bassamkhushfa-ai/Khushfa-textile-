@@ -22,8 +22,8 @@
         if(s.type==="customerOpeningBalance"){a=ensure(name,key,s.phone);if(a)a.openingBalance+=toNumber(s.amount);return;}
         if(s.type==="customerPayment")return;
         a=ensure(name,key,s.phone);if(!a)return;
-        var t=saleTotals(s),fx=toNumber(s.accountFxRate)||toNumber(exchangeRate&&exchangeRate())||1;
-        a.gross+=t.gross/fx;a.discount+=t.disc/fx;a.net+=t.net/fx;a.invoicePaid+=t.paid/fx;a.count++;
+        var t=saleTotals(s);
+        a.gross+=t.gross;a.discount+=t.disc;a.net+=t.net;a.invoicePaid+=t.paid;a.count++;
         if((s.ts||0)>=a.latestTs){a.latestTs=s.ts||0;a.name=name;if(s.phone)a.phone=s.phone;}
       });
       sales.forEach(function(p){
