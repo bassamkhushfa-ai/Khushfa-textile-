@@ -228,12 +228,20 @@ test("active employee can use operational projections but cannot access finance"
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "movements", "move-profit"), {
     id: "move-profit", materialId: "material-public", qty: "3", type: "sale", profit: "999"
   }));
-  await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "customerAccounts", "customer-1"), {
-    id: "customer-1", name: "Customer", balance: "50"
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "customerAccounts", "customer-1"), {
+    id: "customer-1", customerKey: "key-1", name: "Customer", phone: "0991"
   }));
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "customerAccounts", "customer-leak"), {
-    id: "customer-leak", name: "Customer", balance: "50", profit: "500"
+    id: "customer-leak", customerKey: "key-leak", name: "Customer", balance: "50"
   }));
+  await assertSucceeds(setDoc(doc(managerDb, "stores", STORE, "customerAccounts", "customer-1"), {
+    id: "customer-1", customerKey: "key-1", name: "Customer", phone: "0991"
+  }));
+  await assertFails(setDoc(doc(managerDb, "stores", STORE, "customerAccounts", "customer-leak"), {
+    id: "customer-leak", customerKey: "key-leak", name: "Customer", openingBalance: "50"
+  }));
+  await assertSucceeds(getDoc(doc(employeeDb, "stores", STORE, "customerAccounts", "customer-1")));
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "customerLedger", "customer-1")));
 
   await assertFails(getDoc(doc(employeeDb, "stores", STORE, "privateFinanceSales", "sale-public")));
   await assertFails(getDoc(doc(employeeDb, "stores", STORE, "privateFinanceInventory", "material-public")));
