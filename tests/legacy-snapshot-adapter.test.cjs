@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { LEGACY_COLLECTIONS, adaptLegacySnapshot } = require('../js/legacy-snapshot-adapter');
+const { inventoryTotals, invoiceTotals, customerBalances } = require('../js/financial-metrics');
 
 const empty = () => [];
 const snapshot = Object.fromEntries(LEGACY_COLLECTIONS.map(name => [name, empty()]));
@@ -47,17 +48,21 @@ assert.equal(employee.customerAccounts[0].cust, 'Customer');
 assert.equal(employee.customerAccounts[0].amount, undefined);
 
 const finance = result.managerFinance;
-assert.equal(finance.saleCosts[0].lines[0].historicalUnitCost, 8.5);
+assert.equal(finance.saleCosts[0].lines[0].c, 8.5);
 assert.equal(finance.saleCosts[0].discount, 2);
 assert.equal(finance.customerLedger.length, 2);
 assert.equal(finance.accountControlRecords[0].id, 'deleted-1');
 assert.equal(finance.legacySal.length, 6);
 assert.equal(finance.purchases[0].lines[0].buy, '8.5');
 assert.equal(finance.rollCosts.length, 2);
+assert.equal(invoiceTotals(finance.saleCosts).totals.get('sale-1'), 46);
+assert.equal(invoiceTotals(finance.saleCosts).profits.get('sale-1'), 12);
+assert.equal(customerBalances(finance.customerLedger).get('cust-1|USD'), 40);
 
 const balances = new Map(finance.inventory.map(r => [r.rollId, r.remainingMeters]));
 assert.equal(balances.get('roll-1'), 14);
 assert.equal(balances.get('roll-2'), 5); // void invoice does not consume stock
+assert.equal(inventoryTotals(finance.inventory).get('mat-1|roll-1|1'), 14);
 
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, pur: undefined }), /LEGACY_COLLECTION_REQUIRED:pur/);
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, mov: [{ id: 'bad-mov', mid: 'missing', rid: 'x', t: 'in', q: 1 }] }), /MOVEMENT_ROLL_NOT_FOUND/);
