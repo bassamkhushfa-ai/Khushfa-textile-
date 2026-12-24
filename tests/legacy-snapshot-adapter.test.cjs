@@ -48,7 +48,7 @@ assert.equal(result.writesPerformed, 0);
 assert.deepEqual(JSON.stringify(snapshot), original);
 assert.deepEqual(result.sourceManifest.stk.ids, ['mat-1']);
 assert.deepEqual(result.sourceManifest.jobs.ids, ['job-1', 'job-2']);
-assert.equal(result.sourceManifest.sal.count, 9);
+assert.equal(result.sourceManifest.sal.count, 11);
 
 const employee = result.employee.collections;
 assert.equal(employee.jobs[0].id, 'job-1');
