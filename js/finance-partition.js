@@ -14,11 +14,11 @@
     pub.lines=(Array.isArray(pub.lines)?pub.lines:[]).map(function(line,index){
       var out=copy(line||{}),key=lineKey(line,index);
       finance.lines.push({key:key,c:line&&line.c!=null?String(line.c):"",external:!!(line&&line.external)});
-      delete out.c;
+      ["c","buy","cost","costUsd","unitCost","purchaseCost","purchasePrice","profit","profitUsd","margin"].forEach(function(k){delete out[k];});
       return out;
     });
     /* A public invoice must not leak cost/profit through unexpected legacy fields. */
-    ["cost","costUsd","profit","profitUsd","purchaseCost","purchaseTotal","margin"].forEach(function(k){delete pub[k];});
+    ["c","buy","cost","costUsd","unitCost","purchaseCost","purchasePrice","purchaseTotal","profit","profitUsd","margin","grossProfit","netProfit"].forEach(function(k){delete pub[k];});
     return {publicInvoice:pub,privateFinance:finance};
   }
   function mergeSale(publicInvoice,finance){
@@ -33,11 +33,11 @@
   }
   function splitMaterial(material){
     var pub=copy(material||{}),finance={schemaVersion:VERSION,materialId:String((material&&material.id)||""),buy:material&&material.buy!=null?String(material.buy):"",rolls:[]};
-    delete pub.buy;
+    ["buy","cost","costUsd","purchaseCost","purchasePrice","profit","profitUsd","margin"].forEach(function(k){delete pub[k];});
     pub.rolls=(Array.isArray(pub.rolls)?pub.rolls:[]).map(function(roll){
       var out=copy(roll||{}),id=String((roll&&roll.id)||"");
       finance.rolls.push({rollId:id,buy:roll&&roll.buy!=null?String(roll.buy):""});
-      delete out.buy;
+      ["buy","cost","costUsd","purchaseCost","purchasePrice","profit","profitUsd","margin"].forEach(function(k){delete out[k];});
       return out;
     });
     return {publicMaterial:pub,privateFinance:finance};
