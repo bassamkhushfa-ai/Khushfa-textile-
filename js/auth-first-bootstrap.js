@@ -44,7 +44,7 @@
            (membership.role!=="manager"&&membership.role!=="employee")){
           return publish("access-denied",user,null);
         }
-        var session=Object.freeze({uid:user.uid,storeId:membership.storeId,role:membership.role});
+        var session=Object.freeze({uid:user.uid,storeId:membership.storeId,role:membership.role,emailVerified:true,membershipActive:true});
         publish("runtime-loading",user,session);
         await options.loadRuntime(session);
         if(ticket!==generation){options.stopRuntime();return state;}
