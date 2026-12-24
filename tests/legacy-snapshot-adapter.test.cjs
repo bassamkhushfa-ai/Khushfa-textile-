@@ -22,7 +22,10 @@ snapshot.sal.push(
   { id: 'account-1', type: 'customerAccount', customerKey: 'customer', cust: 'Customer' },
   { id: 'opening-1', type: 'customerOpeningBalance', currency: 'USD', customerKey: 'customer', cust: 'Customer', amount: '50' },
   { id: 'payment-1', type: 'customerPayment', currency: 'USD', customerKey: 'customer', cust: 'Customer', amount: '10' },
-  { id: 'deleted-1', type: 'customerAccountDeleted', customerKey: 'cust-old' }
+  { id: 'deleted-1', type: 'customerAccountDeleted', customerKey: 'oldcustomer' },
+  { id: 'opening-old', type: 'customerOpeningBalance', currency: 'USD', customerKey: 'oldcustomer', cust: 'Old Customer', amount: '25' },
+  { id: 'payment-old', type: 'customerPayment', currency: 'USD', customerKey: 'oldcustomer', cust: 'Old Customer', amount: '5' },
+  { id: 'sale-old', no: '3', type: 'wholesale', kind: 'ws', cust: 'Old Customer', currency: 'USD', disc: '0', paid: '0', lines: [] }
 );
 snapshot.pur.push({ id: 'purchase-1', lines: [{ mid: 'mat-1', rid: 'roll-1', q: '3', buy: '8.5' }] });
 
@@ -43,7 +46,7 @@ assert.equal(result.writesPerformed, 0);
 assert.deepEqual(JSON.stringify(snapshot), original);
 assert.deepEqual(result.sourceManifest.stk.ids, ['mat-1']);
 assert.deepEqual(result.sourceManifest.jobs.ids, ['job-1', 'job-2']);
-assert.equal(result.sourceManifest.sal.count, 6);
+assert.equal(result.sourceManifest.sal.count, 9);
 
 const employee = result.employee.collections;
 assert.equal(employee.jobs[0].id, 'job-1');
@@ -51,7 +54,7 @@ assert.equal(employee.jobs.find(job => job.name === 'Second job').id, 'job-2');
 assert.equal(employee.stk[0].id, 'mat-1');
 assert.equal(employee.stk[0].buy, undefined);
 assert.equal(employee.stk[0].rolls[0].buy, undefined);
-assert.equal(employee.sal.length, 2);
+assert.equal(employee.sal.length, 3);
 assert.equal(employee.sal[0].lines[0].c, undefined);
 assert.equal(employee.sal[0].priceEdits[0].newPrice, '12');
 assert.equal(employee.customerAccounts[0].cust, 'Customer');
@@ -63,8 +66,9 @@ const finance = result.managerFinance;
 assert.equal(finance.saleCosts[0].lines[0].c, 8.5);
 assert.equal(finance.saleCosts[0].discount, 2);
 assert.equal(finance.customerLedger.length, 4);
+assert.equal(finance.customerLedger.some(entry => entry.customerId === 'oldcustomer'), false);
 assert.equal(finance.accountControlRecords[0].id, 'deleted-1');
-assert.equal(finance.legacySal.length, 6);
+assert.equal(finance.legacySal.length, 9);
 assert.equal(finance.purchases[0].lines[0].buy, '8.5');
 assert.equal(finance.rollCosts.length, 2);
 assert.equal(invoiceTotals(finance.saleCosts).totals.get('sale-1'), 46);
