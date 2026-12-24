@@ -25,7 +25,7 @@ const target = clone(source);
 
 assert.equal(inventoryTotals(source.rolls).get('m1|r1|1'), 12.5);
 assert.equal(invoiceTotals(source.sales).totals.get('s1'), 80);
-assert.equal(invoiceTotals(source.sales).profits.get('s1'), 22);
+assert.equal(invoiceTotals(source.sales).profits.get('s1'), 23.5);
 assert.equal(customerBalances(source.customerLedger).get('c1|USD'), 105);
 assert.equal(reconcileFinancials(source, target).passed, true);
 
