@@ -30,6 +30,20 @@ service cloud.firestore {
         && get(memberPath(storeId, request.auth.uid)).data.role == "manager";
     }
 
+    function hasNoSaleFinanceFields(data) {
+      return !data.keys().hasAny([
+        "c", "buy", "cost", "costUsd", "purchaseCost", "purchasePrice",
+        "purchaseTotal", "profit", "profitUsd", "margin", "grossProfit", "netProfit"
+      ]);
+    }
+
+    function hasNoInventoryFinanceFields(data) {
+      return !data.keys().hasAny([
+        "buy", "cost", "costUsd", "purchaseCost", "purchasePrice",
+        "profit", "profitUsd", "margin"
+      ]);
+    }
+
     // Existing per-user data remains available exactly as before during migration.
     match /users/{uid}/{document=**} {
       allow read, write: if signedIn() && request.auth.uid == uid;
@@ -111,10 +125,16 @@ service cloud.firestore {
     // Operational projections are shared by active managers and employees.
     // These documents must contain no purchase-cost or profit fields.
     match /stores/{storeId}/sales/{saleId} {
-      allow read, write: if hasActiveMembership(storeId);
+      allow read: if hasActiveMembership(storeId);
+      allow create, update: if hasActiveMembership(storeId)
+        && hasNoSaleFinanceFields(request.resource.data);
+      allow delete: if hasActiveMembership(storeId);
     }
     match /stores/{storeId}/inventory/{materialId} {
-      allow read, write: if hasActiveMembership(storeId);
+      allow read: if hasActiveMembership(storeId);
+      allow create, update: if hasActiveMembership(storeId)
+        && hasNoInventoryFinanceFields(request.resource.data);
+      allow delete: if hasActiveMembership(storeId);
     }
     match /stores/{storeId}/movements/{movementId} {
       allow read, write: if hasActiveMembership(storeId);
