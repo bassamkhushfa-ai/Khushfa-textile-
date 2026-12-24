@@ -1,6 +1,5 @@
 const assert = require("node:assert/strict");
-require("../js/finance-partition.js");
-const P = global.KSFinancePartition || module.exports.KSFinancePartition;
+const P = require("../js/finance-partition.js").KSFinancePartition;
 assert.ok(P, "partition API should be exported");
 
 const sale = {
