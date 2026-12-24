@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict');
+const isolation = require('../js/employee-photo-isolation.js');
+const manager = {storeId:'manager-uid', role:'manager', uid:'manager-uid'};
+const employee = {storeId:'manager-uid', role:'employee', uid:'employee-uid'};
+const otherEmployee = {storeId:'manager-uid', role:'employee', uid:'other-uid'};
+const otherStore = {storeId:'other-store', role:'employee', uid:'employee-uid'};
+const names = [manager, employee, otherEmployee, otherStore].map(isolation.databaseName);
+assert.equal(new Set(names).size, names.length, 'each identity scope must receive a separate photo database');
+assert.ok(names.every(n => n.startsWith('khushfa-measure-v2-')));
+assert.ok(!names.includes('khushfa-measure'), 'legacy photo database must never be selected');
+assert.throws(() => isolation.databaseName({storeId:'s', role:'employee'}), /uid is required/);
+assert.throws(() => isolation.databaseName(null), /session scope is required/);
+console.log('employee-photo-isolation: all tests passed');
