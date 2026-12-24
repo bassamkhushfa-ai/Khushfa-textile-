@@ -4,7 +4,7 @@ const { projectEmployeeSale } = require('../js/employee-sale-projection');
 
 const legacy = {
   id: 's-1', no: '105', ts: 123, d: '2026-12-24',
-  cust: 'Customer', phone: '123', kind: 'ws', currency: 'USD',
+  cust: 'Customer', customerKey: 'customer-key-1', phone: '123', kind: 'ws', currency: 'USD',
   disc: '0', paid: '10', note: 'note', void: false,
   privateMargin: '999', cost: '100', profit: '50',
   lines: [{
@@ -23,6 +23,7 @@ const projection = projectEmployeeSale(legacy);
 
 assert.deepEqual(JSON.parse(JSON.stringify(legacy)), JSON.parse(before));
 assert.equal(projection.id, 's-1');
+assert.equal(projection.customerKey, 'customer-key-1');
 assert.equal(projection.lines[0].p, '25');
 assert.equal(projection.lines[0].c, undefined);
 assert.equal(projection.lines[0].buy, undefined);
