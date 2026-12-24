@@ -48,6 +48,7 @@ function invoiceTotals(invoices) {
   const totals = new Map();
   const profits = new Map();
   for (const invoice of invoices) {
+    if (invoice && invoice.void) continue;
     if (!invoice || invoice.id == null || !Array.isArray(invoice.lines)) {
       throw new Error('INVALID_INVOICE');
     }
@@ -61,8 +62,10 @@ function invoiceTotals(invoices) {
       total += q * p;
       profit += q * (p - c);
     }
-    totals.set(String(invoice.id), round(total, 2));
-    profits.set(String(invoice.id), round(profit, 2));
+    const discount = finiteNumber(invoice.discount == null ? 0 : invoice.discount, 'INVALID_INVOICE_DISCOUNT');
+    if (discount < 0) throw new Error('NEGATIVE_INVOICE_DISCOUNT');
+    totals.set(String(invoice.id), round(total - discount, 2));
+    profits.set(String(invoice.id), round(profit - discount, 2));
   }
   return { totals, profits };
 }
@@ -77,6 +80,7 @@ function customerBalances(entries) {
     if (!['opening', 'charge', 'adjustment', 'payment'].includes(entry.kind)) {
       throw new Error('UNKNOWN_CUSTOMER_LEDGER_KIND');
     }
+    if (entry.void) return 0;
     return entry.kind === 'payment' ? -amount : amount;
   });
 }
