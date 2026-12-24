@@ -2,10 +2,12 @@
 const assert = require('node:assert/strict');
 const { buildDryRun } = require('../js/migration-dry-run');
 
+const originalRecords = [{ id: 'sale-1', total: 120 }, { id: 'sale-2', total: 75 }];
+const originalSnapshot = JSON.stringify(originalRecords);
 const good = buildDryRun({ mappings: [{
   sourceName: 'legacy-sales',
   targetName: 'stores/storeA/sales',
-  sourceRecords: [{ id: 'sale-1', total: 120 }, { id: 'sale-2', total: 75 }],
+  sourceRecords: originalRecords,
   project: record => [
     { id: record.id, data: { total: record.total } },
     { id: record.id + '-finance', data: { private: true } }
@@ -16,6 +18,7 @@ assert.equal(good.writesPerformed, 0);
 assert.equal(good.manifest[0].sourceCount, 2);
 assert.equal(good.manifest[0].projectedDocumentCount, 4);
 assert.ok(good.manifest[0].targetIds.includes('sale-1'));
+assert.equal(JSON.stringify(originalRecords), originalSnapshot, 'dry run must not mutate source snapshots');
 
 const missingId = buildDryRun({ mappings: [{
   sourceName: 'legacy',
@@ -47,5 +50,32 @@ const lostId = buildDryRun({ mappings: [{
   project: () => [{ id: 'new-id', data: {} }]
 }]});
 assert.ok(lostId.errors.some(e => e.code === 'SOURCE_ID_NOT_PRESERVED'));
+
+const duplicateSource = buildDryRun({ mappings: [{
+  sourceName: 'legacy',
+  targetName: 'target',
+  sourceRecords: [{ id: 'duplicate' }, { id: 'duplicate' }],
+  project: r => [{ id: r.id, data: {} }]
+}]});
+assert.equal(duplicateSource.safeToReview, false);
+assert.ok(duplicateSource.errors.some(e => e.code === 'DUPLICATE_SOURCE_ID'));
+
+const invalidTarget = buildDryRun({ mappings: [{
+  sourceName: 'legacy',
+  targetName: 'target',
+  sourceRecords: [{ id: 'valid-source' }],
+  project: r => [{ id: 'bad/target', data: {} }]
+}]});
+assert.equal(invalidTarget.safeToReview, false);
+assert.ok(invalidTarget.errors.some(e => e.code === 'INVALID_TARGET_DOCUMENT'));
+
+const projectionFailure = buildDryRun({ mappings: [{
+  sourceName: 'legacy',
+  targetName: 'target',
+  sourceRecords: [{ id: 'source-1' }],
+  project: () => { throw new Error('unsupported legacy shape'); }
+}]});
+assert.equal(projectionFailure.safeToReview, false);
+assert.ok(projectionFailure.errors.some(e => e.code === 'PROJECTION_FAILED'));
 
 console.log('migration-dry-run tests passed');
