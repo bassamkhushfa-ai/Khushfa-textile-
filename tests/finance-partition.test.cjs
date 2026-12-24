@@ -6,7 +6,7 @@ const sale = {
   id: "s1", no: "12", cust: "Customer", paid: "10",
   lines: [
     {mid:"m1",rid:"r1",name:"Fabric",q:"2",p:"7",c:"3.5"},
-    {mid:"m2",rid:"r2",name:"External",q:"1",p:"9",c:"",external:true}
+    {mid:"m2",rid:"r2",name:"External",q:"1",p:"9",external:true}
   ],
   priceEdits:[{lineIndex:0,oldPrice:"6",newPrice:"7"}]
 };
