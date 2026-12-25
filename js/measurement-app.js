@@ -2085,7 +2085,7 @@
     if(!gs.length)h+='<p style="color:var(--mute)">لا توجد مجموعات بعد. اضغط «+ مجموعة جديدة» ثم أضف موادها.</p>';
     gs.forEach(function(g){
       var n=0,t=0;skMat.forEach(function(m){if(m.gid===g.id){n++;t+=mp[m.id];}});
-      h+='<div class="ledfold" data-id="'+esc(g.id)+'"><button type="button" class="fopen" data-act="grp">📁 '+esc(g.name)+' <small>('+n+' مادة — '+fmoney(t)+' م)</small></button><button type="button" class="fren" data-act="grpren" aria-label="تعديل الاسم">✎</button><button type="button" class="ledx" data-act="grpdel" aria-label="حذف المجموعة">✕</button></div>';
+      h+='<div class="ledfold" data-id="'+esc(g.id)+'"><button type="button" class="fopen" data-act="grp">📁 '+esc(g.name)+' <small>('+n+' مادة — '+fmoney(t)+' م)</small></button>'+(isEmployeeSession?'':'<button type="button" class="fren" data-act="grpren" aria-label="تعديل الاسم">✎</button><button type="button" class="ledx" data-act="grpdel" aria-label="حذف المجموعة">✕</button>')+'</div>';
     });
     return h+'</div>';
   }
@@ -2134,7 +2134,7 @@
     if(!isNew&&m.external)h+='<div class="calc">مادة طلب خارجي — لا تُدار كميتها ضمن المستودع.</div>';
     h+='<div class="bar" style="margin-top:10px"><button type="button" class="primary" data-act="matsave">💾 حفظ</button></div>';
     if(!isNew&&!m.external)h+='<div class="bar" style="margin-top:8px"><button type="button" data-act="in">➕ إضافة رول جديد</button><button type="button" data-act="out">➖ إخراج / تالف</button><button type="button" data-act="adj">⚖️ جرد وتصحيح</button><button type="button" data-act="log">📜 سجل الحركة</button></div>';
-    if(!isNew)h+='<div class="bar" style="margin-top:8px"><button type="button" class="del" data-act="matdel">حذف المادة</button></div>';
+    if(!isNew&&!isEmployeeSession)h+='<div class="bar" style="margin-top:8px"><button type="button" class="del" data-act="matdel">حذف المادة</button></div>';
     return h+'</section>';
   }
   function skMatSave(){
@@ -2682,7 +2682,7 @@
 
   /* ---------- events ---------- */
   function skAct(a,b){
-    if(isEmployeeSession&&['fx','backup','restore','accounts','accountnew','accountsave','accountopen','accountpay','accountopening','accountdelete','accountprint','purchase','purchaseaddrow','purchaseremoverow','purchasesave','purchaseopen','purchaseprint','salevoid'].indexOf(a)>=0){alert('هذه العملية متاحة للمدير فقط.');return;}
+    if(isEmployeeSession&&['fx','backup','restore','accounts','accountnew','accountsave','accountopen','accountpay','accountopening','accountdelete','accountprint','purchase','purchaseaddrow','purchaseremoverow','purchasesave','purchaseopen','purchaseprint','salevoid','grpnew','grpren','grpdel','matdel','rolldel','imp'].indexOf(a)>=0){alert('هذه العملية متاحة للمدير فقط.');return;}
     var id=b.getAttribute("data-id"),row=b.closest("[data-id]");
     if(!id&&row)id=row.getAttribute("data-id");
     var cur=(skScreen==="mat"&&skArg&&skArg.id)?skMatBy(skArg.id):null;
