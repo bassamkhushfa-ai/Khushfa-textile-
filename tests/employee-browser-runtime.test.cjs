@@ -62,5 +62,27 @@ async function scenario(role) {
   f.auth.currentUser={uid:'different',emailVerified:true};
   assert.equal(r.status().runtimeLoaded,true);
   await r.stop();
+  let staleAuth;
+  let syncStarted=false;
+  const staleSession={uid:'u-stale',email:'stale@example.com',storeId:'store1',role:'employee',emailVerified:true,membershipActive:true};
+  const staleFirebase={auth:{currentUser:{uid:'u-stale',emailVerified:true}},db:{},authSdk:{},firestoreSdk:{}};
+  const staleRuntime=createEmployeeBrowserRuntime({
+    initializeFirebase:async()=>staleFirebase,
+    createAuthController:o=>({start(){staleAuth=o.onAuthorized;},stop(){}}),
+    createScriptLoader:o=>({failed:()=>false,loaded:()=>[],start:async s=>{
+      const normalized=Object.freeze({...s});
+      await o.prepareStorage(normalized);
+      staleFirebase.auth.currentUser={uid:'someone-else',emailVerified:true};
+      await o.startStoreSync(normalized);
+    }}),
+    createStoreRuntime:()=>{syncStarted=true;return {refreshEmployeeSnapshot:async()=>{}};},
+    getKapp:()=>({snap(){},applyRemote(){}}),
+    prepareStorage:async()=>({getItem(){},setItem(){},removeItem(){}}),
+    loadScript:async()=>{},onState:()=>{}
+  });
+  await staleRuntime.start();
+  await assert.rejects(staleAuth(staleSession),/AUTH_SESSION_STALE/);
+  assert.equal(syncStarted,false);
+  await staleRuntime.stop();
   console.log('employee browser runtime composition tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
