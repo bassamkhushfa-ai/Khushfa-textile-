@@ -24,7 +24,7 @@ const managerSession = {
 };
 const snapshot = {
   employee: { collections: {
-    fabs: [], cats: [], whf: [], whs: [], invg: [], inv: [],
+    fabs: [], cats: [], whf: [], whs: [], invg: [], inv: [], stkg: [{ id: 'stock-group-1', name: 'بالمن' }],
     sal: [{
       id: 'sale-1', no: 'S-1', ts: 1, paid: 12,
       lines: [{ name: 'Fabric', q: 2, p: 6 }],
@@ -74,12 +74,12 @@ test('manager publisher writes real employee views that employee can query safel
   const plan = createEmployeeViewPublicationPlan(snapshot, STORE);
   const published = await publisher.publish(plan);
   assert.equal(published.published, true);
-  assert.equal(published.writeCount, 7);
+  assert.equal(published.writeCount, 8);
 
   // A repeated snapshot must not attempt to overwrite append-only price history.
   const repeated = await publisher.publish(plan);
   assert.equal(repeated.published, true);
-  assert.equal(repeated.writeCount, 6);
+  assert.equal(repeated.writeCount, 7);
   assert.equal(repeated.skippedExistingCount, 1);
 
   // The same immutable history ID cannot be republished with altered content.
@@ -103,6 +103,10 @@ test('manager publisher writes real employee views that employee can query safel
     employeeDb, 'stores', STORE, 'employeeViews', 'sales', 'items', 'sale-1', 'priceEdits'
   )));
   assert.equal(edits.size, 1);
+  const stockGroups = await assertSucceeds(getDocs(collection(
+    employeeDb, 'stores', STORE, 'employeeViews', 'stkg', 'items'
+  )));
+  assert.equal(stockGroups.size, 1);
   const inventory = await assertSucceeds(getDocs(collection(
     employeeDb, 'stores', STORE, 'employeeViews', 'inventory', 'items'
   )));
