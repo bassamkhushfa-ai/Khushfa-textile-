@@ -3569,6 +3569,7 @@
         }
         function renderSession(state) {
           const status = state && state.state;
+          const hadActiveSession = !!activeSession;
           const ready = status === "ready" && state.session;
           if (document.body && document.body.classList && typeof document.body.classList.toggle === "function") {
             document.body.classList.toggle("kh-employee-role", !!(ready && state.session.role === "employee"));
@@ -3585,6 +3586,9 @@
             if (status === "signed-out" || status === "stopped" || status === "access-denied" || status === "error") {
               activeSession = null;
               managerInvitationAdapter = null;
+              if (status === "signed-out" && hadActiveSession && root.location && typeof root.location.reload === "function") {
+                root.location.reload();
+              }
             }
           }
           if (typeof options.onState === "function") options.onState(state);
