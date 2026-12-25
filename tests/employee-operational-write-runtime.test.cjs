@@ -44,3 +44,13 @@ test('rejects deletions until an audited void flow exists',async()=>{
  runtime.setBaseline(projection(base()));
  await assert.rejects(runtime.commitProjection(projection([base()[0]])),/EMPLOYEE_DELETE_REQUIRES_AUDITED_VOID/);
 });
+
+test('advances baseline after a durable commit even if the session expires immediately afterward',async()=>{
+ let current=true;
+ const runtime=createEmployeeOperationalWriteRuntime({session,isSessionCurrent:()=>current,
+  firestoreAdapter:{commitWritePlan:async()=>{current=false;return{committed:true,writeCount:1};}}});
+ runtime.setBaseline(projection(base()));
+ const next=base();next[1]={path:next[1].path,data:{name:'Fabric',q:2,p:13}};
+ await assert.rejects(runtime.commitProjection(projection(next)),/AUTH_SESSION_STALE/);
+ assert.equal(runtime.baselineCount(),2);
+});
