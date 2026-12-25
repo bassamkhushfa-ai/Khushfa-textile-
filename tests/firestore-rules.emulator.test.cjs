@@ -393,6 +393,11 @@ test("employee can query isolated employee views but not source collections", as
   await seedInvite();
   await acceptInvite();
   const managerDb = db(MANAGER, "manager@example.com");
+  await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "jobs", "items", "query-job"), {
+    id: "query-job", payload: JSON.stringify({
+      id: "query-job", head: { name: "Customer" }, rooms: [], kind: "curtain", saved: true, updated: 1
+    })
+  });
   await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "sales", "items", "query-sale"), {
     id: "query-sale", no: "Q-1", ts: 1
   });
@@ -406,6 +411,8 @@ test("employee can query isolated employee views but not source collections", as
     id: "query-customer", customerKey: "key-1", name: "Customer"
   });
   const employeeDb = db(EMPLOYEE, "staff@example.com");
+  await assertSucceeds(getDoc(doc(employeeDb, "stores", STORE, "employeeViews", "jobs", "items", "query-job")));
+  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "jobs", "items")));
   await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "sales", "items")));
   await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "inventory", "items")));
   await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "movements", "items")));
@@ -414,6 +421,9 @@ test("employee can query isolated employee views but not source collections", as
   await assertFails(getDocs(collection(employeeDb, "stores", STORE, "inventory")));
   await assertFails(getDocs(collection(employeeDb, "stores", STORE, "movements")));
   await assertFails(getDocs(collection(employeeDb, "stores", STORE, "customerAccounts")));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "employeeViews", "jobs", "items", "forged-job"), {
+    id: "forged-job", payload: "{}"
+  }));
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "employeeViews", "sales", "items", "forged"), {
     id: "forged", no: "Q-2", ts: 2, profit: "999"
   }));
