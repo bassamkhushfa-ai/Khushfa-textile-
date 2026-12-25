@@ -7,6 +7,7 @@
 (function(root){
   "use strict";
   var manifest=[
+    "js/employee-photo-isolation.js",
     "js/photo-store.js",
     "js/measurement-utils.js",
     "js/customer-accounts.js",
@@ -44,6 +45,7 @@
           throw new Error("account-scoped storage facade required");
         }
         root.__khLocalStorage=scopedStorage;
+        root.__khEmployeeSessionScope=safeSession;
         for(var i=0;i<manifest.length;i++){
           await options.loadScript(manifest[i],safeSession);
           loaded.push(manifest[i]);
