@@ -23,6 +23,7 @@ const businessScripts = [
 const expectedAuthFirstManifest = [
   'js/employee-local-isolation.js',
   'js/employee-photo-isolation.js',
+  'js/employee-indexeddb-isolation.js',
   ...businessScripts
 ];
 
