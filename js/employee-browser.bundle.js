@@ -3512,6 +3512,7 @@
         const inviteButton = inviteRoot && inviteRoot.querySelector("[data-invite-create]");
         const inviteRefresh = inviteRoot && inviteRoot.querySelector("[data-employee-refresh]");
         const managerSyncButton = inviteRoot && inviteRoot.querySelector("[data-manager-sync]");
+        const employeeSyncButton = document.getElementById("employeeSyncButton");
         const inviteContext = options.inviteContext || (function() {
           const params = new URLSearchParams(root.location && root.location.search || "");
           const storeId = params.get("storeId");
@@ -3520,6 +3521,7 @@
         })();
         let firebase = null;
         let activeStoreRuntime = null;
+        let activeSaveHook = null;
         let managerInvitationAdapter = null;
         let activeSession = null;
         let composition = null;
@@ -3580,15 +3582,20 @@
             appRoot.hidden = false;
             authRoot.hidden = true;
             if (inviteRoot) inviteRoot.hidden = state.session.role !== "manager";
+            if (employeeSyncButton) employeeSyncButton.hidden = state.session.role !== "employee";
+            if (managerSyncButton) managerSyncButton.hidden = state.session.role !== "manager";
             activeSession = state.session;
           } else {
             appRoot.hidden = true;
             authRoot.hidden = false;
             if (inviteRoot) inviteRoot.hidden = true;
+            if (employeeSyncButton) employeeSyncButton.hidden = true;
+            if (managerSyncButton) managerSyncButton.hidden = true;
             if (status === "signed-out" || status === "stopped" || status === "access-denied" || status === "error") {
               activeSession = null;
               managerInvitationAdapter = null;
               activeStoreRuntime = null;
+              activeSaveHook = null;
               if (status === "signed-out" && hadActiveSession && root.location && typeof root.location.reload === "function") {
                 root.location.reload();
               }
@@ -3648,20 +3655,23 @@
             getKapp: () => root.KAPP,
             prepareStorage,
             loadScript,
-            installEmployeeSaveHook: ({ commit }) => modules.createEmployeeKappSaveHook({
-              target: root,
-              delayMs: 600,
-              commit: async () => {
-                const result = await commit();
-                if (result && result.committed === true) setEmployeeSaveStatus("\u062A\u0645 \u062D\u0641\u0638 \u0627\u0644\u062A\u0639\u062F\u064A\u0644\u0627\u062A.");
-                return result;
-              },
-              onError: (error) => {
-                const message = "\u062A\u0639\u0630\u0631 \u062D\u0641\u0638 \u0627\u0644\u062A\u0639\u062F\u064A\u0644\u0627\u062A: " + String(error && (error.code || error.message) || error);
-                if (typeof options.onSaveError === "function") options.onSaveError(error);
-                else setEmployeeSaveStatus(message);
-              }
-            }),
+            installEmployeeSaveHook: ({ commit }) => {
+              activeSaveHook = modules.createEmployeeKappSaveHook({
+                target: root,
+                delayMs: 600,
+                commit: async () => {
+                  const result = await commit();
+                  if (result && result.committed === true) setEmployeeSaveStatus("\u062A\u0645 \u062D\u0641\u0638 \u0627\u0644\u062A\u0639\u062F\u064A\u0644\u0627\u062A.");
+                  return result;
+                },
+                onError: (error) => {
+                  const message = "\u062A\u0639\u0630\u0631 \u062D\u0641\u0638 \u0627\u0644\u062A\u0639\u062F\u064A\u0644\u0627\u062A: " + String(error && (error.code || error.message) || error);
+                  if (typeof options.onSaveError === "function") options.onSaveError(error);
+                  else setEmployeeSaveStatus(message);
+                }
+              });
+              return activeSaveHook;
+            },
             onState: renderSession
           }
         });
@@ -3685,6 +3695,21 @@
           await activeStoreRuntime.refreshManagerOperationalState();
           await activeStoreRuntime.publishManagerSnapshot();
           setStatus("\u062A\u0645 \u0627\u0633\u062A\u0644\u0627\u0645 \u062A\u063A\u064A\u064A\u0631\u0627\u062A \u0627\u0644\u0645\u0648\u0638\u0641\u064A\u0646 \u0648\u062A\u062D\u062F\u064A\u062B \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0634\u062A\u0631\u0643\u0629.");
+          return Object.freeze({ refreshed: true, storeId: activeSession.storeId });
+        }
+        async function refreshEmployeeData() {
+          if (!activeSession || activeSession.role !== "employee" || !activeStoreRuntime || typeof activeStoreRuntime.refreshEmployeeSnapshot !== "function" || !activeSaveHook || typeof activeSaveHook.flush !== "function") {
+            throw new Error("ACTIVE_EMPLOYEE_SYNC_RUNTIME_REQUIRED");
+          }
+          let saved;
+          do {
+            saved = await activeSaveHook.flush();
+            if (!saved || saved.committed !== true) {
+              throw saved && saved.error || new Error("EMPLOYEE_PENDING_CHANGES_NOT_SAVED");
+            }
+          } while (typeof activeSaveHook.pending === "function" && activeSaveHook.pending());
+          await activeStoreRuntime.refreshEmployeeSnapshot();
+          setEmployeeSaveStatus("\u062A\u0645 \u062A\u062D\u062F\u064A\u062B \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0634\u062A\u0631\u0643\u0629.");
           return Object.freeze({ refreshed: true, storeId: activeSession.storeId });
         }
         async function refreshEmployees() {
@@ -3742,6 +3767,16 @@
             managerSyncButton.disabled = false;
           }
         });
+        if (employeeSyncButton) employeeSyncButton.addEventListener("click", async () => {
+          employeeSyncButton.disabled = true;
+          try {
+            await refreshEmployeeData();
+          } catch (error) {
+            setEmployeeSaveStatus("\u062A\u0639\u0630\u0631 \u062A\u062D\u062F\u064A\u062B \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A: " + String(error && (error.code || error.message) || error));
+          } finally {
+            employeeSyncButton.disabled = false;
+          }
+        });
         if (inviteRefresh) inviteRefresh.addEventListener("click", () => {
           void refreshEmployees().catch((error) => setStatus("\u062A\u0639\u0630\u0631 \u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0645\u0648\u0638\u0641\u064A\u0646: " + String(error && (error.code || error.message) || error)));
         });
@@ -3762,6 +3797,8 @@
             activeSession = null;
             managerInvitationAdapter = null;
             activeStoreRuntime = null;
+            activeSaveHook = null;
+            if (employeeSyncButton) employeeSyncButton.hidden = true;
             if (document.body && document.body.classList && typeof document.body.classList.toggle === "function") document.body.classList.toggle("kh-employee-role", false);
             appRoot.hidden = true;
             authRoot.hidden = false;
@@ -3770,6 +3807,7 @@
           createInvite,
           refreshEmployees,
           refreshStoreData,
+          refreshEmployeeData,
           status: () => Object.freeze({
             started,
             role: activeSession && activeSession.role || null,
