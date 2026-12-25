@@ -610,7 +610,8 @@
             }
           });
           const unique = [...new Set(candidates)];
-          return unique.length === 1 ? unique[0] : null;
+          if (unique.length === 1) return unique[0];
+          return unique.length === 0 && !inviteContext ? user.uid : null;
         });
         async function resolveMembership(user, storeId) {
           const current = auth.currentUser;
@@ -618,7 +619,18 @@
           if (current.emailVerified !== true) throw new Error("AUTH_EMAIL_UNVERIFIED");
           const ref = firestoreSdk.doc(db, "stores", storeId, "members", user.uid);
           const snap = await firestoreSdk.getDoc(ref);
-          if (!snap || snap.exists() !== true) return null;
+          if (!snap || snap.exists() !== true) {
+            if (storeId === user.uid) {
+              return {
+                uid: user.uid,
+                email: user.email,
+                role: "manager",
+                active: true,
+                legacyManager: true
+              };
+            }
+            return null;
+          }
           const member = snap.data();
           return member && typeof member === "object" ? member : null;
         }
