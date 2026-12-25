@@ -30,6 +30,7 @@ test('employee coordinator loads only approved view collections and nested docum
   const calls = [];
   const rows = {
     jobs: [{ id: 'job-1', data: { id: 'job-1', head: { name: 'Customer' }, rooms: [] } }],
+    cats: [], whf: [], whs: [], invg: [], inv: [],
     sales: [{ id: 's1', data: { id: 's1' } }],
     inventory: [{ id: 'i1', data: { id: 'i1' } }],
     movements: [],
@@ -53,6 +54,9 @@ test('employee coordinator loads only approved view collections and nested docum
   assert.equal(snapshot.storeId, 'store-1');
   assert.deepEqual(snapshot.collections.jobs, { 'job-1': rows.jobs[0].data });
   assert.deepEqual(snapshot.collections.sales, rows.sales);
+  assert.deepEqual(snapshot.collections.cats, []);
+  assert.deepEqual(snapshot.collections.whs, []);
+  assert.deepEqual(snapshot.collections.inv, []);
   assert.deepEqual(snapshot.collections.lines, [{ parentId: 's1', rows: rows.lines }]);
   assert.deepEqual(snapshot.collections.rolls, [{ parentId: 'i1', rows: rows.rolls }]);
   assert.ok(calls.some(([kind]) => kind === 'customerAccounts'));
