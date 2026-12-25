@@ -51,6 +51,7 @@ jobs:
           node tests/employee-store-sync-factory.integration.test.cjs
           node tests/employee-kapp-runtime-compatibility.test.cjs
           node tests/employee-kapp-remote-payload.test.cjs
+          node tests/employee-kapp-store-snapshot-adapter.test.cjs
           node tests/employee-job-projection.test.cjs
           node tests/employee-catalog-projection.test.cjs
           node tests/employee-fabs-projection.test.cjs
