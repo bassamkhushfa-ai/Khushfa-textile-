@@ -6,10 +6,25 @@ vm.runInNewContext(fs.readFileSync("js/auth-first-script-loader.js","utf8"),sand
 const api=sandbox.KHRuntimeScriptLoader;
 (async function(){
   const calls=[];
-  const scopedStorage={getItem(){return null;},setItem(){},removeItem(){}};
+  let scopedStorage;
   const loader=api.create({
-    async prepareStorage(session){calls.push({path:"[storage]",session});return scopedStorage;},
-    async loadScript(path,session){assert.equal(sandbox.__khLocalStorage,scopedStorage,"scoped storage must exist before app scripts load");calls.push({path,session});},
+    async prepareStorage(session){
+      calls.push({path:"[storage]",session});
+      assert.equal(typeof sandbox.KHLocalIsolation.createStorageFacade,"function",
+        "local isolation helper must load before storage preparation");
+      scopedStorage=sandbox.KHLocalIsolation.createStorageFacade(sandbox.localStorage,{
+        authorized:true,uid:session.uid,storeId:session.storeId,role:session.role,legacyOwnerUid:session.storeId
+      });
+      return scopedStorage;
+    },
+    async loadScript(path,session){
+      calls.push({path,session});
+      if(path==="js/employee-local-isolation.js"){
+        vm.runInNewContext(fs.readFileSync(path,"utf8"),sandbox);
+      }else{
+        assert.equal(sandbox.__khLocalStorage,scopedStorage,"scoped storage must exist before app scripts load");
+      }
+    },
     async startStoreSync(session){calls.push({path:"[store-sync]",session});}
   });
   await assert.rejects(loader.start(null),/verified active membership/);
@@ -21,7 +36,7 @@ const api=sandbox.KHRuntimeScriptLoader;
   const session={uid:"employee-uid",email:"staff@example.com",storeId:"manager-uid",role:"employee",emailVerified:true,membershipActive:true};
   const result=await loader.start(session);
   assert.deepEqual(Array.from(result),Array.from(api.manifest).concat("[injected-role-aware-store-sync]"));
-  assert.deepEqual(calls.map(x=>x.path),["[storage]"].concat(Array.from(api.manifest),["[store-sync]"]));
+  assert.deepEqual(calls.map(x=>x.path),[api.manifest[0],"[storage]"].concat(Array.from(api.manifest.slice(1)),["[store-sync]"]));
   assert.equal(sandbox.__khLocalStorage,scopedStorage);
   assert.equal(sandbox.__khEmployeeSessionScope.uid,session.uid);
   assert.equal(sandbox.__khEmployeeSessionScope.role,session.role);
