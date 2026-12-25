@@ -6,12 +6,12 @@ const { createEmployeeKappWriteProjection } = require('../js/employee-kapp-write
 test('converts keyed employee KAPP sales, inventory and movements into scoped operational docs', () => {
   const projection = createEmployeeKappWriteProjection({
     sal: {
-      s1: { id:'s1', no:'1', ts:10, cust:'Customer', paid:90,
+      s1: { id:'s1', no:'1', ts:10, cust:'Customer',
         lines:[{ name:'Fabric', q:2, p:12, mid:'m1', rid:'r1' }],
         priceEdits:[{ lineIndex:0, oldPrice:10, newPrice:12, at:11 }] }
     },
     stk: {
-      m1: { id:'m1', name:'Fabric', buy:4,
+      m1: { id:'m1', name:'Fabric',
         rolls:[{ id:'r1', name:'Roll 1', open:20, warehouse:'1' }] }
     },
     mov: { mv1: { id:'mv1', mid:'m1', rid:'r1', t:'out', q:2, ts:12 } }
