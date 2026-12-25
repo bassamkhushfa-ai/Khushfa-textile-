@@ -16,7 +16,13 @@ const contracts=[
   "if(!isEmployeeSession)tot.push([\"المتبقي\"",
   "!isEmployeeSession&&t.rem>0?",
   "!isEmployeeSession&&!priceEditing?'<button type=\"button\" class=\"del\" data-act=\"salevoid\"",
-  "paid:isEmployeeSession?'0':String(r2(skNum(s.paid)))"
+  "paid:isEmployeeSession?'0':String(r2(skNum(s.paid)))",
+  "function showCurtainsHome(){\\n    if(isEmployeeSession){stkGo(\\\"salesHome\\\");return;}",
+  "function showFab(){\\n    if(isEmployeeSession){stkGo(\\\"salesHome\\\");return;}",
+  "function showForm(){if(isEmployeeSession){stkGo(\\\"salesHome\\\");return;}",
+  "function showList(){\\n    if(isEmployeeSession){stkGo(\\\"salesHome\\\");return;}",
+  "if(tab===\\\"curtains\\\"){if(isEmployeeSession){stkGo(\\\"salesHome\\\");return;}",
+  "if(isEmployeeSession){stkGo(\\\"salesHome\\\");return;}if(k===\\\"stock\\\""
 ];
 for(const contract of contracts)assert.ok(source.includes(contract),'missing employee UI privacy contract: '+contract);
 console.log('Employee financial UI privacy contract tests passed');
