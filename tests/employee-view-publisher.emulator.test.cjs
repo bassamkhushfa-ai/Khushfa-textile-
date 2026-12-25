@@ -75,6 +75,21 @@ test('manager publisher writes real employee views that employee can query safel
   assert.equal(published.published, true);
   assert.equal(published.writeCount, 7);
 
+  // A repeated snapshot must not attempt to overwrite append-only price history.
+  const repeated = await publisher.publish(plan);
+  assert.equal(repeated.published, true);
+  assert.equal(repeated.writeCount, 6);
+  assert.equal(repeated.skippedExistingCount, 1);
+
+  // The same immutable history ID cannot be republished with altered content.
+  const alteredSnapshot = structuredClone(snapshot);
+  alteredSnapshot.employee.collections.sal[0].priceEdits[0].newPrice = 99;
+  const alteredPlan = createEmployeeViewPublicationPlan(alteredSnapshot, STORE);
+  await assert.rejects(
+    publisher.publish(alteredPlan),
+    /EMPLOYEE_VIEW_IMMUTABLE_DOCUMENT_CONFLICT/
+  );
+
   const sales = await assertSucceeds(getDocs(collection(
     employeeDb, 'stores', STORE, 'employeeViews', 'sales', 'items'
   )));
