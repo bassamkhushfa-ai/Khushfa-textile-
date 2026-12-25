@@ -310,6 +310,21 @@
           const credential = await authSdk.signInWithEmailAndPassword(auth, normalizeEmail(email), password);
           return authorize(credential && credential.user || auth.currentUser);
         }
+        async function createManagerAccount(email, password) {
+          if (inviteContext) throw new Error("MANAGER_SETUP_NOT_AVAILABLE_FROM_EMPLOYEE_INVITATION");
+          if (typeof email !== "string" || !email.trim() || typeof password !== "string" || password.length < 6) {
+            throw new Error("VALID_EMAIL_AND_PASSWORD_REQUIRED");
+          }
+          const normalized = normalizeEmail(email);
+          publish("creating-manager-account", null, null);
+          const credential = await authSdk.createUserWithEmailAndPassword(auth, normalized, password);
+          const user = credential && credential.user || auth.currentUser;
+          if (!user || !user.uid || normalizeEmail(user.email) !== normalized) {
+            throw new Error("MANAGER_AUTH_ACCOUNT_REQUIRED");
+          }
+          await authSdk.sendEmailVerification(user);
+          return publish("verification-sent", user, null);
+        }
         async function createEmployeeAccount(email, password) {
           if (!inviteContext || typeof inviteContext.storeId !== "string" || typeof inviteContext.inviteId !== "string") throw new Error("VALID_EMPLOYEE_INVITATION_REQUIRED");
           if (typeof email !== "string" || !email.trim() || typeof password !== "string" || password.length < 6) {
@@ -3393,6 +3408,7 @@
           stop,
           signIn: (email, password) => authCall("signIn", [email, password]),
           createEmployeeAccount: (email, password) => authCall("createEmployeeAccount", [email, password]),
+          createManagerAccount: (email, password) => authCall("createManagerAccount", [email, password]),
           resendVerification: () => authCall("resendVerification"),
           refreshVerification: () => authCall("refreshVerification"),
           signOut: async () => {
@@ -3857,7 +3873,7 @@
         const runtime = options.runtime;
         const view = options.view;
         if (!runtime || !view) throw new TypeError("runtime and view adapters are required");
-        for (const name of ["start", "signIn", "createEmployeeAccount", "resendVerification", "refreshVerification", "signOut"]) {
+        for (const name of ["start", "signIn", "createEmployeeAccount", "createManagerAccount", "resendVerification", "refreshVerification", "signOut"]) {
           if (typeof runtime[name] !== "function") throw new TypeError("runtime." + name + " is required");
         }
         for (const name of ["render", "readCredentials", "setBusy", "setMode", "hasInvitation"]) {
@@ -3879,6 +3895,7 @@
           "ready": "\u062A\u0645 \u0627\u0644\u062A\u062D\u0642\u0642 \u0645\u0646 \u0627\u0644\u062D\u0633\u0627\u0628 \u0648\u0627\u0644\u0639\u0636\u0648\u064A\u0629.",
           "signed-out": "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062E\u0631\u0648\u062C.",
           "creating-employee-account": "\u062C\u0627\u0631\u064D \u0625\u0646\u0634\u0627\u0621 \u062D\u0633\u0627\u0628 \u0627\u0644\u0645\u0648\u0638\u0641\u2026",
+          "creating-manager-account": "\u062C\u0627\u0631\u064D \u0625\u0646\u0634\u0627\u0621 \u062D\u0633\u0627\u0628 \u0627\u0644\u0645\u062F\u064A\u0631\u2026",
           "error": "\u062A\u0639\u0630\u0631 \u0625\u0643\u0645\u0627\u0644 \u0627\u0644\u0639\u0645\u0644\u064A\u0629. \u062A\u062D\u0642\u0642 \u0645\u0646 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0648\u062D\u0627\u0648\u0644 \u0645\u062C\u062F\u062F\u0627\u064B.",
           "stopped": "\u062A\u0645 \u0625\u064A\u0642\u0627\u0641 \u0627\u0644\u062C\u0644\u0633\u0629."
         };
@@ -3923,11 +3940,12 @@
         }
         function submit() {
           const credentials = view.readCredentials();
-          return run(() => mode === "create" ? runtime.createEmployeeAccount(credentials.email, credentials.password) : runtime.signIn(credentials.email, credentials.password));
+          return run(() => mode === "create" ? runtime.createEmployeeAccount(credentials.email, credentials.password) : mode === "manager-create" ? runtime.createManagerAccount(credentials.email, credentials.password) : runtime.signIn(credentials.email, credentials.password));
         }
         function setMode(next) {
-          if (next !== "sign-in" && next !== "create") throw new Error("INVALID_AUTH_MODE");
+          if (next !== "sign-in" && next !== "create" && next !== "manager-create") throw new Error("INVALID_AUTH_MODE");
           if (next === "create" && !view.hasInvitation()) throw new Error("VALID_EMPLOYEE_INVITATION_REQUIRED");
+          if (next === "manager-create" && view.hasInvitation()) throw new Error("MANAGER_SETUP_NOT_AVAILABLE_FROM_EMPLOYEE_INVITATION");
           mode = next;
           view.setMode(mode);
           render({ state: "idle" });
