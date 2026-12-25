@@ -30,31 +30,86 @@ service cloud.firestore {
         && get(memberPath(storeId, request.auth.uid)).data.role == "manager";
     }
 
-    function hasNoSaleFinanceFields(data) {
-      return !data.keys().hasAny([
-        "c", "buy", "cost", "costUsd", "purchaseCost", "purchasePrice",
-        "purchaseTotal", "profit", "profitUsd", "margin", "grossProfit", "netProfit"
-      ]);
+    // Employee-readable documents use flat, exact schemas. Every permitted
+    // value is scalar (or null); maps and lists are never accepted.
+    function scalarValue(value) {
+      return value == null || value is string || value is number
+        || value is bool || value is timestamp;
     }
 
-    function hasNoInventoryFinanceFields(data) {
-      return !data.keys().hasAny([
-        "buy", "cost", "costUsd", "purchaseCost", "purchasePrice",
-        "purchaseTotal", "supplierCost", "supplierPrice",
-        "profit", "profitUsd", "grossProfit", "netProfit", "margin"
-      ]);
+    function scalarField(data, field) {
+      return scalarValue(data.get(field, null));
     }
 
-    function hasNoMovementFinanceFields(data) {
-      return !data.keys().hasAny([
-        "c", "buy", "cost", "costUsd", "purchaseCost", "purchasePrice",
-        "purchaseTotal", "supplierCost", "supplierPrice",
-        "profit", "profitUsd", "grossProfit", "netProfit", "margin"
-      ]);
+    function validSaleHeader(data, saleId) {
+      return data.keys().hasOnly([
+          "id", "no", "ts", "d", "cust", "customerKey", "phone", "kind",
+          "type", "currency", "disc", "paid", "note", "void", "rollerJobId"
+        ])
+        && data.id == saleId
+        && scalarField(data, "no") && scalarField(data, "ts")
+        && scalarField(data, "d") && scalarField(data, "cust")
+        && scalarField(data, "customerKey") && scalarField(data, "phone")
+        && scalarField(data, "kind") && scalarField(data, "type")
+        && scalarField(data, "currency") && scalarField(data, "disc")
+        && scalarField(data, "paid") && scalarField(data, "note")
+        && scalarField(data, "void") && scalarField(data, "rollerJobId");
     }
 
-    function hasOnlyCustomerIdentityFields(data) {
-      return data.keys().hasOnly(["id", "customerKey", "name", "phone"]);
+    function validSaleLine(data) {
+      return data.keys().hasOnly([
+          "mid", "rid", "name", "num", "roll", "external", "q", "p"
+        ])
+        && data.name is string
+        && data.q != null && scalarValue(data.q)
+        && data.p != null && scalarValue(data.p)
+        && scalarField(data, "mid") && scalarField(data, "rid")
+        && scalarField(data, "num") && scalarField(data, "roll")
+        && scalarField(data, "external");
+    }
+
+    function validPriceEdit(data) {
+      return data.keys().hasOnly(["lineIndex", "item", "oldPrice", "newPrice", "at"])
+        && scalarField(data, "lineIndex") && scalarField(data, "item")
+        && scalarField(data, "oldPrice") && scalarField(data, "newPrice")
+        && scalarField(data, "at");
+    }
+
+    function validInventoryMaterial(data, materialId) {
+      return data.keys().hasOnly([
+          "id", "gid", "name", "num", "warehouse", "open", "ws", "rt", "min", "external"
+        ])
+        && data.id == materialId
+        && data.name is string
+        && scalarField(data, "gid") && scalarField(data, "num")
+        && scalarField(data, "warehouse") && scalarField(data, "open")
+        && scalarField(data, "ws") && scalarField(data, "rt")
+        && scalarField(data, "min") && scalarField(data, "external");
+    }
+
+    function validInventoryRoll(data, rollId) {
+      return data.keys().hasOnly(["id", "name", "open", "warehouse"])
+        && data.id == rollId
+        && data.name is string
+        && scalarField(data, "open") && scalarField(data, "warehouse");
+    }
+
+    function validMovement(data, movementId) {
+      return data.keys().hasOnly(["id", "mid", "rid", "t", "q", "ts", "d"])
+        && data.id == movementId
+        && data.mid is string
+        && data.t in ["in", "out", "adj"]
+        && data.q != null && scalarValue(data.q)
+        && scalarField(data, "rid") && scalarField(data, "ts")
+        && scalarField(data, "d");
+    }
+
+    function hasOnlyCustomerIdentityFields(data, accountId) {
+      return data.keys().hasOnly(["id", "customerKey", "name", "phone"])
+        && data.id == accountId
+        && data.customerKey is string
+        && data.name is string
+        && scalarField(data, "phone");
     }
 
     // Existing per-user data remains available exactly as before during migration.
@@ -138,46 +193,50 @@ service cloud.firestore {
     // Operational projections are shared by active managers and employees.
     // These documents must contain no purchase-cost or profit fields.
     match /stores/{storeId}/sales/{saleId} {
-      allow read: if hasActiveMembership(storeId) && hasNoSaleFinanceFields(resource.data);
+      allow read: if isManager(storeId) || (hasActiveMembership(storeId) && validSaleHeader(resource.data, saleId));
       // Keep invoice headers flat. Line items live in a subcollection so
       // every line can be checked independently for forbidden finance fields.
       allow create, update: if hasActiveMembership(storeId)
-        && hasNoSaleFinanceFields(request.resource.data)
-        && !request.resource.data.keys().hasAny(["lines"]);
+        && validSaleHeader(request.resource.data, saleId);
       allow delete: if hasActiveMembership(storeId);
     }
     match /stores/{storeId}/sales/{saleId}/lines/{lineId} {
-      allow read: if hasActiveMembership(storeId) && hasNoSaleFinanceFields(resource.data);
+      allow read: if isManager(storeId) || (hasActiveMembership(storeId) && validSaleLine(resource.data));
       allow create, update: if hasActiveMembership(storeId)
-        && hasNoSaleFinanceFields(request.resource.data);
+        && validSaleLine(request.resource.data);
+      allow delete: if hasActiveMembership(storeId);
+    }
+
+    match /stores/{storeId}/sales/{saleId}/priceEdits/{editId} {
+      allow read: if isManager(storeId) || (hasActiveMembership(storeId) && validPriceEdit(resource.data));
+      allow create, update: if hasActiveMembership(storeId) && validPriceEdit(request.resource.data);
       allow delete: if hasActiveMembership(storeId);
     }
 
     match /stores/{storeId}/inventory/{materialId} {
-      allow read: if hasActiveMembership(storeId) && hasNoInventoryFinanceFields(resource.data);
+      allow read: if isManager(storeId) || (hasActiveMembership(storeId) && validInventoryMaterial(resource.data, materialId));
       // Roll details live in a subcollection; do not embed unchecked roll maps.
       allow create, update: if hasActiveMembership(storeId)
-        && hasNoInventoryFinanceFields(request.resource.data)
-        && !request.resource.data.keys().hasAny(["rolls"]);
+        && validInventoryMaterial(request.resource.data, materialId);
       allow delete: if hasActiveMembership(storeId);
     }
 
     match /stores/{storeId}/inventory/{materialId}/rolls/{rollId} {
-      allow read: if hasActiveMembership(storeId) && hasNoInventoryFinanceFields(resource.data);
+      allow read: if isManager(storeId) || (hasActiveMembership(storeId) && validInventoryRoll(resource.data, rollId));
       allow create, update: if hasActiveMembership(storeId)
-        && hasNoInventoryFinanceFields(request.resource.data);
+        && validInventoryRoll(request.resource.data, rollId);
       allow delete: if hasActiveMembership(storeId);
     }
     match /stores/{storeId}/movements/{movementId} {
-      allow read: if hasActiveMembership(storeId) && hasNoMovementFinanceFields(resource.data);
+      allow read: if isManager(storeId) || (hasActiveMembership(storeId) && validMovement(resource.data, movementId));
       allow create, update: if hasActiveMembership(storeId)
-        && hasNoMovementFinanceFields(request.resource.data);
+        && validMovement(request.resource.data, movementId);
       allow delete: if hasActiveMembership(storeId);
     }
     match /stores/{storeId}/customerAccounts/{accountId} {
       // Only identity-only records are stored here. Employee access is read-only.
       // Balances, opening balances, payments and ledger data belong elsewhere.
-      allow read: if hasActiveMembership(storeId) && hasOnlyCustomerIdentityFields(resource.data);
+      allow read: if isManager(storeId) || (hasActiveMembership(storeId) && hasOnlyCustomerIdentityFields(resource.data, accountId));
       allow create, update: if isManager(storeId)
         && hasOnlyCustomerIdentityFields(request.resource.data)
         && request.resource.data.id == accountId
