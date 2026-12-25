@@ -24,7 +24,10 @@ function createEmployeeBrowserRuntime(options) {
   }
   function isCurrent(session, ticket) {
     const user = firebase && firebase.auth && firebase.auth.currentUser;
-    return started && ticket === generation && activeSession === session &&
+    return started && ticket === generation && !!activeSession &&
+      activeSession.uid === session.uid &&
+      activeSession.storeId === session.storeId &&
+      activeSession.role === session.role &&
       !!user && user.uid === session.uid && user.emailVerified === true;
   }
   async function authorize(session) {
