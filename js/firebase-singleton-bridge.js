@@ -61,4 +61,5 @@
     return Object.freeze({initialize:initialize,projectId:config.projectId});
   }
   root.KHFirebaseSingletonBridge=Object.freeze({create:create});
+  if(typeof module!=="undefined"&&module.exports)module.exports=root.KHFirebaseSingletonBridge;
 })(typeof window!=="undefined"?window:this);
