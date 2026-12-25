@@ -7,7 +7,7 @@ const { createEmployeeViewPublicationPlan, mapEmployeeViewPath } =
 
 function fixture() {
   return { employee: { collections: {
-    fabs: [], cats: [], whf: [], whs: [], invg: [], inv: [],
+    fabs: [], cats: [], whf: [], whs: [], invg: [], inv: [], stkg: [{ id: 'sg-1', name: 'بالمن' }],
     jobs: { 'job-1': { id: 'job-1', kind: 'curtain', saved: true, updated: 1, head: { name: 'Customer', deposit: 50 }, rooms: [{ name: 'Living', price: 99, wins: [{ w: 200, h: 250, buy: 8, photos: ['x'] }] }] } },
     sal: [{
       id: 's-1', no: 'S-1', ts: 1, paid: 12,
@@ -26,12 +26,13 @@ test('maps approved source docs into isolated employee view tree', () => {
   const paths = plan.publications.map(x => x.path);
   assert.equal(plan.mode, 'employee-view-publication-plan');
   assert.equal(plan.executed, false);
-  assert.equal(plan.writeCount, 8);
+  assert.equal(plan.writeCount, 9);
   for (const path of [
     'stores/manager-uid/employeeViews/jobs/items/job-1',
     'stores/manager-uid/employeeViews/sales/items/s-1',
     'stores/manager-uid/employeeViews/sales/items/s-1/lines/line-000000',
     'stores/manager-uid/employeeViews/sales/items/s-1/priceEdits/edit-000000',
+    'stores/manager-uid/employeeViews/stkg/items/sg-1',
     'stores/manager-uid/employeeViews/inventory/items/m-1',
     'stores/manager-uid/employeeViews/inventory/items/m-1/rolls/r-1',
     'stores/manager-uid/employeeViews/movements/items/mv-1',
