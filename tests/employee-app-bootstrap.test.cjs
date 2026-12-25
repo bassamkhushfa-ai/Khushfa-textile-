@@ -15,13 +15,14 @@ function node(){
  };
 }
 function fixture(role='manager'){
- const auth=node(),app=node(),invite=node(),email=node(),result=node(),list=node(),create=node(),refresh=node(),saveStatus=node();
+ const auth=node(),app=node(),invite=node(),email=node(),result=node(),list=node(),create=node(),refresh=node(),managerSync=node(),saveStatus=node();
  invite.querySelector=selector=>({
   '[data-invite-email]':email,
   '[data-invite-result]':result,
   '[data-employee-list]':list,
   '[data-invite-create]':create,
-  '[data-employee-refresh]':refresh
+  '[data-employee-refresh]':refresh,
+  '[data-manager-sync]':managerSync
  }[selector]||null);
  const body=node();
  const document={head:node(),body,getElementById:id=>({
@@ -30,7 +31,7 @@ function fixture(role='manager'){
  const session={uid:'manager-1',email:'manager@example.com',storeId:'manager-1',role,emailVerified:true,membershipActive:true};
  const firebase={db:{},auth:{currentUser:{uid:'manager-1',email:'manager@example.com',emailVerified:true}},
   authSdk:{},firestoreSdk:{}};
- let compositionOptions=null,inviteCalls=[],saveHookOptions=null;
+ let compositionOptions=null,inviteCalls=[],saveHookOptions=null,storeSyncCalls=[];
  const modules={
   firebaseBridge:{create:()=>({initialize:async()=>firebase})},
   firebaseSdkModuleLoader:{create:()=>({load:async()=>({})})},
@@ -45,7 +46,10 @@ function fixture(role='manager'){
    },stop:async()=>{}};
   },
   createEmployeeFirebaseAuthController:()=>({}),
-  createEmployeeKappStoreRuntime:()=>({}),
+  createEmployeeKappStoreRuntime:()=>({
+   refreshManagerOperationalState:async()=>storeSyncCalls.push('readback'),
+   publishManagerSnapshot:async()=>storeSyncCalls.push('publish')
+  }),
   createEmployeeKappSaveHook:options=>{saveHookOptions=options;return{stop(){}};},
   createManagerInvitationAdapter:()=>({
    createInvite:async email=>{inviteCalls.push(email);return{storeId:'manager-1',inviteId:'invite-1',email,expiresAt:123};},
@@ -59,7 +63,7 @@ function fixture(role='manager'){
   KHLocalIsolation:{createStorageFacade:()=>({getItem(){},setItem(){},removeItem(){}})},
   localStorage:{},URL,URLSearchParams,Uint8Array};
  const bootstrap=createEmployeeAppBootstrap({root,document,modules,firebaseConfig:{projectId:'khushfa-textile'}});
- return {bootstrap,auth,app,invite,email,result,list,create,refresh,saveStatus,body,modules,root,get reloads(){return reloads;},get compositionOptions(){return compositionOptions;},get saveHookOptions(){return saveHookOptions;},inviteCalls};
+ return {bootstrap,auth,app,invite,email,result,list,create,refresh,managerSync,saveStatus,body,modules,root,get reloads(){return reloads;},get compositionOptions(){return compositionOptions;},get saveHookOptions(){return saveHookOptions;},inviteCalls,storeSyncCalls};
 }
 
 test('auth-first bootstrap keeps the accounting app hidden until a verified ready state',async()=>{
@@ -91,6 +95,9 @@ test('manager can create a shareable invitation URL and list employees',async()=
  assert.deepEqual(f.inviteCalls,['staff@example.com']);
  const employees=await f.bootstrap.refreshEmployees();
  assert.equal(employees.length,1);
+ const synced=await f.bootstrap.refreshStoreData();
+ assert.deepEqual(synced,{refreshed:true,storeId:'manager-1'});
+ assert.deepEqual(f.storeSyncCalls,['readback','publish']);
  assert.equal(f.list.children.length,1);
 });
 
@@ -101,6 +108,7 @@ test('employee session never exposes manager invitation controls',async()=>{
  assert.equal(f.bootstrap.status().role,'employee');
  assert.equal(f.body.classList.contains('kh-employee-role'),true);
  await assert.rejects(f.bootstrap.createInvite('other@example.com'),/ACTIVE_MANAGER_SESSION_REQUIRED/);
+ await assert.rejects(f.bootstrap.refreshStoreData(),/ACTIVE_MANAGER_SYNC_RUNTIME_REQUIRED/);
  await f.bootstrap.stop();
  assert.equal(f.body.classList.contains('kh-employee-role'),false);
 });
