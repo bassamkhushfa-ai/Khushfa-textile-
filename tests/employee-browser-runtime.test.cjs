@@ -31,6 +31,7 @@ async function scenario(role) {
       return {
         publishManagerSnapshot:async()=>calls.push('manager-publish'),
         refreshEmployeeSnapshot:async()=>calls.push('employee-refresh'),
+        commitEmployeeSnapshot:async()=>{calls.push('employee-save');return {committed:true};},
         refreshManagerOperationalState:async()=>calls.push('manager-operational-refresh')
       };
     },
@@ -51,7 +52,13 @@ async function scenario(role) {
   await authEvents.onAuthorized(session);
   assert.ok(calls.includes('scripts'));
   assert.ok(calls.includes(role==='manager'?'manager-publish':'employee-refresh'));
-  if(role==='manager') assert.ok(calls.includes('manager-operational-refresh'));
+  if(role==='manager') {
+    assert.ok(calls.includes('manager-operational-refresh'));
+    await assert.rejects(runtime.commitEmployeeSnapshot(),/EMPLOYEE_WRITE_RUNTIME_NOT_AVAILABLE/);
+  } else {
+    assert.deepEqual(await runtime.commitEmployeeSnapshot(),{committed:true});
+    assert.ok(calls.includes('employee-save'));
+  }
   assert.equal(runtime.status().uid,'u1');
   await runtime.stop();
   assert.equal(runtime.status().started,false);
