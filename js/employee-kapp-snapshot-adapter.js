@@ -10,7 +10,8 @@ function rowsByParent(groups, label) {
   for (const group of groups) {
     if (!group || typeof group.parentId !== 'string' || !Array.isArray(group.rows) ||
         out.has(group.parentId)) throw new Error('EMPLOYEE_NESTED_GROUP_INVALID:' + label);
-    out.set(group.parentId, group.rows.map(row => {
+    const orderedRows = group.rows.slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    out.set(group.parentId, orderedRows.map(row => {
       if (!row || typeof row.id !== 'string' || !row.data || typeof row.data !== 'object') {
         throw new Error('EMPLOYEE_NESTED_ROW_INVALID:' + label);
       }
