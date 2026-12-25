@@ -25,7 +25,8 @@
       if(failed)throw new Error("runtime loader failed; create a fresh loader after resolving the load error");
       if(started)throw new Error("runtime loader already started");
       if(!session||typeof session.uid!=="string"||!session.uid||
-         typeof session.storeId!=="string"||!session.storeId||\n         typeof session.email!=="string"||!session.email.trim()||
+         typeof session.storeId!=="string"||!session.storeId||
+         typeof session.email!=="string"||!session.email.trim()||
          (session.role!=="manager"&&session.role!=="employee")||
          session.emailVerified!==true||session.membershipActive!==true){
         throw new Error("verified active membership session required");
