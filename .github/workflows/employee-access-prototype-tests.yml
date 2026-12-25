@@ -60,6 +60,7 @@ jobs:
           node tests/employee-kapp-remote-payload.test.cjs
           node tests/employee-kapp-store-snapshot-adapter.test.cjs
           node tests/employee-kapp-runtime-adapter.test.cjs
+          node tests/employee-kapp-write-projection-adapter.test.cjs
           node tests/employee-kapp-store-runtime.integration.test.cjs
           node tests/employee-browser-runtime.test.cjs
           node tests/employee-browser-runtime-auth-actions.test.cjs
