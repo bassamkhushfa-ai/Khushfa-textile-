@@ -74,4 +74,5 @@
     createInvitation:createInvitation,
     prepareAcceptance:prepareAcceptance
   });
+  if(typeof module!=="undefined"&&module.exports)module.exports=root.KHEmployeeInvitations;
 })(typeof window!=="undefined"?window:this);
