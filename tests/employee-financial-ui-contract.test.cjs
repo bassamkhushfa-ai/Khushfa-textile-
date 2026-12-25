@@ -24,7 +24,11 @@ const contracts=[
   /function showList\(\)\{\s*if\(isEmployeeSession\)\{stkGo\("salesHome"\);return;\}/,
   /if\(tab==="curtains"\)\{if\(isEmployeeSession\)\{stkGo\("salesHome"\);return;\}/,
   /if\(!isEmployeeSession\)skEnsureRollCosts\(\)/,
-  /load\(\);if\(!isEmployeeSession\)Object\.keys\(store\.jobs\)/
+  /load\(\);if\(!isEmployeeSession\)Object\.keys\(store\.jobs\)/,
+  /if\(!isEmployeeSession\)h\+='<div class="bar noprint"[^]*data-act="grpnew"/,
+  /\(isEmployeeSession\?'':' <button type="button" class="del" data-act="rolldel"/,
+  /'grpnew','grpren','grpdel','matdel','rolldel','imp'/,
+  /if\(!isEmployeeSession\)\{\s*var p=prompt\("سعر الشراء الجديد للمتر/
 ];
 for(const contract of contracts)assert.match(source,contract,'missing employee UI privacy contract: '+contract);
 console.log('Employee financial UI privacy contract tests passed');
