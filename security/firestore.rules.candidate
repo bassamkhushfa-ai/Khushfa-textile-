@@ -258,14 +258,24 @@ service cloud.firestore {
       allow read: if isManager(storeId) || (hasActiveMembership(storeId) && validSaleHeader(resource.data, saleId));
       // Keep invoice headers flat. Line items live in a subcollection so
       // every line can be checked independently for forbidden finance fields.
-      allow create, update: if hasActiveMembership(storeId)
+      allow create: if hasActiveMembership(storeId)
+        && validSaleHeader(request.resource.data, saleId);
+      // Invoice headers are immutable for employees; only managers may void or
+      // otherwise change a saved invoice header.
+      allow update: if isManager(storeId)
         && validSaleHeader(request.resource.data, saleId);
       allow delete: if false;
     }
     match /stores/{storeId}/sales/{saleId}/lines/{lineId} {
       allow read: if isManager(storeId) || (hasActiveMembership(storeId) && validSaleLine(resource.data));
-      allow create, update: if hasActiveMembership(storeId)
+      allow create: if hasActiveMembership(storeId)
         && validSaleLine(request.resource.data);
+      // Employees may change only the sale price on a saved line. Quantity,
+      // material identity and roll allocation remain manager-controlled.
+      allow update: if (isManager(storeId) && validSaleLine(request.resource.data))
+        || (hasActiveMembership(storeId)
+          && validSaleLine(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["p"]));
       allow delete: if false;
     }
 
@@ -292,7 +302,11 @@ service cloud.firestore {
     }
     match /stores/{storeId}/movements/{movementId} {
       allow read: if isManager(storeId) || (hasActiveMembership(storeId) && validMovement(resource.data, movementId));
-      allow create, update: if hasActiveMembership(storeId)
+      allow create: if hasActiveMembership(storeId)
+        && validMovement(request.resource.data, movementId);
+      // Movement records are append-only for employees; managers may correct
+      // operational history when required.
+      allow update: if isManager(storeId)
         && validMovement(request.resource.data, movementId);
       allow delete: if false;
     }
