@@ -19,15 +19,26 @@ service cloud.firestore {
       return /databases/$(database)/documents/stores/$(storeId)/invites/$(inviteId);
     }
 
-    function hasActiveMembership(storeId) {
+    // Compatibility for the original single-owner app: a verified account may
+    // manage only its own UID-scoped store while no explicit membership exists.
+    // Once a membership document exists, its role/active flag is authoritative.
+    function isLegacyOwner(storeId) {
       return verifiedEmail()
-        && exists(memberPath(storeId, request.auth.uid))
-        && get(memberPath(storeId, request.auth.uid)).data.active == true;
+        && storeId == request.auth.uid
+        && !exists(memberPath(storeId, request.auth.uid));
+    }
+
+    function hasActiveMembership(storeId) {
+      return isLegacyOwner(storeId)
+        || (verifiedEmail()
+          && exists(memberPath(storeId, request.auth.uid))
+          && get(memberPath(storeId, request.auth.uid)).data.active == true);
     }
 
     function isManager(storeId) {
-      return hasActiveMembership(storeId)
-        && get(memberPath(storeId, request.auth.uid)).data.role == "manager";
+      return isLegacyOwner(storeId)
+        || (hasActiveMembership(storeId)
+          && get(memberPath(storeId, request.auth.uid)).data.role == "manager");
     }
 
     // Employee-readable documents use flat, exact schemas. Every permitted
