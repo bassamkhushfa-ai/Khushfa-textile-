@@ -37,6 +37,7 @@ jobs:
           node tests/employee-projection-guard.test.cjs
           node tests/employee-runtime-controller.test.cjs
           node tests/employee-photo-isolation.test.cjs
+          node tests/employee-photo-store-selection.test.cjs
           node tests/store-sync-contract.test.cjs
           node tests/employee-store-sync-gateway.test.cjs
           node tests/employee-store-document-adapter.test.cjs
