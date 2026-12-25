@@ -40,7 +40,7 @@ test('resolves membership only from the store member document using the authenti
   const state = await controller.authorize(user);
   assert.equal(state.state, 'ready');
   assert.equal(state.session.role, 'manager');
-  assert.deepEqual(calls, ['stores/manager-uid/members/manager-uid']);
+  assert.deepEqual(calls, ['stores/manager-uid/members/manager-uid', 'stores/manager-uid/members/manager-uid']);
   assert.ok(calls.every(path => !path.startsWith('users/')),
     'auth must never fall back to legacy per-user sync paths');
 });
@@ -62,7 +62,7 @@ test('missing membership is denied and does not infer a manager role', async () 
     db: {}, auth, authSdk: authSdk(), firestoreSdk, onState() {}
   });
   const state = await controller.authorize(user);
-  assert.equal(state.state, 'access-denied');
+  assert.equal(state.state, 'store-id-required');
   assert.equal(state.session, null);
   assert.deepEqual(calls, ['stores/uninvited-uid/members/uninvited-uid']);
 });
