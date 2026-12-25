@@ -127,6 +127,7 @@ function createEmployeeBrowserRuntime(options) {
     start,stop,
     signIn:(email,password)=>authCall('signIn',[email,password]),
     createEmployeeAccount:(email,password)=>authCall('createEmployeeAccount',[email,password]),
+    createManagerAccount:(email,password)=>authCall('createManagerAccount',[email,password]),
     resendVerification:()=>authCall('resendVerification'),
     refreshVerification:()=>authCall('refreshVerification'),
     signOut:async()=>{
