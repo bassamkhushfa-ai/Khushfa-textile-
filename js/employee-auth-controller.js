@@ -9,7 +9,7 @@ function createEmployeeAuthController(options) {
   options = options || {};
   const { auth, authSdk } = options;
   if (!auth || !authSdk) throw new TypeError('auth and authSdk are required');
-  for (const name of ['signInWithEmailAndPassword', 'createUserWithEmailAndPassword', 'sendEmailVerification', 'sendPasswordResetEmail', 'reload', 'signOut']) {
+  for (const name of ['signInWithEmailAndPassword', 'createUserWithEmailAndPassword', 'sendEmailVerification', 'reload', 'signOut']) {
     if (typeof authSdk[name] !== 'function') throw new TypeError('authSdk.' + name + ' is required');
   }
   for (const name of ['resolveStoreId', 'resolveMembership', 'createInvitationAdapter', 'onState']) {
@@ -161,6 +161,7 @@ function createEmployeeAuthController(options) {
 
   async function resetPassword(email) {
     if (typeof email !== 'string' || !email.trim()) throw new Error('EMAIL_REQUIRED_FOR_PASSWORD_RESET');
+    if (typeof authSdk.sendPasswordResetEmail !== 'function') throw new Error('PASSWORD_RESET_NOT_AVAILABLE');
     await authSdk.sendPasswordResetEmail(auth, normalizeEmail(email));
     return publish('password-reset-sent', null, null);
   }
