@@ -208,6 +208,7 @@ function createEmployeeAuthController(options) {
     stop,
     signIn,
     createEmployeeAccount,
+    createManagerAccount,
     resendVerification,
     refreshVerification,
     signOut,
