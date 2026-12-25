@@ -371,8 +371,14 @@
           if (typeof authSdk.onAuthStateChanged !== "function") {
             throw new TypeError("authSdk.onAuthStateChanged is required to start");
           }
+          let initialAuthState = true;
           publish("waiting-auth", null, null);
           unsubscribe = authSdk.onAuthStateChanged(auth, (user) => {
+            if (initialAuthState) {
+              initialAuthState = false;
+              publish(user ? "idle" : "signed-out", null, null);
+              return;
+            }
             authorize(user);
           });
         }
