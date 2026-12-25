@@ -19,7 +19,7 @@ const create=sandbox.KHFirebaseSdkModuleLoader.create;
   const [a,b]=await Promise.all([loader.load(),loader.load()]);
   assert.equal(a,b,"parallel callers share one module set");
   assert.equal(calls.length,3,"each SDK module imports once");
-  assert.ok(calls.every(url=>url.startsWith("https://www.gstatic.com/firebase/10.12.2/")));
+  assert.ok(calls.every(url=>url.startsWith("https://www.gstatic.com/firebasejs/10.12.2/")));
   assert.equal(a.app,modules["firebase-app.js"]);
   assert.equal(a.auth,modules["firebase-auth.js"]);
   assert.equal(a.firestore,modules["firebase-firestore.js"]);
