@@ -33,7 +33,7 @@ function validatePublicationPath(storeId, item) {
     }
     return;
   }
-  if (['cats', 'whf', 'whs', 'invg', 'inv'].includes(parts[0]) &&
+  if (['cats', 'whf', 'whs', 'invg', 'inv', 'fabs'].includes(parts[0]) &&
       parts[1] === 'items' && parts.length === 3) {
     if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
     validateDocument(parts[0], parts[2], item.data);
