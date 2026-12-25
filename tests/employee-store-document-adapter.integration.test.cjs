@@ -12,6 +12,7 @@ test('legacy snapshot projection maps end-to-end to the exact shared-store docum
   snapshot.whs = [{ id: 'warehouse-fabric-1', fid: 'folder-1', name: 'قماش', num: '01', m: '10' }];
   snapshot.invg = [{ id: 'group-1', name: 'بالمن' }];
   snapshot.inv = [{ id: 'item-1', gid: 'group-1', name: 'بالمن 1', m: '10' }];
+  snapshot.stkg = [{ id: 'stock-group-1', name: 'بالمن' }];
   snapshot.stk = [{
     id: 'material-1', gid: 'group-1', name: 'بالمن 1', buy: '5',
     open: '10', ws: '10', rt: '12',
@@ -46,6 +47,7 @@ test('legacy snapshot projection maps end-to-end to the exact shared-store docum
   assert.deepEqual(byPath['stores/manager-uid/sales/sale-1/priceEdits/edit-000000'], {
     lineIndex: 0, item: 'بالمن 1', oldPrice: '10', newPrice: '12', at: 101
   });
+  assert.deepEqual(byPath['stores/manager-uid/stkg/stock-group-1'], { id: 'stock-group-1', name: 'بالمن' });
   assert.ok(byPath['stores/manager-uid/inventory/material-1']);
   assert.ok(byPath['stores/manager-uid/inventory/material-1/rolls/roll-1']);
   assert.deepEqual(byPath['stores/manager-uid/customerAccounts/customer-1'], {
