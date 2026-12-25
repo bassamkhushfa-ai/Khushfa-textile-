@@ -20,6 +20,7 @@
     options=options||{};
     if(typeof options.loadScript!=="function")throw new TypeError("loadScript callback required");
     if(typeof options.startStoreSync!=="function")throw new TypeError("role-aware store sync adapter required");
+    if(typeof options.prepareStorage!=="function")throw new TypeError("account-scoped storage preparation required");
     var started=false,failed=false,loaded=[];
     async function start(session){
       if(failed)throw new Error("runtime loader failed; create a fresh loader after resolving the load error");
@@ -37,6 +38,12 @@
         emailVerified:true,membershipActive:true
       });
       try{
+        var scopedStorage=await options.prepareStorage(safeSession);
+        if(!scopedStorage||typeof scopedStorage.getItem!=="function"||
+           typeof scopedStorage.setItem!=="function"||typeof scopedStorage.removeItem!=="function"){
+          throw new Error("account-scoped storage facade required");
+        }
+        root.__khLocalStorage=scopedStorage;
         for(var i=0;i<manifest.length;i++){
           await options.loadScript(manifest[i],safeSession);
           loaded.push(manifest[i]);
