@@ -198,6 +198,10 @@ test("active employee can use operational projections but cannot access finance"
     id: "sale-public", no: "S-1", ts: 1, d: "2026-12-24", cust: "Customer", currency: "USD"
   }));
   await assertSucceeds(getDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public")));
+  await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "priceEdits", "edit-1"), {
+    lineIndex: 0, item: "Fabric", oldPrice: "25", newPrice: "30", at: 1
+  }));
+  await assertSucceeds(getDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "priceEdits", "edit-1")));
   await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "lines", "line-1"), {
     mid: "material-public", name: "Fabric", q: "3", p: "30"
   }));
@@ -323,6 +327,9 @@ test("employee cannot read manager-seeded operational documents containing direc
   await assertFails(getDoc(doc(employeeDb, "stores", STORE, "inventory", "legacy-material-finance", "rolls", "legacy-roll-finance")));
   await assertFails(getDoc(doc(employeeDb, "stores", STORE, "movements", "legacy-movement-finance")));
   await assertFails(getDoc(doc(employeeDb, "stores", STORE, "customerAccounts", "legacy-customer-finance")));
+  const managerDb = db(MANAGER, "manager@example.com");
+  await assertSucceeds(getDoc(doc(managerDb, "stores", STORE, "sales", "legacy-sale-finance")));
+  await assertSucceeds(getDoc(doc(managerDb, "stores", STORE, "inventory", "legacy-material-finance")));
 });
 
 test("employee read schemas reject nested and unknown data while managers retain access", async () => {
