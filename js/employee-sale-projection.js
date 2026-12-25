@@ -6,7 +6,7 @@
 
 const HEADER_FIELDS = Object.freeze([
   'id', 'no', 'ts', 'd', 'cust', 'customerKey', 'phone', 'kind', 'type',
-  'currency', 'disc', 'paid', 'note', 'void', 'rollerJobId'
+  'currency', 'disc', 'note', 'void', 'rollerJobId'
 ]);
 const LINE_FIELDS = Object.freeze([
   'mid', 'rid', 'name', 'num', 'roll', 'external', 'q', 'p'
