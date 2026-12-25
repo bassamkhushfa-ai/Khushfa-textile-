@@ -6,7 +6,7 @@ const source=fs.readFileSync('js/measurement-app.js','utf8');
 const contracts=[
   "var isEmployeeSession=!!(window.__khEmployeeSessionScope&&window.__khEmployeeSessionScope.role==='employee')",
   "(isEmployeeSession?'':'<div><label>المدفوع</label>",
-  'id="skProfit"\'+(isEmployeeSession?\' hidden\':\'\')+\'></div>',
+  "(isEmployeeSession?'':'<div class=\"calc\" id=\"skProfit\"></div>')",
   "if(pb){pb.hidden=isEmployeeSession;if(!isEmployeeSession)",
   "(isEmployeeSession?'':skPriceF(\"mBuy\",\"سعر الشراء",
   "if(!isEmployeeSession)h+='<section class=\"job\"><h2>ذمم الزبائن",
