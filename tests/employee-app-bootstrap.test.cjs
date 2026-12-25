@@ -39,6 +39,7 @@ function fixture(role='manager'){
    return {start:async()=>{
      const f=await options.runtimeOptions.initializeFirebase();
      options.runtimeOptions.createStoreRuntime({session,db:f.db,auth:f.auth,sdk:f.firestoreSdk,kapp:{}});
+     if(role==='employee')options.runtimeOptions.installEmployeeSaveHook({commit:async()=>({committed:true})});
      options.onState({state:'ready',session});
    },stop:async()=>{}};
   },
