@@ -12,15 +12,41 @@ function createEmployeeFirebaseAuthController(options) {
   if (!db || !auth || !authSdk || !firestoreSdk) {
     throw new TypeError('db, auth, authSdk and firestoreSdk are required');
   }
-  for (const name of ['doc', 'getDoc']) {
+  for (const name of ['doc', 'getDoc', 'collection', 'getDocs']) {
     if (typeof firestoreSdk[name] !== 'function') {
       throw new TypeError('firestoreSdk.' + name + ' is required');
     }
   }
 
-  const resolveStoreId = options.resolveStoreId || ((user, inviteContext) =>
-    inviteContext && typeof inviteContext.storeId === 'string'
-      ? inviteContext.storeId : user.uid);
+  const resolveStoreId = options.resolveStoreId || (async (user, inviteContext) => {
+    if (inviteContext && typeof inviteContext.storeId === 'string' &&
+        inviteContext.storeId.trim()) return inviteContext.storeId;
+
+    // Managers use their own UID as the store ID. Employees discover the
+    // store from their own user-scoped link, then must pass live membership
+    // verification below before any app or sync can start.
+    const managerRef = firestoreSdk.doc(db, 'stores', user.uid, 'members', user.uid);
+    const managerSnap = await firestoreSdk.getDoc(managerRef);
+    if (managerSnap && managerSnap.exists() === true) {
+      const manager = managerSnap.data();
+      if (manager && manager.uid === user.uid && manager.role === 'manager') {
+        return user.uid;
+      }
+    }
+
+    const linksRef = firestoreSdk.collection(db, 'users', user.uid, 'storeLinks');
+    const linksSnap = await firestoreSdk.getDocs(linksRef);
+    const candidates = [];
+    linksSnap.forEach(linkSnap => {
+      const link = linkSnap.data();
+      if (link && link.active === true &&
+          typeof link.storeId === 'string' && link.storeId.trim()) {
+        candidates.push(link.storeId);
+      }
+    });
+    const unique = [...new Set(candidates)];
+    return unique.length === 1 ? unique[0] : null;
+  });
 
   async function resolveMembership(user, storeId) {
     const current = auth.currentUser;
