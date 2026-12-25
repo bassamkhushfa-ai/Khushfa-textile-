@@ -6,6 +6,7 @@
  * start the accounting app, or connect to production HTML.
  */
 const firebaseBridge = require('./firebase-singleton-bridge');
+const firebaseSdkModuleLoader = require('./firebase-sdk-module-loader');
 const {
   createEmployeeFirebaseAuthController,
   createManagerInvitationAdapter
@@ -23,6 +24,7 @@ const {
 (function expose(root) {
   root.KHEmployeeBrowserModules = Object.freeze({
     firebaseBridge,
+    firebaseSdkModuleLoader,
     createEmployeeFirebaseAuthController,
     createManagerInvitationAdapter,
     createEmployeeStoreSync,
