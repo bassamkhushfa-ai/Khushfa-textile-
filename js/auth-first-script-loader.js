@@ -1,4 +1,4 @@
-/* Runtime script loader prototype. Not connected to index.html.
+/* Auth-first runtime script loader used by index.html.
  * Business modules load only after verified auth and active membership.
  * The legacy firebase-sync.js is deliberately excluded: it subscribes to
  * users/{uid} and owns a second Firebase initialization. A role-aware,
