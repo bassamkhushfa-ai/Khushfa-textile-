@@ -516,3 +516,21 @@ test("employee can query isolated employee views but not source collections", as
     id: "forged", no: "Q-2", ts: 2, profit: "999"
   }));
 });
+
+
+test("legacy verified owner can access only their own UID-scoped store without a member record", async () => {
+  const legacyOwner = db("legacy-owner", "legacy@example.com");
+  await assertSucceeds(setDoc(doc(legacyOwner, "stores", "legacy-owner", "sales", "legacy-sale"), {
+    id: "legacy-sale", no: "L-1", ts: 1
+  }));
+  await assertSucceeds(getDoc(doc(legacyOwner, "stores", "legacy-owner", "sales", "legacy-sale")));
+  await assertFails(getDoc(doc(legacyOwner, "stores", STORE, "sales", "sale-1")));
+  await assertFails(setDoc(doc(legacyOwner, "stores", STORE, "sales", "forbidden-sale"), {
+    id: "forbidden-sale", no: "F-1", ts: 2
+  }));
+  // An explicit inactive membership disables the legacy fallback.
+  await seedMember("legacy-owner", {
+    uid: "legacy-owner", email: "legacy@example.com", role: "manager", active: false
+  });
+  await assertFails(getDoc(doc(legacyOwner, "stores", "legacy-owner", "sales", "legacy-sale")));
+});
