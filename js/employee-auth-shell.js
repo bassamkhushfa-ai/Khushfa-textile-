@@ -9,7 +9,7 @@ function createEmployeeAuthShell(options) {
   const runtime = options.runtime;
   const view = options.view;
   if (!runtime || !view) throw new TypeError('runtime and view adapters are required');
-  for (const name of ['start','signIn','createEmployeeAccount','resendVerification','refreshVerification','signOut']) {
+  for (const name of ['start','signIn','createEmployeeAccount','createManagerAccount','resendVerification','refreshVerification','signOut']) {
     if (typeof runtime[name] !== 'function') throw new TypeError('runtime.' + name + ' is required');
   }
   for (const name of ['render','readCredentials','setBusy','setMode','hasInvitation']) {
@@ -31,6 +31,7 @@ function createEmployeeAuthShell(options) {
     'ready':'تم التحقق من الحساب والعضوية.',
     'signed-out':'تم تسجيل الخروج.',
     'creating-employee-account':'جارٍ إنشاء حساب الموظف…',
+    'creating-manager-account':'جارٍ إنشاء حساب المدير…',
     'error':'تعذر إكمال العملية. تحقق من البيانات وحاول مجدداً.',
     'stopped':'تم إيقاف الجلسة.'
   };
@@ -71,11 +72,14 @@ function createEmployeeAuthShell(options) {
     const credentials = view.readCredentials();
     return run(() => mode === 'create'
       ? runtime.createEmployeeAccount(credentials.email, credentials.password)
-      : runtime.signIn(credentials.email, credentials.password));
+      : mode === 'manager-create'
+        ? runtime.createManagerAccount(credentials.email, credentials.password)
+        : runtime.signIn(credentials.email, credentials.password));
   }
   function setMode(next) {
-    if (next !== 'sign-in' && next !== 'create') throw new Error('INVALID_AUTH_MODE');
+    if (next !== 'sign-in' && next !== 'create' && next !== 'manager-create') throw new Error('INVALID_AUTH_MODE');
     if (next === 'create' && !view.hasInvitation()) throw new Error('VALID_EMPLOYEE_INVITATION_REQUIRED');
+    if (next === 'manager-create' && view.hasInvitation()) throw new Error('MANAGER_SETUP_NOT_AVAILABLE_FROM_EMPLOYEE_INVITATION');
     mode = next; view.setMode(mode); render({state:'idle'});
   }
   return Object.freeze({
