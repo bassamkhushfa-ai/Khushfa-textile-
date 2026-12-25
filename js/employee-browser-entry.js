@@ -11,6 +11,7 @@ const {
   createManagerInvitationAdapter
 } = require('./employee-auth-firebase-adapter');
 const { createEmployeeStoreSync } = require('./employee-store-sync-factory');
+const { createEmployeeKappRuntimeAdapter } = require('./employee-kapp-runtime-adapter');
 const { createEmployeeKappRemotePayload } = require('./employee-kapp-remote-payload');
 const {
   inspectKappSnapshot,
@@ -23,6 +24,7 @@ const {
     createEmployeeFirebaseAuthController,
     createManagerInvitationAdapter,
     createEmployeeStoreSync,
+    createEmployeeKappRuntimeAdapter,
     createEmployeeKappRemotePayload,
     inspectKappSnapshot,
     assertCompleteEmployeeRuntimeCoverage
