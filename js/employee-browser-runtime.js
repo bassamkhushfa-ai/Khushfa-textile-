@@ -131,11 +131,14 @@ function createEmployeeBrowserRuntime(options) {
     refreshVerification:()=>authCall('refreshVerification'),
     signOut:async()=>{
       if(saveHook&&typeof saveHook.flush==='function'){
-        const result=await saveHook.flush();
-        if(!result||result.committed!==true){
-          const error=result&&result.error||new Error('EMPLOYEE_PENDING_CHANGES_NOT_SAVED');
-          throw error;
-        }
+        let result;
+        do {
+          result=await saveHook.flush();
+          if(!result||result.committed!==true){
+            const error=result&&result.error||new Error('EMPLOYEE_PENDING_CHANGES_NOT_SAVED');
+            throw error;
+          }
+        } while(typeof saveHook.pending==='function'&&saveHook.pending());
       }
       return authCall('signOut');
     },
