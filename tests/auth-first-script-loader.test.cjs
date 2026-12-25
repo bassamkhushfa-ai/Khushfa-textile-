@@ -23,6 +23,8 @@ const api=sandbox.KHRuntimeScriptLoader;
   assert.deepEqual(Array.from(result),Array.from(api.manifest).concat("[injected-role-aware-store-sync]"));
   assert.deepEqual(calls.map(x=>x.path),["[storage]"].concat(Array.from(api.manifest),["[store-sync]"]));
   assert.equal(sandbox.__khLocalStorage,scopedStorage);
+  assert.equal(sandbox.__khEmployeeSessionScope.uid,session.uid);
+  assert.equal(sandbox.__khEmployeeSessionScope.role,session.role);
   assert.ok(!api.manifest.includes("js/firebase-sync.js"),"legacy UID sync must never be loaded by auth-first boot");
   assert.ok(calls.every(x=>x.session.uid==="employee-uid"&&x.session.email==="staff@example.com"&&x.session.role==="employee"&&x.session.emailVerified===true&&x.session.membershipActive===true));
   assert.equal(loader.loaded().length,api.manifest.length+1);
