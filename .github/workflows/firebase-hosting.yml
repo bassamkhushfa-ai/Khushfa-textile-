@@ -66,7 +66,7 @@ jobs:
         run: |
           set -o pipefail
           firebase hosting:channel:deploy employee-login-preview --project khushfa-textile --expires 7d --non-interactive | tee /tmp/firebase-preview.log
-          PREVIEW_URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\\.web\\.app' /tmp/firebase-preview.log | tail -n 1)"
+          PREVIEW_URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.web\.app' /tmp/firebase-preview.log | tail -n 1)"
           if [ -z "$PREVIEW_URL" ]; then
             echo "Could not extract Firebase preview URL from deployment output."
             exit 1
