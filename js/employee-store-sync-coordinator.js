@@ -64,10 +64,11 @@ function createEmployeeStoreSyncCoordinator(options) {
         reader.list('movements'),
         reader.list('customerAccounts')
       ]);
-      const [lines, priceEdits, rolls] = await Promise.all([
+      const [lines, priceEdits, rolls, fabItems] = await Promise.all([
         nested('lines', sales),
         nested('priceEdits', sales),
-        nested('rolls', inventory)
+        nested('rolls', inventory),
+        nested('fabItems', fabs)
       ]);
       const keyedJobs = Object.fromEntries(jobs.map(row => [row.id, row.data]));
       return Object.freeze({
@@ -77,7 +78,8 @@ function createEmployeeStoreSyncCoordinator(options) {
           jobs: Object.freeze(keyedJobs), cats, whf, whs, invg, inv, fabs, sales, inventory, movements, customerAccounts,
           lines: Object.freeze(lines),
           priceEdits: Object.freeze(priceEdits),
-          rolls: Object.freeze(rolls)
+          rolls: Object.freeze(rolls),
+          fabItems: Object.freeze(fabItems)
         })
       });
     }
