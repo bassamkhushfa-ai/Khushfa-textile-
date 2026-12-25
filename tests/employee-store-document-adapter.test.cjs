@@ -12,7 +12,7 @@ function fixture() {
         jobs: { 'job-1': { id: 'job-1', head: { name: 'Customer', deposit: 30 }, rooms: [{ name: 'Room', price: 99, wins: [{ w: 100, buy: 4, photos: ['x'] }] }] } },
         sal: [{
           id: 'sale-1', no: 'S-1', ts: 100, cust: 'Customer',
-          currency: 'USD', paid: 5,
+          currency: 'USD',
           lines: [{ mid: 'mat-1', rid: 'roll-1', name: 'Fabric', q: 2, p: 10 }],
           priceEdits: [{ lineIndex: 0, item: 'Fabric', oldPrice: 8, newPrice: 10, at: 101 }]
         }],
@@ -40,7 +40,7 @@ test('maps approved employee projections into flat Firestore documents and subco
   assert.equal(JSON.parse(jobDoc.payload).rooms[0].wins[0].buy, undefined);
   assert.equal(result.writesPerformed, 0);
   assert.deepEqual(byPath['stores/manager-uid/sales/sale-1'], {
-    id: 'sale-1', no: 'S-1', ts: 100, cust: 'Customer', currency: 'USD', paid: 5
+    id: 'sale-1', no: 'S-1', ts: 100, cust: 'Customer', currency: 'USD'
   });
   assert.deepEqual(byPath['stores/manager-uid/sales/sale-1/lines/line-000000'], {
     mid: 'mat-1', rid: 'roll-1', name: 'Fabric', q: 2, p: 10
@@ -94,6 +94,13 @@ test('rejects invalid IDs, malformed arrays and duplicate document paths', () =>
   duplicate.employee.collections.mov.push({ ...duplicate.employee.collections.mov[0] });
   assert.throws(() => buildEmployeeStoreDocuments(duplicate, 'manager-uid'),
     /DUPLICATE_EMPLOYEE_DOCUMENT_PATH/);
+});
+
+test('rejects payment fields in an already-projected employee sale header', () => {
+  const snapshot = fixture();
+  snapshot.employee.collections.sal[0].paid = 5;
+  assert.throws(() => buildEmployeeStoreDocuments(snapshot, 'manager-uid'),
+    /SALE_HEADER:UNKNOWN_FIELD:paid/);
 });
 
 test('does not mutate the supplied employee snapshot', () => {
