@@ -96,7 +96,8 @@ function createEmployeeBrowserRuntime(options) {
   return Object.freeze({start,stop,status:()=>Object.freeze({
     started,uid:activeSession && activeSession.uid || null,
     role:activeSession && activeSession.role || null,
-    runtimeLoaded:!!loader && !loader.failed()
+    runtimeLoaded:!!loader && loader.loaded().length > 0 && !loader.failed(),
+    loadedScripts:loader ? loader.loaded().length : 0
   })});
 }
 module.exports = { createEmployeeBrowserRuntime };
