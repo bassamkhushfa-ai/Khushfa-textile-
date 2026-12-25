@@ -9,7 +9,7 @@ function createEmployeeAuthShell(options) {
   const runtime = options.runtime;
   const view = options.view;
   if (!runtime || !view) throw new TypeError('runtime and view adapters are required');
-  for (const name of ['start','signIn','createEmployeeAccount','createManagerAccount','resendVerification','refreshVerification','signOut']) {
+  for (const name of ['start','signIn','createEmployeeAccount','createManagerAccount','resetPassword','resendVerification','refreshVerification','signOut']) {
     if (typeof runtime[name] !== 'function') throw new TypeError('runtime.' + name + ' is required');
   }
   for (const name of ['render','readCredentials','setBusy','setMode','hasInvitation']) {
@@ -24,6 +24,7 @@ function createEmployeeAuthShell(options) {
     'checking-email':'جارٍ التحقق من البريد الإلكتروني…',
     'email-unverified':'يرجى تأكيد بريدك الإلكتروني، ثم اضغط «تحقق مجدداً».',
     'verification-sent':'أرسلنا رسالة تحقق إلى بريدك الإلكتروني.',
+    'password-reset-sent':'أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني إذا كان مسجلاً.',
     'checking-membership':'جارٍ التحقق من عضوية متجر خشفة…',
     'accepting-invitation':'جارٍ قبول دعوة الموظف…',
     'store-id-required':'لم نعثر على متجر مرتبط بهذا الحساب.',
@@ -68,6 +69,10 @@ function createEmployeeAuthShell(options) {
     render({state:'waiting-auth'});
     await runtime.start();
   }
+  function resetPassword() {
+    const credentials = view.readCredentials();
+    return run(() => runtime.resetPassword(credentials.email));
+  }
   function submit() {
     const credentials = view.readCredentials();
     return run(() => mode === 'create'
@@ -87,6 +92,7 @@ function createEmployeeAuthShell(options) {
     handleState: state => render(state),
     setMode,
     resend:()=>run(()=>runtime.resendVerification()),
+    resetPassword,
     refresh:()=>run(()=>runtime.refreshVerification()),
     signOut:()=>run(()=>runtime.signOut()),
     status:()=>Object.freeze({mode,busy})
