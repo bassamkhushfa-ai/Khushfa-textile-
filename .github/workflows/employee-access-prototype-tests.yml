@@ -18,6 +18,7 @@ jobs:
       - name: Run isolated security and finance unit tests
         run: |
           node tests/auth-first-bootstrap.test.cjs
+          node tests/production-script-order-contract.test.cjs
           node tests/firebase-singleton-bridge.test.cjs
           node tests/auth-first-script-loader.test.cjs
           node tests/finance-partition.test.cjs
