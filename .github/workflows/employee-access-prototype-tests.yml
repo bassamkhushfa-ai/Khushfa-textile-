@@ -1,4 +1,5 @@
 name: Employee access prototype tests
+# Keep the prototype suite isolated from production deployment workflows.
 on:
   push:
     branches:
