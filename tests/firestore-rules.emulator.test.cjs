@@ -529,8 +529,10 @@ test("legacy verified owner can access only their own UID-scoped store without a
     id: "forbidden-sale", no: "F-1", ts: 2
   }));
   // An explicit inactive membership disables the legacy fallback.
-  await seedMember("legacy-owner", {
-    uid: "legacy-owner", email: "legacy@example.com", role: "manager", active: false
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "stores", "legacy-owner", "members", "legacy-owner"), {
+      uid: "legacy-owner", email: "legacy@example.com", role: "manager", active: false
+    });
   });
   await assertFails(getDoc(doc(legacyOwner, "stores", "legacy-owner", "sales", "legacy-sale")));
 });
