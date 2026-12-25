@@ -84,11 +84,12 @@ function createEmployeeFirestoreReadAdapter(options) {
       if (typeof parentId !== 'string' || !parentId.trim() || parentId.includes('/')) {
         throw new Error('EMPLOYEE_READ_PARENT_ID_INVALID');
       }
-      const parentCollection = kind === 'rolls' ? 'inventory' : 'sales';
+      const parentView = kind === 'rolls' ? 'inventory' : 'sales';
       ref = sdk.collection(db, 'stores', contract.session.storeId,
-        parentCollection, parentId, kind);
+        'employeeViews', parentView, 'items', parentId, kind);
     } else {
-      ref = sdk.collection(db, 'stores', contract.session.storeId, kind);
+      ref = sdk.collection(db, 'stores', contract.session.storeId,
+        'employeeViews', kind, 'items');
     }
     const result = await sdk.getDocs(ref);
     assertAuth();
@@ -108,10 +109,12 @@ function createEmployeeFirestoreReadAdapter(options) {
       if (typeof parentId !== 'string' || !parentId.trim() || parentId.includes('/')) {
         throw new Error('EMPLOYEE_READ_PARENT_ID_INVALID');
       }
-      const parentCollection = kind === 'rolls' ? 'inventory' : 'sales';
-      ref = sdk.doc(db, 'stores', contract.session.storeId, parentCollection, parentId, kind, id);
+      const parentView = kind === 'rolls' ? 'inventory' : 'sales';
+      ref = sdk.doc(db, 'stores', contract.session.storeId,
+        'employeeViews', parentView, 'items', parentId, kind, id);
     } else {
-      ref = sdk.doc(db, 'stores', contract.session.storeId, kind, id);
+      ref = sdk.doc(db, 'stores', contract.session.storeId,
+        'employeeViews', kind, 'items', id);
     }
     const snap = await sdk.getDoc(ref);
     assertAuth();
