@@ -159,7 +159,6 @@ function createEmployeeAppBootstrap(options) {
       loadScript,
       installEmployeeSaveHook: ({ commit }) => modules.createEmployeeKappSaveHook({
         target: root,
-        commit,
         delayMs: 600,
         commit: async () => {
           const result = await commit();
