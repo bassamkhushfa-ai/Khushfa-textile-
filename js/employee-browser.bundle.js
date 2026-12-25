@@ -2209,14 +2209,17 @@
         throw new Error("LEGACY_COLLECTION_REQUIRED:" + name);
       }
       function assertUniqueIds(records, collection) {
-        const seen = /* @__PURE__ */ new Set();
-        for (const record of records) {
+        const firstIndexById = /* @__PURE__ */ new Map();
+        for (let index = 0; index < records.length; index++) {
+          const record = records[index];
           if (!record || record.id == null || String(record.id).trim() === "") {
-            throw new Error("RECORD_ID_REQUIRED:" + collection);
+            throw new Error("RECORD_ID_REQUIRED:" + collection + ":" + index);
           }
           const id = String(record.id);
-          if (seen.has(id)) throw new Error("DUPLICATE_RECORD_ID:" + collection + ":" + id);
-          seen.add(id);
+          if (firstIndexById.has(id)) {
+            throw new Error("DUPLICATE_RECORD_ID:" + collection + ":" + id + ":" + firstIndexById.get(id) + ":" + index);
+          }
+          firstIndexById.set(id, index);
         }
       }
       function adaptLegacySnapshot(snapshot) {
