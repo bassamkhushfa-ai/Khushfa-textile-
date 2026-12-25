@@ -81,10 +81,17 @@ test('Firestore invitation adapter creates, atomically accepts, lists and deacti
   assert.equal(employees[0].uid, EMPLOYEE);
   assert.equal(employees[0].active, true);
 
+  await env.withSecurityRulesDisabled(async admin => {
+    await setDoc(doc(admin.firestore(), 'stores', STORE, 'employeeViews', 'cats', 'items', 'cat-1'), {
+      id: 'cat-1', name: 'Catalog'
+    });
+  });
   await assertSucceeds(manager.setEmployeeActive(EMPLOYEE, false));
   const inactive = await assertSucceeds(getDoc(doc(managerDb, 'stores', STORE, 'members', EMPLOYEE)));
   assert.equal(inactive.data().active, false);
-  await assertFails(getDoc(doc(employeeDb, 'stores', STORE, 'members', EMPLOYEE)));
+  // A member may still read their own membership document to learn that access is inactive,
+  // but must lose access to every shared employee view immediately.
+  await assertFails(getDoc(doc(employeeDb, 'stores', STORE, 'employeeViews', 'cats', 'items', 'cat-1')));
 });
 
 test('wrong email cannot accept another employee invitation', async t => {
