@@ -408,6 +408,9 @@ test("employee can query isolated employee views but not source collections", as
   await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "inv", "items", "query-inv"), {
     id: "query-inv", gid: "query-group", name: "بالمن 1", m: "10"
   });
+  await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "stkg", "items", "query-stock-group"), {
+    id: "query-stock-group", name: "بالمن"
+  });
   await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "cats", "items", "query-cat"), {
     id: "query-cat", name: "Catalog", cust: "Customer"
   });
@@ -450,7 +453,7 @@ test("employee can query isolated employee views but not source collections", as
     name: "Velvet", num: "2", meters: "7", price: "99"
   }));
   const employeeDb = db(EMPLOYEE, "staff@example.com");
-  for (const name of ["cats", "whf", "whs", "invg", "inv"]) {
+  for (const name of ["cats", "whf", "whs", "invg", "inv", "stkg"]) {
     await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", name, "items")));
   }
   for (const name of ["cats", "whf", "whs", "invg", "inv"]) {
