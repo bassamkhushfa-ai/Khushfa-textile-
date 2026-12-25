@@ -35,7 +35,7 @@ function createEmployeeAuthShell(options) {
     'stopped':'تم إيقاف الجلسة.'
   };
   function render(state) {
-    const status = state && state.state || 'idle';
+    const status = state && (state.state || state.status) || 'idle';
     view.render({
       status,
       message: messages[status] || (state && state.error) || 'حدث خطأ غير متوقع.',
@@ -71,6 +71,7 @@ function createEmployeeAuthShell(options) {
   }
   return Object.freeze({
     start,submit,
+    handleState: state => render(state),
     setMode,
     resend:()=>run(()=>runtime.resendVerification()),
     refresh:()=>run(()=>runtime.refreshVerification()),
