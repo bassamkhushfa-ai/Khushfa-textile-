@@ -22,6 +22,7 @@ const MOVEMENT_FIELDS = new Set(['id', 'mid', 'rid', 't', 'q', 'ts', 'd']);
 const CUSTOMER_FIELDS = new Set(['id', 'customerKey', 'name', 'phone']);
 const { projectEmployeeJobs } = require('./employee-job-projection');
 const { projectEmployeeCatalogs } = require('./employee-catalog-projection');
+const { projectEmployeeFabs } = require('./employee-fabs-projection');
 
 function assertId(value, code) {
   if (value == null || !String(value).trim() || String(value).includes('/')) {
@@ -86,6 +87,15 @@ function buildEmployeeStoreDocuments(adaptedSnapshot, storeId) {
     invg: requireArray(collections.invg, 'EMPLOYEE_INVG_REQUIRED'),
     inv: requireArray(collections.inv, 'EMPLOYEE_INV_REQUIRED')
   });
+  for (const fab of projectEmployeeFabs(requireArray(collections.fabs, 'EMPLOYEE_FABS_REQUIRED'))) {
+    const id = assertId(fab.id, 'EMPLOYEE_FAB_ID_REQUIRED');
+    const data = { id, items: JSON.stringify(fab.items || []) };
+    for (const field of ['cust','phone','name','num','meters','date']) {
+      if (Object.hasOwn(fab, field)) data[field] = fab[field];
+    }
+    add('fabs/' + id, data);
+  }
+
   for (const name of ['cats', 'whf', 'whs', 'invg', 'inv']) {
     for (const record of catalogs[name]) {
       const id = assertId(record.id, 'EMPLOYEE_CATALOG_ID_REQUIRED:' + name);
