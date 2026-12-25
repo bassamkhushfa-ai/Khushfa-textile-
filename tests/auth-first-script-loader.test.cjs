@@ -66,5 +66,19 @@ const api=sandbox.KHRuntimeScriptLoader;
   await assert.rejects(failedLoader.start(session),/create a fresh loader/);
   assert.throws(()=>failedLoader.reset(),/reload the page/);
   assert.equal(failedCalls.length,3,"partial script loading must not be retried in the same page");
+  let current=true, staleSyncStarted=false, staleStoragePrepared=false;
+  const staleLoader=api.create({
+    isSessionCurrent(){return current;},
+    async prepareStorage(){staleStoragePrepared=true;return scopedStorage;},
+    async loadScript(path){
+      if(path===api.manifest[0]) current=false;
+    },
+    async startStoreSync(){staleSyncStarted=true;}
+  });
+  await assert.rejects(staleLoader.start(session),/AUTH_SESSION_STALE/);
+  assert.equal(staleStoragePrepared,false,"storage for a stale account must not be prepared");
+  assert.equal(staleSyncStarted,false,"stale account must never start shared-store sync");
+  assert.equal(staleLoader.failed(),true,"partial stale-session loading must require a clean page reload");
+
   console.log("Auth-first script loader tests passed");
 })().catch(e=>{console.error(e);process.exitCode=1;});
