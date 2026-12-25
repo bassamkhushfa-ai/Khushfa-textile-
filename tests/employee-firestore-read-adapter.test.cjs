@@ -49,7 +49,8 @@ test('reads the five catalog view collections with strict allowlists', async () 
     ['whf', { id: 'f1', name: 'Warehouse' }],
     ['whs', { id: 'w1', fid: 'f1', name: 'Fabric', num: '01', m: '10' }],
     ['invg', { id: 'g1', name: 'بالمن' }],
-    ['inv', { id: 'i1', gid: 'g1', name: 'بالمن 1', m: '10' }]
+    ['inv', { id: 'i1', gid: 'g1', name: 'بالمن 1', m: '10' }],
+    ['stkg', { id: 'sg1', name: 'بالمن' } ]
   ]) {
     const { adapter } = harness({ rows: [{ id: data.id, data }] });
     const rows = await adapter.list(kind);
