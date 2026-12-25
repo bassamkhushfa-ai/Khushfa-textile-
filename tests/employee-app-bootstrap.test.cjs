@@ -53,12 +53,13 @@ function fixture(role='manager'){
    setEmployeeActive:async(uid,active)=>({uid,active})
   })
  };
- const root={document,location:{href:'https://khushfa-textile.web.app/',search:''},
+ let reloads=0;
+ const root={document,location:{href:'https://khushfa-textile.web.app/',search:'',reload:()=>{reloads++;}},
   crypto:{randomUUID:()=> 'random-id'},KHRuntimeScriptLoader:{create:()=>({})},
   KHLocalIsolation:{createStorageFacade:()=>({getItem(){},setItem(){},removeItem(){}})},
   localStorage:{},URL,URLSearchParams,Uint8Array};
  const bootstrap=createEmployeeAppBootstrap({root,document,modules,firebaseConfig:{projectId:'khushfa-textile'}});
- return {bootstrap,auth,app,invite,email,result,list,create,refresh,saveStatus,body,modules,root,get compositionOptions(){return compositionOptions;},get saveHookOptions(){return saveHookOptions;},inviteCalls};
+ return {bootstrap,auth,app,invite,email,result,list,create,refresh,saveStatus,body,modules,root,get reloads(){return reloads;},get compositionOptions(){return compositionOptions;},get saveHookOptions(){return saveHookOptions;},inviteCalls};
 }
 
 test('auth-first bootstrap keeps the accounting app hidden until a verified ready state',async()=>{
@@ -73,6 +74,8 @@ test('auth-first bootstrap keeps the accounting app hidden until a verified read
  f.compositionOptions.runtimeOptions.installEmployeeSaveHook({commit:async()=>({committed:true})});
  await f.saveHookOptions.commit();
  assert.equal(f.saveStatus.textContent,'تم حفظ التعديلات.');
+ f.compositionOptions.onState({state:'signed-out'});
+ assert.equal(f.reloads,1,'sign-out must reload the page to clear the previous role runtime');
  await f.bootstrap.stop();
  assert.equal(f.app.hidden,true);
  assert.equal(f.auth.hidden,false);
