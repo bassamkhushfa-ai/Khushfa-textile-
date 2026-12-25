@@ -50,8 +50,12 @@ function createEmployeeOperationalWriteRuntime(options) {
     if(plan.writes.length!==delta.writes.length)throw new Error('EMPLOYEE_WRITE_PLAN_INCOMPLETE');
     assertCurrent();
     const result=await firestoreAdapter.commitWritePlan(plan);
-    assertCurrent();
+    if (!result || result.committed !== true) throw new Error('EMPLOYEE_WRITE_COMMIT_UNCONFIRMED');
+    // The remote batch is already durable; advance the local baseline before
+    // checking session freshness again so a post-commit sign-out cannot cause
+    // an append-only price edit to be replayed on the next session.
     baseline=next.map(x=>({path:x.path,data:x.data}));
+    assertCurrent();
     return Object.freeze({...result,deltaCount:delta.writes.length});
   }
   return Object.freeze({setBaseline,commitProjection,baselineCount:()=>baseline?baseline.length:0});
