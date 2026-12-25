@@ -8,6 +8,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: employee-browser-bundle-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   bundle:
     runs-on: ubuntu-latest
@@ -29,5 +32,7 @@ jobs:
             echo "Browser bundle is already current."
           else
             git commit -m "Build employee browser bundle"
+            git fetch origin feature/employee-invitations-phase2
+            git rebase origin/feature/employee-invitations-phase2
             git push origin HEAD:feature/employee-invitations-phase2
           fi
