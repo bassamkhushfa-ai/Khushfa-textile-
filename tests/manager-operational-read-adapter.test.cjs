@@ -39,9 +39,8 @@ test('refuses inactive membership and mismatched auth before source reads',async
  const mismatch=harness({user:{uid:'other',email:session.email,emailVerified:true}});
  await assert.rejects(mismatch.adapter.listOperationalDocuments(),/AUTH_SESSION_MISMATCH/);
 });
-test('supports the UID-scoped legacy manager without an explicit membership document',async()=>{
- const legacySession={...session,legacyManager:true};
- const {adapter,calls}=harness({noMembership:true,session:legacySession});
+test('supports the verified UID-scoped manager without depending on a legacy flag or membership document',async()=>{
+ const {adapter,calls}=harness({noMembership:true,session});
  const docs=await adapter.listOperationalDocuments();
  assert.equal(docs.length,6);
  assert.equal(calls.some(x=>x[0]==='getDoc'),false);
