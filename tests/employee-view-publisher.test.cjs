@@ -29,9 +29,12 @@ function harness(options = {}) {
     doc: (...parts) => ({ path: parts.slice(1).join('/') }),
     getDoc: async ref => {
       calls.push(['getDoc', ref.path]);
-      return options.noMembership ? { exists: () => false } : {
-        exists: () => true, data: () => options.membership || membership
-      };
+      if (ref.path === 'stores/' + session.storeId + '/members/' + session.uid) {
+        return options.noMembership ? { exists: () => false } : {
+          exists: () => true, data: () => options.membership || membership
+        };
+      }
+      return { exists: () => false };
     },
     writeBatch: () => {
       const writes = [];
