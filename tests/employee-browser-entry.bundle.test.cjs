@@ -29,6 +29,7 @@ const api = window.KHEmployeeBrowserModules;
 assert.ok(api, 'browser entry must expose KHEmployeeBrowserModules');
 for (const name of [
   'firebaseBridge',
+  'firebaseSdkModuleLoader',
   'createEmployeeFirebaseAuthController',
   'createManagerInvitationAdapter',
   'createEmployeeStoreSync',
@@ -41,6 +42,7 @@ for (const name of [
   assert.ok(api[name], 'missing browser export: ' + name);
 }
 assert.equal(typeof api.firebaseBridge.create, 'function');
+assert.equal(typeof api.firebaseSdkModuleLoader.create, 'function');
 assert.equal(typeof api.createEmployeeStoreSync, 'function');
 assert.equal(typeof api.createEmployeeKappRuntimeAdapter, 'function');
 assert.equal(typeof api.createEmployeeKappStoreRuntime, 'function');
