@@ -55,7 +55,7 @@ function createEmployeeAuthShell(options) {
     finally { busy = false; view.setBusy(false); }
   }
   async function start() {
-    runtime.onState = render;
+    render({state:'waiting-auth'});
     await runtime.start();
   }
   function submit() {
