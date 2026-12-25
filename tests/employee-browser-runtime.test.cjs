@@ -16,8 +16,9 @@ async function scenario(role) {
     }),
     createScriptLoader:opts=>({failed:()=>false,start:async s=>{
       calls.push('scripts');
-      await opts.prepareStorage(s);
-      await opts.startStoreSync(s);
+      const normalized=Object.freeze({...s,email:s.email.trim().toLowerCase()});
+      await opts.prepareStorage(normalized);
+      await opts.startStoreSync(normalized);
     }}),
     createStoreRuntime:opts=>{
       assert.equal(opts.session,session);
@@ -50,7 +51,7 @@ async function scenario(role) {
   const r=createEmployeeBrowserRuntime({
     initializeFirebase:async()=>f,
     createAuthController:o=>({start(){authorized=o.onAuthorized;},stop(){}}),
-    createScriptLoader:o=>({failed:()=>false,start:async s=>{await o.prepareStorage(s);await o.startStoreSync(s);}}),
+    createScriptLoader:o=>({failed:()=>false,start:async s=>{const normalized=Object.freeze({...s,email:s.email.trim().toLowerCase()});await o.prepareStorage(normalized);await o.startStoreSync(normalized);}}),
     createStoreRuntime:()=>({refreshEmployeeSnapshot:async()=>{}}),
     getKapp:()=>({snap(){},applyRemote(){}}),
     prepareStorage:async()=>({getItem(){},setItem(){},removeItem(){}}),
@@ -59,7 +60,7 @@ async function scenario(role) {
   await r.start();
   await authorized(session);
   f.auth.currentUser={uid:'different',emailVerified:true};
-  assert.equal(r.status().runtimeLoaded,true); // status reports loader state, not authorization
+  assert.equal(r.status().runtimeLoaded,true);
   await r.stop();
   console.log('employee browser runtime composition tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
