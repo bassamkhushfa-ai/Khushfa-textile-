@@ -175,21 +175,23 @@ function createEmployeeAppBootstrap(options) {
       getKapp: () => root.KAPP,
       prepareStorage,
       loadScript,
-      installEmployeeSaveHook: ({ commit }) => modules.createEmployeeKappSaveHook({
-        target: root,
-        delayMs: 600,
-        commit: async () => {
-          const result = await commit();
-          if (result && result.committed === true) setEmployeeSaveStatus('تم حفظ التعديلات.');
-          return result;
-        },
-        onError: error => {
-          const message = 'تعذر حفظ التعديلات: ' + String(error && (error.code || error.message) || error);
-          if (typeof options.onSaveError === 'function') options.onSaveError(error);
-          else setEmployeeSaveStatus(message);
-          });
-          return activeSaveHook;
-        },
+      installEmployeeSaveHook: ({ commit }) => {
+        activeSaveHook = modules.createEmployeeKappSaveHook({
+          target: root,
+          delayMs: 600,
+          commit: async () => {
+            const result = await commit();
+            if (result && result.committed === true) setEmployeeSaveStatus('تم حفظ التعديلات.');
+            return result;
+          },
+          onError: error => {
+            const message = 'تعذر حفظ التعديلات: ' + String(error && (error.code || error.message) || error);
+            if (typeof options.onSaveError === 'function') options.onSaveError(error);
+            else setEmployeeSaveStatus(message);
+          }
+        });
+        return activeSaveHook;
+      },
       onState: renderSession
     }
   });
