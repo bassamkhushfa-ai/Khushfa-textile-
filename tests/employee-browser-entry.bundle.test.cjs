@@ -33,6 +33,7 @@ for (const name of [
   'createManagerInvitationAdapter',
   'createEmployeeStoreSync',
   'createEmployeeKappRuntimeAdapter',
+  'createEmployeeKappStoreRuntime',
   'createEmployeeKappRemotePayload',
   'inspectKappSnapshot',
   'assertCompleteEmployeeRuntimeCoverage'
