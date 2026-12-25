@@ -29,6 +29,16 @@ function createEmployeeKappWriteProjection(snapshot, storeId) {
     lines: Array.isArray(sale.lines) ? sale.lines.map(({ id, c, buy, ...line }) => line) : sale.lines,
     priceEdits: Array.isArray(sale.priceEdits) ? sale.priceEdits.map(({ id, ...edit }) => edit) : sale.priceEdits
   }; });
+  const inventory = records(snapshot.stk, 'inventory').map(material => {
+    const { buy, cost, purchaseCost, ...safeMaterial } = material;
+    return {
+      ...safeMaterial,
+      rolls: Array.isArray(material.rolls) ? material.rolls.map(roll => {
+        const { buy: rollBuy, cost: rollCost, purchaseCost: rollPurchaseCost, ...safeRoll } = roll;
+        return safeRoll;
+      }) : material.rolls
+    };
+  });
   const collections = {
     jobs: {},
     fabs: [],
@@ -39,7 +49,7 @@ function createEmployeeKappWriteProjection(snapshot, storeId) {
     inv: [],
     stkg: [],
     sal: sales,
-    stk: records(snapshot.stk, 'inventory'),
+    stk: inventory,
     mov: records(snapshot.mov, 'movements'),
     customerAccounts: []
   };
