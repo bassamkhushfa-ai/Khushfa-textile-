@@ -22,9 +22,9 @@ function safeData(kind,id,data) {
 function createManagerOperationalReadAdapter(options) {
   options=options||{};
   const {db,auth,sdk,session}=options;
+  if(!session||session.role!=='manager'||!session.uid||session.storeId!==session.uid||session.emailVerified!==true||session.membershipActive!==true||typeof session.email!=='string')throw new Error('MANAGER_OPERATIONAL_SESSION_REQUIRED');
   if(!db||!auth||!sdk)throw new TypeError('db, auth and sdk are required');
   for(const name of ['doc','getDoc','collection','getDocs'])if(typeof sdk[name]!=='function')throw new TypeError('sdk.'+name+' is required');
-  if(!session||session.role!=='manager'||!session.uid||session.storeId!==session.uid||session.emailVerified!==true||session.membershipActive!==true||typeof session.email!=='string')throw new Error('MANAGER_OPERATIONAL_SESSION_REQUIRED');
   function assertAuth() {
     const user=auth.currentUser;
     if(!user||user.uid!==session.uid)throw new Error('AUTH_SESSION_MISMATCH');
