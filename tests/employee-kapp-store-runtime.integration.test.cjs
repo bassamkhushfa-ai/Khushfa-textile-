@@ -55,16 +55,24 @@ const safeSource = { employee:{ collections:{
     adaptSnapshot:() => safeSource
   });
   await managerRuntime.publishManagerSnapshot();
+  const employeeKapp = { snap:() => applied, applyRemote:value => { applied = value; } };
   const employeeRuntime = createEmployeeKappStoreRuntime({
     session:employee, db:store.db, auth:employeeAuth, sdk:store.sdk,
-    kapp:{ snap:() => ({}), applyRemote:value => { applied = value; } },
+    kapp:employeeKapp,
     isSessionCurrent:() => currentEmployee
   });
   const result = await employeeRuntime.refreshEmployeeSnapshot();
-  assert.deepEqual(result, { applied:true, storeId:'manager-1' });
+  assert.deepEqual(result, { applied:true, storeId:'manager-1', baselineDocuments:2 });
   assert.ok(applied && applied.sal && applied.pur);
   assert.equal(Object.keys(applied.pur).length, 0);
   assert.equal(Object.keys(applied.sal).length, 1);
+  applied.sal['sale-1'].lines[0].p = 18;
+  applied.sal['sale-1'].priceEdits.push({ lineIndex:0, oldPrice:15, newPrice:18, at:2000 });
+  const saved = await employeeRuntime.commitEmployeeSnapshot();
+  assert.equal(saved.committed, true);
+  assert.equal(saved.deltaCount, 2);
+  assert.equal(store.docs.get('stores/manager-1/sales/sale-1/lines/line-000000').p, 18);
+  assert.equal(store.docs.get('stores/manager-1/sales/sale-1/priceEdits/edit-000000').newPrice, 18);
   currentEmployee = false;
   await assert.rejects(employeeRuntime.refreshEmployeeSnapshot(), /AUTH_SESSION_STALE/);
   currentManager = false;
