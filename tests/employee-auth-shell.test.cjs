@@ -22,6 +22,8 @@ const {createEmployeeAuthShell}=require('../js/employee-auth-shell');
  shell.handleState({status:'runtime-loading',uid:'staff-uid',session:{role:'employee'}});
  assert.ok(renders.some(x=>x.status==='runtime-loading' && x.role==='employee'));
  await shell.submit();
+ shell.handleState({state:'error',error:'permission-denied'});
+ assert.ok(renders.some(x=>x.status==='error' && x.message.includes('قواعد قاعدة البيانات')));
  shell.setMode('create');
  await shell.submit();
  await shell.resend(); await shell.refresh(); await shell.signOut();
