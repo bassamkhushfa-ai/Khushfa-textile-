@@ -259,26 +259,24 @@ service cloud.firestore {
           || (viewName == "movements" && validMovement(data, itemId))
           || (viewName == "customerAccounts" && hasOnlyCustomerIdentityFields(data, itemId));
       }
-      allow get, list: if isManager(storeId)
-        || (hasActiveMembership(storeId) && validView(resource.data));
+      // Reads are membership-gated only: manager-only, schema-validated writes
+      // make the dedicated view collection queryable without rule-side filtering.
+      allow get, list: if hasActiveMembership(storeId);
       allow create, update: if isManager(storeId) && validView(request.resource.data);
       allow delete: if isManager(storeId);
 
       match /lines/{lineId} {
-        allow get, list: if isManager(storeId)
-          || (hasActiveMembership(storeId) && validSaleLine(resource.data));
+        allow get, list: if hasActiveMembership(storeId);
         allow create, update: if isManager(storeId) && validSaleLine(request.resource.data);
         allow delete: if isManager(storeId);
       }
       match /priceEdits/{editId} {
-        allow get, list: if isManager(storeId)
-          || (hasActiveMembership(storeId) && validPriceEdit(resource.data));
+        allow get, list: if hasActiveMembership(storeId);
         allow create: if isManager(storeId) && validPriceEdit(request.resource.data);
         allow update, delete: if false;
       }
       match /rolls/{rollId} {
-        allow get, list: if isManager(storeId)
-          || (hasActiveMembership(storeId) && validInventoryRoll(resource.data, rollId));
+        allow get, list: if hasActiveMembership(storeId);
         allow create, update: if isManager(storeId) && validInventoryRoll(request.resource.data, rollId);
         allow delete: if isManager(storeId);
       }
