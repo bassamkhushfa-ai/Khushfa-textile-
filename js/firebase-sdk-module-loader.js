@@ -12,7 +12,7 @@
   function create(options){
     options=options||{};
     if(typeof options.importModule!=="function")throw new TypeError("importModule callback required");
-    var base=String(options.baseUrl||"https://www.gstatic.com/firebasejs/10.12.2/").replace(/\/?$/,"/");
+    var base=String(options.baseUrl||"https://www.gstatic.com/firebasejs/10.12.2/").replace(/\/+$/,"")+"/";
     if(!/^https:\/\/www\.gstatic\.com\/firebase\/10\.12\.2\/$/.test(base))
       throw new Error("UNAPPROVED_FIREBASE_SDK_BASE_URL");
     var promise=null;
