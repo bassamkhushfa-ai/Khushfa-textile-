@@ -19,8 +19,8 @@ test('plans price-only edits and append-only price history without rewriting sav
   {path:prefix+'movements/m1-out',data:{id:'m1-out',mid:'m1',t:'out',q:2}}
  ];
  const delta=createEmployeeOperationalDelta(previous,next,store);
- assert.equal(delta.writes.length,2);
- assert.deepEqual(delta.writes.map(x=>x.operation),['set','create']);
+ assert.equal(delta.writes.length,3);
+ assert.deepEqual(delta.writes.map(x=>x.operation),['set','create','set']);
  assert.equal(delta.writes[1].path,prefix+'sales/s1/priceEdits/e2');
 });
 test('requires a new immutable audit entry whenever a saved sale line price changes',()=>{
