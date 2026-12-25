@@ -1,7 +1,15 @@
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const vm=require("node:vm");
-const sandbox={};
+const rawData=new Map([["khushfa-jobs-v1","legacy-owner-data"]]);
+const rawStorage={
+  getItem:key=>rawData.has(key)?rawData.get(key):null,
+  setItem:(key,value)=>rawData.set(key,String(value)),
+  removeItem:key=>rawData.delete(key),
+  key:index=>Array.from(rawData.keys())[index]||null,
+  get length(){return rawData.size;}
+};
+const sandbox={localStorage:rawStorage};
 vm.runInNewContext(fs.readFileSync("js/auth-first-script-loader.js","utf8"),sandbox);
 const api=sandbox.KHRuntimeScriptLoader;
 (async function(){
