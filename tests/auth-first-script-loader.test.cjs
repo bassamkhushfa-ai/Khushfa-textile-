@@ -6,7 +6,7 @@ vm.runInNewContext(fs.readFileSync("js/auth-first-script-loader.js","utf8"),sand
 const api=sandbox.KHRuntimeScriptLoader;
 (async function(){
   const calls=[];
-  const loader=api.create({async loadScript(path,session){calls.push({path,session});}});
+  const loader=api.create({async loadScript(path,session){calls.push({path,session});},async startStoreSync(session){calls.push({path:"[store-sync]",session});}});
   await assert.rejects(loader.start(null),/verified active membership/);
   await assert.rejects(loader.start({uid:"u",storeId:"s",role:"employee"}),/verified active membership/);
   await assert.rejects(loader.start({uid:"u",storeId:"s",role:"employee",emailVerified:true,membershipActive:false}),/verified active membership/);
@@ -16,7 +16,8 @@ const api=sandbox.KHRuntimeScriptLoader;
   const session={uid:"employee-uid",storeId:"manager-uid",role:"employee",emailVerified:true,membershipActive:true};
   const result=await loader.start(session);
   assert.deepEqual(Array.from(result),Array.from(api.manifest));
-  assert.deepEqual(calls.map(x=>x.path),Array.from(api.manifest));
+  assert.deepEqual(calls.map(x=>x.path),Array.from(api.manifest).concat("[store-sync]"));
+  assert.ok(!api.manifest.includes("js/firebase-sync.js"),"legacy UID sync must never be loaded by auth-first boot");
   assert.ok(calls.every(x=>x.session.uid==="employee-uid"&&x.session.role==="employee"&&x.session.emailVerified===true&&x.session.membershipActive===true));
   assert.equal(loader.loaded().length,api.manifest.length);
   await assert.rejects(loader.start(session),/already started/);
@@ -24,7 +25,7 @@ const api=sandbox.KHRuntimeScriptLoader;
   assert.equal(loader.loaded().length,0);
 
   const failedCalls=[];
-  const failedLoader=api.create({async loadScript(path){failedCalls.push(path);if(failedCalls.length===2)throw new Error("load failed");}});
+  const failedLoader=api.create({async loadScript(path){failedCalls.push(path);if(failedCalls.length===2)throw new Error("load failed");},async startStoreSync(){failedCalls.push("[store-sync]");}});
   await assert.rejects(failedLoader.start(session),/load failed/);
   assert.equal(failedLoader.failed(),true);
   await assert.rejects(failedLoader.start(session),/create a fresh loader/);
