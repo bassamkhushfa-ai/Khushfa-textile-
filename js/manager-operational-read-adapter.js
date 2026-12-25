@@ -33,10 +33,11 @@ function createManagerOperationalReadAdapter(options) {
   }
   async function verifyMembership() {
     const user=assertAuth();
-    // The original app stored manager data under users/{uid}. For this
-    // UID-scoped legacy store, auth-first bootstrap explicitly marks the
-    // session legacyManager; do not require a new members/{uid} document.
-    if(session.legacyManager===true && session.storeId===user.uid) {
+    // The original app stored manager data under users/{uid}. The auth
+    // controller has already verified this manager's UID-scoped store; do not
+    // make this second operational read depend on a transient legacy flag.
+    // Firestore rules independently enforce the same UID-scoped owner boundary.
+    if(session.storeId===user.uid) {
       assertAuth();
       return true;
     }
