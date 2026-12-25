@@ -6,6 +6,7 @@
  * Firestore Rules remain authoritative and require an active manager membership.
  */
 const { validateDocument } = require('./employee-firestore-read-adapter');
+const { projectEmployeeJob } = require('./employee-job-projection');
 
 function validatePublicationPath(storeId, item) {
   if (!item || typeof item.path !== 'string' || !item.data ||
@@ -17,6 +18,21 @@ function validatePublicationPath(storeId, item) {
   const parts = item.path.slice(prefix.length).split('/');
   if (parts.some(part => !part)) throw new Error('EMPLOYEE_VIEW_PUBLICATION_PATH_NOT_APPROVED');
 
+  if (parts[0] === 'jobs' && parts[1] === 'items' && parts.length === 3) {
+    if (item.operation !== 'set' || item.data.id !== parts[2] ||
+        typeof item.data.payload !== 'string') {
+      throw new Error('EMPLOYEE_JOB_PUBLICATION_INVALID');
+    }
+    let job;
+    try { job = JSON.parse(item.data.payload); } catch (_) {
+      throw new Error('EMPLOYEE_JOB_PUBLICATION_INVALID');
+    }
+    const safe = projectEmployeeJob(job);
+    if (safe.id !== parts[2] || stableJson(safe) !== stableJson(job)) {
+      throw new Error('EMPLOYEE_JOB_PUBLICATION_INVALID');
+    }
+    return;
+  }
   if (parts[0] === 'sales' && parts[1] === 'items' && parts.length === 3) {
     if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
     validateDocument('sales', parts[2], item.data);
