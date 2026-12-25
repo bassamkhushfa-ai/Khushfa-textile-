@@ -19,7 +19,7 @@ const SCHEMAS = {
   fabs: { fields: ['id','cust','phone','name','num','meters','date'], required: ['id'], idField: 'id' },
   fabItems: { fields: ['name','num','meters'], required: ['name','num','meters'] },
   jobs: { fields: ['id','payload'], required: ['id','payload'], idField: 'id' },
-  sales: { fields: ['id','no','ts','d','cust','customerKey','phone','kind','type','currency','disc','paid','note','void','rollerJobId'], required: ['id','no','ts'], idField: 'id' },
+  sales: { fields: ['id','no','ts','d','cust','customerKey','phone','kind','type','currency','disc','note','void','rollerJobId'], required: ['id','no','ts'], idField: 'id' },
   lines: { fields: ['mid','rid','name','num','roll','external','q','p'], required: ['name','q','p'] },
   priceEdits: { fields: ['lineIndex','item','oldPrice','newPrice','at'], required: ['lineIndex','oldPrice','newPrice','at'] },
   inventory: { fields: ['id','gid','name','num','warehouse','open','ws','rt','min','external'], required: ['id','name'], idField: 'id' },
