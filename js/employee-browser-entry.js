@@ -13,6 +13,7 @@ const {
 const { createEmployeeStoreSync } = require('./employee-store-sync-factory');
 const { createEmployeeKappRuntimeAdapter } = require('./employee-kapp-runtime-adapter');
 const { createEmployeeKappStoreRuntime } = require('./employee-kapp-store-runtime');
+const { createEmployeeBrowserRuntime } = require('./employee-browser-runtime');
 const { createEmployeeKappRemotePayload } = require('./employee-kapp-remote-payload');
 const {
   inspectKappSnapshot,
@@ -27,6 +28,7 @@ const {
     createEmployeeStoreSync,
     createEmployeeKappRuntimeAdapter,
     createEmployeeKappStoreRuntime,
+    createEmployeeBrowserRuntime,
     createEmployeeKappRemotePayload,
     inspectKappSnapshot,
     assertCompleteEmployeeRuntimeCoverage
