@@ -7,7 +7,7 @@ const loaderSource = fs.readFileSync('js/auth-first-script-loader.js', 'utf8');
 const sandbox = {};
 vm.runInNewContext(loaderSource, sandbox);
 const manifest = Array.from(sandbox.KHRuntimeScriptLoader.manifest);
-const externalScripts = Array.from(html.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']+)["'][^>]*>/gi), m => m[1]
+const externalScripts = Array.from(html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi), m => m[1]
   .split('?')[0]);
 
 const businessScripts = [
