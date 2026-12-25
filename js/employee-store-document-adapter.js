@@ -90,7 +90,7 @@ function buildEmployeeStoreDocuments(adaptedSnapshot, storeId) {
   for (const fab of projectEmployeeFabs(requireArray(collections.fabs, 'EMPLOYEE_FABS_REQUIRED'))) {
     const id = assertId(fab.id, 'EMPLOYEE_FAB_ID_REQUIRED');
     const { items, ...header } = fab;
-    const data = { ...header };
+    const data = { ...header, id };
     for (const field of ['cust','phone','name','num','meters','date']) {
       if (Object.hasOwn(fab, field)) data[field] = fab[field];
     }
