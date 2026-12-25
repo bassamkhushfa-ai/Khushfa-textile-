@@ -1192,7 +1192,12 @@
     cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
     /* ----- scenes in IndexedDB (stay on this phone) ----- */
     function db(cb){
-      try{var rq=indexedDB.open("khushfa-sofa",1);
+      try{
+        var scope=window.__khEmployeeSessionScope;
+        var isolation=window.KhushfaEmployeeIndexedDBIsolation;
+        if(!scope||!isolation)throw new Error("EMPLOYEE_SCOPED_SCENES_DATABASE_REQUIRED");
+        var dbName=isolation.databaseName("khushfa-sofa",scope);
+        var rq=indexedDB.open(dbName,1);
         rq.onupgradeneeded=function(){rq.result.createObjectStore("scenes",{keyPath:"id"});};
         rq.onsuccess=function(){cb(rq.result);};rq.onerror=function(){cb(null);};
       }catch(e){cb(null);}
