@@ -65,6 +65,7 @@ jobs:
           node tests/employee-browser-runtime.test.cjs
           node tests/employee-kapp-save-hook.test.cjs
           node tests/employee-app-bootstrap.test.cjs
+          node tests/employee-financial-ui-contract.test.cjs
           node tests/employee-browser-runtime-auth-actions.test.cjs
           node tests/employee-auth-shell.test.cjs
           node tests/employee-auth-composition.test.cjs
