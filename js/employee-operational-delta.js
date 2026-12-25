@@ -30,6 +30,27 @@ function mapDocuments(documents, label) {
   }
   return out;
 }
+function validatePriceChangeAudit(previous, next, storeId) {
+  const prefix = 'stores/' + storeId + '/sales/';
+  for (const [path, data] of next) {
+    const match = path.match(/^stores\/[^/]+\/sales\/([^/]+)\/lines\/([^/]+)$/);
+    if (!match) continue;
+    const old = previous.get(path);
+    if (!old || Number(old.p) === Number(data.p)) continue;
+    const lineMatch = match[2].match(/^line-(\d+)$/);
+    if (!lineMatch) throw new Error('EMPLOYEE_PRICE_CHANGE_LINE_INDEX_UNRESOLVED:' + path);
+    const lineIndex = Number(lineMatch[1]);
+    const audited = [...next.entries()].some(([editPath, edit]) => {
+      if (!editPath.startsWith(prefix + match[1] + '/priceEdits/')) return false;
+      if (previous.has(editPath)) return false;
+      return Number(edit.lineIndex) === lineIndex &&
+        Number(edit.oldPrice) === Number(old.p) &&
+        Number(edit.newPrice) === Number(data.p);
+    });
+    if (!audited) throw new Error('EMPLOYEE_PRICE_CHANGE_REQUIRES_AUDIT_ENTRY:' + path);
+  }
+}
+
 function createEmployeeOperationalDelta(previousDocuments, nextDocuments, storeId) {
   if (typeof storeId !== 'string' || !storeId.trim() || storeId.includes('/')) {
     throw new Error('EMPLOYEE_DELTA_STORE_ID_REQUIRED');
@@ -40,6 +61,7 @@ function createEmployeeOperationalDelta(previousDocuments, nextDocuments, storeI
   for (const path of [...previous.keys(), ...next.keys()]) {
     if (!path.startsWith(prefix)) throw new Error('EMPLOYEE_DELTA_STORE_SCOPE_MISMATCH');
   }
+  validatePriceChangeAudit(previous, next, storeId);
   const writes = [];
   for (const [path, data] of next) {
     const old = previous.get(path);
