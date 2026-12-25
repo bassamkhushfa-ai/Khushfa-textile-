@@ -151,5 +151,6 @@ async function scenario(role) {
   assert.equal(flushCalled,true);
   assert.equal(authSignOutCalled,false);
   await pendingRuntime.stop();
+  assert.equal(typeof createEmployeeBrowserRuntime,'function');
   console.log('employee browser runtime composition tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
