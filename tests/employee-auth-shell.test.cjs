@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const {createEmployeeAuthShell}=require('../js/employee-auth-shell');
 (async()=>{
- const calls=[],renders=[];
+ const calls=[],renders=[]; let invitation=true;
  const runtime={
   start:async()=>{renders.push({state:'waiting-auth'});},
   signIn:async(e,p)=>calls.push(['signIn',e,p]),
@@ -14,7 +14,7 @@ const {createEmployeeAuthShell}=require('../js/employee-auth-shell');
  };
  const view={
   render:x=>renders.push(x),readCredentials:()=>({email:'staff@example.com',password:'secret1'}),
-  setBusy:x=>calls.push(['busy',x]),setMode:x=>calls.push(['mode',x]),hasInvitation:()=>true
+  setBusy:x=>calls.push(['busy',x]),setMode:x=>calls.push(['mode',x]),hasInvitation:()=>invitation
  };
  const shell=createEmployeeAuthShell({runtime,view});
  await shell.start();
@@ -29,7 +29,7 @@ const {createEmployeeAuthShell}=require('../js/employee-auth-shell');
  assert.ok(renders.some(x=>x.status==='error' && x.message.includes('auth/invalid-api-key')));
  shell.setMode('create');
  await shell.submit();
- shell.setMode('manager-create');
+ invitation=false; shell.setMode('manager-create');
  await shell.submit();
  await shell.resend(); await shell.refresh(); await shell.signOut();
  assert.deepEqual(calls.filter(x=>['signIn','create','resend','refresh','signOut'].includes(x[0])),[
