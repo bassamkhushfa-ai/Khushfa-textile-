@@ -12,9 +12,11 @@
   function create(options){
     options=options||{};
     if(typeof options.importModule!=="function")throw new TypeError("importModule callback required");
-    var base=String(options.baseUrl||"https://www.gstatic.com/firebasejs/10.12.2/").replace(/\/+$/,"")+"/";
-    if(!/^https:\/\/www\.gstatic\.com\/firebase\/10\.12\.2\/$/.test(base))
+    var approvedBase="https://www.gstatic.com/firebase/10.12.2";
+    var suppliedBase=String(options.baseUrl||approvedBase).replace(/\/+$/,"");
+    if(suppliedBase!==approvedBase)
       throw new Error("UNAPPROVED_FIREBASE_SDK_BASE_URL");
+    var base=approvedBase+"/";
     var promise=null;
     function load(){
       if(promise)return promise;
