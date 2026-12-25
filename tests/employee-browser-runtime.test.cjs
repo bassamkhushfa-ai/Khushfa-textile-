@@ -14,7 +14,7 @@ async function scenario(role) {
       start(){authEvents={onState,onAuthorized};},
       stop(){calls.push('auth-stop');}
     }),
-    createScriptLoader:opts=>({failed:()=>false,start:async s=>{
+    createScriptLoader:opts=>({failed:()=>false,loaded:()=>['scripts'],start:async s=>{
       calls.push('scripts');
       const normalized=Object.freeze({...s,email:s.email.trim().toLowerCase()});
       await opts.prepareStorage(normalized);
@@ -51,7 +51,7 @@ async function scenario(role) {
   const r=createEmployeeBrowserRuntime({
     initializeFirebase:async()=>f,
     createAuthController:o=>({start(){authorized=o.onAuthorized;},stop(){}}),
-    createScriptLoader:o=>({failed:()=>false,start:async s=>{const normalized=Object.freeze({...s,email:s.email.trim().toLowerCase()});await o.prepareStorage(normalized);await o.startStoreSync(normalized);}}),
+    createScriptLoader:o=>({failed:()=>false,loaded:()=>['scripts'],start:async s=>{const normalized=Object.freeze({...s,email:s.email.trim().toLowerCase()});await o.prepareStorage(normalized);await o.startStoreSync(normalized);}}),
     createStoreRuntime:()=>({refreshEmployeeSnapshot:async()=>{}}),
     getKapp:()=>({snap(){},applyRemote(){}}),
     prepareStorage:async()=>({getItem(){},setItem(){},removeItem(){}}),
