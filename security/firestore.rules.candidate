@@ -151,38 +151,6 @@ service cloud.firestore {
           && scalarField(data, "name") && scalarField(data, "m"));
     }
 
-    function validCatalogView(data, viewName, itemId) {
-      return (viewName == "cats"
-          && data.keys().hasOnly(["id", "name", "cust"])
-          && data.keys().hasAll(["id"])
-          && data.id == itemId
-          && scalarField(data, "id") && scalarField(data, "name")
-          && scalarField(data, "cust"))
-        || (viewName == "whf"
-          && data.keys().hasOnly(["id", "name"])
-          && data.keys().hasAll(["id", "name"])
-          && data.id == itemId
-          && data.id is string && data.name is string)
-        || (viewName == "whs"
-          && data.keys().hasOnly(["id", "fid", "name", "num", "m"])
-          && data.keys().hasAll(["id", "fid"])
-          && data.id == itemId
-          && data.id is string && data.fid is string
-          && scalarField(data, "name") && scalarField(data, "num")
-          && scalarField(data, "m"))
-        || (viewName == "invg"
-          && data.keys().hasOnly(["id", "name"])
-          && data.keys().hasAll(["id", "name"])
-          && data.id == itemId
-          && data.id is string && data.name is string)
-        || (viewName == "inv"
-          && data.keys().hasOnly(["id", "gid", "name", "m"])
-          && data.keys().hasAll(["id", "gid"])
-          && data.id == itemId
-          && data.id is string && data.gid is string
-          && scalarField(data, "name") && scalarField(data, "m"));
-    }
-
     // Existing per-user data remains available exactly as before during migration.
     match /users/{uid}/{document=**} {
       allow read, write: if signedIn() && request.auth.uid == uid;
