@@ -86,6 +86,42 @@ test('manager publishes employee-safe views and employee reads them through the 
   assert.ok(store.docs.has('stores/manager-uid/employeeViews/inventory/items/material-1'));
   assert.ok(store.docs.has('stores/manager-uid/employeeViews/stkg/items/stock-group-1'));
 
+  store.docs.set('stores/manager-uid/sales/sale-1', {
+    id: 'sale-1', no: '1', ts: 1700000000000, cust: 'Customer'
+  });
+  store.docs.set('stores/manager-uid/sales/sale-1/lines/line-000000', {
+    mid: 'material-1', rid: 'roll-1', name: 'Fabric A', q: 2, p: 18
+  });
+  store.docs.set('stores/manager-uid/sales/sale-1/priceEdits/edit-000000', {
+    lineIndex: 0, oldPrice: 15, newPrice: 18, at: 1700000000001
+  });
+  store.docs.set('stores/manager-uid/inventory/material-1', {
+    id: 'material-1', name: 'Fabric A', open: 18
+  });
+  store.docs.set('stores/manager-uid/inventory/material-1/rolls/roll-1', {
+    id: 'roll-1', name: 'Roll 1', open: 18
+  });
+  store.docs.set('stores/manager-uid/movements/move-1', {
+    id: 'move-1', mid: 'material-1', rid: 'roll-1', t: 'out', q: 2
+  });
+  const managerSnapshot = await managerSync.mergeOperationalDocuments({
+    sal: [{ id: 'sale-1', no: '1', paid: 6, lines: [
+      { mid: 'material-1', rid: 'roll-1', name: 'Fabric A', q: 2, p: 15, c: 4 }
+    ], priceEdits: [] }],
+    stk: [{ id: 'material-1', name: 'Fabric A', buy: 5, rolls: [
+      { id: 'roll-1', name: 'Roll 1', open: 20, buy: 5 }
+    ] }],
+    mov: []
+  });
+  assert.equal(managerSnapshot.sal[0].lines[0].p, 18);
+  assert.equal(managerSnapshot.sal[0].lines[0].c, 4);
+  assert.equal(managerSnapshot.sal[0].paid, 6);
+  assert.equal(managerSnapshot.sal[0].priceEdits.length, 1);
+  assert.equal(managerSnapshot.stk[0].buy, 5);
+  assert.equal(managerSnapshot.stk[0].rolls[0].buy, 5);
+  assert.equal(managerSnapshot.stk[0].rolls[0].open, 18);
+  assert.equal(managerSnapshot.mov[0].id, 'move-1');
+
   const employeeSync = createEmployeeStoreSync({
     session: employee,
     db: store.db,
