@@ -69,6 +69,7 @@ jobs:
           node tests/employee-operational-delta.test.cjs
           node tests/employee-operational-merge.test.cjs
           node tests/manager-operational-read-adapter.test.cjs
+          node tests/manager-operational-runtime-adapter.test.cjs
           node tests/employee-job-projection.test.cjs
           node tests/employee-catalog-projection.test.cjs
           node tests/employee-fabs-projection.test.cjs
