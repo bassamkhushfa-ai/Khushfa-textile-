@@ -440,6 +440,15 @@ test("employee can query isolated employee views but not source collections", as
   await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "customerAccounts", "items", "query-customer"), {
     id: "query-customer", customerKey: "key-1", name: "Customer"
   });
+  await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "fabs", "items", "query-fab"), {
+    id: "query-fab", cust: "Customer", phone: "555", date: "2026-12-25"
+  });
+  await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "fabs", "items", "query-fab", "items", "item-000000"), {
+    name: "Velvet", num: "2", meters: "7"
+  });
+  await assertFails(setDoc(doc(managerDb, "stores", STORE, "employeeViews", "fabs", "items", "query-fab", "items", "item-leak"), {
+    name: "Velvet", num: "2", meters: "7", price: "99"
+  }));
   const employeeDb = db(EMPLOYEE, "staff@example.com");
   for (const name of ["cats", "whf", "whs", "invg", "inv"]) {
     await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", name, "items")));
@@ -452,7 +461,7 @@ test("employee can query isolated employee views but not source collections", as
   await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "sales", "items")));
   await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "inventory", "items")));
   await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "movements", "items")));
-  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "customerAccounts", "items")));
+  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "customerAccounts", "items")));\n  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "fabs", "items", "query-fab", "items")));
   await assertFails(getDocs(collection(employeeDb, "stores", STORE, "sales")));
   await assertFails(getDocs(collection(employeeDb, "stores", STORE, "inventory")));
   await assertFails(getDocs(collection(employeeDb, "stores", STORE, "movements")));
