@@ -12,12 +12,13 @@ function createEmployeeBrowserRuntime(options) {
     if (typeof options[key] !== 'function') throw new TypeError(key + ' callback required');
   }
   let firebase = null, authController = null, activeSession = null;
-  let loader = null, storeRuntime = null, generation = 0, started = false;
+  let loader = null, storeRuntime = null, generation = 0, activeTicket = null, started = false;
 
   function emit(state) { options.onState(Object.freeze(state)); }
   function stopRuntime() {
     generation++;
     activeSession = null;
+    activeTicket = null;
     storeRuntime = null;
     loader = null;
     if (typeof options.stopStoreRuntime === 'function') options.stopStoreRuntime();
@@ -33,6 +34,7 @@ function createEmployeeBrowserRuntime(options) {
   async function authorize(session) {
     stopRuntime();
     const ticket = generation;
+    activeTicket = ticket;
     activeSession = session;
     emit({status:'runtime-loading',uid:session.uid,role:session.role});
     loader = options.createScriptLoader({
@@ -96,8 +98,9 @@ function createEmployeeBrowserRuntime(options) {
   return Object.freeze({start,stop,status:()=>Object.freeze({
     started,uid:activeSession && activeSession.uid || null,
     role:activeSession && activeSession.role || null,
-    runtimeLoaded:!!loader && loader.loaded().length > 0 && !loader.failed(),
-    loadedScripts:loader ? loader.loaded().length : 0
+    runtimeLoaded:!!loader && !!activeSession && activeTicket !== null &&
+      isCurrent(activeSession,activeTicket) && loader.loaded().length > 0 && !loader.failed(),
+    loadedScripts:loader && typeof loader.loaded === 'function' ? loader.loaded().length : 0
   })});
 }
 module.exports = { createEmployeeBrowserRuntime };
