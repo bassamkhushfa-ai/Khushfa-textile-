@@ -1,12 +1,24 @@
-/* IndexedDB photo persistence module for Khushfa */
+/* IndexedDB photo persistence module for Khushfa.
+   Employee photos use a separate identity-scoped database. The manager UID
+   retains the legacy photo database so existing local photos are not moved. */
 (function(g){
   var dbp=null;
+  function selectedDatabase(){
+    var scope=g.__khEmployeeSessionScope;
+    if(!scope)return "khushfa-measure";
+    if(scope.role==="manager"&&scope.uid===scope.storeId)return "khushfa-measure";
+    if(!g.KhushfaEmployeePhotoIsolation)throw new Error("EMPLOYEE_PHOTO_ISOLATION_REQUIRED");
+    return g.KhushfaEmployeePhotoIsolation.databaseName(scope);
+  }
   function db(){
     if(!dbp)dbp=new Promise(function(res,rej){
-      var q=indexedDB.open("khushfa-measure",1);
-      q.onupgradeneeded=function(){q.result.createObjectStore("photos");};
+      var q=indexedDB.open(selectedDatabase(),1);
+      q.onupgradeneeded=function(){
+        if(!q.result.objectStoreNames.contains("photos"))q.result.createObjectStore("photos");
+      };
       q.onsuccess=function(){res(q.result);};
       q.onerror=function(){rej(q.error);};
+      q.onblocked=function(){rej(new Error("photo database upgrade blocked"));};
     });
     return dbp;
   }
