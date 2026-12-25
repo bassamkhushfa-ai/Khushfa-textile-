@@ -15,6 +15,7 @@ const { createEmployeeStoreSync } = require('./employee-store-sync-factory');
 const { createEmployeeKappRuntimeAdapter } = require('./employee-kapp-runtime-adapter');
 const { createEmployeeKappStoreRuntime } = require('./employee-kapp-store-runtime');
 const { createEmployeeBrowserRuntime } = require('./employee-browser-runtime');
+const { createEmployeeKappSaveHook } = require('./employee-kapp-save-hook');
 const { createEmployeeAuthShell } = require('./employee-auth-shell');
 const { createEmployeeAuthComposition } = require('./employee-auth-composition');
 const { createEmployeeLoginView } = require('./employee-login-view');
@@ -34,6 +35,7 @@ const {
     createEmployeeKappRuntimeAdapter,
     createEmployeeKappStoreRuntime,
     createEmployeeBrowserRuntime,
+    createEmployeeKappSaveHook,
     createEmployeeAuthShell,
     createEmployeeAuthComposition,
     createEmployeeLoginView,
