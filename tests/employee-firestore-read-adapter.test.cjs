@@ -77,6 +77,21 @@ test('rejects inactive membership and mismatched auth before querying', async ()
   await assert.rejects(mismatch.adapter.list('sales'), /AUTH_SESSION_MISMATCH/);
 });
 
+test('loads sanitized measurement jobs and rejects payloads containing private fields', async () => {
+  const safeJob = { id: 'job-1', head: { name: 'Customer' }, rooms: [{ name: 'Living', wins: [{ w: 200 }] }], kind: 'curtain', saved: false, updated: 0 };
+  const { adapter, calls } = harness({ rows: [
+    { id: 'job-1', data: { id: 'job-1', payload: JSON.stringify(safeJob) } }
+  ]});
+  const rows = await adapter.list('jobs');
+  assert.equal(rows[0].data.head.name, 'Customer');
+  assert.equal(rows[0].data.rooms[0].wins[0].w, 200);
+  assert.match(calls[1][1], /^stores\\/manager-uid\\/employeeViews\\/jobs\\/items$/);
+  const unsafe = harness({ rows: [
+    { id: 'job-1', data: { id: 'job-1', payload: JSON.stringify({ ...safeJob, head: { name: 'Customer', deposit: 200 } }) } }
+  ]});
+  await assert.rejects(unsafe.adapter.list('jobs'), /EMPLOYEE_JOB_DOCUMENT_INVALID/);
+});
+
 test('reads customer identity only and validates document ids', async () => {
   const { adapter } = harness({ document: {
     id: 'c-1', data: { id: 'c-1', customerKey: 'key-1', name: 'Customer' }
