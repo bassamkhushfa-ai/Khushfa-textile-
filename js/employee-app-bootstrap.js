@@ -27,6 +27,7 @@ function createEmployeeAppBootstrap(options) {
   const employeeList = inviteRoot && inviteRoot.querySelector('[data-employee-list]');
   const inviteButton = inviteRoot && inviteRoot.querySelector('[data-invite-create]');
   const inviteRefresh = inviteRoot && inviteRoot.querySelector('[data-employee-refresh]');
+  const managerSyncButton = inviteRoot && inviteRoot.querySelector('[data-manager-sync]');
   const inviteContext = options.inviteContext || (function() {
     const params = new URLSearchParams((root.location && root.location.search) || '');
     const storeId = params.get('storeId');
@@ -35,6 +36,7 @@ function createEmployeeAppBootstrap(options) {
   })();
 
   let firebase = null;
+  let activeStoreRuntime = null;
   let managerInvitationAdapter = null;
   let activeSession = null;
   let composition = null;
@@ -102,6 +104,7 @@ function createEmployeeAppBootstrap(options) {
       if (status === 'signed-out' || status === 'stopped' || status === 'access-denied' || status === 'error') {
         activeSession = null;
         managerInvitationAdapter = null;
+        activeStoreRuntime = null;
         if (status === 'signed-out' && hadActiveSession && root.location && typeof root.location.reload === 'function') {
           root.location.reload();
         }
@@ -159,7 +162,8 @@ function createEmployeeAppBootstrap(options) {
         } else {
           managerInvitationAdapter = null;
         }
-        return modules.createEmployeeKappStoreRuntime(runtimeOptions);
+        activeStoreRuntime = modules.createEmployeeKappStoreRuntime(runtimeOptions);
+        return activeStoreRuntime;
       },
       getKapp: () => root.KAPP,
       prepareStorage,
@@ -194,6 +198,18 @@ function createEmployeeAppBootstrap(options) {
     const result = Object.freeze({ ...invite, url: url.toString() });
     setStatus('رابط دعوة الموظف: ' + result.url);
     return result;
+  }
+
+  async function refreshStoreData() {
+    if (!activeSession || activeSession.role !== 'manager' || !activeStoreRuntime ||
+        typeof activeStoreRuntime.refreshManagerOperationalState !== 'function' ||
+        typeof activeStoreRuntime.publishManagerSnapshot !== 'function') {
+      throw new Error('ACTIVE_MANAGER_SYNC_RUNTIME_REQUIRED');
+    }
+    await activeStoreRuntime.refreshManagerOperationalState();
+    await activeStoreRuntime.publishManagerSnapshot();
+    setStatus('تم استلام تغييرات الموظفين وتحديث البيانات المشتركة.');
+    return Object.freeze({ refreshed: true, storeId: activeSession.storeId });
   }
 
   async function refreshEmployees() {
@@ -242,6 +258,12 @@ function createEmployeeAppBootstrap(options) {
       inviteButton.disabled = false;
     }
   });
+  if (managerSyncButton) managerSyncButton.addEventListener('click', async () => {
+    managerSyncButton.disabled = true;
+    try { await refreshStoreData(); }
+    catch (error) { setStatus('تعذرت مزامنة بيانات الموظفين: ' + String(error && (error.code || error.message) || error)); }
+    finally { managerSyncButton.disabled = false; }
+  });
   if (inviteRefresh) inviteRefresh.addEventListener('click', () => {
     void refreshEmployees().catch(error => setStatus('تعذر تحميل الموظفين: ' + String(error && (error.code || error.message) || error)));
   });
@@ -262,6 +284,7 @@ function createEmployeeAppBootstrap(options) {
       await composition.stop();
       activeSession = null;
       managerInvitationAdapter = null;
+      activeStoreRuntime = null;
       if (document.body && document.body.classList && typeof document.body.classList.toggle === 'function') document.body.classList.toggle('kh-employee-role', false);
       appRoot.hidden = true;
       authRoot.hidden = false;
@@ -269,6 +292,7 @@ function createEmployeeAppBootstrap(options) {
     },
     createInvite,
     refreshEmployees,
+    refreshStoreData,
     status: () => Object.freeze({
       started,
       role: activeSession && activeSession.role || null,
