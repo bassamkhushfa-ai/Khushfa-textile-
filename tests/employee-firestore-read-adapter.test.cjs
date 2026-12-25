@@ -71,7 +71,7 @@ test('reads sofa-fabric header and its price-free item subcollection', async () 
   assert.equal(items[0].data.name, 'Velvet');
   assert.ok(nested.calls[1][1].includes('employeeViews/fabs/items/fab-1/items'));
   const unsafe = harness({ rows: [{ id: 'item-000000', data: { name: 'Velvet', num: '2', meters: '7', price: '99' } }] });
-  await assert.rejects(unsafe.adapter.list('fabItems', 'fab-1'), /EMPLOYEE_FINANCIAL_FIELD_FORBIDDEN/);
+  await assert.rejects(unsafe.adapter.list('fabItems', 'fab-1'), /EMPLOYEE_READ_SCHEMA_INVALID/);
 });
 
 test('reads only approved store-scoped employee collections and validates rows', async () => {
