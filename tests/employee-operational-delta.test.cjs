@@ -7,19 +7,21 @@ test('plans only changed employee operational documents and appends immutable pr
  const previous=[
   {path:prefix+'sales/s1',data:{id:'s1',no:'1',ts:1,note:'old'}},
   {path:prefix+'sales/s1/priceEdits/e1',data:{lineIndex:0,oldPrice:8,newPrice:9,at:1}},
+  {path:prefix+'sales/s1/lines/line-000000',data:{name:'Fabric',q:2,p:9}},
   {path:prefix+'inventory/m1',data:{id:'m1',name:'Fabric'}}
  ];
  const next=[
   {path:prefix+'sales/s1',data:{id:'s1',no:'1',ts:1,note:'updated'}},
   {path:prefix+'sales/s1/priceEdits/e1',data:{lineIndex:0,oldPrice:8,newPrice:9,at:1}},
+  {path:prefix+'sales/s1/lines/line-000000',data:{name:'Fabric',q:2,p:10}},
   {path:prefix+'sales/s1/priceEdits/e2',data:{lineIndex:0,oldPrice:9,newPrice:10,at:2}},
   {path:prefix+'inventory/m1',data:{id:'m1',name:'Fabric'}},
   {path:prefix+'movements/m1-out',data:{id:'m1-out',mid:'m1',t:'out',q:2}}
  ];
  const delta=createEmployeeOperationalDelta(previous,next,store);
- assert.equal(delta.writes.length,3);
- assert.deepEqual(delta.writes.map(x=>x.operation),['set','create','set']);
- assert.equal(delta.writes[1].path,prefix+'sales/s1/priceEdits/e2');
+ assert.equal(delta.writes.length,4);
+ assert.deepEqual(delta.writes.map(x=>x.operation),['set','set','create','set']);
+ assert.equal(delta.writes[2].path,prefix+'sales/s1/priceEdits/e2');
 });
 test('requires a new immutable audit entry whenever a saved sale line price changes',()=>{
  const linePath=prefix+'sales/s1/lines/line-000000';
