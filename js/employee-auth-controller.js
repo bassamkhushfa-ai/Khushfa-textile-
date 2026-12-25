@@ -64,7 +64,7 @@ function createEmployeeAuthController(options) {
     let member = await options.resolveMembership(refreshed, storeId);
     if (ticket !== generation) return current;
 
-    if ((!member || member.active !== true) && inviteContext &&
+    if (!member && inviteContext &&
         inviteContext.storeId === storeId && typeof inviteContext.inviteId === 'string' &&
         inviteContext.inviteId.trim()) {
       publish('accepting-invitation', refreshed, null);
