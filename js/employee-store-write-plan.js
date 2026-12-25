@@ -13,7 +13,7 @@ const OPERATIONAL_DOCUMENT = /^(sales\/[^/]+|sales\/[^/]+\/lines\/[^/]+|inventor
 const PRICE_EDIT_DOCUMENT = /^sales\/[^/]+\/priceEdits\/[^/]+$/;
 
 const SCHEMAS = [
-  { pattern: /^sales\/([^/]+)$/, fields: ['id','no','ts','d','cust','customerKey','phone','kind','type','currency','disc','paid','note','void','rollerJobId'], required: ['id','no','ts'], idField: 'id' },
+  { pattern: /^sales\/([^/]+)$/, fields: ['id','no','ts','d','cust','customerKey','phone','kind','type','currency','disc','note','void','rollerJobId'], required: ['id','no','ts'], idField: 'id' },
   { pattern: /^sales\/[^/]+\/lines\/[^/]+$/, fields: ['mid','rid','name','num','roll','external','q','p'], required: ['name','q','p'] },
   { pattern: /^sales\/[^/]+\/priceEdits\/[^/]+$/, fields: ['lineIndex','item','oldPrice','newPrice','at'], required: ['lineIndex','oldPrice','newPrice','at'] },
   { pattern: /^inventory\/([^/]+)$/, fields: ['id','gid','name','num','warehouse','open','ws','rt','min','external'], required: ['id','name'], idField: 'id' },
