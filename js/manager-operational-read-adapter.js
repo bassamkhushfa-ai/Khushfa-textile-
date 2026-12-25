@@ -32,7 +32,15 @@ function createManagerOperationalReadAdapter(options) {
     return user;
   }
   async function verifyMembership() {
-    const user=assertAuth(),ref=sdk.doc(db,'stores',session.storeId,'members',user.uid),snap=await sdk.getDoc(ref);
+    const user=assertAuth();
+    // The original app stored manager data under users/{uid}. For this
+    // UID-scoped legacy store, auth-first bootstrap explicitly marks the
+    // session legacyManager; do not require a new members/{uid} document.
+    if(session.legacyManager===true && session.storeId===user.uid) {
+      assertAuth();
+      return true;
+    }
+    const ref=sdk.doc(db,'stores',session.storeId,'members',user.uid),snap=await sdk.getDoc(ref);
     if(!snap||snap.exists()!==true)throw new Error('MEMBERSHIP_NOT_FOUND');
     const member=snap.data();
     if(!member||member.uid!==user.uid||String(member.email||'').toLowerCase()!==user.email.toLowerCase()||member.role!=='manager'||member.active!==true)throw new Error('MEMBERSHIP_NOT_ACTIVE_MANAGER');
