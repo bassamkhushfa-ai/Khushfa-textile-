@@ -408,6 +408,21 @@ test("employee can query isolated employee views but not source collections", as
   await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "inv", "items", "query-inv"), {
     id: "query-inv", gid: "query-group", name: "بالمن 1", m: "10"
   });
+  await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "cats", "items", "query-cat"), {
+    id: "query-cat", name: "Catalog", cust: "Customer"
+  });
+  await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "whf", "items", "query-folder"), {
+    id: "query-folder", name: "Warehouse"
+  });
+  await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "whs", "items", "query-whs"), {
+    id: "query-whs", fid: "query-folder", name: "Fabric", num: "01", m: "10"
+  });
+  await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "invg", "items", "query-group"), {
+    id: "query-group", name: "بالمن"
+  });
+  await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "inv", "items", "query-inv"), {
+    id: "query-inv", gid: "query-group", name: "بالمن 1", m: "10"
+  });
   await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "jobs", "items", "query-job"), {
     id: "query-job", payload: JSON.stringify({
       id: "query-job", head: { name: "Customer" }, rooms: [], kind: "curtain", saved: true, updated: 1
@@ -429,6 +444,9 @@ test("employee can query isolated employee views but not source collections", as
   for (const name of ["cats", "whf", "whs", "invg", "inv"]) {
     await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", name, "items")));
   }
+  for (const name of ["cats", "whf", "whs", "invg", "inv"]) {
+    await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", name, "items")));
+  }
   await assertSucceeds(getDoc(doc(employeeDb, "stores", STORE, "employeeViews", "jobs", "items", "query-job")));
   await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "jobs", "items")));
   await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "sales", "items")));
@@ -439,6 +457,12 @@ test("employee can query isolated employee views but not source collections", as
   await assertFails(getDocs(collection(employeeDb, "stores", STORE, "inventory")));
   await assertFails(getDocs(collection(employeeDb, "stores", STORE, "movements")));
   await assertFails(getDocs(collection(employeeDb, "stores", STORE, "customerAccounts")));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "employeeViews", "inv", "items", "employee-forged"), {
+    id: "employee-forged", gid: "group-1", name: "Material", m: "10"
+  }));
+  await assertFails(setDoc(doc(managerDb, "stores", STORE, "employeeViews", "inv", "items", "manager-leak"), {
+    id: "manager-leak", gid: "group-1", name: "Material", m: "10", buy: "5"
+  }));
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "employeeViews", "inv", "items", "employee-forged"), {
     id: "employee-forged", gid: "group-1", name: "Material", m: "10"
   }));
