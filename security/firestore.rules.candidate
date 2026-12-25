@@ -215,9 +215,10 @@ service cloud.firestore {
     }
 
     match /stores/{storeId}/sales/{saleId}/priceEdits/{editId} {
+      // Price history is append-only so employees cannot rewrite prior audit entries.
       allow read: if isManager(storeId) || (hasActiveMembership(storeId) && validPriceEdit(resource.data));
-      allow create, update: if hasActiveMembership(storeId) && validPriceEdit(request.resource.data);
-      allow delete: if hasActiveMembership(storeId);
+      allow create: if hasActiveMembership(storeId) && validPriceEdit(request.resource.data);
+      allow update, delete: if false;
     }
 
     match /stores/{storeId}/inventory/{materialId} {
