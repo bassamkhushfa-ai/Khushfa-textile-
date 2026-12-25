@@ -46,7 +46,9 @@
       started=true;
       var safeSession=Object.freeze({
         uid:session.uid,email:session.email.trim().toLowerCase(),storeId:session.storeId,role:session.role,
-        emailVerified:true,membershipActive:true
+        emailVerified:true,membershipActive:true,
+        // Preserve the verified legacy-owner marker only for a manager's own UID-scoped store.
+        legacyManager:session.role==="manager"&&session.storeId===session.uid&&session.legacyManager===true
       });
       try{
         assertCurrent(safeSession);
