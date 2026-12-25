@@ -48,6 +48,7 @@ const root = { querySelector: selector => elements[selector] || null };
   elements['[data-auth-form]'].handlers.submit(event);
   elements['[data-auth-mode="sign-in"]'].handlers.click();
   elements['[data-auth-mode="create"]'].handlers.click();
+  invitation = false;
   elements['[data-auth-mode="manager-create"]'].handlers.click();
   elements['[data-auth-resend]'].handlers.click();
   elements['[data-auth-refresh]'].handlers.click();
