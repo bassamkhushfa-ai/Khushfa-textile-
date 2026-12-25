@@ -23,6 +23,7 @@ function harness({ user = null, inviteContext = null, memberships = {}, onAccept
       return { user: next };
     },
     async sendEmailVerification(target) { sent.push(target.uid); },
+    async sendPasswordResetEmail(_auth, email) { sent.push('reset:' + email); },
     async reload(target) {
       if (auth.currentUser && auth.currentUser.uid === target.uid) {
         target.emailVerified = auth.currentUser.emailVerified;
@@ -142,6 +143,13 @@ test('employee account creation requires invitation and sends verification email
   assert.equal(state.state, 'verification-sent');
   assert.deepEqual(invited.sent, ['new-user']);
   assert.equal(invited.auth.currentUser.email, 'staff@example.com');
+});
+
+test('password reset sends reset email to normalized existing account address', async () => {
+  const h = harness();
+  const state = await h.controller.resetPassword(' BassamKhushfa@gmail.com ');
+  assert.equal(state.state, 'password-reset-sent');
+  assert.deepEqual(h.sent, ['reset:bassamkhushfa@gmail.com']);
 });
 
 test('sign-in, verification refresh and sign-out follow explicit auth states', async () => {
