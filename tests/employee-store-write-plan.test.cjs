@@ -61,6 +61,14 @@ test('rejects financial fields, duplicate paths and malformed plans', () => {
   ])), /EMPLOYEE_FINANCIAL_FIELD_FORBIDDEN/);
 
   assert.throws(() => createEmployeeStoreWritePlan(session, projection([
+    { path: 'stores/manager-uid/sales/s-1', data: { id: 's-1', no: '1', ts: 1, customFlag: true } }
+  ])), /EMPLOYEE_DOCUMENT_FIELD_NOT_APPROVED/);
+
+  assert.throws(() => createEmployeeStoreWritePlan(session, projection([
+    { path: 'stores/manager-uid/sales/s-1', data: { id: 'different-id', no: '1', ts: 1 } }
+  ])), /EMPLOYEE_DOCUMENT_ID_MISMATCH/);
+
+  assert.throws(() => createEmployeeStoreWritePlan(session, projection([
     { path: 'stores/manager-uid/sales/s-1', data: { id: 's-1', no: '1', ts: 1 } },
     { path: 'stores/manager-uid/sales/s-1', data: { id: 's-1', no: '1', ts: 1 } }
   ])), /DUPLICATE_EMPLOYEE_WRITE_PATH/);
