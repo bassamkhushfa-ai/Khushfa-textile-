@@ -35,5 +35,40 @@
       }
     });
   }
-  root.KHLocalIsolation=Object.freeze({scope:scope,mayReadLegacy:mayReadLegacy,createStore:createStore});
+  function createStorageFacade(storage,input){
+    if(!storage||typeof storage.getItem!=="function"||typeof storage.setItem!=="function"||typeof storage.removeItem!=="function")fail("storage-required");
+    var prefix=scope(input),legacy=mayReadLegacy(input);
+    function names(){
+      var out=[],seen={};
+      if(typeof storage.key!=="function")return out;
+      var count=0;try{count=Number(storage.length)||0;}catch(e){count=0;}
+      for(var i=0;i<count;i++){
+        var raw;try{raw=storage.key(i);}catch(e){raw=null;}
+        if(typeof raw!=="string")continue;
+        var name=null;
+        if(raw.indexOf(prefix)===0)name=raw.slice(prefix.length);
+        else if(legacy)name=raw;
+        if(name!==null&&name&&!seen[name]){seen[name]=1;out.push(name);}
+      }
+      return out;
+    }
+    var facade={
+      getItem:function(name){
+        name=clean(name,"key");
+        var value=storage.getItem(prefix+name);
+        if(value!==null&&value!==undefined)return value;
+        return legacy?storage.getItem(name):null;
+      },
+      setItem:function(name,value){storage.setItem(prefix+clean(name,"key"),String(value));},
+      removeItem:function(name){storage.removeItem(prefix+clean(name,"key"));},
+      key:function(index){var all=names();return Number.isInteger(index)&&index>=0&&index<all.length?all[index]:null;},
+      clear:function(){
+        var all=names();
+        all.forEach(function(name){storage.removeItem(prefix+name);});
+      }
+    };
+    Object.defineProperty(facade,"length",{enumerable:true,get:function(){return names().length;}});
+    return Object.freeze(facade);
+  }
+  root.KHLocalIsolation=Object.freeze({scope:scope,mayReadLegacy:mayReadLegacy,createStore:createStore,createStorageFacade:createStorageFacade});
 })(typeof window!=="undefined"?window:this);
