@@ -104,7 +104,8 @@ test('manager publisher writes real employee views that employee can query safel
   )));
   assert.equal(customers.size, 1);
 
-  const sale = await assertSucceeds(getDoc(doc(employeeDb, 'stores', STORE, 'employeeViews', 'sales', 'items', 'sale-1')));\n  assert.equal(sale.data().no, 'S-1');
+  const sale = await assertSucceeds(getDoc(doc(employeeDb, 'stores', STORE, 'employeeViews', 'sales', 'items', 'sale-1')));
+  assert.equal(sale.data().no, 'S-1');
   await assertFails(getDocs(collection(employeeDb, 'stores', STORE, 'sales')));
   await assertFails(getDocs(collection(employeeDb, 'stores', STORE, 'purchases')));
   await assertFails(setDoc(doc(employeeDb, 'stores', STORE, 'employeeViews', 'sales', 'items', 'forged'), {
