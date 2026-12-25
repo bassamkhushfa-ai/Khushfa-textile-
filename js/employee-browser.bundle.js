@@ -385,6 +385,7 @@
           stop,
           signIn,
           createEmployeeAccount,
+          createManagerAccount,
           resendVerification,
           refreshVerification,
           signOut,
