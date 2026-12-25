@@ -80,7 +80,35 @@ function normalizeLegacyCollection(value, name) {
   throw new Error('LEGACY_COLLECTION_REQUIRED:' + name);
 }
 
-function assertUniqueIds(records, collection) {
+function duplicateShape(record) {
+  const value = record && typeof record === 'object' ? record : {};
+  const keys = Object.keys(value).sort().join(',');
+  const rollIds = Array.isArray(value.rolls)
+    ? value.rolls.map(roll => roll && roll.id != null ? String(roll.id) : '?').join(',')
+    : 'none';
+  return { keys, rollIds };
+}
+
+function countMaterialReferences(source, materialId) {
+  const id = String(materialId);
+  let movements = 0;
+  let saleLines = 0;
+  let purchaseLines = 0;
+  for (const movement of source.mov || []) if (String(movement.mid) === id) movements++;
+  for (const invoice of source.sal || []) {
+    for (const line of Array.isArray(invoice.lines) ? invoice.lines : []) {
+      if (String(line.mid) === id) saleLines++;
+    }
+  }
+  for (const purchase of source.pur || []) {
+    for (const line of Array.isArray(purchase.lines) ? purchase.lines : []) {
+      if (String(line.mid) === id) purchaseLines++;
+    }
+  }
+  return { movements, saleLines, purchaseLines };
+}
+
+function assertUniqueIds(records, collection, source) {
   const firstIndexById = new Map();
   for (let index = 0; index < records.length; index++) {
     const record = records[index];
@@ -89,9 +117,23 @@ function assertUniqueIds(records, collection) {
     }
     const id = String(record.id);
     if (firstIndexById.has(id)) {
-      // Report only positions and the existing ID; never include private record contents.
-      throw new Error('DUPLICATE_RECORD_ID:' + collection + ':' + id + ':' +
-        firstIndexById.get(id) + ':' + index);
+      const firstIndex = firstIndexById.get(id);
+      const error = ['DUPLICATE_RECORD_ID', collection, id, firstIndex, index];
+      if (collection === 'stk') {
+        const first = records[firstIndex];
+        const firstShape = duplicateShape(first);
+        const nextShape = duplicateShape(record);
+        const refs = countMaterialReferences(source, id);
+        const same = JSON.stringify(first) === JSON.stringify(record) ? '1' : '0';
+        // Metadata only: no customer, price, cost, note, or record contents are exposed.
+        error.push('same=' + same);
+        error.push('keys0=' + firstShape.keys);
+        error.push('keys1=' + nextShape.keys);
+        error.push('rolls0=' + firstShape.rollIds);
+        error.push('rolls1=' + nextShape.rollIds);
+        error.push('refs=' + refs.movements + ',' + refs.saleLines + ',' + refs.purchaseLines);
+      }
+      throw new Error(error.join(':'));
     }
     firstIndexById.set(id, index);
   }
@@ -102,7 +144,9 @@ function adaptLegacySnapshot(snapshot) {
   const source = {};
   for (const name of LEGACY_COLLECTIONS) {
     source[name] = normalizeLegacyCollection(snapshot[name], name);
-    assertUniqueIds(source[name], name);
+  }
+  for (const name of LEGACY_COLLECTIONS) {
+    assertUniqueIds(source[name], name, source);
   }
 
   const materials = source.stk;
