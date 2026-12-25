@@ -34,11 +34,19 @@ function createEmployeeAuthShell(options) {
     'error':'تعذر إكمال العملية. تحقق من البيانات وحاول مجدداً.',
     'stopped':'تم إيقاف الجلسة.'
   };
+  function errorMessage(error) {
+    const code = String(error || '').toLowerCase();
+    if (code.includes('permission-denied')) return 'تم تسجيل الدخول، لكن قواعد قاعدة البيانات تمنع الوصول إلى سجل المتجر. يلزم إعداد صلاحيات التوافق قبل المتابعة.';
+    if (code.includes('auth/invalid-credential') || code.includes('auth/wrong-password') || code.includes('auth/user-not-found')) return 'بيانات تسجيل الدخول غير صحيحة. تحقق من البريد وكلمة المرور.';
+    if (code.includes('auth/too-many-requests')) return 'تم إيقاف محاولات الدخول مؤقتاً لكثرة المحاولات. حاول لاحقاً.';
+    if (code.includes('auth/network-request-failed') || code.includes('unavailable')) return 'تعذر الاتصال بخدمة الدخول أو قاعدة البيانات. تحقق من الإنترنت وحاول مجدداً.';
+    return messages.error;
+  }
   function render(state) {
     const status = state && (state.state || state.status) || 'idle';
     view.render({
       status,
-      message: messages[status] || (state && state.error) || 'حدث خطأ غير متوقع.',
+      message: status === 'error' ? errorMessage(state && state.error) : (messages[status] || (state && state.error) || 'حدث خطأ غير متوقع.'),
       role: state && state.session && state.session.role || null,
       canResend: status === 'email-unverified' || status === 'verification-sent',
       canRefresh: status === 'email-unverified' || status === 'verification-sent',
