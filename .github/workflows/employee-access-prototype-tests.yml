@@ -53,6 +53,7 @@ jobs:
           node tests/employee-kapp-remote-payload.test.cjs
           node tests/employee-job-projection.test.cjs
           node tests/employee-catalog-projection.test.cjs
+          node tests/employee-fabs-projection.test.cjs
           node tests/migration-dry-run.test.cjs
           node tests/financial-reconciliation.test.cjs
           node tests/financial-metrics.test.cjs
