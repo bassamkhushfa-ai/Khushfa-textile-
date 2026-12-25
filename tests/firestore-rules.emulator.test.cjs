@@ -389,27 +389,32 @@ test("employee read schemas reject nested and unknown data while managers retain
 });
 
 
-test("employee collection queries can enumerate sanitized operational projections", async () => {
+test("employee can query isolated employee views but not source collections", async () => {
   await seedInvite();
   await acceptInvite();
-  await env.withSecurityRulesDisabled(async context => {
-    const fdb = context.firestore();
-    await setDoc(doc(fdb, "stores", STORE, "sales", "query-sale"), {
-      id: "query-sale", no: "Q-1", ts: 1
-    });
-    await setDoc(doc(fdb, "stores", STORE, "inventory", "query-material"), {
-      id: "query-material", name: "Fabric"
-    });
-    await setDoc(doc(fdb, "stores", STORE, "movements", "query-movement"), {
-      id: "query-movement", mid: "query-material", t: "in", q: "10"
-    });
-    await setDoc(doc(fdb, "stores", STORE, "customerAccounts", "query-customer"), {
-      id: "query-customer", customerKey: "key-1", name: "Customer"
-    });
+  const managerDb = db(MANAGER, "manager@example.com");
+  await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "sales", "items", "query-sale"), {
+    id: "query-sale", no: "Q-1", ts: 1
+  });
+  await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "inventory", "items", "query-material"), {
+    id: "query-material", name: "Fabric"
+  });
+  await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "movements", "items", "query-movement"), {
+    id: "query-movement", mid: "query-material", t: "in", q: "10"
+  });
+  await setDoc(doc(managerDb, "stores", STORE, "employeeViews", "customerAccounts", "items", "query-customer"), {
+    id: "query-customer", customerKey: "key-1", name: "Customer"
   });
   const employeeDb = db(EMPLOYEE, "staff@example.com");
-  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "sales")));
-  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "inventory")));
-  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "movements")));
-  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "customerAccounts")));
+  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "sales", "items")));
+  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "inventory", "items")));
+  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "movements", "items")));
+  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "customerAccounts", "items")));
+  await assertFails(getDocs(collection(employeeDb, "stores", STORE, "sales")));
+  await assertFails(getDocs(collection(employeeDb, "stores", STORE, "inventory")));
+  await assertFails(getDocs(collection(employeeDb, "stores", STORE, "movements")));
+  await assertFails(getDocs(collection(employeeDb, "stores", STORE, "customerAccounts")));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "employeeViews", "sales", "items", "forged"), {
+    id: "forged", no: "Q-2", ts: 2, profit: "999"
+  }));
 });
