@@ -64,6 +64,8 @@ jobs:
           node tests/financial-metrics.test.cjs
           node tests/legacy-snapshot-adapter.test.cjs
           node tests/legacy-migration-audit.test.cjs
+      - name: Verify employee modules bundle for browser runtime
+        run: npx --yes esbuild js/employee-browser-entry.js --bundle --platform=browser --format=iife --outfile=/tmp/khushfa-employee-browser.js
       - name: Install isolated Firestore emulator test dependencies
         run: npm install --no-save firebase@10.12.2 @firebase/rules-unit-testing@3.0.4 firebase-tools@14
       - name: Run Firestore security rules against Emulator
