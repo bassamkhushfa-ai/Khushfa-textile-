@@ -2965,20 +2965,59 @@
       }
       function validatePriceChangeAudit(previous, next, storeId) {
         const prefix = "stores/" + storeId + "/sales/";
+        const lineChanges = /* @__PURE__ */ new Map();
         for (const [path, data] of next) {
           const match = path.match(/^stores\/[^/]+\/sales\/([^/]+)\/lines\/([^/]+)$/);
           if (!match) continue;
           const old = previous.get(path);
-          if (!old || Number(old.p) === Number(data.p)) continue;
-          const lineMatch = match[2].match(/^line-(\d+)$/);
-          if (!lineMatch) throw new Error("EMPLOYEE_PRICE_CHANGE_LINE_INDEX_UNRESOLVED:" + path);
-          const lineIndex = Number(lineMatch[1]);
-          const audited = [...next.entries()].some(([editPath, edit]) => {
-            if (!editPath.startsWith(prefix + match[1] + "/priceEdits/")) return false;
-            if (previous.has(editPath)) return false;
-            return Number(edit.lineIndex) === lineIndex && Number(edit.oldPrice) === Number(old.p) && Number(edit.newPrice) === Number(data.p);
-          });
-          if (!audited) throw new Error("EMPLOYEE_PRICE_CHANGE_REQUIRES_AUDIT_ENTRY:" + path);
+          if (old && Number(old.p) !== Number(data.p)) {
+            lineChanges.set(match[1] + "|" + match[2], {
+              saleId: match[1],
+              lineId: match[2],
+              oldPrice: Number(old.p),
+              newPrice: Number(data.p)
+            });
+          }
+        }
+        const editsByLine = /* @__PURE__ */ new Map();
+        for (const [path, edit] of next) {
+          const match = path.match(/^stores\/[^/]+\/sales\/([^/]+)\/priceEdits\/([^/]+)$/);
+          if (!match || previous.has(path)) continue;
+          if (!Number.isInteger(Number(edit.lineIndex)) || Number(edit.lineIndex) < 0 || !Number.isFinite(Number(edit.oldPrice)) || !Number.isFinite(Number(edit.newPrice)) || Number(edit.oldPrice) === Number(edit.newPrice) || !Number.isFinite(Number(edit.at))) {
+            throw new Error("EMPLOYEE_PRICE_EDIT_AUDIT_INVALID:" + path);
+          }
+          const lineId = "line-" + String(Number(edit.lineIndex)).padStart(6, "0");
+          const linePath = prefix + match[1] + "/lines/" + lineId;
+          const oldLine = previous.get(linePath);
+          const currentLine = next.get(linePath);
+          if (!oldLine || !currentLine) {
+            throw new Error("EMPLOYEE_PRICE_EDIT_LINE_NOT_FOUND:" + path);
+          }
+          const key = match[1] + "|" + lineId;
+          if (!editsByLine.has(key)) editsByLine.set(key, []);
+          editsByLine.get(key).push({ path, edit });
+        }
+        for (const [key, edits] of editsByLine) {
+          edits.sort((a, b) => a.path.localeCompare(b.path));
+          const [saleId, lineId] = key.split("|");
+          const linePath = prefix + saleId + "/lines/" + lineId;
+          const oldLine = previous.get(linePath);
+          const currentLine = next.get(linePath);
+          let expected = Number(oldLine.p);
+          for (const { path, edit } of edits) {
+            if (Number(edit.oldPrice) !== expected) {
+              throw new Error("EMPLOYEE_PRICE_EDIT_AUDIT_CHAIN_INVALID:" + path);
+            }
+            expected = Number(edit.newPrice);
+          }
+          if (expected !== Number(currentLine.p)) {
+            throw new Error("EMPLOYEE_PRICE_EDIT_AUDIT_FINAL_PRICE_MISMATCH:" + linePath);
+          }
+        }
+        for (const [key] of lineChanges) {
+          if (!editsByLine.has(key)) {
+            throw new Error("EMPLOYEE_PRICE_CHANGE_REQUIRES_AUDIT_ENTRY:" + key);
+          }
         }
       }
       function createEmployeeOperationalDelta(previousDocuments, nextDocuments, storeId) {
