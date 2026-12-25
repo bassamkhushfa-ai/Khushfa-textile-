@@ -276,7 +276,8 @@
             storeId,
             role: member.role,
             emailVerified: true,
-            membershipActive: true
+            membershipActive: true,
+            legacyManager: member.legacyManager === true
           });
           if (typeof options.onAuthorized === "function") await options.onAuthorized(session);
           if (ticket !== generation) return current;
@@ -419,6 +420,7 @@
         }
         async function verifyManagerMembership() {
           const user = assertManagerAuth();
+          if (session.legacyManager === true && session.storeId === user.uid) return user;
           const ref = sdk.doc(db, "stores", session.storeId, "members", user.uid);
           const snap = await sdk.getDoc(ref);
           if (!snap || snap.exists() !== true) throw new Error("MANAGER_MEMBERSHIP_NOT_FOUND");
