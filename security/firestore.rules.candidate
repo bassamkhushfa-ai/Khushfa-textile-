@@ -254,7 +254,10 @@ service cloud.firestore {
     // Only managers publish them; exact schemas are enforced before any read or write.
     match /stores/{storeId}/employeeViews/{viewName}/items/{itemId} {
       function validView(data) {
-        return (viewName == "sales" && validSaleHeader(data, itemId))
+        return (viewName == "jobs" && data.keys().hasOnly(["id", "payload"])
+            && data.keys().hasAll(["id", "payload"])
+            && data.id == itemId && data.payload is string)
+          || (viewName == "sales" && validSaleHeader(data, itemId))
           || (viewName == "inventory" && validInventoryMaterial(data, itemId))
           || (viewName == "movements" && validMovement(data, itemId))
           || (viewName == "customerAccounts" && hasOnlyCustomerIdentityFields(data, itemId));
