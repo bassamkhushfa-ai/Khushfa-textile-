@@ -68,11 +68,12 @@
       atomic:true
     });
   }
-  root.KHEmployeeInvitations=Object.freeze({
+  var api=Object.freeze({
     maxAgeMs:MAX_AGE_MS,
     normalizeEmail:email,
     createInvitation:createInvitation,
     prepareAcceptance:prepareAcceptance
   });
-  if(typeof module!=="undefined"&&module.exports)module.exports=root.KHEmployeeInvitations;
+  root.KHEmployeeInvitations=api;
+  if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:this);
