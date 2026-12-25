@@ -7,6 +7,11 @@ const { buildEmployeeStoreDocuments } = require('../js/employee-store-document-a
 
 test('legacy snapshot projection maps end-to-end to the exact shared-store document layout', () => {
   const snapshot = Object.fromEntries(LEGACY_COLLECTIONS.map(name => [name, []]));
+  snapshot.cats = [{ id: 'cat-1', name: 'Каталог', cust: 'زبون' }];
+  snapshot.whf = [{ id: 'folder-1', name: 'المستودع' }];
+  snapshot.whs = [{ id: 'warehouse-fabric-1', fid: 'folder-1', name: 'قماش', num: '01', m: '10' }];
+  snapshot.invg = [{ id: 'group-1', name: 'بالمن' }];
+  snapshot.inv = [{ id: 'item-1', gid: 'group-1', name: 'بالمن 1', m: '10' }];
   snapshot.stk = [{
     id: 'material-1', gid: 'group-1', name: 'بالمن 1', buy: '5',
     open: '10', ws: '10', rt: '12',
@@ -25,6 +30,11 @@ test('legacy snapshot projection maps end-to-end to the exact shared-store docum
   const output = buildEmployeeStoreDocuments(adapted, 'manager-uid');
   const byPath = Object.fromEntries(output.documents.map(item => [item.path, item.data]));
 
+  assert.deepEqual(byPath['stores/manager-uid/cats/cat-1'], { id: 'cat-1', name: 'Каталог', cust: 'زبون' });
+  assert.deepEqual(byPath['stores/manager-uid/whf/folder-1'], { id: 'folder-1', name: 'المستودع' });
+  assert.deepEqual(byPath['stores/manager-uid/whs/warehouse-fabric-1'], { id: 'warehouse-fabric-1', fid: 'folder-1', name: 'قماش', num: '01', m: '10' });
+  assert.deepEqual(byPath['stores/manager-uid/invg/group-1'], { id: 'group-1', name: 'بالمن' });
+  assert.deepEqual(byPath['stores/manager-uid/inv/item-1'], { id: 'item-1', gid: 'group-1', name: 'بالمن 1', m: '10' });
   assert.ok(byPath['stores/manager-uid/sales/sale-1']);
   assert.deepEqual(byPath['stores/manager-uid/sales/sale-1/lines/line-000000'], {
     mid: 'material-1', rid: 'roll-1', name: 'بالمن 1', q: '1', p: '12'
