@@ -103,6 +103,9 @@ function createEmployeeInvitationFirestoreAdapter(options) {
     if (!user.email) throw new Error('AUTH_EMAIL_REQUIRED');
     const inviteRef = sdk.doc(db, 'stores', storeId, 'invites', inviteId);
     const memberRef = sdk.doc(db, 'stores', storeId, 'members', user.uid);
+    // This per-user link is only a store-discovery hint. Runtime access is
+    // always re-authorized against the live store membership document.
+    const storeLinkRef = sdk.doc(db, 'users', user.uid, 'storeLinks', storeId);
     const currentTime = Number(now());
 
     return sdk.runTransaction(db, async transaction => {
@@ -127,6 +130,12 @@ function createEmployeeInvitationFirestoreAdapter(options) {
       });
       transaction.set(memberRef, {
         ...prepared.membershipCreate,
+        createdAt: timestamp(prepared.membershipCreate.createdAt)
+      });
+      transaction.set(storeLinkRef, {
+        storeId,
+        role: 'employee',
+        active: true,
         createdAt: timestamp(prepared.membershipCreate.createdAt)
       });
       return Object.freeze({
