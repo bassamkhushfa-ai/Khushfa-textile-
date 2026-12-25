@@ -43,6 +43,25 @@ function harness(options = {}) {
   };
 }
 
+test('reads the five catalog view collections with strict allowlists', async () => {
+  for (const [kind, data] of [
+    ['cats', { id: 'c1', name: 'Catalog', cust: 'Customer' }],
+    ['whf', { id: 'f1', name: 'Warehouse' }],
+    ['whs', { id: 'w1', fid: 'f1', name: 'Fabric', num: '01', m: '10' }],
+    ['invg', { id: 'g1', name: 'بالمن' }],
+    ['inv', { id: 'i1', gid: 'g1', name: 'بالمن 1', m: '10' }]
+  ]) {
+    const { adapter } = harness({ rows: [{ id: data.id, data }] });
+    const rows = await adapter.list(kind);
+    assert.equal(rows[0].id, data.id);
+    assert.equal(rows[0].data.name, data.name);
+  }
+  const unsafe = harness({ rows: [
+    { id: 'i1', data: { id: 'i1', gid: 'g1', name: 'Material', m: '10', buy: '5' } }
+  ]});
+  await assert.rejects(unsafe.adapter.list('inv'), /EMPLOYEE_FINANCIAL_FIELD_FORBIDDEN/);
+});
+
 test('reads only approved store-scoped employee collections and validates rows', async () => {
   const { adapter, calls } = harness({ rows: [
     { id: 'm-1', data: { id: 'm-1', name: 'Fabric' } }
