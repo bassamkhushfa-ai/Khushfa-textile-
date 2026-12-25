@@ -25,6 +25,7 @@ function createEmployeeAuthComposition(options) {
     }
   });
   shell = createEmployeeAuthShell({ runtime, view: options.view });
+  if (typeof options.view.bind === 'function') options.view.bind(shell);
   return Object.freeze({
     runtime,
     shell,
