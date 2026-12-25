@@ -32,6 +32,7 @@ for (const name of [
   'createEmployeeFirebaseAuthController',
   'createManagerInvitationAdapter',
   'createEmployeeStoreSync',
+  'createEmployeeKappRuntimeAdapter',
   'createEmployeeKappRemotePayload',
   'inspectKappSnapshot',
   'assertCompleteEmployeeRuntimeCoverage'
@@ -40,6 +41,7 @@ for (const name of [
 }
 assert.equal(typeof api.firebaseBridge.create, 'function');
 assert.equal(typeof api.createEmployeeStoreSync, 'function');
+assert.equal(typeof api.createEmployeeKappRuntimeAdapter, 'function');
 assert.equal(typeof api.createEmployeeFirebaseAuthController, 'function');
 
 // Loading the bundle must be inert: it must not initialize Firebase,
