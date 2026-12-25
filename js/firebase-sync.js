@@ -1,24 +1,26 @@
 (function(){
+  var appStorage=window.__khLocalStorage;
+  if(!appStorage||typeof appStorage.getItem!=="function"||typeof appStorage.setItem!=="function"||typeof appStorage.removeItem!=="function")throw new Error("KHUSHFA_SCOPED_STORAGE_REQUIRED");
   var CFG={apiKey:"AIzaSyAJzeLxBzZlJWh6v1ygE29dnxrkbFCdtlE",authDomain:"khushfa-textile.firebaseapp.com",projectId:"khushfa-textile",storageBucket:"khushfa-textile.firebasestorage.app",messagingSenderId:"673514170975",appId:"1:673514170975:web:68870f23a23885dee349ea"};
   var B="https://www.gstatic.com/firebasejs/10.12.2/";
   var MK="khushfa-sync-meta",meta=null,fb=null,uid=null,email="",timer=null,unsubs=[],state="loading",lastErr="",syncReady=false,syncInit={};
-  try{meta=JSON.parse(localStorage.getItem(MK)||"null");}catch(e){}
+  try{meta=JSON.parse(appStorage.getItem(MK)||"null");}catch(e){}
   if(!meta||!meta.jobs||!meta.fabs)meta={jobs:{},fabs:{},uid:null};
   meta.cats=meta.cats||{};meta.whs=meta.whs||{};meta.whf=meta.whf||{};meta.inv=meta.inv||{};meta.invg=meta.invg||{};meta.stk=meta.stk||{};meta.stkg=meta.stkg||{};meta.mov=meta.mov||{};meta.sal=meta.sal||{};meta.pur=meta.pur||{};
-  function saveMeta(){try{localStorage.setItem(MK,JSON.stringify(meta));}catch(e){}}
+  function saveMeta(){try{appStorage.setItem(MK,JSON.stringify(meta));}catch(e){}}
   function hash(s){var h=5381,i=s.length;while(i)h=(h*33)^s.charCodeAt(--i);return (h>>>0).toString(36)+"."+s.length;}
   function strip(j,zero){var c=JSON.parse(JSON.stringify(j));(c.rooms||[]).forEach(function(r){(r.wins||[]).forEach(function(w){w.photos=[];});});if(zero)c.updated=0;return JSON.stringify(c);}
   function jh(j){return hash(strip(j,1));}
   function fh(f){return hash(JSON.stringify(f));}
   function findFab(arr,id){for(var i=0;i<arr.length;i++)if(String(arr[i].id)===id)return arr[i];return null;}
   var CK="khushfa-sync-conflicts",conflicts={};
-  try{conflicts=JSON.parse(localStorage.getItem(CK)||"{}")||{};}catch(e){conflicts={};}
+  try{conflicts=JSON.parse(appStorage.getItem(CK)||"{}")||{};}catch(e){conflicts={};}
   function saveConflict(col,id,local,remote,reason){
     var key=col+"|"+id;
     if(conflicts[key])return;
     var safeLocal=null;try{if(local!==undefined&&local!==null)safeLocal=col==="jobs"?JSON.parse(strip(local,0)):JSON.parse(JSON.stringify(local));}catch(e){safeLocal=null;}
     conflicts[key]={col:col,id:String(id),local:safeLocal,remote:remote===undefined?null:remote,reason:reason||"version-mismatch",at:Date.now()};
-    try{localStorage.setItem(CK,JSON.stringify(conflicts));}catch(e){delete conflicts[key];lastErr="تعذّر حفظ نسخة التعارض محلياً بسبب مساحة التخزين؛ لم يتم اعتماد أي نسخة.";}
+    try{appStorage.setItem(CK,JSON.stringify(conflicts));}catch(e){delete conflicts[key];lastErr="تعذّر حفظ نسخة التعارض محلياً بسبب مساحة التخزين؛ لم يتم اعتماد أي نسخة.";}
     badge();
   }
   function localRecord(sn,col,id){
@@ -39,7 +41,7 @@
       else if(remote.del){changes[col][id]=null;window.KAPP.applyRemote(changes);meta[col][id]={h:"",u:remote.u,del:true};}
       else{var obj;try{obj=JSON.parse(remote.d);}catch(e){alert("تعذّرت قراءة النسخة السحابية؛ لم يتغير شيء.");return;}changes[col][id]=obj;window.KAPP.applyRemote(changes);var now=window.KAPP.snap(),loc=localRecord(now,col,id);meta[col][id]=loc?{h:recordHash(col,loc),u:remote.u}:{h:"",u:remote.u,del:true};}
     }else{if(remote&&typeof remote.u==="number"){var old=meta[col][id]||{};meta[col][id]={h:old.h||"",u:remote.u,del:!!remote.del&&!!old.del};}else delete meta[col][id];}
-    delete conflicts[key];try{localStorage.setItem(CK,JSON.stringify(conflicts));}catch(e){alert("تعذّر تحديث سجل التعارضات محلياً. نزّل نسخة التعارضات قبل إغلاق التطبيق.");return;}
+    delete conflicts[key];try{appStorage.setItem(CK,JSON.stringify(conflicts));}catch(e){alert("تعذّر تحديث سجل التعارضات محلياً. نزّل نسخة التعارضات قبل إغلاق التطبيق.");return;}
     saveMeta();badge();openModal();if(choice==="local")push();
   }
   /* ---------- UI ---------- */
