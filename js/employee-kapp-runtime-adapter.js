@@ -2,7 +2,7 @@
 
 /*
  * Narrow adapter between the role-aware store sync and the legacy KAPP bridge.
- * It is deliberately not wired into production HTML yet.
+ * It remains a composition module; production HTML is not connected yet.
  */
 const REQUIRED_MAPS = Object.freeze([
   'jobs', 'fabs', 'cats', 'whs', 'whf', 'inv', 'invg', 'stk', 'stkg', 'mov', 'sal', 'pur'
@@ -55,6 +55,22 @@ function createEmployeeKappRuntimeAdapter(options) {
       assertCurrent();
       return sync.publishSnapshot(snapshot);
     },
+    refreshManagerOperationalState: async function() {
+      if (session.role !== 'manager' || typeof sync.mergeOperationalDocuments !== 'function') {
+        throw new Error('MANAGER_OPERATIONAL_READBACK_NOT_AVAILABLE');
+      }
+      assertCurrent();
+      const base = kapp.snap();
+      assertCurrent();
+      const merged = await sync.mergeOperationalDocuments(base);
+      assertCurrent();
+      if (!merged || typeof merged !== 'object' || Array.isArray(merged)) {
+        throw new Error('MANAGER_OPERATIONAL_MERGE_INVALID');
+      }
+      await kapp.applyRemote(merged);
+      assertCurrent();
+      return Object.freeze({ applied: true, storeId: session.storeId });
+    },
     refreshEmployeeSnapshot: async function() {
       if (session.role !== 'employee' || typeof sync.loadEmployeeSnapshot !== 'function') {
         throw new Error('EMPLOYEE_READ_NOT_AVAILABLE');
@@ -67,7 +83,7 @@ function createEmployeeKappRuntimeAdapter(options) {
         throw new Error('EMPLOYEE_STORE_SNAPSHOT_INVALID');
       }
       validateEmployeePayload(snapshot.kappPayload);
-      kapp.applyRemote(snapshot.kappPayload);
+      await kapp.applyRemote(snapshot.kappPayload);
       assertCurrent();
       return Object.freeze({ applied: true, storeId: session.storeId });
     }
