@@ -91,6 +91,10 @@ test('rejects unknown collections and malformed or financial documents', async (
   ]});
   await assert.rejects(adapter.list('purchases'), /EMPLOYEE_READ_COLLECTION_NOT_APPROVED/);
   await assert.rejects(adapter.list('sales'), /EMPLOYEE_FINANCIAL_FIELD_FORBIDDEN/);
+  const paidLeak = harness({ rows: [
+    { id: 's-2', data: { id: 's-2', no: 'S2', ts: 2, paid: '50' } }
+  ]});
+  await assert.rejects(paidLeak.adapter.list('sales'), /EMPLOYEE_READ_SCHEMA_INVALID/);
   const nested = harness({ rows: [
     { id: 's-1', data: { id: 's-1', no: 'S1', ts: 1, note: { private: true } } }
   ]});
