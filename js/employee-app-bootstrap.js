@@ -43,6 +43,11 @@ function createEmployeeAppBootstrap(options) {
   function setStatus(message) {
     if (inviteResult) inviteResult.textContent = String(message || '');
   }
+  function setEmployeeSaveStatus(message) {
+    const node = document.getElementById('employeeSaveStatus');
+    if (node) { node.hidden = false; node.textContent = String(message || ''); }
+    else if (typeof root.alert === 'function') root.alert(String(message || 'تعذر حفظ التعديلات.'));
+  }
   function randomId() {
     if (root.crypto && typeof root.crypto.randomUUID === 'function') return root.crypto.randomUUID();
     if (!root.crypto || typeof root.crypto.getRandomValues !== 'function') {
@@ -156,9 +161,15 @@ function createEmployeeAppBootstrap(options) {
         target: root,
         commit,
         delayMs: 600,
+        commit: async () => {
+          const result = await commit();
+          if (result && result.committed === true) setEmployeeSaveStatus('تم حفظ التعديلات.');
+          return result;
+        },
         onError: error => {
+          const message = 'تعذر حفظ التعديلات: ' + String(error && (error.code || error.message) || error);
           if (typeof options.onSaveError === 'function') options.onSaveError(error);
-          else setStatus('تعذر حفظ التعديلات: ' + String(error && (error.code || error.message) || error));
+          else setEmployeeSaveStatus(message);
         }
       }),
       onState: renderSession
