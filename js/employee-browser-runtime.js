@@ -12,11 +12,13 @@ function createEmployeeBrowserRuntime(options) {
     if (typeof options[key] !== 'function') throw new TypeError(key + ' callback required');
   }
   let firebase = null, authController = null, activeSession = null;
-  let loader = null, storeRuntime = null, generation = 0, activeTicket = null, started = false;
+  let loader = null, storeRuntime = null, saveHook = null, generation = 0, activeTicket = null, started = false;
 
   function emit(state) { options.onState(Object.freeze(state)); }
   function stopRuntime() {
     generation++;
+    if (saveHook && typeof saveHook.stop === 'function') saveHook.stop();
+    saveHook = null;
     activeSession = null;
     activeTicket = null;
     storeRuntime = null;
@@ -60,6 +62,20 @@ function createEmployeeBrowserRuntime(options) {
           await storeRuntime.publishManagerSnapshot();
         } else {
           await storeRuntime.refreshEmployeeSnapshot();
+          if (typeof options.installEmployeeSaveHook === 'function') {
+            saveHook = options.installEmployeeSaveHook({
+              session:candidate,
+              commit:async()=>{
+                if (!isCurrent(candidate,ticket)) throw new Error('AUTH_SESSION_STALE');
+                if (!storeRuntime || typeof storeRuntime.commitEmployeeSnapshot !== 'function') {
+                  throw new Error('EMPLOYEE_WRITE_RUNTIME_NOT_AVAILABLE');
+                }
+                const result = await storeRuntime.commitEmployeeSnapshot();
+                if (!isCurrent(candidate,ticket)) throw new Error('AUTH_SESSION_STALE');
+                return result;
+              }
+            });
+          }
         }
         if (!isCurrent(candidate,ticket)) throw new Error('AUTH_SESSION_STALE');
       }
