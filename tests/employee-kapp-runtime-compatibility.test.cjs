@@ -20,14 +20,11 @@ test('live KAPP snapshot contract is represented by the compatibility audit', ()
   assert.deepEqual(report.missingSnapshotCollections, []);
 });
 
-test('runtime wiring is blocked while required employee operational collections are unsupported', () => {
+test('all operational KAPP collections have employee-safe view mappings; purchases remain manager-only', () => {
   const report = inspectKappSnapshot(sampleKappSnapshot());
-  assert.deepEqual(report.unsupportedOperationalCollections,
-    ['jobs', 'fabs', 'cats', 'whs', 'whf', 'inv', 'invg', 'stkg']);
-  assert.throws(
-    () => assertCompleteEmployeeRuntimeCoverage(sampleKappSnapshot()),
-    /EMPLOYEE_RUNTIME_COLLECTION_COVERAGE_INCOMPLETE/
-  );
+  assert.deepEqual(report.unsupportedOperationalCollections, []);
+  assert.deepEqual(report.managerOnlyCollections, ['pur']);
+  assert.doesNotThrow(() => assertCompleteEmployeeRuntimeCoverage(sampleKappSnapshot()));
 });
 
 test('missing KAPP collections are reported instead of silently treated as empty', () => {
