@@ -13,12 +13,21 @@ function session(role) { return { uid:'u1', storeId:'store1', role, emailVerifie
   let applied = null, current = true, published = null;
   const employeeSync = { loadEmployeeSnapshot: async () => ({ mode:'employee-store-snapshot', storeId:'store1', kappPayload:safe }) };
   const employeeKapp = { snap: () => ({}), applyRemote: value => { applied = value; } };
+  let baseline = null, committedProjection = null;
   const employee = createEmployeeKappRuntimeAdapter({
     session:session('employee'), sync:employeeSync, kapp:employeeKapp,
-    isSessionCurrent: () => current
+    isSessionCurrent: () => current,
+    employeeWriteRuntime: {
+      setBaseline: value => { baseline = value; },
+      commitProjection: async value => { committedProjection = value; return { committed:true, writeCount:1 }; }
+    },
+    buildEmployeeWriteProjection: value => ({ mode:'employee-store-document-projection', storeId:'store1', readOnly:true, writesPerformed:0, documents:[], source:value })
   });
-  assert.deepEqual(await employee.refreshEmployeeSnapshot(), { applied:true, storeId:'store1' });
+  assert.deepEqual(await employee.refreshEmployeeSnapshot(), { applied:true, storeId:'store1', baselineDocuments:0 });
   assert.equal(applied, safe);
+  assert.equal(baseline.source, safe);
+  assert.deepEqual(await employee.commitEmployeeSnapshot(), { committed:true, writeCount:1 });
+  assert.equal(committedProjection.source, employeeKapp.snap());
 
   applied = null; current = false;
   await assert.rejects(employee.refreshEmployeeSnapshot(), /AUTH_SESSION_STALE/);
