@@ -1910,6 +1910,7 @@
     stkShow(screen,arg);
   }
   function stkShow(screen,arg){
+    if(isEmployeeSession&&["accounts","accountnew","account","purchase","purchaseview"].indexOf(screen)>=0){screen="home";arg=null;}
     skScreen=screen||"home";skArg=arg==null?null:arg;
     homeView.hidden=true;formView.hidden=true;listView.hidden=true;fabView.hidden=true;toolbar.hidden=true;stkView.hidden=false;
     skRender();applySplit();window.scrollTo(0,0);
@@ -2053,7 +2054,7 @@
       +'<section class="sk-module-group"><h3>عمليات المبيعات</h3><div class="sk-module-grid">'
       +'<button type="button" class="sk-module primary" data-act="newsale"><span class="sk-module-icon">➕</span><b>فاتورة بيع جديدة</b><small>بيع من المستودع أو طلب خارجي</small></button>'
       +'<button type="button" class="sk-module" data-act="sales"><span class="sk-module-icon">📋</span><b>الفواتير والمبيعات</b><small>مراجعة الفواتير والمدفوعات</small></button>'
-      +'<button type="button" class="sk-module" data-act="accounts"><span class="sk-module-icon">👥</span><b>حسابات الزبائن</b><small>البيع الآجل والدفعات وكشف الحساب</small></button>'
+      +(isEmployeeSession?'':'<button type="button" class="sk-module" data-act="accounts"><span class="sk-module-icon">👥</span><b>حسابات الزبائن</b><small>البيع الآجل والدفعات وكشف الحساب</small></button>')
       +'</div></section>';
   }
   function skHtmlSaleType(){
