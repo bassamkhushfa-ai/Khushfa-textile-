@@ -1,0 +1,121 @@
+'use strict';
+
+/*
+ * Injected manager-side Firestore publisher prototype.
+ * No Firebase initialization or automatic app integration.
+ * Firestore Rules remain authoritative and require an active manager membership.
+ */
+const { validateDocument } = require('./employee-firestore-read-adapter');
+
+function validatePublicationPath(storeId, item) {
+  if (!item || typeof item.path !== 'string' || !item.data ||
+      typeof item.data !== 'object' || Array.isArray(item.data)) {
+    throw new Error('EMPLOYEE_VIEW_PUBLICATION_ENTRY_INVALID');
+  }
+  const prefix = 'stores/' + storeId + '/employeeViews/';
+  if (!item.path.startsWith(prefix)) throw new Error('EMPLOYEE_VIEW_PUBLICATION_SCOPE_INVALID');
+  const relative = item.path.slice(prefix.length);
+  let match;
+  if ((match = relative.match(/^sales\/items\/([^/]+)$/))) {
+    if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
+    validateDocument('sales', match[1], item.data);
+    return;
+  }
+  if ((match = relative.match(/^sales\/items\/([^/]+)\/lines\/([^/]+)$/))) {
+    if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
+    validateDocument('lines', match[2], item.data);
+    return;
+  }
+  if ((match = relative.match(/^sales\/items\/([^/]+)\/priceEdits\/([^/]+)$/))) {
+    if (item.operation !== 'create') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
+    validateDocument('priceEdits', match[2], item.data);
+    return;
+  }
+  if ((match = relative.match(/^inventory\/items\/([^/]+)$/))) {
+    if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
+    validateDocument('inventory', match[1], item.data);
+    return;
+  }
+  if ((match = relative.match(/^inventory\/items\/([^/]+)\/rolls\/([^/]+)$/))) {
+    if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
+    validateDocument('rolls', match[2], item.data);
+    return;
+  }
+  if ((match = relative.match(/^movements\/items\/([^/]+)$/))) {
+    if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
+    validateDocument('movements', match[1], item.data);
+    return;
+  }
+  if ((match = relative.match(/^customerAccounts\/items\/([^/]+)$/))) {
+    if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
+    validateDocument('customerAccounts', match[1], item.data);
+    return;
+  }
+  throw new Error('EMPLOYEE_VIEW_PUBLICATION_PATH_NOT_APPROVED');
+}
+
+function createEmployeeViewPublisher(options) {
+  options = options || {};
+  const { db, auth, sdk, session } = options;
+  if (!db || !auth || !sdk) throw new TypeError('db, auth and sdk are required');
+  for (const name of ['doc', 'getDoc', 'writeBatch']) {
+    if (typeof sdk[name] !== 'function') throw new TypeError('sdk.' + name + ' is required');
+  }
+  if (!session || session.role !== 'manager') throw new Error('EMPLOYEE_VIEW_PUBLISHER_MANAGER_REQUIRED');
+
+  function assertAuth() {
+    const user = auth.currentUser;
+    if (!user || user.uid !== session.uid) throw new Error('AUTH_SESSION_MISMATCH');
+    if (user.emailVerified !== true) throw new Error('AUTH_EMAIL_UNVERIFIED');
+    if (String(user.email || '').toLowerCase() !== String(session.email || '').toLowerCase()) {
+      throw new Error('AUTH_EMAIL_MISMATCH');
+    }
+    return user;
+  }
+
+  async function verifyMembership() {
+    const user = assertAuth();
+    const ref = sdk.doc(db, 'stores', session.storeId, 'members', user.uid);
+    const snap = await sdk.getDoc(ref);
+    if (!snap || snap.exists() !== true) throw new Error('MEMBERSHIP_NOT_FOUND');
+    const member = snap.data();
+    if (!member || member.uid !== user.uid ||
+        String(member.email || '').toLowerCase() !== user.email.toLowerCase() ||
+        member.role !== 'manager' || member.active !== true) {
+      throw new Error('MEMBERSHIP_NOT_ACTIVE_MANAGER');
+    }
+    assertAuth();
+    return true;
+  }
+
+  async function publish(plan) {
+    await verifyMembership();
+    if (!plan || plan.mode !== 'employee-view-publication-plan' ||
+        plan.executed !== false || plan.storeId !== session.storeId ||
+        !Array.isArray(plan.publications)) {
+      throw new Error('EMPLOYEE_VIEW_PUBLICATION_PLAN_INVALID');
+    }
+    const seen = new Set();
+    for (const item of plan.publications) {
+      validatePublicationPath(session.storeId, item);
+      if (seen.has(item.path)) throw new Error('DUPLICATE_EMPLOYEE_VIEW_PUBLICATION_PATH');
+      seen.add(item.path);
+    }
+
+    assertAuth();
+    const batch = sdk.writeBatch(db);
+    for (const item of plan.publications) {
+      batch.set(sdk.doc(db, item.path), item.data);
+    }
+    await batch.commit();
+    return Object.freeze({
+      published: true,
+      storeId: session.storeId,
+      writeCount: plan.publications.length
+    });
+  }
+
+  return Object.freeze({ verifyMembership, publish });
+}
+
+module.exports = { validatePublicationPath, createEmployeeViewPublisher };
