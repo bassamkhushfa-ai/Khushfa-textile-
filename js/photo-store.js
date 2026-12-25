@@ -5,7 +5,7 @@
   var dbp=null;
   function selectedDatabase(){
     var scope=g.__khEmployeeSessionScope;
-    if(!scope)return "khushfa-measure";
+    if(!scope)throw new Error("EMPLOYEE_PHOTO_SCOPE_REQUIRED");
     if(scope.role==="manager"&&scope.uid===scope.storeId)return "khushfa-measure";
     if(!g.KhushfaEmployeePhotoIsolation)throw new Error("EMPLOYEE_PHOTO_ISOLATION_REQUIRED");
     return g.KhushfaEmployeePhotoIsolation.databaseName(scope);
