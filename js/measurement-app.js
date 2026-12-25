@@ -1497,9 +1497,12 @@
     };
     r.readAsText(file);
   }
-  document.getElementById("bkBtn").addEventListener("click",doBackup);
-  document.getElementById("rsBtn").addEventListener("click",function(){document.getElementById("rsFile").click();});
-  document.getElementById("rsFile").addEventListener("change",function(e){
+  var backupButton=document.getElementById("bkBtn");
+  var restoreButton=document.getElementById("rsBtn");
+  var restoreFile=document.getElementById("rsFile");
+  if(backupButton)backupButton.addEventListener("click",doBackup);
+  if(restoreButton&&restoreFile)restoreButton.addEventListener("click",function(){restoreFile.click();});
+  if(restoreFile)restoreFile.addEventListener("change",function(e){
     var f=e.target.files&&e.target.files[0];e.target.value="";if(f)doRestore(f);
   });
 
