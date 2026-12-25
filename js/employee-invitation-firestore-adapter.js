@@ -21,15 +21,18 @@ function createEmployeeInvitationFirestoreAdapter(options) {
   for (const name of ['doc', 'getDoc', 'collection', 'getDocs', 'runTransaction', 'Timestamp']) {
     if (!sdk[name]) throw new TypeError('sdk.' + name + ' is required');
   }
-  if (!session || session.role !== 'manager' || !session.uid ||
-      !session.storeId || session.uid !== session.storeId ||
-      session.emailVerified !== true || session.membershipActive !== true) {
-    throw new Error('ACTIVE_STORE_MANAGER_SESSION_REQUIRED');
-  }
-  if (typeof options.createId !== 'function') throw new TypeError('createId callback required');
+  const managerSessionReady = !!(session && session.role === 'manager' && session.uid &&
+      session.storeId && session.uid === session.storeId &&
+      session.emailVerified === true && session.membershipActive === true);
   const now = typeof options.now === 'function' ? options.now : Date.now;
 
+  function assertManagerSession() {
+    if (!managerSessionReady) throw new Error('ACTIVE_STORE_MANAGER_SESSION_REQUIRED');
+    if (typeof options.createId !== 'function') throw new Error('INVITE_ID_GENERATOR_REQUIRED');
+  }
+
   function assertManagerAuth() {
+    assertManagerSession();
     const user = auth.currentUser;
     if (!user || user.uid !== session.uid) throw new Error('AUTH_SESSION_MISMATCH');
     if (user.emailVerified !== true) throw new Error('AUTH_EMAIL_UNVERIFIED');
