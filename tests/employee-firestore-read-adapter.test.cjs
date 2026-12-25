@@ -50,7 +50,7 @@ test('reads only approved store-scoped employee collections and validates rows',
   const rows = await adapter.list('inventory');
   assert.equal(rows.length, 1);
   assert.equal(rows[0].data.name, 'Fabric');
-  assert.match(calls[1][1], /^stores\/manager-uid\/inventory$/);
+  assert.match(calls[1][1], /^stores\/manager-uid\/employeeViews\/inventory\/items$/);
 });
 
 test('rejects unknown collections and malformed or financial documents', async () => {
