@@ -22,6 +22,11 @@ function createEmployeeKappWriteProjection(snapshot, storeId) {
   if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
     throw new Error('EMPLOYEE_KAPP_WRITE_SNAPSHOT_REQUIRED');
   }
+  const sales = records(snapshot.sal, 'sales').map(sale => ({
+    ...sale,
+    lines: Array.isArray(sale.lines) ? sale.lines.map(({ id, ...line }) => line) : sale.lines,
+    priceEdits: Array.isArray(sale.priceEdits) ? sale.priceEdits.map(({ id, ...edit }) => edit) : sale.priceEdits
+  }));
   const collections = {
     jobs: {},
     fabs: [],
@@ -31,7 +36,7 @@ function createEmployeeKappWriteProjection(snapshot, storeId) {
     invg: [],
     inv: [],
     stkg: [],
-    sal: records(snapshot.sal, 'sales'),
+    sal: sales,
     stk: records(snapshot.stk, 'inventory'),
     mov: records(snapshot.mov, 'movements'),
     customerAccounts: []
