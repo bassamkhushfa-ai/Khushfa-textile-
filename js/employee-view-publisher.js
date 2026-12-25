@@ -16,42 +16,52 @@ function validatePublicationPath(storeId, item) {
   if (!item.path.startsWith(prefix)) throw new Error('EMPLOYEE_VIEW_PUBLICATION_SCOPE_INVALID');
   const relative = item.path.slice(prefix.length);
   let match;
-  if ((match = relative.match(/^sales\/items\/([^/]+)$/))) {
+  if ((match = relative.match(/^sales\\/items\\/([^/]+)$/))) {
     if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
     validateDocument('sales', match[1], item.data);
     return;
   }
-  if ((match = relative.match(/^sales\/items\/([^/]+)\/lines\/([^/]+)$/))) {
+  if ((match = relative.match(/^sales\\/items\\/([^/]+)\\/lines\\/([^/]+)$/))) {
     if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
     validateDocument('lines', match[2], item.data);
     return;
   }
-  if ((match = relative.match(/^sales\/items\/([^/]+)\/priceEdits\/([^/]+)$/))) {
+  if ((match = relative.match(/^sales\\/items\\/([^/]+)\\/priceEdits\\/([^/]+)$/))) {
     if (item.operation !== 'create') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
     validateDocument('priceEdits', match[2], item.data);
     return;
   }
-  if ((match = relative.match(/^inventory\/items\/([^/]+)$/))) {
+  if ((match = relative.match(/^inventory\\/items\\/([^/]+)$/))) {
     if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
     validateDocument('inventory', match[1], item.data);
     return;
   }
-  if ((match = relative.match(/^inventory\/items\/([^/]+)\/rolls\/([^/]+)$/))) {
+  if ((match = relative.match(/^inventory\\/items\\/([^/]+)\\/rolls\\/([^/]+)$/))) {
     if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
     validateDocument('rolls', match[2], item.data);
     return;
   }
-  if ((match = relative.match(/^movements\/items\/([^/]+)$/))) {
+  if ((match = relative.match(/^movements\\/items\\/([^/]+)$/))) {
     if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
     validateDocument('movements', match[1], item.data);
     return;
   }
-  if ((match = relative.match(/^customerAccounts\/items\/([^/]+)$/))) {
+  if ((match = relative.match(/^customerAccounts\\/items\\/([^/]+)$/))) {
     if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
     validateDocument('customerAccounts', match[1], item.data);
     return;
   }
   throw new Error('EMPLOYEE_VIEW_PUBLICATION_PATH_NOT_APPROVED');
+}
+
+function stableJson(value) {
+  if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
+  if (value && typeof value === 'object') {
+    return '{' + Object.keys(value).sort().map(key =>
+      JSON.stringify(key) + ':' + stableJson(value[key])
+    ).join(',') + '}';
+  }
+  return JSON.stringify(value);
 }
 
 function createEmployeeViewPublisher(options) {
@@ -102,16 +112,36 @@ function createEmployeeViewPublisher(options) {
       seen.add(item.path);
     }
 
-    assertAuth();
-    const batch = sdk.writeBatch(db);
+    // Append-only price history is immutable. Re-publication must skip an
+    // identical existing entry and reject any attempt to alter its contents.
+    const pending = [];
+    let skippedExistingCount = 0;
     for (const item of plan.publications) {
-      batch.set(sdk.doc(db, item.path), item.data);
+      const ref = sdk.doc(db, item.path);
+      if (item.operation === 'create') {
+        const existing = await sdk.getDoc(ref);
+        if (existing && existing.exists()) {
+          if (stableJson(existing.data()) !== stableJson(item.data)) {
+            throw new Error('EMPLOYEE_VIEW_IMMUTABLE_DOCUMENT_CONFLICT');
+          }
+          skippedExistingCount++;
+          continue;
+        }
+      }
+      pending.push({ ref, data: item.data });
     }
-    await batch.commit();
+
+    assertAuth();
+    if (pending.length) {
+      const batch = sdk.writeBatch(db);
+      for (const item of pending) batch.set(item.ref, item.data);
+      await batch.commit();
+    }
     return Object.freeze({
       published: true,
       storeId: session.storeId,
-      writeCount: plan.publications.length
+      writeCount: pending.length,
+      skippedExistingCount
     });
   }
 
