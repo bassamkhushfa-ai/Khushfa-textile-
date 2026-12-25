@@ -12,7 +12,7 @@ const contracts=[
   /if\(!isEmployeeSession\)h\+='<section class="job"><h2>ذمم الزبائن/,
   /if\(!isEmployeeSession\)h\+='<section class="job"><h2>قيمة المخزون الحالي/,
   /if\(isEmployeeSession&&\['fx','backup','restore','accounts','accountnew'/,
-  /'purchaseopen','purchaseprint','salevoid'\]\.indexOf\(a\)>=0/,
+  /'purchaseopen','purchaseprint','salevoid','grpnew','grpren','grpdel','matdel','rolldel','imp'\]\.indexOf\(a\)>=0/,
   /if\(!isEmployeeSession\)tot\.push\(\["المتبقي"/,
   /!isEmployeeSession&&t\.rem>0\?/,
   /!isEmployeeSession&&!priceEditing\?'<button type="button" class="del" data-act="salevoid"/,
