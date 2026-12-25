@@ -10,6 +10,11 @@ const { validateEmployeeProjection } = require('./employee-projection-guard');
 const { projectEmployeeJob } = require('./employee-job-projection');
 
 const SCHEMAS = {
+  cats: { fields: ['id','name','cust'], required: ['id'], idField: 'id' },
+  whf: { fields: ['id','name'], required: ['id','name'], idField: 'id' },
+  whs: { fields: ['id','fid','name','num','m'], required: ['id','fid'], idField: 'id' },
+  invg: { fields: ['id','name'], required: ['id','name'], idField: 'id' },
+  inv: { fields: ['id','gid','name','m'], required: ['id','gid'], idField: 'id' },
   jobs: { fields: ['id','payload'], required: ['id','payload'], idField: 'id' },
   sales: { fields: ['id','no','ts','d','cust','customerKey','phone','kind','type','currency','disc','paid','note','void','rollerJobId'], required: ['id','no','ts'], idField: 'id' },
   lines: { fields: ['mid','rid','name','num','roll','external','q','p'], required: ['name','q','p'] },
