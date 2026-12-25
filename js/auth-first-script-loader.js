@@ -23,7 +23,13 @@
     if(typeof options.loadScript!=="function")throw new TypeError("loadScript callback required");
     if(typeof options.startStoreSync!=="function")throw new TypeError("role-aware store sync adapter required");
     if(typeof options.prepareStorage!=="function")throw new TypeError("account-scoped storage preparation required");
+    if(options.isSessionCurrent!==undefined&&typeof options.isSessionCurrent!=="function")throw new TypeError("isSessionCurrent must be a function");
     var started=false,failed=false,loaded=[];
+    function assertCurrent(session){
+      if(typeof options.isSessionCurrent==="function"&&!options.isSessionCurrent(session)){
+        var error=new Error("AUTH_SESSION_STALE");error.code="AUTH_SESSION_STALE";throw error;
+      }
+    }
     async function start(session){
       if(failed)throw new Error("runtime loader failed; create a fresh loader after resolving the load error");
       if(started)throw new Error("runtime loader already started");
@@ -40,22 +46,29 @@
         emailVerified:true,membershipActive:true
       });
       try{
+        assertCurrent(safeSession);
         root.__khEmployeeSessionScope=safeSession;
         // Load the isolation primitive before creating the account-scoped facade.
         await options.loadScript(manifest[0],safeSession);
+        assertCurrent(safeSession);
         loaded.push(manifest[0]);
         var scopedStorage=await options.prepareStorage(safeSession);
+        assertCurrent(safeSession);
         if(!scopedStorage||typeof scopedStorage.getItem!=="function"||
            typeof scopedStorage.setItem!=="function"||typeof scopedStorage.removeItem!=="function"){
           throw new Error("account-scoped storage facade required");
         }
         root.__khLocalStorage=scopedStorage;
         for(var i=1;i<manifest.length;i++){
+          assertCurrent(safeSession);
           await options.loadScript(manifest[i],safeSession);
+          assertCurrent(safeSession);
           loaded.push(manifest[i]);
         }
         // Never load the legacy firebase-sync.js from this path.
+        assertCurrent(safeSession);
         await options.startStoreSync(safeSession);
+        assertCurrent(safeSession);
         loaded.push("[injected-role-aware-store-sync]");
         return Object.freeze(loaded.slice());
       }catch(error){
