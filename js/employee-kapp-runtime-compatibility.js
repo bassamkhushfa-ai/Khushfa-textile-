@@ -1,25 +1,29 @@
 'use strict';
 
-/*
- * Fail-closed compatibility inventory between the live KAPP.snap() contract
- * and the current employee-view read model. This is diagnostic only: it does
- * not touch Firebase, browser storage, or the running accounting app.
- */
+/* Coverage audit between live KAPP.snap() collections and employee views. */
 const KAPP_COLLECTIONS = Object.freeze([
   'jobs', 'fabs', 'cats', 'whs', 'whf', 'inv', 'invg',
   'stk', 'stkg', 'mov', 'sal', 'pur'
 ]);
 
-const EMPLOYEE_VIEW_COLLECTIONS = Object.freeze([
-  'sales', 'inventory', 'movements', 'customerAccounts'
-]);
-
 const LEGACY_TO_EMPLOYEE_VIEW = Object.freeze({
-  sal: 'sales',
+  jobs: 'jobs',
+  fabs: 'fabs',
+  cats: 'cats',
+  whs: 'whs',
+  whf: 'whf',
+  inv: 'inv',
+  invg: 'invg',
   stk: 'inventory',
+  stkg: 'stkg',
   mov: 'movements',
-  customerAccounts: 'customerAccounts'
+  sal: 'sales'
 });
+
+const EMPLOYEE_VIEW_COLLECTIONS = Object.freeze([
+  ...Object.values(LEGACY_TO_EMPLOYEE_VIEW),
+  'customerAccounts'
+]);
 
 function inspectKappSnapshot(snapshot) {
   if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
@@ -30,13 +34,12 @@ function inspectKappSnapshot(snapshot) {
     return !Array.isArray(snapshot[name]);
   });
   const unsupportedOperationalCollections = KAPP_COLLECTIONS.filter(name =>
-    name !== 'pur' && name !== 'sal' && name !== 'stk' && name !== 'mov' &&
-    !Object.prototype.hasOwnProperty.call(LEGACY_TO_EMPLOYEE_VIEW, name)
+    name !== 'pur' && !Object.prototype.hasOwnProperty.call(LEGACY_TO_EMPLOYEE_VIEW, name)
   );
   return Object.freeze({
     compatibleSnapshotShape: missingSnapshotCollections.length === 0,
     missingSnapshotCollections: Object.freeze(missingSnapshotCollections),
-    supportedLegacyCollections: Object.freeze(Object.keys(LEGACY_TO_EMPLOYEE_VIEW).filter(k => k !== 'customerAccounts')),
+    supportedLegacyCollections: Object.freeze(Object.keys(LEGACY_TO_EMPLOYEE_VIEW)),
     unsupportedOperationalCollections: Object.freeze(unsupportedOperationalCollections),
     managerOnlyCollections: Object.freeze(['pur']),
     employeeViewCollections: EMPLOYEE_VIEW_COLLECTIONS
