@@ -6,6 +6,7 @@ const { createEmployeeKappWriteProjection } = require('../js/employee-kapp-write
 test('converts keyed employee KAPP sales, inventory and movements into scoped operational docs', () => {
   const projection = createEmployeeKappWriteProjection({
     sal: {
+      customer1: { id:'customer1', type:'customerAccount', customerKey:'customer-key', cust:'Customer' },
       s1: { id:'s1', no:'1', ts:10, cust:'Customer',
         lines:[{ name:'Fabric', q:2, p:12, mid:'m1', rid:'r1' }],
         priceEdits:[{ lineIndex:0, oldPrice:10, newPrice:12, at:11 }] }
