@@ -89,11 +89,15 @@ function buildEmployeeStoreDocuments(adaptedSnapshot, storeId) {
   });
   for (const fab of projectEmployeeFabs(requireArray(collections.fabs, 'EMPLOYEE_FABS_REQUIRED'))) {
     const id = assertId(fab.id, 'EMPLOYEE_FAB_ID_REQUIRED');
-    const data = { id, items: JSON.stringify(fab.items || []) };
+    const { items, ...header } = fab;
+    const data = { ...header };
     for (const field of ['cust','phone','name','num','meters','date']) {
       if (Object.hasOwn(fab, field)) data[field] = fab[field];
     }
     add('fabs/' + id, data);
+    (items || []).forEach((item, index) => {
+      add('fabs/' + id + '/items/item-' + String(index).padStart(6, '0'), item);
+    });
   }
 
   for (const name of ['cats', 'whf', 'whs', 'invg', 'inv']) {
