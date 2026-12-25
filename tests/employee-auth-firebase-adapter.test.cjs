@@ -74,6 +74,6 @@ test('rejects membership resolution if the current Firebase user changed', async
     db: {}, auth, authSdk: authSdk(), firestoreSdk, onState() {}
   });
   const state = await controller.authorize(user);
-  assert.equal(state.state, 'error');
+  assert.equal(state.state, 'access-denied');
   assert.match(state.error, /AUTH_SESSION_MISMATCH/);
 });
