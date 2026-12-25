@@ -260,13 +260,13 @@ service cloud.firestore {
       // every line can be checked independently for forbidden finance fields.
       allow create, update: if hasActiveMembership(storeId)
         && validSaleHeader(request.resource.data, saleId);
-      allow delete: if hasActiveMembership(storeId);
+      allow delete: if false;
     }
     match /stores/{storeId}/sales/{saleId}/lines/{lineId} {
       allow read: if isManager(storeId) || (hasActiveMembership(storeId) && validSaleLine(resource.data));
       allow create, update: if hasActiveMembership(storeId)
         && validSaleLine(request.resource.data);
-      allow delete: if hasActiveMembership(storeId);
+      allow delete: if false;
     }
 
     match /stores/{storeId}/sales/{saleId}/priceEdits/{editId} {
@@ -281,20 +281,20 @@ service cloud.firestore {
       // Roll details live in a subcollection; do not embed unchecked roll maps.
       allow create, update: if hasActiveMembership(storeId)
         && validInventoryMaterial(request.resource.data, materialId);
-      allow delete: if hasActiveMembership(storeId);
+      allow delete: if false;
     }
 
     match /stores/{storeId}/inventory/{materialId}/rolls/{rollId} {
       allow read: if isManager(storeId) || (hasActiveMembership(storeId) && validInventoryRoll(resource.data, rollId));
       allow create, update: if hasActiveMembership(storeId)
         && validInventoryRoll(request.resource.data, rollId);
-      allow delete: if hasActiveMembership(storeId);
+      allow delete: if false;
     }
     match /stores/{storeId}/movements/{movementId} {
       allow read: if isManager(storeId) || (hasActiveMembership(storeId) && validMovement(resource.data, movementId));
       allow create, update: if hasActiveMembership(storeId)
         && validMovement(request.resource.data, movementId);
-      allow delete: if hasActiveMembership(storeId);
+      allow delete: if false;
     }
     match /stores/{storeId}/customerAccounts/{accountId} {
       // Only identity-only records are stored here. Employee access is read-only.
