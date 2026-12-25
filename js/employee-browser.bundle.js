@@ -3034,6 +3034,21 @@
         const writes = [];
         for (const [path, data] of next) {
           const old = previous.get(path);
+          const relative = path.slice(prefix.length);
+          if (old !== void 0 && stable(old) !== stable(data)) {
+            if (/^sales\/[^/]+$/.test(relative)) {
+              throw new Error("EMPLOYEE_SAVED_SALE_HEADER_IMMUTABLE");
+            }
+            if (/^sales\/[^/]+\/lines\/[^/]+$/.test(relative)) {
+              const changed = new Set([...Object.keys(old), ...Object.keys(data)].filter((key) => stable(old[key]) !== stable(data[key])));
+              if ([...changed].some((key) => key !== "p")) {
+                throw new Error("EMPLOYEE_SAVED_SALE_LINE_ONLY_PRICE_EDITABLE");
+              }
+            }
+            if (/^movements\/[^/]+$/.test(relative)) {
+              throw new Error("EMPLOYEE_MOVEMENT_HISTORY_IMMUTABLE");
+            }
+          }
           if (old === void 0 || stable(old) !== stable(data)) {
             const isPriceEdit = /\/priceEdits\//.test(path);
             if (isPriceEdit && old !== void 0) {
