@@ -67,6 +67,11 @@ function createEmployeeStoreWritePlan(session, projectionResult) {
     seen.add(relativePath);
 
     validateEmployeeProjection(document.data);
+
+    if (/^customerAccounts\/[^/]+$/.test(relativePath)) {
+      throw new Error('EMPLOYEE_CUSTOMER_IDENTITY_WRITE_FORBIDDEN');
+    }
+
     validateExactDocument(relativePath, document.data);
 
     if (OPERATIONAL_DOCUMENT.test(relativePath)) {
@@ -87,9 +92,6 @@ function createEmployeeStoreWritePlan(session, projectionResult) {
       continue;
     }
 
-    if (/^customerAccounts\/[^/]+$/.test(relativePath)) {
-      throw new Error('EMPLOYEE_CUSTOMER_IDENTITY_WRITE_FORBIDDEN');
-    }
     throw new Error('EMPLOYEE_DOCUMENT_PATH_NOT_APPROVED');
   }
 
