@@ -1,0 +1,30 @@
+'use strict';
+
+/*
+ * Browser packaging boundary for the employee-access prototype.
+ * This only exposes tested modules; it does not initialize Firebase,
+ * start the accounting app, or connect to production HTML.
+ */
+const firebaseBridge = require('./firebase-singleton-bridge');
+const {
+  createEmployeeFirebaseAuthController,
+  createManagerInvitationAdapter
+} = require('./employee-auth-firebase-adapter');
+const { createEmployeeStoreSync } = require('./employee-store-sync-factory');
+const { createEmployeeKappRemotePayload } = require('./employee-kapp-remote-payload');
+const {
+  inspectKappSnapshot,
+  assertCompleteEmployeeRuntimeCoverage
+} = require('./employee-kapp-runtime-compatibility');
+
+(function expose(root) {
+  root.KHEmployeeBrowserModules = Object.freeze({
+    firebaseBridge,
+    createEmployeeFirebaseAuthController,
+    createManagerInvitationAdapter,
+    createEmployeeStoreSync,
+    createEmployeeKappRemotePayload,
+    inspectKappSnapshot,
+    assertCompleteEmployeeRuntimeCoverage
+  });
+})(typeof window !== 'undefined' ? window : globalThis);
