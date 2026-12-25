@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict");
-const I=require("../js/employee-invitations.js").KHEmployeeInvitations;
+const I=require("../js/employee-invitations.js");
 const now=Date.UTC(2026,11,24);
 const base={storeId:"manager-uid",managerUid:"manager-uid",managerRole:"manager",managerActive:true,inviteId:"invite-1",email:" Staff@Example.com ",now};
 const made=I.createInvitation(base);
