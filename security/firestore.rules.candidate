@@ -166,7 +166,12 @@ service cloud.firestore {
           && data.keys().hasAll(["id", "gid"])
           && data.id == itemId
           && data.id is string && data.gid is string
-          && scalarField(data, "name") && scalarField(data, "m"));
+          && scalarField(data, "name") && scalarField(data, "m"))
+        || (viewName == "stkg"
+          && data.keys().hasOnly(["id", "name"])
+          && data.keys().hasAll(["id", "name"])
+          && data.id == itemId
+          && data.id is string && data.name is string);
     }
 
     // Existing per-user data remains available exactly as before during migration.
@@ -307,7 +312,7 @@ service cloud.firestore {
         return (viewName == "jobs" && data.keys().hasOnly(["id", "payload"])
             && data.keys().hasAll(["id", "payload"])
             && data.id == itemId && data.payload is string)
-          || (viewName in ["cats", "whf", "whs", "invg", "inv"] && validCatalogView(data, viewName, itemId))
+          || (viewName in ["cats", "whf", "whs", "invg", "inv", "stkg"] && validCatalogView(data, viewName, itemId))
           || (viewName == "fabs" && validFabView(data, itemId))
           || (viewName == "sales" && validSaleHeader(data, itemId))
           || (viewName == "inventory" && validInventoryMaterial(data, itemId))
