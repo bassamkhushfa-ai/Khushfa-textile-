@@ -65,6 +65,7 @@ test('manager publishes employee-safe views and employee reads them through the 
   });
 
   const adapted = { employee: { collections: {
+    jobs: { 'job-1': { id: 'job-1', head: { name: 'Customer', deposit: 10 }, rooms: [{ name: 'Room', price: 99, wins: [{ w: 120, h: 220, buy: 4, photos: ['private'] }] }] } },
     sal: [{
       id: 'sale-1', no: '1', ts: 1700000000000,
       lines: [{ name: 'Fabric A', q: 2, p: 15 }],
@@ -79,6 +80,7 @@ test('manager publishes employee-safe views and employee reads them through the 
   } } };
   const published = await managerSync.publishSnapshot(adapted);
   assert.equal(published.published, true);
+  assert.ok(store.docs.has('stores/manager-uid/employeeViews/jobs/items/job-1'));
   assert.ok(store.docs.has('stores/manager-uid/employeeViews/sales/items/sale-1'));
   assert.ok(store.docs.has('stores/manager-uid/employeeViews/inventory/items/material-1'));
 
@@ -89,6 +91,9 @@ test('manager publishes employee-safe views and employee reads them through the 
     sdk: store.sdk
   });
   const snapshot = await employeeSync.loadEmployeeSnapshot();
+  assert.equal(snapshot.collections.jobs['job-1'].head.name, 'Customer');
+  assert.equal(snapshot.collections.jobs['job-1'].head.deposit, undefined);
+  assert.equal(snapshot.collections.jobs['job-1'].rooms[0].wins[0].buy, undefined);
   assert.equal(snapshot.collections.sales.length, 1);
   assert.equal(snapshot.collections.sales[0].data.id, 'sale-1');
   assert.equal(snapshot.collections.lines[0].rows[0].data.name, 'Fabric A');
