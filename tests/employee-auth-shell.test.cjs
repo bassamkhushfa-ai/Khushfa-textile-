@@ -27,6 +27,6 @@ const {createEmployeeAuthShell}=require('../js/employee-auth-shell');
  ]);
  assert.ok(renders.some(x=>x.message==='جارٍ التحقق من حالة الحساب…'));
  assert.equal(shell.status().mode,'create');
- assert.throws(()=>createEmployeeAuthShell({runtime:{},view:{}}),/runtime and view adapters/);
+ assert.throws(()=>createEmployeeAuthShell({runtime:{},view:{}}),/runtime.start is required/);
  console.log('employee auth shell tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
