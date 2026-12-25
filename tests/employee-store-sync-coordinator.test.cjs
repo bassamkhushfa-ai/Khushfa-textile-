@@ -37,7 +37,8 @@ test('employee coordinator loads only approved view collections and nested docum
     customerAccounts: [{ id: 'c1', data: { id: 'c1' } }],
     lines: [{ id: 'l1', data: { name: 'Fabric' } }],
     priceEdits: [],
-    rolls: [{ id: 'r1', data: { id: 'r1' } }]
+    rolls: [{ id: 'r1', data: { id: 'r1' } }],
+    fabItems: [{ id: 'item-1', data: { name: 'Velvet', num: '2', meters: '7' } }]
   };
   const coordinator = createEmployeeStoreSyncCoordinator({
     session: { ...base, role: 'employee' },
@@ -58,6 +59,7 @@ test('employee coordinator loads only approved view collections and nested docum
   assert.deepEqual(snapshot.collections.whs, []);
   assert.deepEqual(snapshot.collections.inv, []);
   assert.deepEqual(snapshot.collections.fabs, []);
+  assert.deepEqual(snapshot.collections.fabItems, [{ parentId: 'f1', rows: rows.fabItems }]);
   assert.ok(calls.some(([kind]) => kind === 'fabs'));
   assert.deepEqual(snapshot.collections.lines, [{ parentId: 's1', rows: rows.lines }]);
   assert.deepEqual(snapshot.collections.rolls, [{ parentId: 'i1', rows: rows.rolls }]);
