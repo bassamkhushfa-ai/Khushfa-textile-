@@ -202,6 +202,13 @@ test("active employee can use operational projections but cannot access finance"
     lineIndex: 0, item: "Fabric", oldPrice: "25", newPrice: "30", at: 1
   }));
   await assertSucceeds(getDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "priceEdits", "edit-1")));
+  await assertFails(updateDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "priceEdits", "edit-1"), {
+    newPrice: "99"
+  }));
+  await assertFails((async () => {
+    const { deleteDoc } = require("firebase/firestore");
+    return deleteDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "priceEdits", "edit-1"));
+  })());
   await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "lines", "line-1"), {
     mid: "material-public", name: "Fabric", q: "3", p: "30"
   }));
