@@ -39,6 +39,7 @@ jobs:
           node tests/store-sync-contract.test.cjs
           node tests/employee-store-sync-gateway.test.cjs
           node tests/employee-store-document-adapter.test.cjs
+          node tests/employee-store-document-adapter.integration.test.cjs
           node tests/migration-dry-run.test.cjs
           node tests/financial-reconciliation.test.cjs
           node tests/financial-metrics.test.cjs
