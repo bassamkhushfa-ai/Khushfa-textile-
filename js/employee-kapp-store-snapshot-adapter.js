@@ -90,6 +90,7 @@ function createEmployeeKappPayloadFromStoreSnapshot(snapshot) {
     stkg: topRows(c, 'stkg'),
     mov: topRows(c, 'movements'),
     sal: salesWithLines,
+    pur: [],
     customerAccounts: topRows(c, 'customerAccounts')
   };
 
