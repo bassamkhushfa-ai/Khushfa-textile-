@@ -34,6 +34,29 @@ test('requires a new immutable audit entry whenever a saved sale line price chan
  ],store);
  assert.deepEqual(delta.writes.map(item=>item.operation),['set','create']);
 });
+
+test('rejects fabricated price audit entries that do not match the saved line price',()=>{
+ const linePath=prefix+'sales/s1/lines/line-000000';
+ const baseline=[{path:linePath,data:{name:'Fabric',q:2,p:8}}];
+ const next=[
+  {path:linePath,data:{name:'Fabric',q:2,p:10}},
+  {path:prefix+'sales/s1/priceEdits/e1',data:{lineIndex:0,oldPrice:7,newPrice:10,at:2}}
+ ];
+ assert.throws(()=>createEmployeeOperationalDelta(baseline,next,store),/EMPLOYEE_PRICE_EDIT_AUDIT_CHAIN_INVALID/);
+});
+
+test('accepts a complete append-only audit chain when a price is changed and reverted before sync',()=>{
+ const linePath=prefix+'sales/s1/lines/line-000000';
+ const baseline=[{path:linePath,data:{name:'Fabric',q:2,p:8}}];
+ const next=[
+  {path:linePath,data:{name:'Fabric',q:2,p:8}},
+  {path:prefix+'sales/s1/priceEdits/e1',data:{lineIndex:0,oldPrice:8,newPrice:10,at:2}},
+  {path:prefix+'sales/s1/priceEdits/e2',data:{lineIndex:0,oldPrice:10,newPrice:8,at:3}}
+ ];
+ const delta=createEmployeeOperationalDelta(baseline,next,store);
+ assert.deepEqual(delta.writes.map(item=>item.operation),['create','create']);
+});
+
 test('does not rewrite an existing price audit record',()=>{
  assert.throws(()=>createEmployeeOperationalDelta(
   [{path:prefix+'sales/s1/priceEdits/e1',data:{lineIndex:0,oldPrice:8,newPrice:9,at:1}}],
