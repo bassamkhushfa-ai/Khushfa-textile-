@@ -60,6 +60,7 @@ function harness({ user = null, inviteContext = null, memberships = {}, onAccept
   return { auth, authSdk, controller, states, sent, memberships, get membershipLookups() { return membershipLookups; } };
 }
 
+// Regression coverage: opening the login page must not auto-authorize a restored Firebase session.
 test('startup does not inspect a persisted Firebase user until explicit sign-in', async () => {
   const user = { uid: 'user-1', email: 'manager@example.com', emailVerified: true };
   const h = harness({
