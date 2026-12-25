@@ -466,6 +466,9 @@ test("employee can query isolated employee views but not source collections", as
   await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "movements", "items")));
   await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "customerAccounts", "items")));
   await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "employeeViews", "fabs", "items", "query-fab", "items")));
+  await assertFails(setDoc(doc(managerDb, "stores", STORE, "employeeViews", "sales", "items", "leaks-payment"), {
+    id: "leaks-payment", no: "P-1", ts: 1, paid: "500"
+  }));
   await assertFails(getDocs(collection(employeeDb, "stores", STORE, "sales")));
   await assertFails(getDocs(collection(employeeDb, "stores", STORE, "inventory")));
   await assertFails(getDocs(collection(employeeDb, "stores", STORE, "movements")));
