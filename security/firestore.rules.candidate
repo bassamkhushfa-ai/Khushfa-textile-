@@ -119,6 +119,17 @@ service cloud.firestore {
         && scalarField(data, "phone");
     }
 
+    function validFabView(data, itemId) {
+      return data.keys().hasOnly(["id", "cust", "phone", "items", "name", "num", "meters", "date"])
+        && data.keys().hasAll(["id", "items"])
+        && data.id == itemId
+        && data.id is string
+        && data.items is string
+        && scalarField(data, "cust") && scalarField(data, "phone")
+        && scalarField(data, "name") && scalarField(data, "num")
+        && scalarField(data, "meters") && scalarField(data, "date");
+    }
+
     function validCatalogView(data, viewName, itemId) {
       return (viewName == "cats"
           && data.keys().hasOnly(["id", "name", "cust"])
@@ -290,6 +301,7 @@ service cloud.firestore {
             && data.keys().hasAll(["id", "payload"])
             && data.id == itemId && data.payload is string)
           || (viewName in ["cats", "whf", "whs", "invg", "inv"] && validCatalogView(data, viewName, itemId))
+          || (viewName == "fabs" && validFabView(data, itemId))
           || (viewName == "sales" && validSaleHeader(data, itemId))
           || (viewName == "inventory" && validInventoryMaterial(data, itemId))
           || (viewName == "movements" && validMovement(data, itemId))
