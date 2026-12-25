@@ -1,0 +1,99 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createEmployeeStoreSync } = require('../js/employee-store-sync-factory');
+const { createEmployeeViewPublicationPlan } = require('../js/employee-view-publication-plan');
+
+function memoryFirestore(seed) {
+  const docs = new Map(Object.entries(seed || {}));
+  const pathOf = parts => parts.join('/');
+  const sdk = {
+    doc(_db, ...parts) { return { path: pathOf(parts) }; },
+    collection(_db, ...parts) { return { path: pathOf(parts) }; },
+    async getDoc(ref) {
+      const value = docs.get(ref.path);
+      return { exists: () => value !== undefined, data: () => value };
+    },
+    async getDocs(ref) {
+      const prefix = ref.path + '/';
+      const rows = [];
+      for (const [path, data] of docs) {
+        if (!path.startsWith(prefix)) continue;
+        const tail = path.slice(prefix.length);
+        if (!tail || tail.includes('/')) continue;
+        rows.push({ id: tail, data: () => data });
+      }
+      return { forEach(fn) { rows.forEach(fn); } };
+    },
+    writeBatch() {
+      const writes = [];
+      return {
+        set(ref, data) { writes.push([ref.path, data]); },
+        async commit() { writes.forEach(([path, data]) => docs.set(path, data)); }
+      };
+    }
+  };
+  return { db: {}, sdk, docs };
+}
+
+const manager = {
+  uid: 'manager-uid', email: 'manager@example.com', storeId: 'manager-uid',
+  role: 'manager', emailVerified: true, membershipActive: true
+};
+const employee = {
+  uid: 'employee-uid', email: 'employee@example.com', storeId: 'manager-uid',
+  role: 'employee', emailVerified: true, membershipActive: true
+};
+
+test('manager publishes employee-safe views and employee reads them through the factory', async () => {
+  const store = memoryFirestore({
+    'stores/manager-uid/members/manager-uid': {
+      uid: manager.uid, email: manager.email, role: 'manager', active: true
+    },
+    'stores/manager-uid/members/employee-uid': {
+      uid: employee.uid, email: employee.email, role: 'employee', active: true
+    }
+  });
+  const managerSync = createEmployeeStoreSync({
+    session: manager,
+    db: store.db,
+    auth: { currentUser: { uid: manager.uid, email: manager.email, emailVerified: true } },
+    sdk: store.sdk,
+    adaptSnapshot: value => value,
+    buildPublicationPlan: createEmployeeViewPublicationPlan
+  });
+
+  const adapted = { employee: { collections: {
+    sal: [{
+      id: 'sale-1', no: '1', ts: 1700000000000,
+      lines: [{ name: 'Fabric A', q: 2, p: 15 }],
+      priceEdits: []
+    }],
+    stk: [{
+      id: 'material-1', name: 'Fabric A',
+      rolls: [{ id: 'roll-1', name: 'Roll 1', open: 20, warehouse: '1' }]
+    }],
+    mov: [],
+    customerAccounts: []
+  } } };
+  const published = await managerSync.publishSnapshot(adapted);
+  assert.equal(published.published, true);
+  assert.ok(store.docs.has('stores/manager-uid/employeeViews/sales/items/sale-1'));
+  assert.ok(store.docs.has('stores/manager-uid/employeeViews/inventory/items/material-1'));
+
+  const employeeSync = createEmployeeStoreSync({
+    session: employee,
+    db: store.db,
+    auth: { currentUser: { uid: employee.uid, email: employee.email, emailVerified: true } },
+    sdk: store.sdk
+  });
+  const snapshot = await employeeSync.loadEmployeeSnapshot();
+  assert.equal(snapshot.collections.sales.length, 1);
+  assert.equal(snapshot.collections.sales[0].data.id, 'sale-1');
+  assert.equal(snapshot.collections.lines[0].rows[0].data.name, 'Fabric A');
+  assert.equal(snapshot.collections.inventory.length, 1);
+  assert.equal(snapshot.collections.rolls[0].rows[0].data.id, 'roll-1');
+  assert.equal(JSON.stringify(snapshot).includes('profit'), false);
+  assert.equal(JSON.stringify(snapshot).includes('purchaseCost'), false);
+});
