@@ -24,6 +24,7 @@ function createEmployeeLoginView(options) {
     managerCreateMode: '[data-auth-mode="manager-create"]',
     submit: '[data-auth-submit]',
     resend: '[data-auth-resend]',
+    resetPassword: '[data-auth-reset-password]',
     refresh: '[data-auth-refresh]',
     signOut: '[data-auth-sign-out]',
     busy: '[data-auth-busy]'
@@ -41,7 +42,7 @@ function createEmployeeLoginView(options) {
     };
   }
   function setBusy(value) {
-    for (const name of ['submit','signInMode','createMode','managerCreateMode','resend','refresh','signOut']) {
+    for (const name of ['submit','signInMode','createMode','managerCreateMode','resend','resetPassword','refresh','signOut']) {
       nodes[name].disabled = !!value;
     }
     nodes.busy.hidden = !value;
@@ -85,6 +86,7 @@ function createEmployeeLoginView(options) {
       if (!hasInvitation()) shell.setMode('manager-create');
     });
     nodes.resend.addEventListener('click', () => { void shell.resend(); });
+    nodes.resetPassword.addEventListener('click', () => { void shell.resetPassword(); });
     nodes.refresh.addEventListener('click', () => { void shell.refresh(); });
     nodes.signOut.addEventListener('click', () => { void shell.signOut(); });
     setMode('sign-in');
