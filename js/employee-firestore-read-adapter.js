@@ -109,7 +109,7 @@ function createEmployeeFirestoreReadAdapter(options) {
       }
       const parentView = kind === 'rolls' ? 'inventory' : kind === 'fabItems' ? 'fabs' : 'sales';
       ref = sdk.collection(db, 'stores', contract.session.storeId,
-        'employeeViews', parentView, 'items', parentId, kind);
+        'employeeViews', parentView, 'items', parentId, kind === 'fabItems' ? 'items' : kind);
     } else {
       ref = sdk.collection(db, 'stores', contract.session.storeId,
         'employeeViews', kind, 'items');
