@@ -21,6 +21,19 @@ test('plans only changed employee operational documents and appends immutable pr
  assert.deepEqual(delta.writes.map(x=>x.operation),['set','create','set']);
  assert.equal(delta.writes[1].path,prefix+'sales/s1/priceEdits/e2');
 });
+test('requires a new immutable audit entry whenever a saved sale line price changes',()=>{
+ const linePath=prefix+'sales/s1/lines/line-000000';
+ const oldLine={name:'Fabric',q:2,p:8};
+ const newLine={name:'Fabric',q:2,p:10};
+ const baseline=[{path:linePath,data:oldLine}];
+ assert.throws(()=>createEmployeeOperationalDelta(baseline,[{path:linePath,data:newLine}],store),
+  /EMPLOYEE_PRICE_CHANGE_REQUIRES_AUDIT_ENTRY/);
+ const delta=createEmployeeOperationalDelta(baseline,[
+  {path:linePath,data:newLine},
+  {path:prefix+'sales/s1/priceEdits/e1',data:{lineIndex:0,oldPrice:8,newPrice:10,at:2}}
+ ],store);
+ assert.deepEqual(delta.writes.map(item=>item.operation),['set','create']);
+});
 test('does not rewrite an existing price audit record',()=>{
  assert.throws(()=>createEmployeeOperationalDelta(
   [{path:prefix+'sales/s1/priceEdits/e1',data:{lineIndex:0,oldPrice:8,newPrice:9,at:1}}],
