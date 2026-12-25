@@ -2,6 +2,9 @@
 
 const { createEmployeeStoreSync } = require('./employee-store-sync-factory');
 const { createEmployeeKappRuntimeAdapter } = require('./employee-kapp-runtime-adapter');
+const { createEmployeeFirestoreAdapter } = require('./employee-firestore-adapter');
+const { createEmployeeOperationalWriteRuntime } = require('./employee-operational-write-runtime');
+const { createEmployeeKappWriteProjection } = require('./employee-kapp-write-projection-adapter');
 
 /*
  * Composition root for an already-authorized session.
@@ -25,8 +28,19 @@ function createEmployeeKappStoreRuntime(options) {
     adaptSnapshot: options.adaptSnapshot,
     buildPublicationPlan: options.buildPublicationPlan
   });
+  const employeeWriteRuntime = session.role === 'employee'
+    ? createEmployeeOperationalWriteRuntime({
+        session,
+        isSessionCurrent,
+        firestoreAdapter: createEmployeeFirestoreAdapter({ db, auth, sdk, session })
+      })
+    : null;
   return createEmployeeKappRuntimeAdapter({
-    session, sync, kapp, isSessionCurrent
+    session, sync, kapp, isSessionCurrent,
+    employeeWriteRuntime,
+    buildEmployeeWriteProjection: session.role === 'employee'
+      ? createEmployeeKappWriteProjection
+      : undefined
   });
 }
 
