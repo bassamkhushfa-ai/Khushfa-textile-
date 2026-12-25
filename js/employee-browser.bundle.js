@@ -3464,6 +3464,13 @@
         function setStatus(message) {
           if (inviteResult) inviteResult.textContent = String(message || "");
         }
+        function setEmployeeSaveStatus(message) {
+          const node = document.getElementById("employeeSaveStatus");
+          if (node) {
+            node.hidden = false;
+            node.textContent = String(message || "");
+          } else if (typeof root.alert === "function") root.alert(String(message || "\u062A\u0639\u0630\u0631 \u062D\u0641\u0638 \u0627\u0644\u062A\u0639\u062F\u064A\u0644\u0627\u062A."));
+        }
         function randomId() {
           if (root.crypto && typeof root.crypto.randomUUID === "function") return root.crypto.randomUUID();
           if (!root.crypto || typeof root.crypto.getRandomValues !== "function") {
@@ -3571,11 +3578,16 @@
             loadScript,
             installEmployeeSaveHook: ({ commit }) => modules.createEmployeeKappSaveHook({
               target: root,
-              commit,
               delayMs: 600,
+              commit: async () => {
+                const result = await commit();
+                if (result && result.committed === true) setEmployeeSaveStatus("\u062A\u0645 \u062D\u0641\u0638 \u0627\u0644\u062A\u0639\u062F\u064A\u0644\u0627\u062A.");
+                return result;
+              },
               onError: (error) => {
+                const message = "\u062A\u0639\u0630\u0631 \u062D\u0641\u0638 \u0627\u0644\u062A\u0639\u062F\u064A\u0644\u0627\u062A: " + String(error && (error.code || error.message) || error);
                 if (typeof options.onSaveError === "function") options.onSaveError(error);
-                else setStatus("\u062A\u0639\u0630\u0631 \u062D\u0641\u0638 \u0627\u0644\u062A\u0639\u062F\u064A\u0644\u0627\u062A: " + String(error && (error.code || error.message) || error));
+                else setEmployeeSaveStatus(message);
               }
             }),
             onState: renderSession
