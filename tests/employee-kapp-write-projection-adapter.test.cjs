@@ -38,11 +38,17 @@ test('converts keyed employee KAPP sales, inventory and movements into scoped op
   assert.equal(Object.hasOwn(projection.documents[1].data, 'buy'), false);
 });
 
-test('rejects private finance fields instead of projecting them into employee writes', () => {
-  assert.throws(() => createEmployeeKappWriteProjection({
-    sal:{ s1:{ id:'s1', no:'1', ts:1, lines:[{ name:'Fabric', q:1, p:5, c:2 }] } },
+test('strips known private cost fields and rejects unapproved financial fields', () => {
+  const projection = createEmployeeKappWriteProjection({
+    sal:{ s1:{ id:'s1', no:'1', ts:1, paid:40, lines:[{ name:'Fabric', q:1, p:5, c:2, buy:2 }] } },
     stk:{}, mov:{}
-  }, 'store-1'), /UNKNOWN_FIELD:c/);
+  }, 'store-1');
+  assert.equal(Object.hasOwn(projection.documents[0].data, 'paid'), false);
+  assert.equal(Object.hasOwn(projection.documents[1].data, 'c'), false);
+  assert.throws(() => createEmployeeKappWriteProjection({
+    sal:{ s1:{ id:'s1', no:'1', ts:1, lines:[{ name:'Fabric', q:1, p:5, profit:3 }] } },
+    stk:{}, mov:{}
+  }, 'store-1'), /UNKNOWN_FIELD:profit/);
 });
 
 test('rejects invalid collection shapes', () => {
