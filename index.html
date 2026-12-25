@@ -429,7 +429,7 @@ body.kh-employee-role #khushfaBottomNav [data-tab="curtains"]{display:none!impor
       app.start().catch(function(error){
         console.error("KHUSHFA auth-first startup failed:",error);
         var status=document.querySelector("[data-auth-status]");
-        if(status)status.textContent="تعذر تشغيل بوابة الدخول. أعد تحميل الصفحة أو تواصل مع المدير.";
+        if(status)status.textContent="تعذر تشغيل بوابة الدخول: "+String(error&&(error.code||error.message)||error)+". أعد تحميل الصفحة أو تواصل مع المدير.";
       });
     }catch(error){
       console.error("KHUSHFA auth-first bootstrap failed:",error);
