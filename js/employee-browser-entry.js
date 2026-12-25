@@ -16,6 +16,7 @@ const { createEmployeeKappRuntimeAdapter } = require('./employee-kapp-runtime-ad
 const { createEmployeeKappStoreRuntime } = require('./employee-kapp-store-runtime');
 const { createEmployeeBrowserRuntime } = require('./employee-browser-runtime');
 const { createEmployeeKappSaveHook } = require('./employee-kapp-save-hook');
+const { createEmployeeAppBootstrap } = require('./employee-app-bootstrap');
 const { createEmployeeAuthShell } = require('./employee-auth-shell');
 const { createEmployeeAuthComposition } = require('./employee-auth-composition');
 const { createEmployeeLoginView } = require('./employee-login-view');
@@ -36,6 +37,7 @@ const {
     createEmployeeKappStoreRuntime,
     createEmployeeBrowserRuntime,
     createEmployeeKappSaveHook,
+    createEmployeeAppBootstrap,
     createEmployeeAuthShell,
     createEmployeeAuthComposition,
     createEmployeeLoginView,
