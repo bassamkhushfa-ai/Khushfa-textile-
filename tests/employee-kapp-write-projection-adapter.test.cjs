@@ -12,8 +12,8 @@ test('converts keyed employee KAPP sales, inventory and movements into scoped op
         priceEdits:[{ lineIndex:0, oldPrice:10, newPrice:12, at:11 }] }
     },
     stk: {
-      m1: { id:'m1', name:'Fabric',
-        rolls:[{ id:'r1', name:'Roll 1', open:20, warehouse:'1' }] }
+      m1: { id:'m1', name:'Fabric', buy:4,
+        rolls:[{ id:'r1', name:'Roll 1', open:20, warehouse:'1', buy:4 }] }
     },
     mov: { mv1: { id:'mv1', mid:'m1', rid:'r1', t:'out', q:2, ts:12 } }
   }, 'store-1');
@@ -32,6 +32,7 @@ test('converts keyed employee KAPP sales, inventory and movements into scoped op
   ]);
   assert.equal(Object.hasOwn(projection.documents[0].data, 'paid'), false);
   assert.equal(Object.hasOwn(projection.documents[3].data, 'buy'), false);
+  assert.equal(Object.hasOwn(projection.documents[4].data, 'buy'), false);
   assert.equal(projection.documents[1].data.p, 12);
   assert.equal(Object.hasOwn(projection.documents[0].data, 'paid'), false);
   assert.equal(Object.hasOwn(projection.documents[1].data, 'c'), false);
