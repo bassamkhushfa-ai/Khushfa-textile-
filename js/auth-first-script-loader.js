@@ -7,6 +7,7 @@
 (function(root){
   "use strict";
   var manifest=[
+    "js/employee-local-isolation.js",
     "js/employee-photo-isolation.js",
     "js/photo-store.js",
     "js/measurement-utils.js",
@@ -39,14 +40,17 @@
         emailVerified:true,membershipActive:true
       });
       try{
+        root.__khEmployeeSessionScope=safeSession;
+        // Load the isolation primitive before creating the account-scoped facade.
+        await options.loadScript(manifest[0],safeSession);
+        loaded.push(manifest[0]);
         var scopedStorage=await options.prepareStorage(safeSession);
         if(!scopedStorage||typeof scopedStorage.getItem!=="function"||
            typeof scopedStorage.setItem!=="function"||typeof scopedStorage.removeItem!=="function"){
           throw new Error("account-scoped storage facade required");
         }
         root.__khLocalStorage=scopedStorage;
-        root.__khEmployeeSessionScope=safeSession;
-        for(var i=0;i<manifest.length;i++){
+        for(var i=1;i<manifest.length;i++){
           await options.loadScript(manifest[i],safeSession);
           loaded.push(manifest[i]);
         }
