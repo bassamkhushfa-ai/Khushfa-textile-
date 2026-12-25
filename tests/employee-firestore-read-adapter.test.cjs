@@ -1,0 +1,99 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createEmployeeFirestoreReadAdapter } = require('../js/employee-firestore-read-adapter');
+
+const session = {
+  uid: 'employee-uid', email: 'staff@example.com',
+  storeId: 'manager-uid', role: 'employee',
+  membershipActive: true, emailVerified: true
+};
+
+function harness(options = {}) {
+  const calls = [];
+  const auth = { currentUser: options.auth || {
+    uid: session.uid, email: session.email, emailVerified: true
+  }};
+  const membership = options.membership || {
+    uid: session.uid, email: session.email, role: 'employee', active: true
+  };
+  const sdk = {
+    doc: (...parts) => ({ path: parts.slice(1).join('/') }),
+    collection: (...parts) => ({ path: parts.slice(1).join('/') }),
+    getDoc: async ref => {
+      calls.push(['getDoc', ref.path]);
+      if (ref.path.endsWith('/members/employee-uid')) {
+        return options.noMembership ? { exists: () => false } :
+          { exists: () => true, data: () => membership };
+      }
+      return options.document ? {
+        id: options.document.id, exists: () => true, data: () => options.document.data
+      } : { exists: () => false };
+    },
+    getDocs: async ref => {
+      calls.push(['getDocs', ref.path]);
+      return { forEach: fn => (options.rows || []).forEach(row =>
+        fn({ id: row.id, data: () => row.data })) };
+    }
+  };
+  return {
+    calls,
+    adapter: createEmployeeFirestoreReadAdapter({ db: {}, auth, sdk, session })
+  };
+}
+
+test('reads only approved store-scoped employee collections and validates rows', async () => {
+  const { adapter, calls } = harness({ rows: [
+    { id: 'm-1', data: { id: 'm-1', name: 'Fabric' } }
+  ]});
+  const rows = await adapter.list('inventory');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].data.name, 'Fabric');
+  assert.match(calls[1][1], /^stores\/manager-uid\/inventory$/);
+});
+
+test('rejects unknown collections and malformed or financial documents', async () => {
+  const { adapter } = harness({ rows: [
+    { id: 's-1', data: { id: 's-1', no: 'S1', ts: 1, profit: 50 } }
+  ]});
+  await assert.rejects(adapter.list('purchases'), /EMPLOYEE_READ_COLLECTION_NOT_APPROVED/);
+  await assert.rejects(adapter.list('sales'), /EMPLOYEE_FINANCIAL_FIELD_FORBIDDEN/);
+  const nested = harness({ rows: [
+    { id: 's-1', data: { id: 's-1', no: 'S1', ts: 1, note: { private: true } } }
+  ]});
+  await assert.rejects(nested.adapter.list('sales'), /EMPLOYEE_READ_SCHEMA_INVALID/);
+});
+
+test('rejects inactive membership and mismatched auth before querying', async () => {
+  const inactive = harness({ membership: {
+    uid: session.uid, email: session.email, role: 'employee', active: false
+  }});
+  await assert.rejects(inactive.adapter.list('sales'), /MEMBERSHIP_NOT_ACTIVE_EMPLOYEE/);
+  assert.equal(inactive.calls.some(x => x[0] === 'getDocs'), false);
+  const mismatch = harness({ auth: {
+    uid: 'another-user', email: session.email, emailVerified: true
+  }});
+  await assert.rejects(mismatch.adapter.list('sales'), /AUTH_SESSION_MISMATCH/);
+});
+
+test('reads customer identity only and validates document ids', async () => {
+  const { adapter } = harness({ document: {
+    id: 'c-1', data: { id: 'c-1', customerKey: 'key-1', name: 'Customer' }
+  }});
+  const row = await adapter.get('customerAccounts', 'c-1');
+  assert.equal(row.data.name, 'Customer');
+  const bad = harness({ document: {
+    id: 'c-1', data: { id: 'other', customerKey: 'key-1', name: 'Customer' }
+  }});
+  await assert.rejects(bad.adapter.get('customerAccounts', 'c-1'), /EMPLOYEE_READ_DOCUMENT_ID_MISMATCH/);
+});
+
+test('refuses manager sessions and unsafe parent identifiers', async () => {
+  assert.throws(() => createEmployeeFirestoreReadAdapter({
+    db: {}, auth: {}, sdk: { doc(){}, getDoc(){}, collection(){}, getDocs(){} },
+    session: { ...session, role: 'manager' }
+  }), /EMPLOYEE_READ_ADAPTER_ROLE_REQUIRED/);
+  const { adapter } = harness();
+  await assert.rejects(adapter.list('lines', '../bad'), /EMPLOYEE_READ_PARENT_ID_INVALID/);
+});
