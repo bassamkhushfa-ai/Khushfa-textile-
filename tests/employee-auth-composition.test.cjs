@@ -4,13 +4,14 @@ const { createEmployeeAuthComposition } = require('../js/employee-auth-compositi
 
 (async () => {
   const renders = [];
-  let authStateCallback;
+  let authStateCallback, boundViewController = null;
   const view = {
     render: state => renders.push(state),
     readCredentials: () => ({ email: 'employee@example.com', password: 'secret1' }),
     setBusy: () => {},
     setMode: () => {},
-    hasInvitation: () => false
+    hasInvitation: () => false,
+    bind: controller => { boundViewController = controller; }
   };
   const runtimeOptions = {
     initializeFirebase: async () => ({
@@ -40,6 +41,7 @@ const { createEmployeeAuthComposition } = require('../js/employee-auth-compositi
   const composition = createEmployeeAuthComposition({ runtimeOptions, view });
   await composition.start();
   assert.equal(typeof authStateCallback, 'function');
+  assert.ok(boundViewController && typeof boundViewController.submit === 'function', 'login view controls must be bound to the auth shell');
   assert.ok(renders.some(x => x.status === 'email-unverified' && x.canResend));
   assert.equal(composition.runtime.status().started, true);
   await composition.stop();
