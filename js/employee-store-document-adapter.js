@@ -20,6 +20,7 @@ const MATERIAL_FIELDS = new Set([
 const ROLL_FIELDS = new Set(['id', 'name', 'open', 'warehouse']);
 const MOVEMENT_FIELDS = new Set(['id', 'mid', 'rid', 't', 'q', 'ts', 'd']);
 const CUSTOMER_FIELDS = new Set(['id', 'customerKey', 'name', 'phone']);
+const { projectEmployeeJobs } = require('./employee-job-projection');
 
 function assertId(value, code) {
   if (value == null || !String(value).trim() || String(value).includes('/')) {
@@ -66,6 +67,16 @@ function buildEmployeeStoreDocuments(adaptedSnapshot, storeId) {
     path: 'stores/' + store + '/' + path,
     data: Object.freeze(data)
   }));
+
+  if (collections.jobs !== undefined) {
+    const jobs = projectEmployeeJobs(collections.jobs);
+    for (const [jobId, job] of Object.entries(jobs)) {
+      add('jobs/' + assertId(jobId, 'JOB_ID_REQUIRED'), {
+        id: jobId,
+        payload: JSON.stringify(job)
+      });
+    }
+  }
 
   for (const sale of requireArray(collections.sal, 'EMPLOYEE_SALES_REQUIRED')) {
     const saleId = assertId(sale && sale.id, 'SALE_ID_REQUIRED');
