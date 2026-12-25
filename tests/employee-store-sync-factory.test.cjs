@@ -12,12 +12,14 @@ const base = {
 test('factory builds a manager publisher coordinator without starting network activity', () => {
   let calls = 0;
   const sync = createEmployeeStoreSync({
-    session: { ...base, role: 'manager' },
+    session: { ...base, uid: 'uid-1', storeId: 'uid-1', role: 'manager' },
     db: {},
     auth: { currentUser: { uid: base.uid, email: base.email, emailVerified: true } },
     sdk: {
       doc() { calls++; return {}; },
       getDoc() { calls++; return Promise.resolve({ exists: () => false }); },
+      collection() { calls++; return {}; },
+      getDocs() { calls++; return Promise.resolve({ forEach() {} }); },
       writeBatch() { calls++; return {}; }
     },
     adaptSnapshot: value => value,
@@ -28,6 +30,7 @@ test('factory builds a manager publisher coordinator without starting network ac
   });
   assert.equal(sync.role, 'manager');
   assert.equal(typeof sync.publishSnapshot, 'function');
+  assert.equal(typeof sync.mergeOperationalDocuments, 'function');
   assert.equal(calls, 0, 'construction must not access Firestore');
 });
 
