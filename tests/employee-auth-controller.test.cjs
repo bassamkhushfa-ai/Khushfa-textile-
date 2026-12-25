@@ -121,6 +121,17 @@ test('inactive membership is denied and never re-accepts an old invitation', asy
   assert.equal(accepts, 0);
 });
 
+test('first-time manager account creation requires no employee invitation and verifies email', async () => {
+  const h = harness();
+  const state = await h.controller.createManagerAccount(' BassamKhushfa@gmail.com ', 'manager-secret');
+  assert.equal(state.state, 'verification-sent');
+  assert.deepEqual(h.sent, ['new-user']);
+  assert.equal(h.auth.currentUser.email, 'bassamkhushfa@gmail.com');
+  const invited = harness({ inviteContext: { storeId: 'store-1', inviteId: 'invite-1' } });
+  await assert.rejects(invited.controller.createManagerAccount('manager@example.com', 'manager-secret'),
+    /MANAGER_SETUP_NOT_AVAILABLE_FROM_EMPLOYEE_INVITATION/);
+});
+
 test('employee account creation requires invitation and sends verification email', async () => {
   const noInvite = harness();
   await assert.rejects(noInvite.controller.createEmployeeAccount('staff@example.com', 'secret1'),
