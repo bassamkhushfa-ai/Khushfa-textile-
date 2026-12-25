@@ -21,6 +21,7 @@ const ROLL_FIELDS = new Set(['id', 'name', 'open', 'warehouse']);
 const MOVEMENT_FIELDS = new Set(['id', 'mid', 'rid', 't', 'q', 'ts', 'd']);
 const CUSTOMER_FIELDS = new Set(['id', 'customerKey', 'name', 'phone']);
 const { projectEmployeeJobs } = require('./employee-job-projection');
+const { projectEmployeeCatalogs } = require('./employee-catalog-projection');
 
 function assertId(value, code) {
   if (value == null || !String(value).trim() || String(value).includes('/')) {
@@ -75,6 +76,20 @@ function buildEmployeeStoreDocuments(adaptedSnapshot, storeId) {
         id: jobId,
         payload: JSON.stringify(job)
       });
+    }
+  }
+
+  const catalogs = projectEmployeeCatalogs({
+    cats: requireArray(collections.cats, 'EMPLOYEE_CATS_REQUIRED'),
+    whf: requireArray(collections.whf, 'EMPLOYEE_WHF_REQUIRED'),
+    whs: requireArray(collections.whs, 'EMPLOYEE_WHS_REQUIRED'),
+    invg: requireArray(collections.invg, 'EMPLOYEE_INVG_REQUIRED'),
+    inv: requireArray(collections.inv, 'EMPLOYEE_INV_REQUIRED')
+  });
+  for (const name of ['cats', 'whf', 'whs', 'invg', 'inv']) {
+    for (const record of catalogs[name]) {
+      const id = assertId(record.id, 'EMPLOYEE_CATALOG_ID_REQUIRED:' + name);
+      add(name + '/' + id, record);
     }
   }
 
