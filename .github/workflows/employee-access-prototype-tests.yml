@@ -32,6 +32,7 @@ jobs:
           node tests/employee-session-gate.test.cjs
           node tests/employee-auth-bootstrap.test.cjs
           node tests/employee-invitations.test.cjs
+          node tests/employee-invitation-firestore-adapter.test.cjs
           node tests/employee-local-isolation.test.cjs
           node tests/employee-local-isolation-extended.test.cjs
           node tests/employee-projection-guard.test.cjs
