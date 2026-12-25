@@ -1,0 +1,94 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {createEmployeeAppBootstrap}=require('../js/employee-app-bootstrap');
+
+function node(){
+ const listeners={};
+ return {hidden:false,value:'',textContent:'',children:[],disabled:false,
+  querySelector(){return null;},
+  addEventListener(type,fn){listeners[type]=fn;},
+  appendChild(child){this.children.push(child);},
+  replaceChildren(){this.children=[];},
+  setAttribute(){},
+  get listeners(){return listeners;}
+ };
+}
+function fixture(role='manager'){
+ const auth=node(),app=node(),invite=node(),email=node(),result=node(),list=node(),create=node(),refresh=node();
+ invite.querySelector=selector=>({
+  '[data-invite-email]':email,
+  '[data-invite-result]':result,
+  '[data-employee-list]':list,
+  '[data-invite-create]':create,
+  '[data-employee-refresh]':refresh
+ }[selector]||null);
+ const document={head:node(),body:node(),getElementById:id=>({
+  employeeAuth:auth,khushfaApp:app,employeeManagerTools:invite
+ }[id]||null),createElement:()=>node()};
+ const session={uid:'manager-1',email:'manager@example.com',storeId:'manager-1',role,emailVerified:true,membershipActive:true};
+ const firebase={db:{},auth:{currentUser:{uid:'manager-1',email:'manager@example.com',emailVerified:true}},
+  authSdk:{},firestoreSdk:{}};
+ let compositionOptions=null,inviteCalls=[];
+ const modules={
+  firebaseBridge:{create:()=>({initialize:async()=>firebase})},
+  firebaseSdkModuleLoader:{create:()=>({load:async()=>({})})},
+  createEmployeeLoginView:()=>({}),
+  createEmployeeAuthComposition:options=>{
+   compositionOptions=options;
+   return {start:async()=>{
+     const f=await options.runtimeOptions.initializeFirebase();
+     options.runtimeOptions.createStoreRuntime({session,db:f.db,auth:f.auth,sdk:f.firestoreSdk,kapp:{}});
+     options.onState({state:'ready',session});
+   },stop:async()=>{}};
+  },
+  createEmployeeFirebaseAuthController:()=>({}),
+  createEmployeeKappStoreRuntime:()=>({}),
+  createEmployeeKappSaveHook:()=>({stop(){}}),
+  createManagerInvitationAdapter:()=>({
+   createInvite:async email=>{inviteCalls.push(email);return{storeId:'manager-1',inviteId:'invite-1',email,expiresAt:123};},
+   listEmployees:async()=>[{uid:'staff-1',email:'staff@example.com',active:true}],
+   setEmployeeActive:async(uid,active)=>({uid,active})
+  })
+ };
+ const root={document,location:{href:'https://khushfa-textile.web.app/',search:''},
+  crypto:{randomUUID:()=> 'random-id'},KHRuntimeScriptLoader:{create:()=>({})},
+  KHLocalIsolation:{createStorageFacade:()=>({getItem(){},setItem(){},removeItem(){}})},
+  localStorage:{},URL,URLSearchParams,Uint8Array};
+ const bootstrap=createEmployeeAppBootstrap({root,document,modules,firebaseConfig:{projectId:'khushfa-textile'}});
+ return {bootstrap,auth,app,invite,email,result,list,create,refresh,modules,root,get compositionOptions(){return compositionOptions;},inviteCalls};
+}
+
+test('auth-first bootstrap keeps the accounting app hidden until a verified ready state',async()=>{
+ const f=fixture();
+ assert.equal(f.app.hidden,false);
+ await f.bootstrap.start();
+ assert.equal(f.app.hidden,false);
+ assert.equal(f.auth.hidden,true);
+ assert.equal(f.invite.hidden,false);
+ assert.equal(f.bootstrap.status().role,'manager');
+ await f.bootstrap.stop();
+ assert.equal(f.app.hidden,true);
+ assert.equal(f.auth.hidden,false);
+});
+
+test('manager can create a shareable invitation URL and list employees',async()=>{
+ const f=fixture();
+ await f.bootstrap.start();
+ const invite=await f.bootstrap.createInvite('staff@example.com');
+ assert.equal(invite.inviteId,'invite-1');
+ assert.match(invite.url,/storeId=manager-1/);
+ assert.match(invite.url,/inviteId=invite-1/);
+ assert.deepEqual(f.inviteCalls,['staff@example.com']);
+ const employees=await f.bootstrap.refreshEmployees();
+ assert.equal(employees.length,1);
+ assert.equal(f.list.children.length,1);
+});
+
+test('employee session never exposes manager invitation controls',async()=>{
+ const f=fixture('employee');
+ await f.bootstrap.start();
+ assert.equal(f.invite.hidden,true);
+ assert.equal(f.bootstrap.status().role,'employee');
+ await assert.rejects(f.bootstrap.createInvite('other@example.com'),/ACTIVE_MANAGER_SESSION_REQUIRED/);
+});
