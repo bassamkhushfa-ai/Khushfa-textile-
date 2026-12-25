@@ -21,7 +21,7 @@ async function scenario(role) {
       await opts.startStoreSync(normalized);
     }}),
     createStoreRuntime:opts=>{
-      assert.equal(opts.session,session);
+      assert.deepEqual(opts.session,session);
       assert.equal(opts.db,firebase.db);
       return {
         publishManagerSnapshot:async()=>calls.push('manager-publish'),
