@@ -18,5 +18,8 @@
         ]
       }
     ]
+  },
+  "firestore": {
+    "rules": "security/firestore.rules.candidate"
   }
 }
