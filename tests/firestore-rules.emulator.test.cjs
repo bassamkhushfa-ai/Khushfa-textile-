@@ -198,6 +198,15 @@ test("active employee can use operational projections but cannot access finance"
     id: "sale-public", no: "S-1", ts: 1, d: "2026-12-24", cust: "Customer", currency: "USD"
   }));
   await assertSucceeds(getDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public")));
+  // Employee permissions on saved invoices are limited to price edits:
+  // they cannot void a header or rewrite the purchased quantity.
+  await assertFails(updateDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public"), {
+    void: true
+  }));
+  await assertSucceeds(updateDoc(doc(managerDb, "stores", STORE, "sales", "sale-public"), {
+    void: true
+  }));
+  await updateDoc(doc(managerDb, "stores", STORE, "sales", "sale-public"), { void: false });
   await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "priceEdits", "edit-1"), {
     lineIndex: 0, item: "Fabric", oldPrice: "25", newPrice: "30", at: 1
   }));
@@ -211,6 +220,15 @@ test("active employee can use operational projections but cannot access finance"
   })());
   await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "lines", "line-1"), {
     mid: "material-public", name: "Fabric", q: "3", p: "30"
+  }));
+  await assertSucceeds(updateDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "lines", "line-1"), {
+    p: "35"
+  }));
+  await assertFails(updateDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "lines", "line-1"), {
+    q: "5"
+  }));
+  await assertSucceeds(updateDoc(doc(managerDb, "stores", STORE, "sales", "sale-public", "lines", "line-1"), {
+    q: "5"
   }));
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "lines", "line-leak"), {
     mid: "material-public", name: "Fabric", q: "3", p: "30", c: "10"
@@ -232,6 +250,12 @@ test("active employee can use operational projections but cannot access finance"
   }));
   await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "movements", "move-public"), {
     id: "move-public", mid: "material-public", q: "3", t: "out"
+  }));
+  await assertFails(updateDoc(doc(employeeDb, "stores", STORE, "movements", "move-public"), {
+    q: "4"
+  }));
+  await assertSucceeds(updateDoc(doc(managerDb, "stores", STORE, "movements", "move-public"), {
+    q: "4"
   }));
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "movements", "move-leak"), {
     id: "move-leak", mid: "material-public", q: "3", t: "out", buy: "8"
