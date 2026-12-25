@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {databaseName}=require('../js/employee-indexeddb-isolation');
+const manager={uid:'owner-1',storeId:'owner-1',role:'manager'};
+const employeeA={uid:'staff-a',storeId:'owner-1',role:'employee'};
+const employeeB={uid:'staff-b',storeId:'owner-1',role:'employee'};
+assert.equal(databaseName('khushfa-sofa',manager),'khushfa-sofa');
+assert.notEqual(databaseName('khushfa-sofa',employeeA),'khushfa-sofa');
+assert.notEqual(databaseName('khushfa-sofa',employeeA),databaseName('khushfa-sofa',employeeB));
+assert.match(databaseName('khushfa-sofa',employeeA),/owner-1.*employee.*staff-a/);
+assert.throws(()=>databaseName('khushfa-sofa',null),/VALID_EMPLOYEE_SESSION_SCOPE_REQUIRED/);
+console.log('employee indexeddb isolation tests passed');
