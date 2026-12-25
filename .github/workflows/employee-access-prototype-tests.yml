@@ -53,4 +53,4 @@ jobs:
       - name: Install isolated Firestore emulator test dependencies
         run: npm install --no-save firebase@10.12.2 @firebase/rules-unit-testing@3.0.4 firebase-tools@14
       - name: Run Firestore security rules against Emulator
-        run: npx firebase emulators:exec --config firebase.rules-test.json --project demo-khushfa-rules --only firestore "node --test tests/firestore-rules.emulator.test.cjs"
+        run: npx firebase emulators:exec --config firebase.rules-test.json --project demo-khushfa-rules --only firestore "node --test tests/firestore-rules.emulator.test.cjs && node --test tests/employee-view-publisher.emulator.test.cjs"
