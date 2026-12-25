@@ -45,6 +45,7 @@ jobs:
           node tests/employee-store-write-plan.test.cjs
           node tests/employee-firestore-adapter.test.cjs
           node tests/employee-firestore-read-adapter.test.cjs
+          node tests/employee-store-sync-coordinator.test.cjs
           node tests/migration-dry-run.test.cjs
           node tests/financial-reconciliation.test.cjs
           node tests/financial-metrics.test.cjs
