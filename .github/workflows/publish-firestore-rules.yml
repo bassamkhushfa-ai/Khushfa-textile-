@@ -1,0 +1,44 @@
+name: Publish tested Firestore compatibility rules
+
+on:
+  push:
+    branches:
+      - feature/employee-invitations-phase2
+    paths:
+      - "security/firestore.rules.candidate"
+      - "firebase.json"
+      - "tests/firestore-rules.emulator.test.cjs"
+      - ".github/workflows/publish-firestore-rules.yml"
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  validate-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tested development revision
+        uses: actions/checkout@v4
+        with:
+          ref: feature/employee-invitations-phase2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install isolated Firestore emulator test dependencies
+        run: npm install --no-save firebase@10.12.2 @firebase/rules-unit-testing@3.0.4 firebase-tools@14
+
+      - name: Validate rules on Firestore Emulator before production
+        run: npx firebase emulators:exec --config firebase.rules-test.json --project demo-khushfa-rules --only firestore "node --test tests/firestore-rules.emulator.test.cjs && node --test tests/employee-view-publisher.emulator.test.cjs && node --test tests/employee-invitation-firestore-adapter.emulator.test.cjs"
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/673514170975/locations/global/workloadIdentityPools/khushfa-github/providers/github-khushfa
+          service_account: khushfa-github-deploy@khushfa-textile.iam.gserviceaccount.com
+
+      - name: Publish Firestore rules only
+        run: npx firebase deploy --only firestore:rules --project khushfa-textile --non-interactive
