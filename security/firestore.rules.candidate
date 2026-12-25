@@ -44,7 +44,7 @@ service cloud.firestore {
     function validSaleHeader(data, saleId) {
       return data.keys().hasOnly([
           "id", "no", "ts", "d", "cust", "customerKey", "phone", "kind",
-          "type", "currency", "disc", "paid", "note", "void", "rollerJobId"
+          "type", "currency", "disc", "note", "void", "rollerJobId"
         ])
         && data.keys().hasAll(["id", "no", "ts"])
         && data.id == saleId
@@ -53,7 +53,7 @@ service cloud.firestore {
         && scalarField(data, "customerKey") && scalarField(data, "phone")
         && scalarField(data, "kind") && scalarField(data, "type")
         && scalarField(data, "currency") && scalarField(data, "disc")
-        && scalarField(data, "paid") && scalarField(data, "note")
+        && scalarField(data, "note")
         && scalarField(data, "void") && scalarField(data, "rollerJobId");
     }
 
