@@ -14,41 +14,45 @@ function validatePublicationPath(storeId, item) {
   }
   const prefix = 'stores/' + storeId + '/employeeViews/';
   if (!item.path.startsWith(prefix)) throw new Error('EMPLOYEE_VIEW_PUBLICATION_SCOPE_INVALID');
-  const relative = item.path.slice(prefix.length);
-  let match;
-  if ((match = relative.match(/^sales\\/items\\/([^/]+)$/))) {
+  const parts = item.path.slice(prefix.length).split('/');
+  if (parts.some(part => !part)) throw new Error('EMPLOYEE_VIEW_PUBLICATION_PATH_NOT_APPROVED');
+
+  if (parts[0] === 'sales' && parts[1] === 'items' && parts.length === 3) {
     if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
-    validateDocument('sales', match[1], item.data);
+    validateDocument('sales', parts[2], item.data);
     return;
   }
-  if ((match = relative.match(/^sales\\/items\\/([^/]+)\\/lines\\/([^/]+)$/))) {
+  if (parts[0] === 'sales' && parts[1] === 'items' &&
+      parts[3] === 'lines' && parts.length === 5) {
     if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
-    validateDocument('lines', match[2], item.data);
+    validateDocument('lines', parts[4], item.data);
     return;
   }
-  if ((match = relative.match(/^sales\\/items\\/([^/]+)\\/priceEdits\\/([^/]+)$/))) {
+  if (parts[0] === 'sales' && parts[1] === 'items' &&
+      parts[3] === 'priceEdits' && parts.length === 5) {
     if (item.operation !== 'create') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
-    validateDocument('priceEdits', match[2], item.data);
+    validateDocument('priceEdits', parts[4], item.data);
     return;
   }
-  if ((match = relative.match(/^inventory\\/items\\/([^/]+)$/))) {
+  if (parts[0] === 'inventory' && parts[1] === 'items' && parts.length === 3) {
     if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
-    validateDocument('inventory', match[1], item.data);
+    validateDocument('inventory', parts[2], item.data);
     return;
   }
-  if ((match = relative.match(/^inventory\\/items\\/([^/]+)\\/rolls\\/([^/]+)$/))) {
+  if (parts[0] === 'inventory' && parts[1] === 'items' &&
+      parts[3] === 'rolls' && parts.length === 5) {
     if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
-    validateDocument('rolls', match[2], item.data);
+    validateDocument('rolls', parts[4], item.data);
     return;
   }
-  if ((match = relative.match(/^movements\\/items\\/([^/]+)$/))) {
+  if (parts[0] === 'movements' && parts[1] === 'items' && parts.length === 3) {
     if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
-    validateDocument('movements', match[1], item.data);
+    validateDocument('movements', parts[2], item.data);
     return;
   }
-  if ((match = relative.match(/^customerAccounts\\/items\\/([^/]+)$/))) {
+  if (parts[0] === 'customerAccounts' && parts[1] === 'items' && parts.length === 3) {
     if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
-    validateDocument('customerAccounts', match[1], item.data);
+    validateDocument('customerAccounts', parts[2], item.data);
     return;
   }
   throw new Error('EMPLOYEE_VIEW_PUBLICATION_PATH_NOT_APPROVED');
