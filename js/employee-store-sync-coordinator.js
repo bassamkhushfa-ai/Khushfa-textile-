@@ -72,16 +72,19 @@ function createEmployeeStoreSyncCoordinator(options) {
         nested('fabItems', fabs)
       ]);
       const keyedJobs = Object.fromEntries(jobs.map(row => [row.id, row.data]));
+      const collections = Object.freeze({
+        jobs: Object.freeze(keyedJobs), cats, whf, whs, invg, inv, stkg, fabs, sales, inventory, movements, customerAccounts,
+        lines: Object.freeze(lines),
+        priceEdits: Object.freeze(priceEdits),
+        rolls: Object.freeze(rolls),
+        fabItems: Object.freeze(fabItems)
+      });
+      const kappPayload = createEmployeeKappSnapshot(collections);
       return Object.freeze({
         mode: 'employee-store-snapshot',
         storeId: session.storeId,
-        collections: Object.freeze({
-          jobs: Object.freeze(keyedJobs), cats, whf, whs, invg, inv, stkg, fabs, sales, inventory, movements, customerAccounts,
-          lines: Object.freeze(lines),
-          priceEdits: Object.freeze(priceEdits),
-          rolls: Object.freeze(rolls),
-          fabItems: Object.freeze(fabItems)
-        })
+        collections,
+        kappPayload
       });
     }
   });
