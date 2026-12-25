@@ -15,7 +15,7 @@ function node(){
  };
 }
 function fixture(role='manager'){
- const auth=node(),app=node(),invite=node(),email=node(),result=node(),list=node(),create=node(),refresh=node();
+ const auth=node(),app=node(),invite=node(),email=node(),result=node(),list=node(),create=node(),refresh=node(),saveStatus=node();
  invite.querySelector=selector=>({
   '[data-invite-email]':email,
   '[data-invite-result]':result,
@@ -24,12 +24,12 @@ function fixture(role='manager'){
   '[data-employee-refresh]':refresh
  }[selector]||null);
  const document={head:node(),body:node(),getElementById:id=>({
-  employeeAuth:auth,khushfaApp:app,employeeManagerTools:invite
+  employeeAuth:auth,khushfaApp:app,employeeManagerTools:invite,employeeSaveStatus:saveStatus
  }[id]||null),createElement:()=>node()};
  const session={uid:'manager-1',email:'manager@example.com',storeId:'manager-1',role,emailVerified:true,membershipActive:true};
  const firebase={db:{},auth:{currentUser:{uid:'manager-1',email:'manager@example.com',emailVerified:true}},
   authSdk:{},firestoreSdk:{}};
- let compositionOptions=null,inviteCalls=[];
+ let compositionOptions=null,inviteCalls=[],saveHookOptions=null;
  const modules={
   firebaseBridge:{create:()=>({initialize:async()=>firebase})},
   firebaseSdkModuleLoader:{create:()=>({load:async()=>({})})},
@@ -44,7 +44,7 @@ function fixture(role='manager'){
   },
   createEmployeeFirebaseAuthController:()=>({}),
   createEmployeeKappStoreRuntime:()=>({}),
-  createEmployeeKappSaveHook:()=>({stop(){}}),
+  createEmployeeKappSaveHook:options=>{saveHookOptions=options;return{stop(){}};},
   createManagerInvitationAdapter:()=>({
    createInvite:async email=>{inviteCalls.push(email);return{storeId:'manager-1',inviteId:'invite-1',email,expiresAt:123};},
    listEmployees:async()=>[{uid:'staff-1',email:'staff@example.com',active:true}],
@@ -67,6 +67,9 @@ test('auth-first bootstrap keeps the accounting app hidden until a verified read
  assert.equal(f.auth.hidden,true);
  assert.equal(f.invite.hidden,false);
  assert.equal(f.bootstrap.status().role,'manager');
+ f.compositionOptions.runtimeOptions.installEmployeeSaveHook({commit:async()=>({committed:true})});
+ await f.saveHookOptions.commit();
+ assert.equal(f.saveStatus.textContent,'تم حفظ التعديلات.');
  await f.bootstrap.stop();
  assert.equal(f.app.hidden,true);
  assert.equal(f.auth.hidden,false);
