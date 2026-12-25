@@ -25,7 +25,8 @@ function validateDocument(kind, id, data) {
   }
   validateEmployeeProjection(data);
   const keys = Object.keys(data);
-  if (keys.some(key => !schema.fields.includes(key)) ||
+  if (keys.some(key => !schema.fields.includes(key) ||
+      !(data[key] === null || ['string', 'number', 'boolean'].includes(typeof data[key]))) ||
       schema.required.some(key => !Object.hasOwn(data, key) || data[key] == null)) {
     throw new Error('EMPLOYEE_READ_SCHEMA_INVALID');
   }
