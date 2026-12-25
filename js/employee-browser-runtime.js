@@ -95,12 +95,26 @@ function createEmployeeBrowserRuntime(options) {
     firebase = null;
     emit({status:'stopped'});
   }
-  return Object.freeze({start,stop,status:()=>Object.freeze({
-    started,uid:activeSession && activeSession.uid || null,
-    role:activeSession && activeSession.role || null,
-    runtimeLoaded:!!loader && !!activeSession && activeTicket !== null &&
-      isCurrent(activeSession,activeTicket) && loader.loaded().length > 0 && !loader.failed(),
-    loadedScripts:loader && typeof loader.loaded === 'function' ? loader.loaded().length : 0
-  })});
+  function authCall(method,args) {
+    if (!authController || typeof authController[method] !== 'function') {
+      throw new Error('AUTH_CONTROLLER_METHOD_UNAVAILABLE:' + method);
+    }
+    return authController[method].apply(authController,args || []);
+  }
+  return Object.freeze({
+    start,stop,
+    signIn:(email,password)=>authCall('signIn',[email,password]),
+    createEmployeeAccount:(email,password)=>authCall('createEmployeeAccount',[email,password]),
+    resendVerification:()=>authCall('resendVerification'),
+    refreshVerification:()=>authCall('refreshVerification'),
+    signOut:()=>authCall('signOut'),
+    status:()=>Object.freeze({
+      started,uid:activeSession && activeSession.uid || null,
+      role:activeSession && activeSession.role || null,
+      runtimeLoaded:!!loader && !!activeSession && activeTicket !== null &&
+        isCurrent(activeSession,activeTicket) && loader.loaded().length > 0 && !loader.failed(),
+      loadedScripts:loader && typeof loader.loaded === 'function' ? loader.loaded().length : 0
+    })
+  });
 }
 module.exports = { createEmployeeBrowserRuntime };
