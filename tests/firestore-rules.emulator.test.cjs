@@ -195,38 +195,38 @@ test("active employee can use operational projections but cannot access finance"
   const managerDb = db(MANAGER, "manager@example.com");
 
   await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public"), {
-    id: "sale-public", total: "90", customer: "Customer", date: "2026-12-24"
+    id: "sale-public", no: "S-1", ts: 1, d: "2026-12-24", cust: "Customer", currency: "USD"
   }));
   await assertSucceeds(getDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public")));
   await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "lines", "line-1"), {
-    name: "Fabric", q: "3", p: "30"
+    mid: "material-public", name: "Fabric", q: "3", p: "30"
   }));
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "sales", "sale-public", "lines", "line-leak"), {
-    name: "Fabric", q: "3", p: "30", c: "10"
+    mid: "material-public", name: "Fabric", q: "3", p: "30", c: "10"
   }));
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "sales", "embedded-lines"), {
-    id: "embedded-lines", total: "30", lines: [{ name: "Fabric", c: "10" }]
+    id: "embedded-lines", no: "S-2", ts: 2, lines: [{ name: "Fabric", c: "10" }]
   }));
   await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "inventory", "material-public"), {
-    id: "material-public", name: "Fabric", qty: "20", sale: "30"
+    id: "material-public", gid: "group-1", name: "Fabric", open: "20", ws: "30"
   }));
   await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "inventory", "material-public", "rolls", "roll-1"), {
-    id: "roll-1", qty: "20", warehouse: 1
+    id: "roll-1", name: "Roll 1", open: "20", warehouse: 1
   }));
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "inventory", "material-public", "rolls", "roll-leak"), {
-    id: "roll-leak", qty: "20", buy: "4"
+    id: "roll-leak", name: "Roll leak", open: "20", buy: "4"
   }));
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "inventory", "embedded-rolls"), {
     id: "embedded-rolls", name: "Fabric", rolls: [{ qty: "20", buy: "4" }]
   }));
   await assertSucceeds(setDoc(doc(employeeDb, "stores", STORE, "movements", "move-public"), {
-    id: "move-public", materialId: "material-public", qty: "3", type: "sale"
+    id: "move-public", mid: "material-public", q: "3", t: "out"
   }));
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "movements", "move-leak"), {
-    id: "move-leak", materialId: "material-public", qty: "3", type: "sale", buy: "8"
+    id: "move-leak", mid: "material-public", q: "3", t: "out", buy: "8"
   }));
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "movements", "move-profit"), {
-    id: "move-profit", materialId: "material-public", qty: "3", type: "sale", profit: "999"
+    id: "move-profit", mid: "material-public", q: "3", t: "out", profit: "999"
   }));
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "customerAccounts", "customer-1"), {
     id: "customer-1", customerKey: "key-1", name: "Customer", phone: "0991"
@@ -250,7 +250,7 @@ test("active employee can use operational projections but cannot access finance"
     saleId: "forged", profit: "999"
   }));
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "sales", "leaks-profit"), {
-    id: "leaks-profit", total: "10", profit: "999"
+    id: "leaks-profit", no: "S-3", ts: 3, profit: "999"
   }));
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "inventory", "leaks-buy"), {
     id: "leaks-buy", name: "Fabric", buy: "4"
@@ -275,7 +275,7 @@ test("inactive employee and active member from another store cannot access opera
   const employeeDb = db(EMPLOYEE, "staff@example.com");
   await assertFails(getDoc(doc(employeeDb, "stores", STORE, "sales", "sale-1")));
   await assertFails(setDoc(doc(employeeDb, "stores", STORE, "sales", "sale-1"), {
-    id: "sale-1", total: "10"
+    id: "sale-1", no: "S-5", ts: 5
   }));
   await assertFails(getDoc(doc(employeeDb, "stores", "another-store", "sales", "sale-1")));
 });
@@ -323,4 +323,53 @@ test("employee cannot read manager-seeded operational documents containing direc
   await assertFails(getDoc(doc(employeeDb, "stores", STORE, "inventory", "legacy-material-finance", "rolls", "legacy-roll-finance")));
   await assertFails(getDoc(doc(employeeDb, "stores", STORE, "movements", "legacy-movement-finance")));
   await assertFails(getDoc(doc(employeeDb, "stores", STORE, "customerAccounts", "legacy-customer-finance")));
+});
+
+test("employee read schemas reject nested and unknown data while managers retain access", async () => {
+  await seedInvite();
+  await acceptInvite();
+  await env.withSecurityRulesDisabled(async context => {
+    const fdb = context.firestore();
+    await setDoc(doc(fdb, "stores", STORE, "sales", "nested-sale"), {
+      id: "nested-sale", no: "S-9", note: { profit: "hidden" }
+    });
+    await setDoc(doc(fdb, "stores", STORE, "sales", "unknown-sale"), {
+      id: "unknown-sale", no: "S-10", internalMargin: "secret"
+    });
+    await setDoc(doc(fdb, "stores", STORE, "sales", "nested-sale", "lines", "line-1"), {
+      mid: "m1", name: "Fabric", q: "2", p: "20", metadata: { c: "8" }
+    });
+    await setDoc(doc(fdb, "stores", STORE, "sales", "nested-sale", "priceEdits", "edit-1"), {
+      lineIndex: 0, item: "Fabric", oldPrice: "10", newPrice: "12", at: 1,
+      audit: { purchaseCost: "7" }
+    });
+    await setDoc(doc(fdb, "stores", STORE, "inventory", "nested-material"), {
+      id: "nested-material", name: "Fabric", open: "10", external: { buy: "4" }
+    });
+    await setDoc(doc(fdb, "stores", STORE, "inventory", "nested-material", "rolls", "nested-roll"), {
+      id: "nested-roll", name: "Roll", open: "10", warehouse: 1, private: ["buy", "4"]
+    });
+    await setDoc(doc(fdb, "stores", STORE, "movements", "nested-move"), {
+      id: "nested-move", mid: "m1", t: "out", q: "2", d: { profit: "10" }
+    });
+    await setDoc(doc(fdb, "stores", STORE, "customerAccounts", "nested-customer"), {
+      id: "nested-customer", customerKey: "c1", name: "Customer", phone: { balance: "20" }
+    });
+  });
+  const employeeDb = db(EMPLOYEE, "staff@example.com");
+  const managerDb = db(MANAGER, "manager@example.com");
+  for (const path of [
+    ["sales", "nested-sale"],
+    ["sales", "unknown-sale"],
+    ["sales", "nested-sale", "lines", "line-1"],
+    ["sales", "nested-sale", "priceEdits", "edit-1"],
+    ["inventory", "nested-material"],
+    ["inventory", "nested-material", "rolls", "nested-roll"],
+    ["movements", "nested-move"],
+    ["customerAccounts", "nested-customer"]
+  ]) {
+    await assertFails(getDoc(doc(employeeDb, "stores", STORE, ...path)));
+  }
+  await assertSucceeds(getDoc(doc(managerDb, "stores", STORE, "sales", "nested-sale")));
+  await assertSucceeds(getDoc(doc(managerDb, "stores", STORE, "inventory", "nested-material")));
 });
