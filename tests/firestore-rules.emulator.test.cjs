@@ -387,3 +387,29 @@ test("employee read schemas reject nested and unknown data while managers retain
   await assertSucceeds(getDoc(doc(managerDb, "stores", STORE, "sales", "nested-sale")));
   await assertSucceeds(getDoc(doc(managerDb, "stores", STORE, "inventory", "nested-material")));
 });
+
+
+test("employee collection queries can enumerate sanitized operational projections", async () => {
+  await seedInvite();
+  await acceptInvite();
+  await env.withSecurityRulesDisabled(async context => {
+    const fdb = context.firestore();
+    await setDoc(doc(fdb, "stores", STORE, "sales", "query-sale"), {
+      id: "query-sale", no: "Q-1", ts: 1
+    });
+    await setDoc(doc(fdb, "stores", STORE, "inventory", "query-material"), {
+      id: "query-material", name: "Fabric"
+    });
+    await setDoc(doc(fdb, "stores", STORE, "movements", "query-movement"), {
+      id: "query-movement", mid: "query-material", t: "in", q: "10"
+    });
+    await setDoc(doc(fdb, "stores", STORE, "customerAccounts", "query-customer"), {
+      id: "query-customer", customerKey: "key-1", name: "Customer"
+    });
+  });
+  const employeeDb = db(EMPLOYEE, "staff@example.com");
+  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "sales")));
+  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "inventory")));
+  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "movements")));
+  await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "customerAccounts")));
+});
