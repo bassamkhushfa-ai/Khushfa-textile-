@@ -117,6 +117,13 @@ function createEmployeeViewPublisher(options) {
 
   async function verifyMembership() {
     const user = assertAuth();
+    // The original single-owner app has no explicit members/{uid} document.
+    // Keep this compatibility path restricted to the verified owner's UID store;
+    // Firestore rules independently enforce the same legacy-owner boundary.
+    if (session.legacyManager === true && session.storeId === user.uid) {
+      assertAuth();
+      return true;
+    }
     const ref = sdk.doc(db, 'stores', session.storeId, 'members', user.uid);
     const snap = await sdk.getDoc(ref);
     if (!snap || snap.exists() !== true) throw new Error('MEMBERSHIP_NOT_FOUND');
