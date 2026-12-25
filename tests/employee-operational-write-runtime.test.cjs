@@ -14,9 +14,10 @@ test('computes and commits only changed operational documents, then advances bas
   firestoreAdapter:{commitWritePlan:async plan=>{received=plan;return{committed:true,writeCount:plan.writes.length};}}});
  runtime.setBaseline(projection(base()));
  const next=base();next[1]={path:next[1].path,data:{name:'Fabric',q:2,p:10}};
+ next.push({path:'stores/manager-1/sales/s1/priceEdits/e1',data:{lineIndex:0,oldPrice:8,newPrice:10,at:2}});
  const result=await runtime.commitProjection(projection(next));
- assert.equal(result.committed,true);assert.equal(result.deltaCount,1);
- assert.equal(received.writes.length,1);assert.equal(received.writes[0].data.p,10);
+ assert.equal(result.committed,true);assert.equal(result.deltaCount,2);
+ assert.equal(received.writes.length,2);assert.equal(received.writes[0].data.p,10);
  assert.equal(runtime.baselineCount(),2);
  const unchanged=await runtime.commitProjection(projection(next));
  assert.equal(unchanged.unchanged,true);assert.equal(unchanged.writeCount,0);
@@ -26,6 +27,7 @@ test('does not advance baseline if Firestore rejects the commit',async()=>{
   firestoreAdapter:{commitWritePlan:async()=>{throw new Error('RULES_DENIED');}}});
  runtime.setBaseline(projection(base()));
  const next=base();next[1]={path:next[1].path,data:{name:'Fabric',q:2,p:11}};
+ next.push({path:'stores/manager-1/sales/s1/priceEdits/e1',data:{lineIndex:0,oldPrice:8,newPrice:11,at:2}});
  await assert.rejects(runtime.commitProjection(projection(next)),/RULES_DENIED/);
  assert.equal(runtime.baselineCount(),2);
 });
@@ -51,6 +53,7 @@ test('advances baseline after a durable commit even if the session expires immed
   firestoreAdapter:{commitWritePlan:async()=>{current=false;return{committed:true,writeCount:1};}}});
  runtime.setBaseline(projection(base()));
  const next=base();next[1]={path:next[1].path,data:{name:'Fabric',q:2,p:13}};
+ next.push({path:'stores/manager-1/sales/s1/priceEdits/e1',data:{lineIndex:0,oldPrice:8,newPrice:13,at:2}});
  await assert.rejects(runtime.commitProjection(projection(next)),/AUTH_SESSION_STALE/);
  assert.equal(runtime.baselineCount(),2);
 });
