@@ -24,6 +24,8 @@ const {createEmployeeAuthShell}=require('../js/employee-auth-shell');
  await shell.submit();
  shell.handleState({state:'error',error:'permission-denied'});
  assert.ok(renders.some(x=>x.status==='error' && x.message.includes('قواعد قاعدة البيانات')));
+ shell.handleState({state:'error',error:'auth/invalid-api-key'});
+ assert.ok(renders.some(x=>x.status==='error' && x.message.includes('auth/invalid-api-key')));
  shell.setMode('create');
  await shell.submit();
  await shell.resend(); await shell.refresh(); await shell.signOut();
