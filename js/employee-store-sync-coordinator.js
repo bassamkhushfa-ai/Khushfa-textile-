@@ -51,7 +51,8 @@ function createEmployeeStoreSyncCoordinator(options) {
   return Object.freeze({
     role: 'employee',
     loadEmployeeSnapshot: async function() {
-      const [sales, inventory, movements, customerAccounts] = await Promise.all([
+      const [jobs, sales, inventory, movements, customerAccounts] = await Promise.all([
+        reader.list('jobs'),
         reader.list('sales'),
         reader.list('inventory'),
         reader.list('movements'),
@@ -62,11 +63,12 @@ function createEmployeeStoreSyncCoordinator(options) {
         nested('priceEdits', sales),
         nested('rolls', inventory)
       ]);
+      const keyedJobs = Object.fromEntries(jobs.map(row => [row.id, row.data]));
       return Object.freeze({
         mode: 'employee-store-snapshot',
         storeId: session.storeId,
         collections: Object.freeze({
-          sales, inventory, movements, customerAccounts,
+          jobs: Object.freeze(keyedJobs), sales, inventory, movements, customerAccounts,
           lines: Object.freeze(lines),
           priceEdits: Object.freeze(priceEdits),
           rolls: Object.freeze(rolls)
