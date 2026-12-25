@@ -120,14 +120,21 @@ service cloud.firestore {
     }
 
     function validFabView(data, itemId) {
-      return data.keys().hasOnly(["id", "cust", "phone", "items", "name", "num", "meters", "date"])
-        && data.keys().hasAll(["id", "items"])
+      return data.keys().hasOnly(["id", "cust", "phone", "name", "num", "meters", "date"])
+        && data.keys().hasAll(["id"])
         && data.id == itemId
         && data.id is string
-        && data.items is string
         && scalarField(data, "cust") && scalarField(data, "phone")
         && scalarField(data, "name") && scalarField(data, "num")
         && scalarField(data, "meters") && scalarField(data, "date");
+    }
+
+    function validFabItem(data) {
+      return data.keys().hasOnly(["name", "num", "meters"])
+        && data.keys().hasAll(["name", "num", "meters"])
+        && data.name is string
+        && scalarField(data, "num")
+        && scalarField(data, "meters");
     }
 
     function validCatalogView(data, viewName, itemId) {
@@ -322,6 +329,11 @@ service cloud.firestore {
         allow get, list: if hasActiveMembership(storeId);
         allow create: if isManager(storeId) && validPriceEdit(request.resource.data);
         allow update, delete: if false;
+      }
+      match /items/{itemId} {
+        allow get, list: if hasActiveMembership(storeId) && viewName == "fabs";
+        allow create, update: if isManager(storeId) && viewName == "fabs" && validFabItem(request.resource.data);
+        allow delete: if isManager(storeId) && viewName == "fabs";
       }
       match /rolls/{rollId} {
         allow get, list: if hasActiveMembership(storeId);
