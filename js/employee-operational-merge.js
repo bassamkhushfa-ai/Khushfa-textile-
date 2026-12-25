@@ -71,14 +71,20 @@ function mergeEmployeeOperationalDocuments(snapshot,documents){
  }
  let saleUpdates=[];
  for(const [id,entry] of sales){
-  if(!entry.header)continue;
-  const lines=Array.from(entry.lines.entries()).sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]);
-  saleUpdates.push({...entry.header,lines,priceEdits:entry.priceEdits});
+  const existing=(snapshot.sal||[]).find(x=>String(x.id)===id);
+  if(!entry.header&&!existing)continue;
+  const lines=entry.lines.size
+   ? Array.from(entry.lines.entries()).sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1])
+   : (existing&&Array.isArray(existing.lines)?existing.lines:[]);
+  saleUpdates.push({...existing,...(entry.header||{}),lines,
+   priceEdits:[...(existing&&Array.isArray(existing.priceEdits)?existing.priceEdits:[]),...entry.priceEdits]});
  }
  let inventoryUpdates=[];
  for(const [id,entry] of inventory){
-  if(!entry.header)continue;
-  inventoryUpdates.push({...entry.header,rolls:Array.from(entry.rolls.values())});
+  const existing=(snapshot.stk||[]).find(x=>String(x.id)===id);
+  if(!entry.header&&!existing)continue;
+  const rolls=entry.rolls.size?Array.from(entry.rolls.values()):(existing&&existing.rolls||[]);
+  inventoryUpdates.push({...existing,...(entry.header||{}),rolls});
  }
  return Object.freeze({
   ...snapshot,
