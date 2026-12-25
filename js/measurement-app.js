@@ -1883,7 +1883,7 @@
     if(changedStock)ledSave(LED.stk);
     if(changedSales)ledSave(LED.sal);
   }
-  skEnsureRollCosts();
+  if(!isEmployeeSession)skEnsureRollCosts();
   window.__skMigrateRolls=skEnsureRolls;
   /* Safe local fallbacks: keep startup working if a split core script is unavailable. */
   var inventoryFactory=window.KhushfaInventory||function(deps){
@@ -2824,5 +2824,5 @@
   });
 
   bkInfo();
-  load();Object.keys(store.jobs).forEach(function(id){var j=store.jobs[id];if(j&&j.kind==="roller"&&j.saved)syncRollerAccounting(j);});fill();render();renderStatus();updateTool();history.replaceState({v:"home",sec:section,d:0},"");showHome();
+  load();if(!isEmployeeSession)Object.keys(store.jobs).forEach(function(id){var j=store.jobs[id];if(j&&j.kind==="roller"&&j.saved)syncRollerAccounting(j);});fill();render();renderStatus();updateTool();history.replaceState({v:"home",sec:section,d:0},"");showHome();
 })();
