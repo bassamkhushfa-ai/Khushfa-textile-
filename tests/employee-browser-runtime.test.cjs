@@ -131,5 +131,25 @@ async function scenario(role) {
   await assert.rejects(managerAuthorize(managerSession),/MANAGER_OPERATIONAL_READBACK_NOT_AVAILABLE/);
   await incompleteManager.stop();
 
+
+  let pendingAuthorized, flushCalled=false, authSignOutCalled=false;
+  const pendingSession={uid:'pending-1',email:'p@example.com',storeId:'store1',role:'employee',emailVerified:true,membershipActive:true};
+  const pendingFirebase={auth:{currentUser:{uid:'pending-1',emailVerified:true}},db:{},authSdk:{},firestoreSdk:{}};
+  const pendingRuntime=createEmployeeBrowserRuntime({
+    initializeFirebase:async()=>pendingFirebase,
+    createAuthController:o=>({start(){pendingAuthorized=o.onAuthorized;},stop(){},signOut:async()=>{authSignOutCalled=true;return 'signed-out';}}),
+    createScriptLoader:o=>({failed:()=>false,loaded:()=>['scripts'],start:async s=>{await o.prepareStorage(s);await o.startStoreSync(s);}}),
+    createStoreRuntime:()=>({refreshEmployeeSnapshot:async()=>{},commitEmployeeSnapshot:async()=>({committed:true})}),
+    getKapp:()=>({snap(){},applyRemote(){}}),
+    installEmployeeSaveHook:()=>({flush:async()=>{flushCalled=true;return{committed:false,error:new Error('SAVE_PENDING')};},stop(){}}),
+    prepareStorage:async()=>({getItem(){},setItem(){},removeItem(){}}),
+    loadScript:async()=>{},onState:()=>{}
+  });
+  await pendingRuntime.start();
+  await pendingAuthorized(pendingSession);
+  await assert.rejects(pendingRuntime.signOut(),/SAVE_PENDING/);
+  assert.equal(flushCalled,true);
+  assert.equal(authSignOutCalled,false);
+  await pendingRuntime.stop();
   console.log('employee browser runtime composition tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
