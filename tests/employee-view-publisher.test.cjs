@@ -14,7 +14,7 @@ const membership = { uid: session.uid, email: session.email, role: 'manager', ac
 
 function fixture() {
   return { employee: { collections: {
-    fabs: [], cats: [], whf: [], whs: [], invg: [], inv: [],
+    fabs: [], cats: [], whf: [], whs: [], invg: [], inv: [], stkg: [],
     jobs: { 'job-1': { id: 'job-1', head: { name: 'Customer', deposit: 40 }, rooms: [{ name: 'Room', price: 10, wins: [{ w: 100, buy: 5 }] }] } },
     sal: [{ id: 's-1', no: 'S-1', ts: 1, lines: [{ name: 'Fabric', q: 2, p: 6 }],
       priceEdits: [{ lineIndex: 0, oldPrice: 5, newPrice: 6, at: 2 }] }],
@@ -56,9 +56,9 @@ test('manager publishes validated employee view docs in one batch', async () => 
   const { publisher, calls } = harness();
   const plan = createEmployeeViewPublicationPlan(fixture(), session.storeId);
   const result = await publisher.publish(plan);
-  assert.deepEqual(result, { published: true, storeId: session.storeId, writeCount: 8, skippedExistingCount: 0 });
+  assert.deepEqual(result, { published: true, storeId: session.storeId, writeCount: 9, skippedExistingCount: 0 });
   const commit = calls.find(x => x[0] === 'commit');
-  assert.equal(commit[1].length, 8);
+  assert.equal(commit[1].length, 9);
   assert.ok(commit[1].every(x => x.path.includes('/employeeViews/')));
 });
 
