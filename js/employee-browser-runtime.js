@@ -51,11 +51,13 @@ function createEmployeeBrowserRuntime(options) {
           isSessionCurrent: value => isCurrent(value,ticket)
         });
         if (candidate.role === 'manager') {
-          await storeRuntime.publishManagerSnapshot();
           if (typeof storeRuntime.refreshManagerOperationalState !== 'function') {
             throw new Error('MANAGER_OPERATIONAL_READBACK_NOT_AVAILABLE');
           }
+          // Reconcile employee writes before publishing a fresh employee view;
+          // otherwise a stale manager snapshot could overwrite employee edits.
           await storeRuntime.refreshManagerOperationalState();
+          await storeRuntime.publishManagerSnapshot();
         } else {
           await storeRuntime.refreshEmployeeSnapshot();
         }
