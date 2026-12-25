@@ -7,8 +7,8 @@ test('converts keyed employee KAPP sales, inventory and movements into scoped op
   const projection = createEmployeeKappWriteProjection({
     sal: {
       customer1: { id:'customer1', type:'customerAccount', customerKey:'customer-key', cust:'Customer' },
-      s1: { id:'s1', no:'1', ts:10, cust:'Customer',
-        lines:[{ name:'Fabric', q:2, p:12, mid:'m1', rid:'r1' }],
+      s1: { id:'s1', no:'1', ts:10, cust:'Customer', paid:0,
+        lines:[{ name:'Fabric', q:2, p:12, mid:'m1', rid:'r1', c:4, buy:4 }],
         priceEdits:[{ lineIndex:0, oldPrice:10, newPrice:12, at:11 }] }
     },
     stk: {
@@ -33,6 +33,9 @@ test('converts keyed employee KAPP sales, inventory and movements into scoped op
   assert.equal(Object.hasOwn(projection.documents[0].data, 'paid'), false);
   assert.equal(Object.hasOwn(projection.documents[3].data, 'buy'), false);
   assert.equal(projection.documents[1].data.p, 12);
+  assert.equal(Object.hasOwn(projection.documents[0].data, 'paid'), false);
+  assert.equal(Object.hasOwn(projection.documents[1].data, 'c'), false);
+  assert.equal(Object.hasOwn(projection.documents[1].data, 'buy'), false);
 });
 
 test('rejects private finance fields instead of projecting them into employee writes', () => {
