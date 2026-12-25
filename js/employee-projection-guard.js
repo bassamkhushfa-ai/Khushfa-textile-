@@ -3,7 +3,7 @@
 /* Pure validation for employee-facing shared-store payloads.
    Prototype only: no Firebase access and no production runtime integration. */
 const FORBIDDEN_KEYS = new Set([
-  'openingbalance', 'openingbalances', 'cost', 'costs', 'purchasecost', 'purchasecosts', 'purchaseprice',
+  'buy', 'openingbalance', 'openingbalances', 'cost', 'costs', 'purchasecost', 'purchasecosts', 'purchaseprice',
   'purchaseprices', 'suppliercost', 'supplierprice', 'profit', 'profits',
   'grossprofit', 'netprofit', 'margin', 'margins', 'rollcost',
   'materialcost', 'landedcost', 'costsnapshot', 'finance', 'privatefinance'
