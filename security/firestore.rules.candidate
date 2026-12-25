@@ -250,6 +250,40 @@ service cloud.firestore {
       allow delete: if isManager(storeId);
     }
 
+    // Employee query views are physically isolated from source/finance records.
+    // Only managers publish them; exact schemas are enforced before any read or write.
+    match /stores/{storeId}/employeeViews/{viewName}/items/{itemId} {
+      function validView(data) {
+        return (viewName == "sales" && validSaleHeader(data, itemId))
+          || (viewName == "inventory" && validInventoryMaterial(data, itemId))
+          || (viewName == "movements" && validMovement(data, itemId))
+          || (viewName == "customerAccounts" && hasOnlyCustomerIdentityFields(data, itemId));
+      }
+      allow get, list: if isManager(storeId)
+        || (hasActiveMembership(storeId) && validView(resource.data));
+      allow create, update: if isManager(storeId) && validView(request.resource.data);
+      allow delete: if isManager(storeId);
+
+      match /lines/{lineId} {
+        allow get, list: if isManager(storeId)
+          || (hasActiveMembership(storeId) && validSaleLine(resource.data));
+        allow create, update: if isManager(storeId) && validSaleLine(request.resource.data);
+        allow delete: if isManager(storeId);
+      }
+      match /priceEdits/{editId} {
+        allow get, list: if isManager(storeId)
+          || (hasActiveMembership(storeId) && validPriceEdit(resource.data));
+        allow create: if isManager(storeId) && validPriceEdit(request.resource.data);
+        allow update, delete: if false;
+      }
+      match /rolls/{rollId} {
+        allow get, list: if isManager(storeId)
+          || (hasActiveMembership(storeId) && validInventoryRoll(resource.data, rollId));
+        allow create, update: if isManager(storeId) && validInventoryRoll(request.resource.data, rollId);
+        allow delete: if isManager(storeId);
+      }
+    }
+
     // Financial documents are manager-only at the document authorization layer.
     match /stores/{storeId}/privateFinanceSales/{saleId} {
       allow read, write: if isManager(storeId);
