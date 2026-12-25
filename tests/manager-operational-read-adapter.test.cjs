@@ -20,7 +20,7 @@ function harness(options={}) {
   getDoc:async ref=>{calls.push(['getDoc',ref.path]);return options.noMembership?{exists:()=>false}:{exists:()=>true,data:()=>options.member||{uid:session.uid,email:session.email,role:'manager',active:true}};},
   getDocs:async ref=>{calls.push(['getDocs',ref.path]);return{forEach:fn=>(rows[ref.path]||[]).forEach(row=>fn({id:row.id,data:()=>row.data}))};}
  };
- return {calls,adapter:createManagerOperationalReadAdapter({db:{},auth,sdk,session})};
+ return {calls,adapter:createManagerOperationalReadAdapter({db:{},auth,sdk,session:options.session||session})};
 }
 test('reads operational headers and all nested documents for a verified manager',async()=>{
  const {adapter,calls}=harness();
@@ -38,6 +38,13 @@ test('refuses inactive membership and mismatched auth before source reads',async
  assert.equal(inactive.calls.some(x=>x[0]==='getDocs'),false);
  const mismatch=harness({user:{uid:'other',email:session.email,emailVerified:true}});
  await assert.rejects(mismatch.adapter.listOperationalDocuments(),/AUTH_SESSION_MISMATCH/);
+});
+test('supports the UID-scoped legacy manager without an explicit membership document',async()=>{
+ const legacySession={...session,legacyManager:true};
+ const {adapter,calls}=harness({noMembership:true,session:legacySession});
+ const docs=await adapter.listOperationalDocuments();
+ assert.equal(docs.length,6);
+ assert.equal(calls.some(x=>x[0]==='getDoc'),false);
 });
 test('rejects private finance fields in operational source documents',async()=>{
  const {adapter}=harness();
