@@ -1,0 +1,33 @@
+name: Build employee browser bundle
+on:
+  push:
+    branches:
+      - feature/employee-invitations-phase2
+    paths-ignore:
+      - js/employee-browser.bundle.js
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/employee-invitations-phase2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build inert browser bundle
+        run: npx --yes esbuild js/employee-browser-entry.js --bundle --platform=browser --format=iife --outfile=js/employee-browser.bundle.js
+      - name: Commit generated bundle when changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add js/employee-browser.bundle.js
+          if git diff --cached --quiet; then
+            echo "Browser bundle is already current."
+          else
+            git commit -m "Build employee browser bundle"
+            git push origin HEAD:feature/employee-invitations-phase2
+          fi
