@@ -82,6 +82,7 @@ function createEmployeeLoginView(options) {
     setMode('sign-in');
     return controller;
   }
+  setMode('sign-in');
   return Object.freeze({ render, readCredentials, setBusy, setMode, hasInvitation, bind });
 }
 
