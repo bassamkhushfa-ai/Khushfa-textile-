@@ -26,7 +26,7 @@ const snapshot = {
   employee: { collections: {
     fabs: [], cats: [], whf: [], whs: [], invg: [], inv: [], stkg: [{ id: 'stock-group-1', name: 'بالمن' }],
     sal: [{
-      id: 'sale-1', no: 'S-1', ts: 1, paid: 12,
+      id: 'sale-1', no: 'S-1', ts: 1,
       lines: [{ name: 'Fabric', q: 2, p: 6 }],
       priceEdits: [{ lineIndex: 0, oldPrice: 5, newPrice: 6, at: 2 }]
     }],
