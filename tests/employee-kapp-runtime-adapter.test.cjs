@@ -34,5 +34,42 @@ function session(role) { return { uid:'u1', storeId:'store1', role, emailVerifie
   assert.deepEqual(await manager.publishManagerSnapshot(), { published:true });
   assert.deepEqual(published, { jobs:{j1:{id:'j1'}} });
   await assert.rejects(employee.publishManagerSnapshot(), /MANAGER_PUBLISH_NOT_AVAILABLE/);
+
+  let managerApplied = null;
+  let mergeInput = null;
+  const managerBase = { sal:[{ id:'sale1', paid:35, lines:[{ p:8, c:3 }] }], stk:[{ id:'mat1', buy:4 }] };
+  const managerRuntime = createEmployeeKappRuntimeAdapter({
+    session:session('manager'),
+    sync:{
+      mergeOperationalDocuments: async snapshot => {
+        mergeInput = snapshot;
+        return { ...snapshot, sal:[{ ...snapshot.sal[0], lines:[{ p:12, c:3 }] }] };
+      }
+    },
+    kapp:{
+      snap: () => managerBase,
+      applyRemote: async value => { managerApplied = value; }
+    },
+    isSessionCurrent: () => current
+  });
+  assert.deepEqual(await managerRuntime.refreshManagerOperationalState(), { applied:true, storeId:'store1' });
+  assert.equal(mergeInput, managerBase);
+  assert.equal(managerApplied.sal[0].lines[0].p, 12);
+  assert.equal(managerApplied.sal[0].lines[0].c, 3);
+  assert.equal(managerApplied.sal[0].paid, 35);
+  assert.equal(managerApplied.stk[0].buy, 4);
+  await assert.rejects(employee.refreshManagerOperationalState(), /MANAGER_OPERATIONAL_READBACK_NOT_AVAILABLE/);
+
+  let managerApplyCount = 0;
+  current = true;
+  const staleManager = createEmployeeKappRuntimeAdapter({
+    session:session('manager'),
+    sync:{ mergeOperationalDocuments: async snapshot => { current = false; return snapshot; } },
+    kapp:{ snap: () => managerBase, applyRemote: async () => { managerApplyCount++; } },
+    isSessionCurrent: () => current
+  });
+  await assert.rejects(staleManager.refreshManagerOperationalState(), /AUTH_SESSION_STALE/);
+  assert.equal(managerApplyCount, 0);
+
   console.log('employee KAPP runtime adapter tests passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });
