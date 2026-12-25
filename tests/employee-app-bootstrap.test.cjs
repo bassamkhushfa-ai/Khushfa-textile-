@@ -4,8 +4,8 @@ const assert=require('node:assert/strict');
 const {createEmployeeAppBootstrap}=require('../js/employee-app-bootstrap');
 
 function node(){
- const listeners={};
- return {hidden:false,value:'',textContent:'',children:[],disabled:false,
+ const listeners={},classes=new Set();
+ return {hidden:false,value:'',textContent:'',children:[],disabled:false,classList:{toggle(name,on){if(on)classes.add(name);else classes.delete(name);},contains(name){return classes.has(name);}},
   querySelector(){return null;},
   addEventListener(type,fn){listeners[type]=fn;},
   appendChild(child){this.children.push(child);},
@@ -23,7 +23,8 @@ function fixture(role='manager'){
   '[data-invite-create]':create,
   '[data-employee-refresh]':refresh
  }[selector]||null);
- const document={head:node(),body:node(),getElementById:id=>({
+ const body=node();
+ const document={head:node(),body,getElementById:id=>({
   employeeAuth:auth,khushfaApp:app,employeeManagerTools:invite,employeeSaveStatus:saveStatus
  }[id]||null),createElement:()=>node()};
  const session={uid:'manager-1',email:'manager@example.com',storeId:'manager-1',role,emailVerified:true,membershipActive:true};
@@ -57,7 +58,7 @@ function fixture(role='manager'){
   KHLocalIsolation:{createStorageFacade:()=>({getItem(){},setItem(){},removeItem(){}})},
   localStorage:{},URL,URLSearchParams,Uint8Array};
  const bootstrap=createEmployeeAppBootstrap({root,document,modules,firebaseConfig:{projectId:'khushfa-textile'}});
- return {bootstrap,auth,app,invite,email,result,list,create,refresh,saveStatus,modules,root,get compositionOptions(){return compositionOptions;},get saveHookOptions(){return saveHookOptions;},inviteCalls};
+ return {bootstrap,auth,app,invite,email,result,list,create,refresh,saveStatus,body,modules,root,get compositionOptions(){return compositionOptions;},get saveHookOptions(){return saveHookOptions;},inviteCalls};
 }
 
 test('auth-first bootstrap keeps the accounting app hidden until a verified ready state',async()=>{
@@ -68,6 +69,7 @@ test('auth-first bootstrap keeps the accounting app hidden until a verified read
  assert.equal(f.auth.hidden,true);
  assert.equal(f.invite.hidden,false);
  assert.equal(f.bootstrap.status().role,'manager');
+ assert.equal(f.body.classList.contains('kh-employee-role'),false);
  f.compositionOptions.runtimeOptions.installEmployeeSaveHook({commit:async()=>({committed:true})});
  await f.saveHookOptions.commit();
  assert.equal(f.saveStatus.textContent,'تم حفظ التعديلات.');
@@ -94,5 +96,8 @@ test('employee session never exposes manager invitation controls',async()=>{
  await f.bootstrap.start();
  assert.equal(f.invite.hidden,true);
  assert.equal(f.bootstrap.status().role,'employee');
+ assert.equal(f.body.classList.contains('kh-employee-role'),true);
  await assert.rejects(f.bootstrap.createInvite('other@example.com'),/ACTIVE_MANAGER_SESSION_REQUIRED/);
+ await f.bootstrap.stop();
+ assert.equal(f.body.classList.contains('kh-employee-role'),false);
 });
