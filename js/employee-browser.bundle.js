@@ -1637,6 +1637,10 @@
         }
         async function verifyMembership() {
           const user = assertAuth();
+          if (session.legacyManager === true && session.storeId === user.uid) {
+            assertAuth();
+            return true;
+          }
           const ref = sdk.doc(db, "stores", session.storeId, "members", user.uid);
           const snap = await sdk.getDoc(ref);
           if (!snap || snap.exists() !== true) throw new Error("MEMBERSHIP_NOT_FOUND");
