@@ -12,7 +12,12 @@ async function scenario(role) {
     initializeFirebase:async()=>{calls.push('firebase');return firebase;},
     createAuthController:({onState,onAuthorized})=>({
       start(){authEvents={onState,onAuthorized};},
-      stop(){calls.push('auth-stop');}
+      stop(){calls.push('auth-stop');},
+      signIn:(email,password)=>{calls.push('sign-in:'+email+':'+password);return 'signed-in';},
+      createEmployeeAccount:(email,password)=>{calls.push('create:'+email+':'+password);return 'created';},
+      resendVerification:()=>{calls.push('resend');return 'resent';},
+      refreshVerification:()=>{calls.push('refresh');return 'refreshed';},
+      signOut:()=>{calls.push('sign-out');return 'signed-out';}
     }),
     createScriptLoader:opts=>({failed:()=>false,loaded:()=>['scripts'],start:async s=>{
       calls.push('scripts');
@@ -34,6 +39,14 @@ async function scenario(role) {
     onState:s=>calls.push('state:'+s.status)
   });
   await runtime.start();
+  assert.equal(await runtime.signIn('manager@example.com','secret'),'signed-in');
+  assert.equal(await runtime.createEmployeeAccount('staff@example.com','secret2'),'created');
+  assert.equal(await runtime.resendVerification(),'resent');
+  assert.equal(await runtime.refreshVerification(),'refreshed');
+  assert.equal(await runtime.signOut(),'signed-out');
+  assert.ok(calls.includes('sign-in:manager@example.com:secret'));
+  assert.ok(calls.includes('create:staff@example.com:secret2'));
+  assert.ok(calls.includes('resend') && calls.includes('refresh') && calls.includes('sign-out'));
   await authEvents.onAuthorized(session);
   assert.ok(calls.includes('scripts'));
   assert.ok(calls.includes(role==='manager'?'manager-publish':'employee-refresh'));
