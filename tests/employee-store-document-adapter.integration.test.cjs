@@ -37,7 +37,7 @@ test('legacy snapshot projection maps end-to-end to the exact shared-store docum
   assert.deepEqual(byPath['stores/manager-uid/invg/group-1'], { id: 'group-1', name: 'بالمن' });
   assert.deepEqual(byPath['stores/manager-uid/inv/item-1'], { id: 'item-1', gid: 'group-1', name: 'بالمن 1', m: '10' });
   assert.ok(byPath['stores/manager-uid/fabs/501']);
-  assert.deepEqual(byPath['stores/manager-uid/fabs/501'], { id: '501', cust: 'زبون أقمشة', phone: '555', name: 'مخمل', num: '2', meters: '7', date: '2026-12-25' });
+  assert.deepEqual(byPath['stores/manager-uid/fabs/501'], { id: '501', cust: 'زبون أقمشة', phone: '555', date: '2026-12-25' });
   assert.deepEqual(byPath['stores/manager-uid/fabs/501/items/item-000000'], { name: 'مخمل', num: '2', meters: '7' });
   assert.ok(byPath['stores/manager-uid/sales/sale-1']);
   assert.deepEqual(byPath['stores/manager-uid/sales/sale-1/lines/line-000000'], {
