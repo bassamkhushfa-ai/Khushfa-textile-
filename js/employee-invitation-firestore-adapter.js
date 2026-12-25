@@ -48,6 +48,9 @@ function createEmployeeInvitationFirestoreAdapter(options) {
 
   async function verifyManagerMembership() {
     const user = assertManagerAuth();
+    // Legacy owner sessions are authorized only for their own UID-scoped store;
+    // Firestore candidate rules enforce the same restriction server-side.
+    if (session.legacyManager === true && session.storeId === user.uid) return user;
     const ref = sdk.doc(db, 'stores', session.storeId, 'members', user.uid);
     const snap = await sdk.getDoc(ref);
     if (!snap || snap.exists() !== true) throw new Error('MANAGER_MEMBERSHIP_NOT_FOUND');
