@@ -1,5 +1,8 @@
 /* Runtime script loader prototype. Not connected to index.html.
- * It only loads application scripts after verified auth and active membership.
+ * Business modules load only after verified auth and active membership.
+ * The legacy firebase-sync.js is deliberately excluded: it subscribes to
+ * users/{uid} and owns a second Firebase initialization. A role-aware,
+ * store-scoped sync adapter must be injected separately.
  */
 (function(root){
   "use strict";
@@ -11,12 +14,12 @@
     "js/sales-core.js",
     "js/currency-settings.js",
     "js/customer-accounts-ui.js",
-    "js/measurement-app.js",
-    "js/firebase-sync.js"
+    "js/measurement-app.js"
   ];
   function create(options){
     options=options||{};
     if(typeof options.loadScript!=="function")throw new TypeError("loadScript callback required");
+    if(typeof options.startStoreSync!=="function")throw new TypeError("role-aware store sync adapter required");
     var started=false,failed=false,loaded=[];
     async function start(session){
       if(failed)throw new Error("runtime loader failed; create a fresh loader after resolving the load error");
@@ -28,14 +31,18 @@
         throw new Error("verified active membership session required");
       }
       started=true;
+      var safeSession=Object.freeze({
+        uid:session.uid,storeId:session.storeId,role:session.role,
+        emailVerified:true,membershipActive:true
+      });
       try{
         for(var i=0;i<manifest.length;i++){
-          await options.loadScript(manifest[i],Object.freeze({
-            uid:session.uid,storeId:session.storeId,role:session.role,
-            emailVerified:true,membershipActive:true
-          }));
+          await options.loadScript(manifest[i],safeSession);
           loaded.push(manifest[i]);
         }
+        // Never load the legacy firebase-sync.js from this path.
+        await options.startStoreSync(safeSession);
+        loaded.push("[injected-role-aware-store-sync]");
         return Object.freeze(loaded.slice());
       }catch(error){
         // A script may already have executed; do not retry and execute it twice.
