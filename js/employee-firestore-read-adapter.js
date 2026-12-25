@@ -7,8 +7,10 @@
  */
 const { createStoreSyncContract } = require('./store-sync-contract');
 const { validateEmployeeProjection } = require('./employee-projection-guard');
+const { projectEmployeeJob } = require('./employee-job-projection');
 
 const SCHEMAS = {
+  jobs: { fields: ['id','payload'], required: ['id','payload'], idField: 'id' },
   sales: { fields: ['id','no','ts','d','cust','customerKey','phone','kind','type','currency','disc','paid','note','void','rollerJobId'], required: ['id','no','ts'], idField: 'id' },
   lines: { fields: ['mid','rid','name','num','roll','external','q','p'], required: ['name','q','p'] },
   priceEdits: { fields: ['lineIndex','item','oldPrice','newPrice','at'], required: ['lineIndex','oldPrice','newPrice','at'] },
@@ -22,6 +24,20 @@ function validateDocument(kind, id, data) {
   const schema = SCHEMAS[kind];
   if (!schema || !data || typeof data !== 'object' || Array.isArray(data)) {
     throw new Error('EMPLOYEE_READ_DOCUMENT_INVALID');
+  }
+  if (kind === 'jobs') {
+    if (data.id !== id || typeof data.payload !== 'string') {
+      throw new Error('EMPLOYEE_JOB_DOCUMENT_INVALID');
+    }
+    let parsed;
+    try { parsed = JSON.parse(data.payload); } catch (_) {
+      throw new Error('EMPLOYEE_JOB_DOCUMENT_INVALID');
+    }
+    const job = projectEmployeeJob(parsed);
+    if (job.id !== id || JSON.stringify(job) !== JSON.stringify(parsed)) {
+      throw new Error('EMPLOYEE_JOB_DOCUMENT_INVALID');
+    }
+    return Object.freeze({ id, data: job });
   }
   validateEmployeeProjection(data);
   const keys = Object.keys(data);
