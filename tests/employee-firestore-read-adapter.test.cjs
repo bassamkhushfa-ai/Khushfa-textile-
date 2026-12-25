@@ -62,6 +62,18 @@ test('reads the five catalog view collections with strict allowlists', async () 
   await assert.rejects(unsafe.adapter.list('inv'), /EMPLOYEE_FINANCIAL_FIELD_FORBIDDEN/);
 });
 
+test('reads sofa-fabric header and its price-free item subcollection', async () => {
+  const parent = harness({ rows: [{ id: 'fab-1', data: { id: 'fab-1', cust: 'Customer' } }] });
+  const headers = await parent.adapter.list('fabs');
+  assert.equal(headers[0].data.cust, 'Customer');
+  const nested = harness({ rows: [{ id: 'item-000000', data: { name: 'Velvet', num: '2', meters: '7' } }] });
+  const items = await nested.adapter.list('fabItems', 'fab-1');
+  assert.equal(items[0].data.name, 'Velvet');
+  assert.match(nested.calls[1][1], /employeeViews\\/fabs\\/items\\/fab-1\\/items$/);
+  const unsafe = harness({ rows: [{ id: 'item-000000', data: { name: 'Velvet', num: '2', meters: '7', price: '99' } }] });
+  await assert.rejects(unsafe.adapter.list('fabItems', 'fab-1'), /EMPLOYEE_FINANCIAL_FIELD_FORBIDDEN/);
+});
+
 test('reads only approved store-scoped employee collections and validates rows', async () => {
   const { adapter, calls } = harness({ rows: [
     { id: 'm-1', data: { id: 'm-1', name: 'Fabric' } }
