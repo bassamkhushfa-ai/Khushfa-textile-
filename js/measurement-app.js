@@ -1,5 +1,6 @@
 (function(){
   var appStorage=window.__khLocalStorage;
+  var isEmployeeSession=!!(window.__khEmployeeSessionScope&&window.__khEmployeeSessionScope.role==='employee');
   if(!appStorage||typeof appStorage.getItem!=="function"||typeof appStorage.setItem!=="function"||typeof appStorage.removeItem!=="function")throw new Error("KHUSHFA_SCOPED_STORAGE_REQUIRED");
   /* v63: direct section entry point called by each home button */
   window.khushfaOpenSection=function(key){
@@ -1995,18 +1996,22 @@
     var top=Object.keys(byItem).map(function(k){return byItem[k];}).sort(function(a,b){return b.q-a.q;})[0];
     var recent=today.slice(0,3).map(function(x){var s=x.sale,t=x.total;return '<div class="kh-recent-row"><div><b>فاتورة #'+esc(s.no||"—")+'</b><small>'+esc(s.cust||"زبون نقدي")+' · '+esc(s.d||td)+'</small></div><strong>'+skInvoiceCash(t.net)+'</strong></div>';}).join("");
     return '<div class="kh-dash-head"><div><span>KHUSHFA TEXTILE</span><h1>مبيعات اليوم</h1><p>'+esc(dayLabel(td))+'</p></div><button type="button" class="kh-new-sale" data-dash="newsale">＋ فاتورة جديدة</button></div>'
-      +'<div class="kh-kpis"><div class="kh-kpi main"><small>صافي المبيعات</small><b>'+skUsdCash(net)+'</b><span>'+count+' فاتورة</span></div><div class="kh-kpi"><small>المقبوض اليوم</small><b>'+skUsdCash(receipts)+'</b></div><div class="kh-kpi"><small>المتبقي على فواتير اليوم</small><b>'+skUsdCash(remaining)+'</b></div></div>'
+      +(isEmployeeSession?'<div class="kh-kpis"><div class="kh-kpi main"><small>صافي المبيعات</small><b>'+skUsdCash(net)+'</b><span>'+count+' فاتورة</span></div></div>':'<div class="kh-kpis"><div class="kh-kpi main"><small>صافي المبيعات</small><b>'+skUsdCash(net)+'</b><span>'+count+' فاتورة</span></div><div class="kh-kpi"><small>المقبوض اليوم</small><b>'+skUsdCash(receipts)+'</b></div><div class="kh-kpi"><small>المتبقي على فواتير اليوم</small><b>'+skUsdCash(remaining)+'</b></div></div>')
       +'<section class="kh-dash-panel"><div class="kh-panel-head"><div><h2>حركة المبيعات خلال اليوم</h2><p>قيمة الفواتير المسجلة حسب وقتها · كل عمود يمثل ساعتين</p></div><span class="kh-live-dot">اليوم</span></div>'+chart+'</section>'
       +'<div class="kh-shortcuts"><button type="button" data-dash="sales">📋 <span>الفواتير</span></button><button type="button" data-dash="accounts">👥 <span>حسابات الزبائن</span></button><button type="button" data-dash="rep">📊 <span>التقارير</span></button></div>'
       +'<section class="kh-dash-panel kh-extra"><div class="kh-panel-head"><div><h2>ملخص إضافي</h2><p>مؤشرات تساعدك على متابعة نشاط المتجر</p></div></div><div class="kh-extra-grid"><div><small>عدد الفواتير</small><b>'+count+'</b></div><div><small>الأكثر مبيعاً</small><b>'+ (top?esc(top.name)+' · '+fmoney(top.q)+' م':'لا توجد بيانات')+'</b></div></div></section>'
       +'<section class="kh-dash-panel"><div class="kh-panel-head"><div><h2>أحدث فواتير اليوم</h2><p>آخر ثلاث فواتير مسجلة</p></div><button type="button" class="kh-text-btn" data-dash="sales">عرض الكل</button></div>'+(recent||'<div class="kh-chart-empty">لا توجد مبيعات مسجلة لهذا اليوم حتى الآن.</div>')+'</section>';
   }
   /* ---------- home ---------- */
-  function skHtmlSettings(){return skTop("المزيد")
+  function skHtmlSettings(){
+    if(isEmployeeSession)return skTop("المزيد")
+      +'<section class="job"><h3>إعدادات الموظف</h3><p style="color:var(--mute)">يمكنك متابعة المخزون والمبيعات وإصدار الفواتير. بيانات الشراء والأرباح وحسابات الزبائن المالية متاحة للمدير فقط.</p></section>';
+    return skTop("المزيد")
       +'<section class="sk-module-group"><h3>إدارة الزبائن</h3><div class="sk-module-grid"><button type="button" class="sk-module primary" data-act="accounts"><span class="sk-module-icon">💳</span><b>بطاقة حساب</b><small>إنشاء حسابات البيع الآجل وإدخال رصيد أول المدة ومتابعة الدفعات</small></button></div></section>'
       +'<section class="sk-module-group"><h3>المشتريات</h3><div class="sk-module-grid"><button type="button" class="sk-module primary" data-act="purchase"><span class="sk-module-icon">🛒</span><b>فاتورة شراء</b><small>إدخال المشتريات وإضافة الرولات إلى مجموعة مواد خارجية</small></button></div></section>'
       +'<section class="job"><h3>إعدادات العملة</h3><p style="color:var(--mute)">سعر الصرف مخفي عن شاشة العمل والفواتير، ويمكن تغييره من هنا فقط.</p><div class="kv"><span>السعر الحالي</span><b>1 = '+fmoney(skRate())+' ليرة سورية جديدة</b></div><button type="button" class="primary" data-act="fx">تعديل سعر الصرف</button></section>'
-      +'<section class="job"><h3>النسخ الاحتياطي للبيانات</h3><p style="color:var(--mute)">احفظ نسخة من بيانات المتجر وصوره على جهازك، أو استرجع نسخة سابقة مع دمج البيانات دون حذف الموجود حالياً.</p><div class="bar"><button type="button" class="primary" data-act="backup">💾 إنشاء نسخة احتياطية</button><button type="button" data-act="restore">📥 استرجاع نسخة احتياطية</button></div><input id="backupRestoreInput" type="file" accept=".json,application/json" hidden></section>';}
+      +'<section class="job"><h3>النسخ الاحتياطي للبيانات</h3><p style="color:var(--mute)">احفظ نسخة من بيانات المتجر وصوره على جهازك، أو استرجع نسخة سابقة مع دمج البيانات دون حذف الموجود حالياً.</p><div class="bar"><button type="button" class="primary" data-act="backup">💾 إنشاء نسخة احتياطية</button><button type="button" data-act="restore">📥 استرجاع نسخة</button></div><input id="backupRestoreInput" type="file" accept=".json,application/json" hidden></section>';
+  }
   function skHtmlHome(){
     return skTop("مركز إدارة خشفة")
       +'<div class="sk-overview">'
@@ -2042,7 +2047,7 @@
       +'<div class="sk-home-hero sales"><span class="hero-icon">🧾</span><div><h3>إدارة المبيعات</h3><p>إصدار الفواتير ومتابعة المبيعات الخارجية وحسابات الزبائن والدفعات.</p></div></div>'
       +'<div class="sk-overview">'
       +'<div class="sk-stat"><small>مبيعات اليوم</small><b>'+skUsdCash(tn)+'</b><span>'+tc+' فاتورة</span></div>'
-      +'<div class="sk-stat"><small>الدفعات المستلمة اليوم</small><b>'+skUsdCash(receipts)+'</b><span>مقبوضات</span></div>'
+      +(isEmployeeSession?'':'<div class="sk-stat"><small>الدفعات المستلمة اليوم</small><b>'+skUsdCash(receipts)+'</b><span>مقبوضات</span></div>')
       +'<div class="sk-stat"><small>إجمالي الفواتير</small><b>'+skNum(skSal.filter(function(s){return s.type!=="customerPayment"&&s.type!=="customerAccount"&&s.type!=="customerOpeningBalance"&&!s.void;}).length)+'</b><span>فاتورة غير ملغاة</span></div>'
       +'</div>'
       +'<section class="sk-module-group"><h3>عمليات المبيعات</h3><div class="sk-module-grid">'
@@ -2115,10 +2120,10 @@
       +'<div><label for="mWarehouse">رقم المستودع</label><select id="mWarehouse"><option value="1"'+(String(m.warehouse||"1")==="1"?" selected":"")+'>1</option><option value="2"'+(String(m.warehouse||"1")==="2"?" selected":"")+'>2</option><option value="3"'+(String(m.warehouse||"1")==="3"?" selected":"")+'>3</option></select></div>'
       +'<div><label for="mGrp">المجموعة</label><select id="mGrp">'+skGrp.slice().sort(skByName).map(function(g){return '<option value="'+esc(g.id)+'"'+(String(g.id)===String(m.gid)?' selected':'')+'>'+esc(g.name)+'</option>';}).join("")+'</select></div>'
       +(isNew?skF("mOpen","الكمية الموجودة الآن (م)",m.open,{t:"number",im:"decimal"}):'<div class="full"><label>الرولات</label>'+(m.rolls||[]).map(function(r){return '<div class="kv"><span>'+esc(r.name||"رول")+' — مستودع '+esc(String(r.warehouse||m.warehouse||"1"))+' <button type="button" data-act="rollwh" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">تغيير</button> <button type="button" class="del" data-act="rolldel" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">حذف الرول</button></span><b>'+fmoney(skRollStockMap()[m.id+"|"+r.id]||0)+' م</b></div>';}).join("")+'</div>')
-      +skPriceF("mBuy","سعر الشراء / متر",m.buy)
+      +(isEmployeeSession?'':skPriceF("mBuy","سعر الشراء / متر",m.buy))
       +skPriceF("mWs","سعر البيع جملة / متر",m.ws)
       +skPriceF("mRt","سعر البيع مفرق / متر",m.rt)
-      +'<div class="full"><small style="color:var(--mute)">أدخل أسعار المواد. سعر الصرف الحالي: 1 = '+fmoney(skRate())+' ليرة سورية جديدة. ستظهر الأسعار والفواتير بالليرة السورية الجديدة.</small></div>'
+      +(isEmployeeSession?'':'<div class="full"><small style="color:var(--mute)">أدخل أسعار المواد. سعر الصرف الحالي: 1 = '+fmoney(skRate())+' ليرة سورية جديدة. ستظهر الأسعار والفواتير بالليرة السورية الجديدة.</small></div>')
       +skF("mMin","تنبيه عند نزول الرصيد إلى (م)",m.min,{t:"number",im:"decimal"})
       +'</div>';
     if(!isNew&&!m.external)h+='<div class="calc">الرصيد الحالي: <b>'+fmoney(skStockMap()[m.id])+' م</b></div>';
@@ -2386,9 +2391,9 @@
       if(lw)lw.hidden=!(need[l.mid+"|"+(l.rid||"")]>(mp[l.mid+"|"+(l.rid||"")]||0)+0.0001);
     });
     var t=skSaleTotals(s),b=document.getElementById("skTot");
-    if(b)b.innerHTML='الإجمالي: <b>'+skInvoiceCash(t.gross)+'</b>'+(t.disc?' — الحسم: '+skInvoiceCash(t.disc):'')+' — الصافي: <b>'+skInvoiceCash(t.net)+'</b><br>المتبقي على الزبون: <b>'+skInvoiceCash(t.rem)+'</b>';
-    var pb=document.getElementById("skProfit"),pr=skSaleProfit(s);
-    if(pb)pb.innerHTML='ربح الفاتورة: <b>'+skUsdCash(pr.value)+'</b>'+(pr.hasExternal?'<br><small>لا يشمل تكلفة المواد الخارجية لعدم تسجيل تكلفة شرائها.</small>':'');
+    if(b)b.innerHTML='الإجمالي: <b>'+skInvoiceCash(t.gross)+'</b>'+(t.disc?' — الحسم: '+skInvoiceCash(t.disc):'')+' — الصافي: <b>'+skInvoiceCash(t.net)+'</b>'+(isEmployeeSession?'':'<br>المتبقي على الزبون: <b>'+skInvoiceCash(t.rem)+'</b>');
+    var pb=document.getElementById("skProfit");
+    if(pb){pb.hidden=isEmployeeSession;if(!isEmployeeSession){var pr=skSaleProfit(s);pb.innerHTML='ربح الفاتورة: <b>'+skUsdCash(pr.value)+'</b>'+(pr.hasExternal?'<br><small>لا يشمل تكلفة المواد الخارجية لعدم تسجيل تكلفة شرائها.</small>':'');}}
   }
   function skShort(s){
     var mp=skRollStockMap(s.id),need={},bad=[];
@@ -2408,7 +2413,7 @@
     if(np.length&&!confirm("هذه المواد بدون سعر بيع:\n"+np.join("\n")+"\nمتابعة؟"))return;
     var ex=s.id?skSalBy(s.id):null;
     if(ex&&!skPriceEditMode){alert("الفاتورة محفوظة. اضغط «تعديل أسعار المواد» أولاً.");return;}
-    var rec={d:s.d||ftoday(),cust:(s.cust||"").trim(),phone:(s.phone||"").trim(),kind:s.kind,currency:"USD",disc:String(r2(skNum(s.disc))),paid:String(r2(skNum(s.paid))),note:s.note||"",void:!!s.void,
+    var rec={d:s.d||ftoday(),cust:(s.cust||"").trim(),phone:(s.phone||"").trim(),kind:s.kind,currency:"USD",disc:String(r2(skNum(s.disc))),paid:isEmployeeSession?'0':String(r2(skNum(s.paid))),note:s.note||"",void:!!s.void,
       lines:lines.map(function(l){
         var m=skMatBy(l.mid),r=(m.rolls||[]).filter(function(x){return String(x.id)===String(l.rid);})[0];
         var prior=ex&&(ex.lines||[]).filter(function(x){return String(x.mid)===String(l.mid)&&String(x.rid||"")===String(l.rid||"");})[0];
@@ -2462,8 +2467,8 @@
     var items=s.lines.map(function(l){var p=skLinePrice(l,s.kind);return {t:(l.name||"مادة")+(l.num?" (رقم "+l.num+")":"")+(l.roll?" — "+l.roll:""),s:fmoney(fnum(l.q))+" م × "+skInvoiceCash(p),v:skInvoiceCash(r2(fnum(l.q)*p))};});
     var tot=[["الإجمالي",skInvoiceCash(t.gross),t.disc?"":"rb"]];
     if(t.disc){tot.push(["الحسم",skInvoiceCash(t.disc)]);tot.push(["الصافي",skInvoiceCash(t.net),"rb"]);}
-    if(t.paid)tot.push(["المدفوع",skInvoiceCash(t.paid)]);
-    tot.push(["المتبقي",skInvoiceCash(t.rem),"rb"]);
+    if(!isEmployeeSession&&t.paid)tot.push(["المدفوع",skInvoiceCash(t.paid)]);
+    if(!isEmployeeSession)tot.push(["المتبقي",skInvoiceCash(t.rem),"rb"]);
     return {title:"فاتورة بيع",kind:skKindName(s.kind),name:s.cust,phone:s.phone,addr:"",date:s.d,items:items,tot:tot,note:["رقم الفاتورة",String(s.no)]};
   }
   function skAddExternalLine(){
@@ -2551,7 +2556,7 @@
     arr.slice(0,lim).forEach(function(s){
       if(s.d!==last){last=s.d;h+='<div class="fday">'+esc(s.d?dayLabel(s.d):"بدون تاريخ")+'<small>'+dc[s.d]+' فاتورة — المبيعات: '+skInvoiceCash(dn[s.d]||0)+'</small></div>';}
       var t=skSaleTotals(s);
-      h+='<div class="ledfold"><button type="button" class="fopen" data-act="saleopen" data-id="'+esc(s.id)+'"'+(s.void?' style="opacity:.6;text-decoration:line-through"':'')+'>#'+esc(s.no)+' — '+esc(s.cust||"بدون اسم")+' — <b>'+skInvoiceCash(t.net)+'</b><br><small>'+skKindName(s.kind)+' — '+s.lines.length+' مادة'+(t.rem>0?' — المتبقي '+skInvoiceCash(t.rem):'')+(s.void?' — ملغاة':'')+'</small></button></div>';
+      h+='<div class="ledfold"><button type="button" class="fopen" data-act="saleopen" data-id="'+esc(s.id)+'"'+(s.void?' style="opacity:.6;text-decoration:line-through"':'')+'>#'+esc(s.no)+' — '+esc(s.cust||"بدون اسم")+' — <b>'+skInvoiceCash(t.net)+'</b><br><small>'+skKindName(s.kind)+' — '+s.lines.length+' مادة'+(!isEmployeeSession&&t.rem>0?' — المتبقي '+skInvoiceCash(t.rem):'')+(s.void?' — ملغاة':'')+'</small></button></div>';
     });
     if(arr.length>lim)h+='<p style="color:var(--mute)">يظهر آخر 300 فاتورة. استخدم البحث للوصول للأقدم.</p>';
     el.innerHTML=h||'<p style="color:var(--mute)">لا توجد فواتير.</p>';
@@ -2660,16 +2665,17 @@
     function pbtn(k,t){return '<button type="button" data-act="per" data-k="'+k+'"'+(skPeriod===k?' class="primary"':'')+'>'+t+'</button>';}
     var h=skTop("📊 التقارير والنواقص");
     h+='<div class="bar" style="margin-bottom:10px">'+pbtn("day","اليوم")+pbtn("month","هذا الشهر")+pbtn("all","الكل")+'</div>';
-    h+='<section class="job"><h2>المبيعات ('+sales.length+' فاتورة)</h2>'+kv("الإجمالي",skUsdCash(r2(g)))+kv("الحسم",skUsdCash(r2(dc)))+kv("الصافي",skUsdCash(r2(net)))+kv("المقبوض",skUsdCash(r2(paid)))+kv("غير المقبوض",skUsdCash(r2(net-paid)))+kv("تكلفة المواد المباعة",skUsdCash(r2(cost)))+kv("الربح التقريبي",skUsdCash(r2(net-cost)))+'<small style="color:var(--mute)">الربح يُحسب من أسعار الشراء المُدخلة للمواد.</small></section>';
+    h+='<section class="job"><h2>المبيعات ('+sales.length+' فاتورة)</h2>'+kv("الإجمالي",skUsdCash(r2(g)))+kv("الحسم",skUsdCash(r2(dc)))+kv("الصافي",skUsdCash(r2(net)))+(isEmployeeSession?'':kv("المقبوض",skUsdCash(r2(paid)))+kv("غير المقبوض",skUsdCash(r2(net-paid)))+kv("تكلفة المواد المباعة",skUsdCash(r2(cost)))+kv("الربح التقريبي",skUsdCash(r2(net-cost)))+'<small style="color:var(--mute)">الربح يُحسب من أسعار الشراء المُدخلة للمواد.</small>')+'</section>';
     h+='<section class="job"><h2>الأكثر مبيعاً</h2>'+(top.length?top.map(function(o){return kv(esc(o.name)+(o.num?' ('+esc(o.num)+')':''),fmoney(r2(o.q))+' '+(o.unit||'م'));}).join(""):'<p style="color:var(--mute);margin:0">لا مبيعات في هذه الفترة.</p>')+'</section>';
     h+='<section class="job"><h2>ذمم الزبائن (المتبقي عليهم)</h2>'+(dl.length?dl.map(function(o){return kv(esc(o.n)+(o.p?' <small>'+esc(o.p)+'</small>':''),skUsdCash(r2(o.v)));}).join(""):'<p style="color:var(--mute);margin:0">لا توجد ذمم.</p>')+'</section>';
     h+='<section class="job"><h2>نواقص المستودع</h2>'+(low.length?low.map(function(m){return '<div class="ledfold"><button type="button" class="fopen" data-act="mat" data-id="'+esc(m.id)+'">'+esc(m.name)+(m.num?'/'+esc(m.num):'')+' — <b>'+(mp[m.id]<=0?'نفد':fmoney(mp[m.id])+' م')+'</b></button></div>';}).join(""):'<p style="color:var(--mute);margin:0">لا توجد نواقص.</p>')+'</section>';
-    h+='<section class="job"><h2>قيمة المخزون الحالي</h2>'+kv("بسعر الشراء",skUsdCash(r2(sv)))+kv("بسعر المفرق",skUsdCash(r2(sr)))+'</section>';
+    if(!isEmployeeSession)h+='<section class="job"><h2>قيمة المخزون الحالي</h2>'+kv("بسعر الشراء",skUsdCash(r2(sv)))+kv("بسعر المفرق",skUsdCash(r2(sr)))+'</section>';
     return h;
   }
 
   /* ---------- events ---------- */
   function skAct(a,b){
+    if(isEmployeeSession&&['fx','backup','restore','accounts','purchase','purchaseaddrow','purchaseremoverow','purchasesave','purchaseview','purchaseprint'].indexOf(a)>=0){alert('هذه العملية متاحة للمدير فقط.');return;}
     var id=b.getAttribute("data-id"),row=b.closest("[data-id]");
     if(!id&&row)id=row.getAttribute("data-id");
     var cur=(skScreen==="mat"&&skArg&&skArg.id)?skMatBy(skArg.id):null;
