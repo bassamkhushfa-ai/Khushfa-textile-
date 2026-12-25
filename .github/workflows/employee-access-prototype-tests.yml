@@ -31,6 +31,7 @@ jobs:
           node tests/legacy-sal-partition.test.cjs
           node tests/employee-session-gate.test.cjs
           node tests/employee-auth-bootstrap.test.cjs
+          node tests/employee-auth-controller.test.cjs
           node tests/employee-invitations.test.cjs
           node tests/employee-invitation-firestore-adapter.test.cjs
           node tests/employee-local-isolation.test.cjs
