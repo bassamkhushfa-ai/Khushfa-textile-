@@ -51,6 +51,7 @@ jobs:
           node tests/employee-store-document-adapter.integration.test.cjs
           node tests/employee-store-write-plan.test.cjs
           node tests/employee-firestore-adapter.test.cjs
+          node tests/employee-operational-write-runtime.test.cjs
           node tests/employee-firestore-read-adapter.test.cjs
           node tests/employee-store-sync-coordinator.test.cjs
           node tests/employee-store-sync-factory.test.cjs
