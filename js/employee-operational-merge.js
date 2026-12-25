@@ -8,7 +8,18 @@
 function indexById(rows,label){
  if(!Array.isArray(rows))throw new Error('MERGE_COLLECTION_REQUIRED:'+label);
  const out=new Map();
- for(const row of rows){if(!row||row.id==null)throw new Error('MERGE_ID_REQUIRED:'+label);const id=String(row.id);if(out.has(id))throw new Error('MERGE_DUPLICATE_ID:'+label+':'+id);out.set(id,row);}
+ for(const row of rows){
+  if(!row||row.id==null)throw new Error('MERGE_ID_REQUIRED:'+label);
+  const id=String(row.id);
+  if(out.has(id)){
+   // Multi-tab snapshots can contain the same persisted record more than once.
+   // Collapse only byte-for-byte equivalent JSON records; never choose between
+   // conflicting copies because that could discard payments, lines or edits.
+   if(JSON.stringify(out.get(id))===JSON.stringify(row))continue;
+   throw new Error('MERGE_DUPLICATE_ID_CONFLICT:'+label+':'+id);
+  }
+  out.set(id,row);
+ }
  return out;
 }
 function mergeRows(baseRows,updates,label){
