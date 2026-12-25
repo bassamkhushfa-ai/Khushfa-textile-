@@ -8,6 +8,7 @@ const {createEmployeeAuthShell}=require('../js/employee-auth-shell');
   signIn:async(e,p)=>calls.push(['signIn',e,p]),
   createEmployeeAccount:async(e,p)=>calls.push(['create',e,p]),
   createManagerAccount:async(e,p)=>calls.push(['createManager',e,p]),
+  resetPassword:async(e)=>calls.push(['resetPassword',e]),
   resendVerification:async()=>calls.push(['resend']),
   refreshVerification:async()=>calls.push(['refresh']),
   signOut:async()=>calls.push(['signOut'])
@@ -32,9 +33,10 @@ const {createEmployeeAuthShell}=require('../js/employee-auth-shell');
  invitation=false; shell.setMode('manager-create');
  await shell.submit();
  await shell.resend(); await shell.refresh(); await shell.signOut();
+ await shell.resetPassword();
  assert.deepEqual(calls.filter(x=>['signIn','create','createManager','resend','refresh','signOut'].includes(x[0])),[
   ['signIn','staff@example.com','secret1'],['create','staff@example.com','secret1'],
-  ['createManager','staff@example.com','secret1'],['resend'],['refresh'],['signOut']
+  ['createManager','staff@example.com','secret1'],['resend'],['refresh'],['signOut'],['resetPassword','staff@example.com']
  ]);
  assert.ok(renders.some(x=>x.message==='جارٍ التحقق من حالة الحساب…'));
  assert.equal(shell.status().mode,'manager-create');
