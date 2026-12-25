@@ -63,6 +63,7 @@ jobs:
           node tests/employee-browser-runtime.test.cjs
           node tests/employee-browser-runtime-auth-actions.test.cjs
           node tests/employee-auth-shell.test.cjs
+          node tests/employee-auth-composition.test.cjs
           node tests/employee-job-projection.test.cjs
           node tests/employee-catalog-projection.test.cjs
           node tests/employee-fabs-projection.test.cjs
