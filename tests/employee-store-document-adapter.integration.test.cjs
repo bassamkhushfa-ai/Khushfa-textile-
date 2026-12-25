@@ -17,6 +17,7 @@ test('legacy snapshot projection maps end-to-end to the exact shared-store docum
     open: '10', ws: '10', rt: '12',
     rolls: [{ id: 'roll-1', name: 'لفة 1', open: '10', warehouse: '1', buy: '5' }]
   }];
+  snapshot.fabs = [{ id: 501, cust: 'زبون أقمشة', phone: '555', date: '2026-12-25', inv: '900', paid: '400', disc: '50', items: [{ name: 'مخمل', num: '2', meters: '7', price: '30' }] }];
   snapshot.sal = [
     {
       id: 'sale-1', no: 'S-1', ts: 100, cust: 'زبون', currency: 'USD',
@@ -35,6 +36,8 @@ test('legacy snapshot projection maps end-to-end to the exact shared-store docum
   assert.deepEqual(byPath['stores/manager-uid/whs/warehouse-fabric-1'], { id: 'warehouse-fabric-1', fid: 'folder-1', name: 'قماش', num: '01', m: '10' });
   assert.deepEqual(byPath['stores/manager-uid/invg/group-1'], { id: 'group-1', name: 'بالمن' });
   assert.deepEqual(byPath['stores/manager-uid/inv/item-1'], { id: 'item-1', gid: 'group-1', name: 'بالمن 1', m: '10' });
+  assert.ok(byPath['stores/manager-uid/fabs/501']);
+  assert.deepEqual(byPath['stores/manager-uid/fabs/501'], { id: '501', items: '[{"name":"مخمل","num":"2","meters":"7"}]', cust: 'زبون أقمشة', phone: '555', name: 'مخمل', num: '2', meters: '7', date: '2026-12-25' });
   assert.ok(byPath['stores/manager-uid/sales/sale-1']);
   assert.deepEqual(byPath['stores/manager-uid/sales/sale-1/lines/line-000000'], {
     mid: 'material-1', rid: 'roll-1', name: 'بالمن 1', q: '1', p: '12'
