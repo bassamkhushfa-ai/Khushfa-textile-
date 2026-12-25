@@ -78,6 +78,18 @@ test('rejects employee sessions, inactive membership and mismatched auth', async
   ), /AUTH_SESSION_MISMATCH/);
 });
 
+test('publishes for the verified UID-scoped legacy manager without an explicit membership document', async () => {
+  const legacySession = { ...session, legacyManager: true };
+  const { publisher, calls } = harness({ noMembership: true, session: legacySession });
+  const plan = createEmployeeViewPublicationPlan(fixture(), legacySession.storeId);
+  const result = await publisher.publish(plan);
+  assert.equal(result.published, true);
+  assert.equal(result.storeId, legacySession.storeId);
+  assert.equal(calls.some(x => x[0] === 'getDoc' &&
+    x[1] === 'stores/' + legacySession.storeId + '/members/' + legacySession.uid), false);
+  assert.equal(calls.some(x => x[0] === 'commit'), true);
+});
+
 test('rejects forged financial fields, unknown paths and wrong price-history operation', async () => {
   const { publisher, calls } = harness();
   const valid = createEmployeeViewPublicationPlan(fixture(), session.storeId);
