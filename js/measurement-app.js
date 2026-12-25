@@ -1,4 +1,6 @@
 (function(){
+  var appStorage=window.__khLocalStorage;
+  if(!appStorage||typeof appStorage.getItem!=="function"||typeof appStorage.setItem!=="function"||typeof appStorage.removeItem!=="function")throw new Error("KHUSHFA_SCOPED_STORAGE_REQUIRED");
   /* v63: direct section entry point called by each home button */
   window.khushfaOpenSection=function(key){
     try{
@@ -104,10 +106,10 @@
   }
   function load(){
     try{
-      var s=localStorage.getItem(KEY2);
+      var s=appStorage.getItem(KEY2);
       if(s)store=JSON.parse(s);
       else{
-        var o=localStorage.getItem(KEY);
+        var o=appStorage.getItem(KEY);
         if(o){var oj=JSON.parse(o),mj=normalize({head:oj.head,rooms:oj.rooms});store={cur:mj.id,jobs:{}};store.jobs[mj.id]=mj;}
       }
     }catch(e){}
@@ -117,7 +119,7 @@
     if(!store.cur){var nj=newJob();store.cur=nj.id;store.jobs[nj.id]=nj;}
     state=store.jobs[store.cur];
   }
-  function persist(){try{localStorage.setItem(KEY2,JSON.stringify(store));}catch(e){}if(window.__ks)window.__ks();}
+  function persist(){try{appStorage.setItem(KEY2,JSON.stringify(store));}catch(e){}if(window.__ks)window.__ks();}
   function save(){state.updated=Date.now();store.jobs[state.id]=state;store.cur=state.id;persist();}
   function opts(list,v){return list.map(function(o){return'<option'+(o===v?' selected':'')+'>'+o+'</option>';}).join("");}
   function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");}
@@ -670,8 +672,8 @@
 
   /* ---------- fabrics (sofa) window: by day ---------- */
   var stkView=document.getElementById("stkView"),FKEY="khushfa-fab-v1",fabs=[],fabEdit=null,fabView=document.getElementById("fabView");
-  try{fabs=JSON.parse(localStorage.getItem(FKEY)||"[]")||[];}catch(e){fabs=[];}
-  function fabPersist(){try{localStorage.setItem(FKEY,JSON.stringify(fabs));}catch(e){}if(window.__ks)window.__ks();}
+  try{fabs=JSON.parse(appStorage.getItem(FKEY)||"[]")||[];}catch(e){fabs=[];}
+  function fabPersist(){try{appStorage.setItem(FKEY,JSON.stringify(fabs));}catch(e){}if(window.__ks)window.__ks();}
   function ftoday(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
   function fnum(v){return parseFloat(v)||0;}
   function fmoney(v){return (Math.round(v*100)/100).toLocaleString("en-US");}
@@ -728,11 +730,11 @@
 
   /* ---------- catalog loans & warehouse transfers (auto-growing rows) ---------- */
   var CKEY="khushfa-cat-v1",WKEY="khushfa-wh-v1",WFKEY="khushfa-whf-v1",IKEY="khushfa-inv-v1",IGKEY="khushfa-invg-v1",cats=[],whs=[],whf=[],invs=[],invg=[],curF=null,curG=null,invView="groups",whView="folders";
-  try{cats=JSON.parse(localStorage.getItem(CKEY)||"[]")||[];}catch(e){cats=[];}
-  try{whs=JSON.parse(localStorage.getItem(WKEY)||"[]")||[];}catch(e){whs=[];}
-  try{whf=JSON.parse(localStorage.getItem(WFKEY)||"[]")||[];}catch(e){whf=[];}
-  try{invs=JSON.parse(localStorage.getItem(IKEY)||"[]")||[];}catch(e){invs=[];}
-  try{invg=JSON.parse(localStorage.getItem(IGKEY)||"[]")||[];}catch(e){invg=[];}
+  try{cats=JSON.parse(appStorage.getItem(CKEY)||"[]")||[];}catch(e){cats=[];}
+  try{whs=JSON.parse(appStorage.getItem(WKEY)||"[]")||[];}catch(e){whs=[];}
+  try{whf=JSON.parse(appStorage.getItem(WFKEY)||"[]")||[];}catch(e){whf=[];}
+  try{invs=JSON.parse(appStorage.getItem(IKEY)||"[]")||[];}catch(e){invs=[];}
+  try{invg=JSON.parse(appStorage.getItem(IGKEY)||"[]")||[];}catch(e){invg=[];}
   var LED={
     cat:{key:CKEY,arr:cats,box:"catBox",rows:"catRows",cols:"1fr 1fr 36px",f:[{k:"name",ph:"اسم الكتلوك"},{k:"cust",ph:"الزبون ورقم الهاتف"}]},
     whf:{key:WFKEY,arr:whf,f:[]},
@@ -740,7 +742,7 @@
     inv:{key:IKEY,arr:invs,box:"invBox",rows:"invRows",flt:function(r){return r.gid===curG;},mk:function(o){o.gid=curG;},cols:"1.6fr .9fr 36px",f:[{k:"name",ph:"اسم المادة"},{k:"m",ph:"عدد الأمتار",t:"number",im:"decimal"}]},
     wh:{key:WKEY,arr:whs,box:"whBox",rows:"whRows",flt:function(r){return r.fid===curF;},mk:function(o){o.fid=curF;},cols:"1.3fr .9fr .8fr 36px",f:[{k:"name",ph:"اسم المادة"},{k:"num",ph:"رقم المادة"},{k:"m",ph:"عدد الأمتار",t:"number",im:"decimal"}]}
   };
-  function ledSave(c){try{localStorage.setItem(c.key,JSON.stringify(c.arr));}catch(e){}if(window.__ks)window.__ks();}
+  function ledSave(c){try{appStorage.setItem(c.key,JSON.stringify(c.arr));}catch(e){}if(window.__ks)window.__ks();}
   function ledNewId(){return String(Date.now())+Math.random().toString(36).slice(2,6);}
   function ledRowHtml(c,r){
     return '<div class="ledrow" style="grid-template-columns:'+c.cols+'" data-id="'+esc(r.id)+'">'+c.f.map(function(f){
@@ -791,11 +793,11 @@
 
   /* ---------- warehouse trash: nothing is lost for good ---------- */
   var TKEY="khushfa-wh-trash-v1",trash=[];
-  try{trash=JSON.parse(localStorage.getItem(TKEY)||"[]")||[];}catch(e){trash=[];}
+  try{trash=JSON.parse(appStorage.getItem(TKEY)||"[]")||[];}catch(e){trash=[];}
   function trashSave(){
     var lim=Date.now()-90*86400000;
     trash=trash.filter(function(x){return x&&x.at>lim;}).slice(-600);
-    try{localStorage.setItem(TKEY,JSON.stringify(trash));}catch(e){}
+    try{appStorage.setItem(TKEY,JSON.stringify(trash));}catch(e){}
   }
   function trashAdd(t,o){
     if(!o||!o.id)return;
@@ -1339,7 +1341,7 @@
     box.innerHTML=h;
     if(r.length&&"Notification" in window&&Notification.permission==="granted"){
       var k="khushfa-notified",td=addDays(0);
-      try{if(localStorage.getItem(k)!==td){localStorage.setItem(k,td);var msg=r.map(function(x){return x.when+": "+x.who+" ("+x.what+")";}).join("\n");
+      try{if(appStorage.getItem(k)!==td){appStorage.setItem(k,td);var msg=r.map(function(x){return x.when+": "+x.who+" ("+x.what+")";}).join("\n");
         if(navigator.serviceWorker&&navigator.serviceWorker.ready)navigator.serviceWorker.ready.then(function(reg){reg.showNotification("تنبيه تسليم - خشفة",{body:msg,icon:"icon-192.png"});});}}catch(e){}
     }
   }
@@ -1350,7 +1352,7 @@
   function bkInfo(){
     var el=document.getElementById("bkInfo"),t=null;
     if(!el)return;
-    try{t=localStorage.getItem(BKKEY);}catch(e){}
+    try{t=appStorage.getItem(BKKEY);}catch(e){}
     el.textContent=t?"آخر نسخة احتياطية: "+t:"لم تُحفظ نسخة احتياطية بعد";
   }
   function allPhotos(){
@@ -1391,16 +1393,16 @@
       if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
         stage="فتح مشاركة الملف";
         navigator.share({files:[file],title:name}).then(function(){
-          try{localStorage.setItem(BKKEY,ftoday());}catch(e){}
+          try{appStorage.setItem(BKKEY,ftoday());}catch(e){}
           bkInfo();warnIfNeeded();
         }).catch(function(err){
           if(err&&err.name==="AbortError")return;
-          try{downloadBlob(blob,name);localStorage.setItem(BKKEY,ftoday());bkInfo();warnIfNeeded();}
+          try{downloadBlob(blob,name);appStorage.setItem(BKKEY,ftoday());bkInfo();warnIfNeeded();}
           catch(downloadErr){console.error("Khushfa backup download failed:",downloadErr);alert("تعذّر تنزيل ملف النسخة الاحتياطية: "+(downloadErr&&downloadErr.message?downloadErr.message:String(downloadErr)));}
         });
       }else{
         downloadBlob(blob,name);
-        try{localStorage.setItem(BKKEY,ftoday());}catch(e){}
+        try{appStorage.setItem(BKKEY,ftoday());}catch(e){}
         bkInfo();warnIfNeeded();
       }
     }).catch(function(err){
@@ -1444,8 +1446,8 @@
       if(!confirm("سيتم دمج النسخة بطريقة آمنة: ستُضاف السجلات غير الموجودة فقط، وستُحفظ كل السجلات والصور الموجودة دون استبدال. متابعة؟"))return;
       function saveRestoreValue(key,value){
         var raw=JSON.stringify(value);
-        localStorage.setItem(key,raw);
-        if(localStorage.getItem(key)!==raw)throw new Error("تعذّر التحقق من حفظ البيانات: "+key);
+        appStorage.setItem(key,raw);
+        if(appStorage.getItem(key)!==raw)throw new Error("تعذّر التحقق من حفظ البيانات: "+key);
       }
       var report={jobsAdded:0,jobsSkipped:0,fabsAdded:0,fabsSkipped:0,itemsAdded:0,itemsSkipped:0,photosAdded:0,photosSkipped:0};
       var photoData=data.photos||{};
@@ -1708,8 +1710,8 @@
     });
   }
   var PQ={},PRK="khushfa-printed";
-  function printedSet(){try{return JSON.parse(localStorage.getItem(PRK)||"[]")||[];}catch(e){return [];}}
-  function markPrinted(id){var a=printedSet();a.push(id);if(a.length>300)a=a.slice(-300);try{localStorage.setItem(PRK,JSON.stringify(a));}catch(e){}}
+  function printedSet(){try{return JSON.parse(appStorage.getItem(PRK)||"[]")||[];}catch(e){return [];}}
+  function markPrinted(id){var a=printedSet();a.push(id);if(a.length>300)a=a.slice(-300);try{appStorage.setItem(PRK,JSON.stringify(a));}catch(e){}}
   function finishPq(id){delete PQ[id];markPrinted(id);if(window.__ksDel)window.__ksDel(id);renderPq();}
   function pqIn(id,x){
     if(!isWide()||!x||x.del)return;
@@ -1744,7 +1746,7 @@
   /* ---------- المستودع والمبيعات: مواد ضمن مجموعات، وفواتير بيع تخصم من المستودع ---------- */
   /* الرصيد لا يُخزَّن: يُحسب = الكمية الافتتاحية + الوارد - الإخراج +/- الجرد - مبيعات الفواتير غير الملغاة */
   var SKM="khushfa-skm-v1",SKG="khushfa-skg-v1",SKV="khushfa-skv-v1",SKS="khushfa-sks-v1",SKP="khushfa-skp-v1";
-  function skLoad(k){try{var a=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(a)?a:[];}catch(e){return [];}}
+  function skLoad(k){try{var a=JSON.parse(appStorage.getItem(k)||"[]");return Array.isArray(a)?a:[];}catch(e){return [];}}
   var skMat=skLoad(SKM).filter(function(x){return x&&typeof x==="object";}),skGrp=skLoad(SKG).filter(function(x){return x&&typeof x==="object";}),skMov=skLoad(SKV).filter(function(x){return x&&typeof x==="object";}),skSal=skLoad(SKS).filter(function(x){return x&&typeof x==="object";}),skPur=skLoad(SKP).filter(function(x){return x&&typeof x==="object";});skSal.forEach(function(s){s.lines=Array.isArray(s.lines)?s.lines.filter(function(x){return x&&typeof x==="object";}):[];});skPur.forEach(function(p){p.lines=Array.isArray(p.lines)?p.lines.filter(function(x){return x&&typeof x==="object";}):[];});
   LED.stk={key:SKM,arr:skMat,f:[]};LED.stkg={key:SKG,arr:skGrp,f:[]};LED.mov={key:SKV,arr:skMov,f:[]};LED.sal={key:SKS,arr:skSal,f:[]};LED.pur={key:SKP,arr:skPur,f:[]};
   var skScreen="home",skArg=null,skDraft=null,skPeriod="day",skQ="",skAlloc=null,skPurchaseDraft=null,skPriceEditMode=false;
@@ -1752,7 +1754,7 @@
   function r2(x){return Math.round(x*100)/100;}
   function skN(v){var n=arNum(v);return isFinite(n)?n:0;}
   var skCurrency=window.KhushfaCurrency({
-    storage:localStorage,parseNumber:skN,toNumber:fnum,round2:r2
+    storage:appStorage,parseNumber:skN,toNumber:fnum,round2:r2
   });
   function skRate(){return skCurrency.rate();}
   function skUsdToSyp(v){return skCurrency.usdToSyp(v);}
@@ -1776,7 +1778,7 @@
     }
   });
   if(skCurrencyMigrationChanged){
-    try{localStorage.setItem(SKS,JSON.stringify(skSal));}
+    try{appStorage.setItem(SKS,JSON.stringify(skSal));}
     catch(currencySaveError){console.error("Khushfa USD migration could not be saved locally:",currencySaveError);alert("تعذر حفظ تحويل العملة محلياً. لا تتابع إدخال فواتير جديدة قبل إنشاء نسخة احتياطية.");}
   }
   function skCash(v){return fmoney(v)+" ل.س جديدة";}
@@ -2141,7 +2143,7 @@
     }
     try{
       ledSave(LED.stk);
-      var stored=JSON.parse(localStorage.getItem(SKM)||"[]");
+      var stored=JSON.parse(appStorage.getItem(SKM)||"[]");
       var persisted=stored.some(function(x){
         if(!x||String(x.id)!==String(savedMaterialId)||String(x.gid)!==String(gid))return false;
         return !savedRollId||(Array.isArray(x.rolls)&&x.rolls.some(function(r){return r&&String(r.id)===String(savedRollId);}));
@@ -2423,7 +2425,7 @@
     ledSave(LED.sal);
     if(savedInvoiceSnapshot){
       var localWriteOk=false;
-      try{var storedSales=JSON.parse(localStorage.getItem(SKS)||"[]"),storedInvoice=storedSales.filter(function(x){return x&&String(x.id)===String(ex.id);})[0];localWriteOk=!!storedInvoice&&JSON.stringify(storedInvoice)===JSON.stringify(ex);}catch(storageError){localWriteOk=false;}
+      try{var storedSales=JSON.parse(appStorage.getItem(SKS)||"[]"),storedInvoice=storedSales.filter(function(x){return x&&String(x.id)===String(ex.id);})[0];localWriteOk=!!storedInvoice&&JSON.stringify(storedInvoice)===JSON.stringify(ex);}catch(storageError){localWriteOk=false;}
       if(!localWriteOk){
         var originalInvoice=JSON.parse(savedInvoiceSnapshot);
         Object.keys(ex).forEach(function(key){delete ex[key];});
