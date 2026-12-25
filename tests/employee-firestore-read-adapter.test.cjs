@@ -85,7 +85,7 @@ test('loads sanitized measurement jobs and rejects payloads containing private f
   const rows = await adapter.list('jobs');
   assert.equal(rows[0].data.head.name, 'Customer');
   assert.equal(rows[0].data.rooms[0].wins[0].w, 200);
-  assert.match(calls[1][1], /^stores\\/manager-uid\\/employeeViews\\/jobs\\/items$/);
+  assert.equal(calls[1][1], 'stores/manager-uid/employeeViews/jobs/items');
   const unsafe = harness({ rows: [
     { id: 'job-1', data: { id: 'job-1', payload: JSON.stringify({ ...safeJob, head: { name: 'Customer', deposit: 200 } }) } }
   ]});
