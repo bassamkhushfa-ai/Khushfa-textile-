@@ -17,7 +17,9 @@
     "js/sales-core.js",
     "js/currency-settings.js",
     "js/customer-accounts-ui.js",
-    "js/measurement-app.js"
+    "js/measurement-app.js",
+    "js/service-worker-register.js",
+    "js/emoji-compat.js"
   ];
   function create(options){
     options=options||{};
