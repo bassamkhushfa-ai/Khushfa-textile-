@@ -30,11 +30,11 @@ test('employee coordinator loads only approved view collections and nested docum
   const calls = [];
   const rows = {
     jobs: [{ id: 'job-1', data: { id: 'job-1', head: { name: 'Customer' }, rooms: [] } }],
-    cats: [], whf: [], whs: [], invg: [], inv: [], stkg: [{ id: 'sg1', data: { id: 'sg1', name: 'بالمن' } }], fabs: [{ id: 'f1', data: { id: 'f1' } }],
+    cats: [], whf: [], whs: [], invg: [], inv: [], stkg: [{ id: 'sg1', data: { id: 'sg1', name: 'بالمن' } }], fabs: [{ id: 'f1', data: { id: 'f1', cust: 'Customer' } }],
     sales: [{ id: 's1', data: { id: 's1' } }],
-    inventory: [{ id: 'i1', data: { id: 'i1' } }],
+    inventory: [{ id: 'i1', data: { id: 'i1', name: 'Fabric', rolls: [] } }],
     movements: [],
-    customerAccounts: [{ id: 'c1', data: { id: 'c1' } }],
+    customerAccounts: [{ id: 'c1', data: { id: 'c1', customerKey: 'customer-1', name: 'Customer' } }],
     lines: [{ id: 'l1', data: { name: 'Fabric' } }],
     priceEdits: [],
     rolls: [{ id: 'r1', data: { id: 'r1' } }],
@@ -65,6 +65,11 @@ test('employee coordinator loads only approved view collections and nested docum
   assert.ok(calls.some(([kind]) => kind === 'fabs'));
   assert.deepEqual(snapshot.collections.lines, [{ parentId: 's1', rows: rows.lines }]);
   assert.deepEqual(snapshot.collections.rolls, [{ parentId: 'i1', rows: rows.rolls }]);
+  assert.equal(snapshot.kappPayload.jobs['job-1'].id, 'job-1');
+  assert.equal(snapshot.kappPayload.stk.i1.name, 'Fabric');
+  assert.equal(snapshot.kappPayload.sal.c1.cust, 'Customer');
+  assert.deepEqual(snapshot.kappPayload.pur, {});
+  assert.deepEqual(snapshot.kappPayload.open, {});
   assert.ok(calls.some(([kind]) => kind === 'customerAccounts'));
   assert.ok(!calls.some(([kind]) => ['purchases', 'privateFinanceSales'].includes(kind)));
 });
