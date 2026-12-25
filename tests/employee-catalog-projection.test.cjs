@@ -28,7 +28,7 @@ test('rejects unknown, nested and finance-bearing catalog fields', () => {
 });
 
 test('rejects invalid IDs, duplicates and missing parent references', () => {
-  assert.throws(() => projectEmployeeCatalog([{ id: 'x' }, { id: 'x' }], 'invg'),
+  assert.throws(() => projectEmployeeCatalog([{ id: 'x', name: 'Group' }, { id: 'x', name: 'Group' }], 'invg'),
     /EMPLOYEE_CATALOG_ID_INVALID_OR_DUPLICATE/);
   assert.throws(() => projectEmployeeCatalog([{ id: 'x', gid: '' }], 'inv'),
     /EMPLOYEE_CATALOG_REQUIRED_FIELD_MISSING/);
