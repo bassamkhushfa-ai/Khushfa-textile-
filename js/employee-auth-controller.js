@@ -195,8 +195,20 @@ function createEmployeeAuthController(options) {
     if (typeof authSdk.onAuthStateChanged !== 'function') {
       throw new TypeError('authSdk.onAuthStateChanged is required to start');
     }
+    let initialAuthState = true;
     publish('waiting-auth', null, null);
-    unsubscribe = authSdk.onAuthStateChanged(auth, user => { authorize(user); });
+    unsubscribe = authSdk.onAuthStateChanged(auth, user => {
+      if (initialAuthState) {
+        initialAuthState = false;
+        // Firebase restores a persisted user automatically on page load.
+        // Do not run membership checks or start the store runtime until the
+        // person explicitly submits the sign-in form. Keep the Firebase
+        // session intact so valid credentials can re-authorize it safely.
+        publish(user ? 'idle' : 'signed-out', null, null);
+        return;
+      }
+      authorize(user);
+    });
   }
 
   function stop() {
