@@ -6,7 +6,7 @@ const { validateEmployeeProjection } = require('./employee-projection-guard');
 
 function mapEmployeeViewPath(sourcePath) {
   let m;
-  if ((m = sourcePath.match(/^stores\/[^/]+\/(cats|whf|whs|invg|inv|fabs)\/([^/]+)$/))) return m[1] + '/items/' + m[2];
+  if ((m = sourcePath.match(/^stores\/[^/]+\/(cats|whf|whs|invg|inv|stkg|fabs)\/([^/]+)$/))) return m[1] + '/items/' + m[2];
   if ((m = sourcePath.match(/^stores\/[^/]+\/jobs\/([^/]+)$/))) return 'jobs/items/' + m[1];
   if ((m = sourcePath.match(/^stores\/[^/]+\/sales\/([^/]+)$/))) return 'sales/items/' + m[1];
   if ((m = sourcePath.match(/^stores\/[^/]+\/sales\/([^/]+)\/lines\/([^/]+)$/))) return 'sales/items/' + m[1] + '/lines/' + m[2];
