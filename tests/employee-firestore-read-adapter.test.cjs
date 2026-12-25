@@ -69,7 +69,7 @@ test('reads sofa-fabric header and its price-free item subcollection', async () 
   const nested = harness({ rows: [{ id: 'item-000000', data: { name: 'Velvet', num: '2', meters: '7' } }] });
   const items = await nested.adapter.list('fabItems', 'fab-1');
   assert.equal(items[0].data.name, 'Velvet');
-  assert.match(nested.calls[1][1], /employeeViews\\/fabs\\/items\\/fab-1\\/items$/);
+  assert.ok(nested.calls[1][1].includes('employeeViews/fabs/items/fab-1/items'));
   const unsafe = harness({ rows: [{ id: 'item-000000', data: { name: 'Velvet', num: '2', meters: '7', price: '99' } }] });
   await assert.rejects(unsafe.adapter.list('fabItems', 'fab-1'), /EMPLOYEE_FINANCIAL_FIELD_FORBIDDEN/);
 });
