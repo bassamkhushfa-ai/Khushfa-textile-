@@ -129,7 +129,16 @@ function createEmployeeBrowserRuntime(options) {
     createEmployeeAccount:(email,password)=>authCall('createEmployeeAccount',[email,password]),
     resendVerification:()=>authCall('resendVerification'),
     refreshVerification:()=>authCall('refreshVerification'),
-    signOut:()=>authCall('signOut'),
+    signOut:async()=>{
+      if(saveHook&&typeof saveHook.flush==='function'){
+        const result=await saveHook.flush();
+        if(!result||result.committed!==true){
+          const error=result&&result.error||new Error('EMPLOYEE_PENDING_CHANGES_NOT_SAVED');
+          throw error;
+        }
+      }
+      return authCall('signOut');
+    },
     commitEmployeeSnapshot:async()=>{
       if (!activeSession || activeSession.role !== 'employee' || !storeRuntime ||
           typeof storeRuntime.commitEmployeeSnapshot !== 'function') {
