@@ -76,8 +76,12 @@ function mergeEmployeeOperationalDocuments(snapshot,documents){
   const lines=entry.lines.size
    ? Array.from(entry.lines.entries()).sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1])
    : (existing&&Array.isArray(existing.lines)?existing.lines:[]);
-  saleUpdates.push({...existing,...(entry.header||{}),lines,
-   priceEdits:[...(existing&&Array.isArray(existing.priceEdits)?existing.priceEdits:[]),...entry.priceEdits]});
+  const history=[],seenHistory=new Set();
+  for(const edit of [...(existing&&Array.isArray(existing.priceEdits)?existing.priceEdits:[]),...entry.priceEdits]){
+   const key=String(edit.at)+'|'+String(edit.lineIndex)+'|'+String(edit.oldPrice)+'|'+String(edit.newPrice);
+   if(!seenHistory.has(key)){seenHistory.add(key);history.push({...edit});}
+  }
+  saleUpdates.push({...existing,...(entry.header||{}),lines,priceEdits:history});
  }
  let inventoryUpdates=[];
  for(const [id,entry] of inventory){
