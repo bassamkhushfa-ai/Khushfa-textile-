@@ -1,0 +1,82 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createEmployeeStoreSyncCoordinator } = require('../js/employee-store-sync-coordinator');
+
+const base = {
+  uid: 'uid-1', storeId: 'store-1', role: 'manager',
+  emailVerified: true, membershipActive: true
+};
+
+test('manager coordinator adapts and publishes only a store-scoped plan', async () => {
+  const calls = [];
+  const coordinator = createEmployeeStoreSyncCoordinator({
+    session: base,
+    adaptSnapshot: snapshot => ({ safe: snapshot.value }),
+    buildPublicationPlan: (adapted, storeId) => ({
+      mode: 'employee-view-publication-plan', executed: false, storeId,
+      adapted, publications: []
+    }),
+    publisher: { publish: async plan => { calls.push(plan); return { published: true }; } }
+  });
+  const result = await coordinator.publishSnapshot({ value: 7 });
+  assert.equal(result.published, true);
+  assert.equal(calls[0].storeId, 'store-1');
+  assert.equal(calls[0].adapted.safe, 7);
+});
+
+test('employee coordinator loads only approved view collections and nested documents', async () => {
+  const calls = [];
+  const rows = {
+    sales: [{ id: 's1', data: { id: 's1' } }],
+    inventory: [{ id: 'i1', data: { id: 'i1' } }],
+    movements: [],
+    customerAccounts: [{ id: 'c1', data: { id: 'c1' } }],
+    lines: [{ id: 'l1', data: { name: 'Fabric' } }],
+    priceEdits: [],
+    rolls: [{ id: 'r1', data: { id: 'r1' } }]
+  };
+  const coordinator = createEmployeeStoreSyncCoordinator({
+    session: { ...base, role: 'employee' },
+    reader: {
+      list: async (kind, parentId) => {
+        calls.push([kind, parentId || null]);
+        return parentId ? rows[kind] : rows[kind];
+      },
+      get: async () => null
+    }
+  });
+  const snapshot = await coordinator.loadEmployeeSnapshot();
+  assert.equal(snapshot.mode, 'employee-store-snapshot');
+  assert.equal(snapshot.storeId, 'store-1');
+  assert.deepEqual(snapshot.collections.sales, rows.sales);
+  assert.deepEqual(snapshot.collections.lines, [{ parentId: 's1', rows: rows.lines }]);
+  assert.deepEqual(snapshot.collections.rolls, [{ parentId: 'i1', rows: rows.rolls }]);
+  assert.ok(calls.some(([kind]) => kind === 'customerAccounts'));
+  assert.ok(!calls.some(([kind]) => ['purchases', 'privateFinanceSales'].includes(kind)));
+});
+
+test('coordinator rejects unverified, inactive, or invalid sessions', () => {
+  for (const patch of [
+    { emailVerified: false }, { membershipActive: false }, { role: 'owner' },
+    { storeId: '' }, { uid: '' }
+  ]) {
+    assert.throws(() => createEmployeeStoreSyncCoordinator({
+      session: { ...base, ...patch }, publisher: {}, reader: {}
+    }), /STORE_SYNC_SESSION_INVALID/);
+  }
+});
+
+test('manager coordinator rejects a plan for another store', async () => {
+  const coordinator = createEmployeeStoreSyncCoordinator({
+    session: base,
+    adaptSnapshot: value => value,
+    buildPublicationPlan: () => ({
+      mode: 'employee-view-publication-plan', executed: false,
+      storeId: 'other-store', publications: []
+    }),
+    publisher: { publish: async () => assert.fail('must not publish') }
+  });
+  await assert.rejects(coordinator.publishSnapshot({}), /STORE_SYNC_PUBLICATION_PLAN_INVALID/);
+});
