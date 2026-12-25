@@ -3511,6 +3511,7 @@
         const employeeList = inviteRoot && inviteRoot.querySelector("[data-employee-list]");
         const inviteButton = inviteRoot && inviteRoot.querySelector("[data-invite-create]");
         const inviteRefresh = inviteRoot && inviteRoot.querySelector("[data-employee-refresh]");
+        const managerSyncButton = inviteRoot && inviteRoot.querySelector("[data-manager-sync]");
         const inviteContext = options.inviteContext || (function() {
           const params = new URLSearchParams(root.location && root.location.search || "");
           const storeId = params.get("storeId");
@@ -3518,6 +3519,7 @@
           return storeId && inviteId ? Object.freeze({ storeId, inviteId }) : null;
         })();
         let firebase = null;
+        let activeStoreRuntime = null;
         let managerInvitationAdapter = null;
         let activeSession = null;
         let composition = null;
@@ -3586,6 +3588,7 @@
             if (status === "signed-out" || status === "stopped" || status === "access-denied" || status === "error") {
               activeSession = null;
               managerInvitationAdapter = null;
+              activeStoreRuntime = null;
               if (status === "signed-out" && hadActiveSession && root.location && typeof root.location.reload === "function") {
                 root.location.reload();
               }
@@ -3639,7 +3642,8 @@
               } else {
                 managerInvitationAdapter = null;
               }
-              return modules.createEmployeeKappStoreRuntime(runtimeOptions);
+              activeStoreRuntime = modules.createEmployeeKappStoreRuntime(runtimeOptions);
+              return activeStoreRuntime;
             },
             getKapp: () => root.KAPP,
             prepareStorage,
@@ -3673,6 +3677,15 @@
           const result = Object.freeze({ ...invite, url: url.toString() });
           setStatus("\u0631\u0627\u0628\u0637 \u062F\u0639\u0648\u0629 \u0627\u0644\u0645\u0648\u0638\u0641: " + result.url);
           return result;
+        }
+        async function refreshStoreData() {
+          if (!activeSession || activeSession.role !== "manager" || !activeStoreRuntime || typeof activeStoreRuntime.refreshManagerOperationalState !== "function" || typeof activeStoreRuntime.publishManagerSnapshot !== "function") {
+            throw new Error("ACTIVE_MANAGER_SYNC_RUNTIME_REQUIRED");
+          }
+          await activeStoreRuntime.refreshManagerOperationalState();
+          await activeStoreRuntime.publishManagerSnapshot();
+          setStatus("\u062A\u0645 \u0627\u0633\u062A\u0644\u0627\u0645 \u062A\u063A\u064A\u064A\u0631\u0627\u062A \u0627\u0644\u0645\u0648\u0638\u0641\u064A\u0646 \u0648\u062A\u062D\u062F\u064A\u062B \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0634\u062A\u0631\u0643\u0629.");
+          return Object.freeze({ refreshed: true, storeId: activeSession.storeId });
         }
         async function refreshEmployees() {
           if (!activeSession || activeSession.role !== "manager" || !managerInvitationAdapter) {
@@ -3719,6 +3732,16 @@
             inviteButton.disabled = false;
           }
         });
+        if (managerSyncButton) managerSyncButton.addEventListener("click", async () => {
+          managerSyncButton.disabled = true;
+          try {
+            await refreshStoreData();
+          } catch (error) {
+            setStatus("\u062A\u0639\u0630\u0631\u062A \u0645\u0632\u0627\u0645\u0646\u0629 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0648\u0638\u0641\u064A\u0646: " + String(error && (error.code || error.message) || error));
+          } finally {
+            managerSyncButton.disabled = false;
+          }
+        });
         if (inviteRefresh) inviteRefresh.addEventListener("click", () => {
           void refreshEmployees().catch((error) => setStatus("\u062A\u0639\u0630\u0631 \u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0645\u0648\u0638\u0641\u064A\u0646: " + String(error && (error.code || error.message) || error)));
         });
@@ -3738,6 +3761,7 @@
             await composition.stop();
             activeSession = null;
             managerInvitationAdapter = null;
+            activeStoreRuntime = null;
             if (document.body && document.body.classList && typeof document.body.classList.toggle === "function") document.body.classList.toggle("kh-employee-role", false);
             appRoot.hidden = true;
             authRoot.hidden = false;
@@ -3745,6 +3769,7 @@
           },
           createInvite,
           refreshEmployees,
+          refreshStoreData,
           status: () => Object.freeze({
             started,
             role: activeSession && activeSession.role || null,
