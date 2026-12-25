@@ -30,6 +30,7 @@ test('merges employee sale price and inventory changes while preserving manager-
 test('retains existing invoice lines and audit history when only an audit document is supplied',()=>{
  const original={sal:[{id:'s2',no:'2',lines:[{name:'Existing',q:1,p:5,c:2}],priceEdits:[{lineIndex:0,oldPrice:4,newPrice:5,at:1}]}],stk:[],mov:[]};
  const result=mergeEmployeeOperationalDocuments(original,[
+  {path:'stores/owner/sales/s2/priceEdits/edit-000000',data:{lineIndex:0,oldPrice:4,newPrice:5,at:1}},
   {path:'stores/owner/sales/s2/priceEdits/edit-000001',data:{lineIndex:0,oldPrice:5,newPrice:6,at:2}}
  ]);
  assert.equal(result.sal[0].lines[0].name,'Existing');
