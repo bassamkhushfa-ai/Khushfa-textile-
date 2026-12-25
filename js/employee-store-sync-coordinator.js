@@ -1,5 +1,7 @@
 'use strict';
 
+const { createEmployeeKappSnapshot } = require('./employee-kapp-snapshot-adapter');
+
 /*
  * Role-aware store sync coordinator prototype.
  * It composes the already-tested projection/publisher/reader modules but is
