@@ -10,6 +10,15 @@ class FakeTimestamp {
   toMillis() { return this.ms; }
 }
 
+function clone(value) {
+  if (value instanceof FakeTimestamp) return new FakeTimestamp(value.ms);
+  if (Array.isArray(value)) return value.map(clone);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, clone(item)]));
+  }
+  return value;
+}
+
 function harness({ uid, email, role = 'manager', storeId = 'manager-uid',
   managerActive = true, employeeActive = true, now = 100000 } = {}) {
   const docs = new Map();
@@ -26,7 +35,7 @@ function harness({ uid, email, role = 'manager', storeId = 'manager-uid',
   const snap = (value, id) => ({
     id,
     exists: () => value !== undefined,
-    data: () => value === undefined ? undefined : structuredClone(value)
+    data: () => value === undefined ? undefined : clone(value)
   });
   const sdk = {
     doc: (_db, ...parts) => ref(...parts),
@@ -49,7 +58,7 @@ function harness({ uid, email, role = 'manager', storeId = 'manager-uid',
       };
       const result = await callback(tx);
       for (const write of writes) {
-        if (write.type === 'set') docs.set(write.key, structuredClone(write.value));
+        if (write.type === 'set') docs.set(write.key, clone(write.value));
         else {
           const old = docs.get(write.key);
           if (!old) throw new Error('FAKE_DOCUMENT_MISSING');
@@ -138,6 +147,14 @@ test('acceptance rejects unverified, mismatched, expired and existing-member cas
   await assert.rejects(employee.acceptInvite({ storeId: 'manager-uid', inviteId: 'invite-1' }),
     /invitation-expired/);
   assert.equal(h.docs.has('stores/manager-uid/members/staff-uid'), false);
+  h.docs.set('stores/manager-uid/members/staff-uid', {
+    uid: 'staff-uid', email: 'staff@example.com', role: 'employee', active: true
+  });
+  const pending = h.docs.get('stores/manager-uid/invites/invite-1');
+  pending.expiresAt = new FakeTimestamp(h.now + 5000);
+  h.docs.set('stores/manager-uid/invites/invite-1', pending);
+  await assert.rejects(employee.acceptInvite({ storeId: 'manager-uid', inviteId: 'invite-1' }),
+    /MEMBERSHIP_ALREADY_EXISTS/);
 });
 
 test('manager can list and deactivate employees but cannot target manager memberships', async () => {
