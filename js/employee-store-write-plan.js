@@ -12,6 +12,31 @@ const { validateEmployeeProjection } = require('./employee-projection-guard');
 const OPERATIONAL_DOCUMENT = /^(sales\/[^/]+|sales\/[^/]+\/lines\/[^/]+|inventory\/[^/]+|inventory\/[^/]+\/rolls\/[^/]+|movements\/[^/]+)$/;
 const PRICE_EDIT_DOCUMENT = /^sales\/[^/]+\/priceEdits\/[^/]+$/;
 
+const SCHEMAS = [
+  { pattern: /^sales\/([^/]+)$/, fields: ['id','no','ts','d','cust','customerKey','phone','kind','type','currency','disc','paid','note','void','rollerJobId'], required: ['id','no','ts'], idField: 'id' },
+  { pattern: /^sales\/[^/]+\/lines\/[^/]+$/, fields: ['mid','rid','name','num','roll','external','q','p'], required: ['name','q','p'] },
+  { pattern: /^sales\/[^/]+\/priceEdits\/[^/]+$/, fields: ['lineIndex','item','oldPrice','newPrice','at'], required: ['lineIndex','oldPrice','newPrice','at'] },
+  { pattern: /^inventory\/([^/]+)$/, fields: ['id','gid','name','num','warehouse','open','ws','rt','min','external'], required: ['id','name'], idField: 'id' },
+  { pattern: /^inventory\/[^/]+\/rolls\/([^/]+)$/, fields: ['id','name','open','warehouse'], required: ['id','name'], idField: 'id' },
+  { pattern: /^movements\/([^/]+)$/, fields: ['id','mid','rid','t','q','ts','d'], required: ['id','mid','t','q'], idField: 'id' }
+];
+
+function validateExactDocument(relativePath, data) {
+  const schema = SCHEMAS.find(item => item.pattern.test(relativePath));
+  if (!schema) throw new Error('EMPLOYEE_DOCUMENT_PATH_NOT_APPROVED');
+  const keys = Object.keys(data);
+  if (keys.some(key => !schema.fields.includes(key))) {
+    throw new Error('EMPLOYEE_DOCUMENT_FIELD_NOT_APPROVED');
+  }
+  if (schema.required.some(key => !Object.hasOwn(data, key) || data[key] == null)) {
+    throw new Error('EMPLOYEE_DOCUMENT_REQUIRED_FIELD_MISSING');
+  }
+  const match = relativePath.match(schema.pattern);
+  if (schema.idField && String(data[schema.idField]) !== match[1]) {
+    throw new Error('EMPLOYEE_DOCUMENT_ID_MISMATCH');
+  }
+}
+
 function createEmployeeStoreWritePlan(session, projectionResult) {
   const contract = createStoreSyncContract(session);
   if (contract.session.role !== 'employee') {
@@ -42,6 +67,7 @@ function createEmployeeStoreWritePlan(session, projectionResult) {
     seen.add(relativePath);
 
     validateEmployeeProjection(document.data);
+    validateExactDocument(relativePath, document.data);
 
     if (OPERATIONAL_DOCUMENT.test(relativePath)) {
       writes.push(Object.freeze({
