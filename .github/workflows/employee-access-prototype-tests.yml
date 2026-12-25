@@ -49,6 +49,7 @@ jobs:
           node tests/employee-store-sync-factory.test.cjs
           node tests/employee-store-sync-factory.integration.test.cjs
           node tests/employee-kapp-runtime-compatibility.test.cjs
+          node tests/employee-kapp-remote-payload.test.cjs
           node tests/migration-dry-run.test.cjs
           node tests/financial-reconciliation.test.cjs
           node tests/financial-metrics.test.cjs
