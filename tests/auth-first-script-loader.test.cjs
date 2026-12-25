@@ -51,6 +51,28 @@ const api=sandbox.KHRuntimeScriptLoader;
   assert.ok(!api.manifest.includes("js/firebase-sync.js"),"legacy UID sync must never be loaded by auth-first boot");
   assert.ok(calls.every(x=>x.session.uid==="employee-uid"&&x.session.email==="staff@example.com"&&x.session.role==="employee"&&x.session.emailVerified===true&&x.session.membershipActive===true));
   assert.equal(loader.loaded().length,api.manifest.length+1);
+  assert.equal(calls.find(x=>x.path==="[store-sync]").session.legacyManager,false,
+    "employee sessions must not receive the legacy manager compatibility marker");
+
+  let managerRuntimeSession=null;
+  const managerLoader=api.create({
+    async prepareStorage(){return scopedStorage;},
+    async loadScript(){},
+    async startStoreSync(value){managerRuntimeSession=value;}
+  });
+  const managerSession={uid:"manager-uid",email:"owner@example.com",storeId:"manager-uid",
+    role:"manager",emailVerified:true,membershipActive:true,legacyManager:true};
+  await managerLoader.start(managerSession);
+  assert.equal(managerRuntimeSession.legacyManager,true,
+    "verified UID-scoped legacy manager marker must reach the store runtime");
+  const mismatchedManagerLoader=api.create({
+    async prepareStorage(){return scopedStorage;},
+    async loadScript(){},
+    async startStoreSync(value){managerRuntimeSession=value;}
+  });
+  await mismatchedManagerLoader.start({...managerSession,storeId:"another-store"});
+  assert.equal(managerRuntimeSession.legacyManager,false,
+    "legacy manager marker must be stripped when storeId differs from the manager UID");
   await assert.rejects(loader.start(session),/already started/);
   loader.reset();
   assert.equal(loader.loaded().length,0);
