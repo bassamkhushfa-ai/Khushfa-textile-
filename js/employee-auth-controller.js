@@ -87,7 +87,8 @@ function createEmployeeAuthController(options) {
       storeId,
       role: member.role,
       emailVerified: true,
-      membershipActive: true
+      membershipActive: true,
+      legacyManager: member.legacyManager === true
     });
     if (typeof options.onAuthorized === 'function') await options.onAuthorized(session);
     if (ticket !== generation) return current;
