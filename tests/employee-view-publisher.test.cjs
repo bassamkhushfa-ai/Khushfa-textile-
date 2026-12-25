@@ -54,7 +54,7 @@ test('manager publishes validated employee view docs in one batch', async () => 
   const { publisher, calls } = harness();
   const plan = createEmployeeViewPublicationPlan(fixture(), session.storeId);
   const result = await publisher.publish(plan);
-  assert.deepEqual(result, { published: true, storeId: session.storeId, writeCount: 7 });
+  assert.deepEqual(result, { published: true, storeId: session.storeId, writeCount: 7, skippedExistingCount: 0 });
   const commit = calls.find(x => x[0] === 'commit');
   assert.equal(commit[1].length, 7);
   assert.ok(commit[1].every(x => x.path.includes('/employeeViews/')));
