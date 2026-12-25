@@ -21,6 +21,7 @@ const { projectEmployeeStockGroups } = require('./employee-stock-group-projectio
 const { projectEmployeeCustomerIdentity } = require('./employee-customer-identity-projection');
 const { projectEmployeeJobs } = require('./employee-job-projection');
 const { projectEmployeeCatalogs } = require('./employee-catalog-projection');
+const { projectEmployeeFabs } = require('./employee-fabs-projection');
 
 const FINANCE_KEYS = new Set([
   'buy', 'c', 'cost', 'costusd', 'purchasecost', 'purchaseprice',
@@ -234,7 +235,7 @@ function adaptLegacySnapshot(snapshot) {
 
   const publicCollections = {};
   publicCollections.jobs = projectEmployeeJobs(Object.fromEntries(source.jobs.map(job => [String(job.id), job])));
-  publicCollections.fabs = cleanEmployee(source.fabs);
+  publicCollections.fabs = projectEmployeeFabs(source.fabs);
   Object.assign(publicCollections, projectEmployeeCatalogs({
     cats: source.cats, whs: source.whs, whf: source.whf,
     inv: source.inv, invg: source.invg
