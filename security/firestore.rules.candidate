@@ -238,11 +238,7 @@ service cloud.firestore {
       // Balances, opening balances, payments and ledger data belong elsewhere.
       allow read: if isManager(storeId) || (hasActiveMembership(storeId) && hasOnlyCustomerIdentityFields(resource.data, accountId));
       allow create, update: if isManager(storeId)
-        && hasOnlyCustomerIdentityFields(request.resource.data)
-        && request.resource.data.id == accountId
-        && request.resource.data.customerKey is string
-        && request.resource.data.name is string
-        && (!("phone" in request.resource.data) || request.resource.data.phone is string);
+        && hasOnlyCustomerIdentityFields(request.resource.data, accountId);
       allow delete: if isManager(storeId);
     }
 
