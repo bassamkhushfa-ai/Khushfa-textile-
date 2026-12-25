@@ -8,7 +8,7 @@ function fixture() {
   return {
     employee: {
       collections: {
-        cats: [], whf: [], whs: [], invg: [], inv: [],
+        fabs: [], cats: [], whf: [], whs: [], invg: [], inv: [],
         jobs: { 'job-1': { id: 'job-1', head: { name: 'Customer', deposit: 30 }, rooms: [{ name: 'Room', price: 99, wins: [{ w: 100, buy: 4, photos: ['x'] }] }] } },
         sal: [{
           id: 'sale-1', no: 'S-1', ts: 100, cust: 'Customer',
