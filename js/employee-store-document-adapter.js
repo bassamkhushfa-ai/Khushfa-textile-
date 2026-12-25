@@ -23,6 +23,7 @@ const CUSTOMER_FIELDS = new Set(['id', 'customerKey', 'name', 'phone']);
 const { projectEmployeeJobs } = require('./employee-job-projection');
 const { projectEmployeeCatalogs } = require('./employee-catalog-projection');
 const { projectEmployeeFabs } = require('./employee-fabs-projection');
+const { projectEmployeeStockGroups } = require('./employee-stock-group-projection');
 
 function assertId(value, code) {
   if (value == null || !String(value).trim() || String(value).includes('/')) {
@@ -98,6 +99,11 @@ function buildEmployeeStoreDocuments(adaptedSnapshot, storeId) {
     (items || []).forEach((item, index) => {
       add('fabs/' + id + '/items/item-' + String(index).padStart(6, '0'), item);
     });
+  }
+
+  for (const group of projectEmployeeStockGroups(requireArray(collections.stkg, 'EMPLOYEE_STKG_REQUIRED'))) {
+    const id = assertId(group.id, 'EMPLOYEE_STOCK_GROUP_ID_REQUIRED');
+    add('stkg/' + id, { id, name: group.name });
   }
 
   for (const name of ['cats', 'whf', 'whs', 'invg', 'inv']) {
