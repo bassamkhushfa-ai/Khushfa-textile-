@@ -32,7 +32,7 @@ const {createEmployeeAuthShell}=require('../js/employee-auth-shell');
  invitation=false; shell.setMode('manager-create');
  await shell.submit();
  await shell.resend(); await shell.refresh(); await shell.signOut();
- assert.deepEqual(calls.filter(x=>['signIn','create','resend','refresh','signOut'].includes(x[0])),[
+ assert.deepEqual(calls.filter(x=>['signIn','create','createManager','resend','refresh','signOut'].includes(x[0])),[
   ['signIn','staff@example.com','secret1'],['create','staff@example.com','secret1'],
   ['createManager','staff@example.com','secret1'],['resend'],['refresh'],['signOut']
  ]);
