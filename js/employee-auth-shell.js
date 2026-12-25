@@ -40,6 +40,7 @@ function createEmployeeAuthShell(options) {
     if (code.includes('auth/invalid-credential') || code.includes('auth/wrong-password') || code.includes('auth/user-not-found')) return 'بيانات تسجيل الدخول غير صحيحة. تحقق من البريد وكلمة المرور.';
     if (code.includes('auth/too-many-requests')) return 'تم إيقاف محاولات الدخول مؤقتاً لكثرة المحاولات. حاول لاحقاً.';
     if (code.includes('auth/network-request-failed') || code.includes('unavailable')) return 'تعذر الاتصال بخدمة الدخول أو قاعدة البيانات. تحقق من الإنترنت وحاول مجدداً.';
+    if (code && code !== 'error') return 'تفاصيل الخطأ من النظام: ' + code.slice(0, 180);
     return messages.error;
   }
   function render(state) {
