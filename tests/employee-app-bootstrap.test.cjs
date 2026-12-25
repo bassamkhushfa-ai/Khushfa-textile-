@@ -15,7 +15,7 @@ function node(){
  };
 }
 function fixture(role='manager'){
- const auth=node(),app=node(),invite=node(),email=node(),result=node(),list=node(),create=node(),refresh=node(),managerSync=node(),saveStatus=node();
+ const auth=node(),app=node(),invite=node(),email=node(),result=node(),list=node(),create=node(),refresh=node(),managerSync=node(),saveStatus=node(),employeeSync=node();
  invite.querySelector=selector=>({
   '[data-invite-email]':email,
   '[data-invite-result]':result,
