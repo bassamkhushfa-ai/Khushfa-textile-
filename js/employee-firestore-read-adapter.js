@@ -128,13 +128,13 @@ function createEmployeeFirestoreReadAdapter(options) {
     }
     await verifyMembership();
     let ref;
-    if (kind === 'lines' || kind === 'priceEdits' || kind === 'rolls') {
+    if (kind === 'lines' || kind === 'priceEdits' || kind === 'rolls' || kind === 'fabItems') {
       if (typeof parentId !== 'string' || !parentId.trim() || parentId.includes('/')) {
         throw new Error('EMPLOYEE_READ_PARENT_ID_INVALID');
       }
-      const parentView = kind === 'rolls' ? 'inventory' : 'sales';
+      const parentView = kind === 'rolls' ? 'inventory' : kind === 'fabItems' ? 'fabs' : 'sales';
       ref = sdk.doc(db, 'stores', contract.session.storeId,
-        'employeeViews', parentView, 'items', parentId, kind, id);
+        'employeeViews', parentView, 'items', parentId, kind === 'fabItems' ? 'items' : kind, id);
     } else {
       ref = sdk.doc(db, 'stores', contract.session.storeId,
         'employeeViews', kind, 'items', id);
