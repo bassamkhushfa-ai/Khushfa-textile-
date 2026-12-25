@@ -112,6 +112,17 @@ function createEmployeeBrowserRuntime(options) {
     resendVerification:()=>authCall('resendVerification'),
     refreshVerification:()=>authCall('refreshVerification'),
     signOut:()=>authCall('signOut'),
+    commitEmployeeSnapshot:async()=>{
+      if (!activeSession || activeSession.role !== 'employee' || !storeRuntime ||
+          typeof storeRuntime.commitEmployeeSnapshot !== 'function') {
+        throw new Error('EMPLOYEE_WRITE_RUNTIME_NOT_AVAILABLE');
+      }
+      const session = activeSession, ticket = activeTicket;
+      if (!isCurrent(session, ticket)) throw new Error('AUTH_SESSION_STALE');
+      const result = await storeRuntime.commitEmployeeSnapshot();
+      if (!isCurrent(session, ticket)) throw new Error('AUTH_SESSION_STALE');
+      return result;
+    },
     status:()=>Object.freeze({
       started,uid:activeSession && activeSession.uid || null,
       role:activeSession && activeSession.role || null,
