@@ -8,6 +8,7 @@ function fixture() {
   return {
     employee: {
       collections: {
+        jobs: { 'job-1': { id: 'job-1', head: { name: 'Customer', deposit: 30 }, rooms: [{ name: 'Room', price: 99, wins: [{ w: 100, buy: 4, photos: ['x'] }] }] } },
         sal: [{
           id: 'sale-1', no: 'S-1', ts: 100, cust: 'Customer',
           currency: 'USD', paid: 5,
@@ -32,6 +33,10 @@ test('maps approved employee projections into flat Firestore documents and subco
   const byPath = Object.fromEntries(result.documents.map(item => [item.path, item.data]));
 
   assert.equal(result.readOnly, true);
+  const jobDoc = byPath['stores/manager-uid/jobs/job-1'];
+  assert.equal(jobDoc.id, 'job-1');
+  assert.equal(JSON.parse(jobDoc.payload).head.deposit, undefined);
+  assert.equal(JSON.parse(jobDoc.payload).rooms[0].wins[0].buy, undefined);
   assert.equal(result.writesPerformed, 0);
   assert.deepEqual(byPath['stores/manager-uid/sales/sale-1'], {
     id: 'sale-1', no: 'S-1', ts: 100, cust: 'Customer', currency: 'USD', paid: 5
