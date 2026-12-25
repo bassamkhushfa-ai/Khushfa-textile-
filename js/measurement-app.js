@@ -2224,10 +2224,13 @@
   function skIn(m){
     var a=prompt("كم متراً في الرول الجديد من «"+m.name+"»؟","");if(a===null)return;
     var q=skN(a);if(!(q>0)){alert("اكتب عدد أمتار أكبر من صفر");return;}
-    var p=prompt("سعر الشراء الجديد للمتر — اتركه كما هو إذا لم يتغيّر",m.buy||"");
-    var rollBuy=fnum(m.buy);
-    if(p!==null&&skN(p)>0){rollBuy=skN(p);if(rollBuy!==fnum(m.buy)){m.buy=String(rollBuy);ledSave(LED.stk);}}
-    var wh=prompt("في أي مستودع تريد وضع الرول الجديد؟ أدخل 1 أو 2 أو 3",String(m.warehouse||"1"));if(wh===null)return;wh=String(wh).trim();if(["1","2","3"].indexOf(wh)<0){alert("رقم المستودع يجب أن يكون 1 أو 2 أو 3");return;}var rid="r"+ledNewId();m.rolls=m.rolls||[];m.rolls.push({id:rid,name:"رول "+(m.rolls.length+1),open:"0",warehouse:wh,buy:String(rollBuy)});ledSave(LED.stk);
+    var rollBuy="";
+    if(!isEmployeeSession){
+      var p=prompt("سعر الشراء الجديد للمتر — اتركه كما هو إذا لم يتغيّر",m.buy||"");
+      rollBuy=fnum(m.buy);
+      if(p!==null&&skN(p)>0){rollBuy=skN(p);if(rollBuy!==fnum(m.buy)){m.buy=String(rollBuy);ledSave(LED.stk);}}
+    }
+    var wh=prompt("في أي مستودع تريد وضع الرول الجديد؟ أدخل 1 أو 2 أو 3",String(m.warehouse||"1"));if(wh===null)return;wh=String(wh).trim();if(["1","2","3"].indexOf(wh)<0){alert("رقم المستودع يجب أن يكون 1 أو 2 أو 3");return;}var rid="r"+ledNewId();m.rolls=m.rolls||[];var newRoll={id:rid,name:"رول "+(m.rolls.length+1),open:"0",warehouse:wh};if(!isEmployeeSession)newRoll.buy=String(rollBuy);m.rolls.push(newRoll);ledSave(LED.stk);
     skAddMov(m.id,"in",q,"وارد — رول جديد",rid);skRender();
   }
   function skOut(m){
