@@ -86,6 +86,9 @@ function createEmployeeAppBootstrap(options) {
   function renderSession(state) {
     const status = state && state.state;
     const ready = status === 'ready' && state.session;
+    if (document.body && document.body.classList && typeof document.body.classList.toggle === 'function') {
+      document.body.classList.toggle('kh-employee-role', !!(ready && state.session.role === 'employee'));
+    }
     if (ready) {
       appRoot.hidden = false;
       authRoot.hidden = true;
