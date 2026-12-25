@@ -52,6 +52,10 @@ function createEmployeeBrowserRuntime(options) {
         });
         if (candidate.role === 'manager') {
           await storeRuntime.publishManagerSnapshot();
+          if (typeof storeRuntime.refreshManagerOperationalState !== 'function') {
+            throw new Error('MANAGER_OPERATIONAL_READBACK_NOT_AVAILABLE');
+          }
+          await storeRuntime.refreshManagerOperationalState();
         } else {
           await storeRuntime.refreshEmployeeSnapshot();
         }
