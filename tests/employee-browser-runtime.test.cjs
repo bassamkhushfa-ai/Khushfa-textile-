@@ -99,5 +99,23 @@ async function scenario(role) {
   await assert.rejects(staleAuth(staleSession),/AUTH_SESSION_STALE/);
   assert.equal(syncStarted,false);
   await staleRuntime.stop();
+
+  // Manager startup must fail closed if operational readback is not wired.
+  const managerSession={uid:'manager-1',email:'m@example.com',storeId:'manager-1',role:'manager',emailVerified:true,membershipActive:true};
+  let managerAuthorize;
+  const managerFirebase={auth:{currentUser:{uid:'manager-1',emailVerified:true}},db:{},authSdk:{},firestoreSdk:{}};
+  const incompleteManager=createEmployeeBrowserRuntime({
+    initializeFirebase:async()=>managerFirebase,
+    createAuthController:o=>({start(){managerAuthorize=o.onAuthorized;},stop(){}}),
+    createScriptLoader:o=>({failed:()=>false,loaded:()=>['scripts'],start:async s=>{await o.prepareStorage(s);await o.startStoreSync(s);}}),
+    createStoreRuntime:()=>({publishManagerSnapshot:async()=>{}}),
+    getKapp:()=>({snap(){},applyRemote(){}}),
+    prepareStorage:async()=>({getItem(){},setItem(){},removeItem(){}}),
+    loadScript:async()=>{},onState:()=>{}
+  });
+  await incompleteManager.start();
+  await assert.rejects(managerAuthorize(managerSession),/MANAGER_OPERATIONAL_READBACK_NOT_AVAILABLE/);
+  await incompleteManager.stop();
+
   console.log('employee browser runtime composition tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
