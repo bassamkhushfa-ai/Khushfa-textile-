@@ -40,6 +40,7 @@ jobs:
           node tests/employee-store-sync-gateway.test.cjs
           node tests/employee-store-document-adapter.test.cjs
           node tests/employee-view-publication-plan.test.cjs
+          node tests/employee-view-publisher.test.cjs
           node tests/employee-store-document-adapter.integration.test.cjs
           node tests/employee-store-write-plan.test.cjs
           node tests/employee-firestore-adapter.test.cjs
