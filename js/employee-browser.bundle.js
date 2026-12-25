@@ -1739,7 +1739,7 @@
         }
         async function verifyMembership() {
           const user = assertAuth();
-          if (session.legacyManager === true && session.storeId === user.uid) {
+          if (session.storeId === user.uid) {
             assertAuth();
             return true;
           }
