@@ -1,11 +1,22 @@
 'use strict';
 
 /*
- * Converts the employee-safe KAPP snapshot into the same deterministic
+ * Converts the employee-safe keyed KAPP snapshot into the deterministic
  * operational document layout used by manager publication. Finance and
  * customer-account documents are excluded from employee writes.
  */
 const { buildEmployeeStoreDocuments } = require('./employee-store-document-adapter');
+
+function records(value, label) {
+  if (Array.isArray(value)) return value;
+  if (!value || typeof value !== 'object') throw new Error('EMPLOYEE_KAPP_WRITE_COLLECTION_INVALID:' + label);
+  return Object.entries(value).map(([id, row]) => {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) {
+      throw new Error('EMPLOYEE_KAPP_WRITE_RECORD_INVALID:' + label + ':' + id);
+    }
+    return { ...row, id: row.id == null ? id : row.id };
+  });
+}
 
 function createEmployeeKappWriteProjection(snapshot, storeId) {
   if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
@@ -20,14 +31,14 @@ function createEmployeeKappWriteProjection(snapshot, storeId) {
     invg: [],
     inv: [],
     stkg: [],
-    sal: Array.isArray(snapshot.sal) ? snapshot.sal : [],
-    stk: Array.isArray(snapshot.stk) ? snapshot.stk : [],
-    mov: Array.isArray(snapshot.mov) ? snapshot.mov : [],
+    sal: records(snapshot.sal, 'sales'),
+    stk: records(snapshot.stk, 'inventory'),
+    mov: records(snapshot.mov, 'movements'),
     customerAccounts: []
   };
   const built = buildEmployeeStoreDocuments({ employee: { collections } }, storeId);
   const documents = built.documents.filter(item =>
-    /^(stores\/[^/]+\/(sales|inventory|movements)\/)/.test(item.path)
+    /^stores\/[^/]+\/(sales|inventory|movements)\//.test(item.path)
   );
   return Object.freeze({
     mode: 'employee-store-document-projection',
@@ -38,4 +49,4 @@ function createEmployeeKappWriteProjection(snapshot, storeId) {
   });
 }
 
-module.exports = { createEmployeeKappWriteProjection };
+module.exports = { createEmployeeKappWriteProjection, records };
