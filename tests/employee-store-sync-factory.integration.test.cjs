@@ -65,7 +65,7 @@ test('manager publishes employee-safe views and employee reads them through the 
   });
 
   const adapted = { employee: { collections: {
-    fabs: [], cats: [], whf: [], whs: [], invg: [], inv: [],
+    fabs: [], cats: [], whf: [], whs: [], invg: [], inv: [], stkg: [{ id: 'stock-group-1', name: 'بالمن' }],
     jobs: { 'job-1': { id: 'job-1', head: { name: 'Customer', deposit: 10 }, rooms: [{ name: 'Room', price: 99, wins: [{ w: 120, h: 220, buy: 4, photos: ['private'] }] }] } },
     sal: [{
       id: 'sale-1', no: '1', ts: 1700000000000,
@@ -84,6 +84,7 @@ test('manager publishes employee-safe views and employee reads them through the 
   assert.ok(store.docs.has('stores/manager-uid/employeeViews/jobs/items/job-1'));
   assert.ok(store.docs.has('stores/manager-uid/employeeViews/sales/items/sale-1'));
   assert.ok(store.docs.has('stores/manager-uid/employeeViews/inventory/items/material-1'));
+  assert.ok(store.docs.has('stores/manager-uid/employeeViews/stkg/items/stock-group-1'));
 
   const employeeSync = createEmployeeStoreSync({
     session: employee,
@@ -98,6 +99,8 @@ test('manager publishes employee-safe views and employee reads them through the 
   assert.equal(snapshot.collections.sales.length, 1);
   assert.equal(snapshot.collections.sales[0].data.id, 'sale-1');
   assert.equal(snapshot.collections.lines[0].rows[0].data.name, 'Fabric A');
+  assert.equal(snapshot.collections.stkg.length, 1);
+  assert.equal(snapshot.collections.stkg[0].data.name, 'بالمن');
   assert.equal(snapshot.collections.inventory.length, 1);
   assert.equal(snapshot.collections.rolls[0].rows[0].data.id, 'roll-1');
   assert.equal(JSON.stringify(snapshot).includes('profit'), false);
