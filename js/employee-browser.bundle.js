@@ -4019,6 +4019,7 @@
           status: "[data-auth-status]",
           signInMode: '[data-auth-mode="sign-in"]',
           createMode: '[data-auth-mode="create"]',
+          managerCreateMode: '[data-auth-mode="manager-create"]',
           submit: "[data-auth-submit]",
           resend: "[data-auth-resend]",
           refresh: "[data-auth-refresh]",
@@ -4038,17 +4039,20 @@
           };
         }
         function setBusy(value) {
-          for (const name of ["submit", "signInMode", "createMode", "resend", "refresh", "signOut"]) {
+          for (const name of ["submit", "signInMode", "createMode", "managerCreateMode", "resend", "refresh", "signOut"]) {
             nodes[name].disabled = !!value;
           }
           nodes.busy.hidden = !value;
         }
         function setMode(mode) {
           const creating = mode === "create";
-          nodes.submit.textContent = creating ? "\u0625\u0646\u0634\u0627\u0621 \u062D\u0633\u0627\u0628 \u0627\u0644\u0645\u0648\u0638\u0641" : "\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644";
-          nodes.signInMode.setAttribute("aria-pressed", String(!creating));
+          const creatingManager = mode === "manager-create";
+          nodes.submit.textContent = creating ? "\u0625\u0646\u0634\u0627\u0621 \u062D\u0633\u0627\u0628 \u0627\u0644\u0645\u0648\u0638\u0641" : creatingManager ? "\u0625\u0646\u0634\u0627\u0621 \u062D\u0633\u0627\u0628 \u0627\u0644\u0645\u062F\u064A\u0631" : "\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644";
+          nodes.signInMode.setAttribute("aria-pressed", String(!creating && !creatingManager));
           nodes.createMode.setAttribute("aria-pressed", String(creating));
+          nodes.managerCreateMode.setAttribute("aria-pressed", String(creatingManager));
           nodes.createMode.hidden = !hasInvitation();
+          nodes.managerCreateMode.hidden = hasInvitation();
         }
         function render(state) {
           state = state || {};
@@ -4059,6 +4063,7 @@
           nodes.refresh.hidden = !state.canRefresh;
           nodes.signOut.hidden = !state.canSignOut;
           nodes.createMode.hidden = !hasInvitation();
+          nodes.managerCreateMode.hidden = hasInvitation();
           if (state.role) nodes.status.setAttribute("data-role", String(state.role));
           else nodes.status.removeAttribute("data-role");
           setMode(state.mode || "sign-in");
@@ -4073,6 +4078,9 @@
           nodes.signInMode.addEventListener("click", () => shell.setMode("sign-in"));
           nodes.createMode.addEventListener("click", () => {
             if (hasInvitation()) shell.setMode("create");
+          });
+          nodes.managerCreateMode.addEventListener("click", () => {
+            if (!hasInvitation()) shell.setMode("manager-create");
           });
           nodes.resend.addEventListener("click", () => {
             void shell.resend();
