@@ -45,6 +45,8 @@ test('rebuilds the full KAPP employee payload from isolated store views', () => 
   assert.equal(payload.stkg['stock-group-1'].name, 'بالمن');
   assert.equal(payload.stk['material-1'].rolls[0].warehouse, '2');
   assert.equal(payload.sal['sale-1'].lines[0].p, '18');
+  assert.equal(payload.sal['sale-1'].paid, undefined,
+    'legacy KAPP payload must not reconstruct employee payment amounts');
   assert.equal(payload.sal['sale-1'].priceEdits[0].newPrice, '18');
   assert.deepEqual(payload.pur, {});
   assert.deepEqual(payload.open, {});
