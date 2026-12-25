@@ -1,0 +1,262 @@
+'use strict';
+
+/*
+ * Browser integration boundary for the auth-first KHUSHFA app.
+ * It remains inert until start() is explicitly called by the page.
+ */
+function createEmployeeAppBootstrap(options) {
+  options = options || {};
+  const root = options.root || (typeof window !== 'undefined' ? window : null);
+  const document = options.document || (root && root.document);
+  const modules = options.modules || (root && root.KHEmployeeBrowserModules);
+  const config = options.firebaseConfig;
+  if (!root || !document || !modules || !config) {
+    throw new TypeError('browser root, document, employee modules and Firebase config are required');
+  }
+  for (const name of ['createEmployeeAuthComposition','createEmployeeLoginView',
+    'createEmployeeFirebaseAuthController','createEmployeeKappStoreRuntime',
+    'createManagerInvitationAdapter','createEmployeeKappSaveHook']) {
+    if (typeof modules[name] !== 'function') throw new TypeError('employee module missing: ' + name);
+  }
+  const authRoot = options.authRoot || document.getElementById('employeeAuth');
+  const appRoot = options.appRoot || document.getElementById('khushfaApp');
+  if (!authRoot || !appRoot) throw new Error('EMPLOYEE_AUTH_OR_APP_ROOT_MISSING');
+  const inviteRoot = options.inviteRoot || document.getElementById('employeeManagerTools');
+  const inviteEmail = inviteRoot && inviteRoot.querySelector('[data-invite-email]');
+  const inviteResult = inviteRoot && inviteRoot.querySelector('[data-invite-result]');
+  const employeeList = inviteRoot && inviteRoot.querySelector('[data-employee-list]');
+  const inviteButton = inviteRoot && inviteRoot.querySelector('[data-invite-create]');
+  const inviteRefresh = inviteRoot && inviteRoot.querySelector('[data-employee-refresh]');
+  const inviteContext = options.inviteContext || (function() {
+    const params = new URLSearchParams((root.location && root.location.search) || '');
+    const storeId = params.get('storeId');
+    const inviteId = params.get('inviteId');
+    return storeId && inviteId ? Object.freeze({ storeId, inviteId }) : null;
+  })();
+
+  let firebase = null;
+  let managerInvitationAdapter = null;
+  let activeSession = null;
+  let composition = null;
+  let started = false;
+
+  function setStatus(message) {
+    if (inviteResult) inviteResult.textContent = String(message || '');
+  }
+  function randomId() {
+    if (root.crypto && typeof root.crypto.randomUUID === 'function') return root.crypto.randomUUID();
+    if (!root.crypto || typeof root.crypto.getRandomValues !== 'function') {
+      throw new Error('SECURE_RANDOM_ID_UNAVAILABLE');
+    }
+    const bytes = new Uint8Array(16);
+    root.crypto.getRandomValues(bytes);
+    return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+  }
+  function loadScript(path) {
+    return new Promise((resolve, reject) => {
+      if (typeof path !== 'string' || !/^js\/[a-z0-9-]+\.js(?:\?v=\d+)?$/i.test(path)) {
+        reject(new Error('RUNTIME_SCRIPT_PATH_NOT_APPROVED'));
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = path;
+      script.async = false;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('RUNTIME_SCRIPT_LOAD_FAILED:' + path));
+      (document.head || document.body).appendChild(script);
+    });
+  }
+  function prepareStorage(session) {
+    if (!root.KHLocalIsolation || typeof root.KHLocalIsolation.createStorageFacade !== 'function') {
+      throw new Error('LOCAL_STORAGE_ISOLATION_NOT_AVAILABLE');
+    }
+    return root.KHLocalIsolation.createStorageFacade(root.localStorage, {
+      authorized: true,
+      uid: session.uid,
+      storeId: session.storeId,
+      role: session.role,
+      legacyOwnerUid: session.role === 'manager' ? session.uid : null
+    });
+  }
+  function renderSession(state) {
+    const status = state && state.state;
+    const ready = status === 'ready' && state.session;
+    if (ready) {
+      appRoot.hidden = false;
+      authRoot.hidden = true;
+      if (inviteRoot) inviteRoot.hidden = state.session.role !== 'manager';
+      activeSession = state.session;
+    } else {
+      appRoot.hidden = true;
+      authRoot.hidden = false;
+      if (inviteRoot) inviteRoot.hidden = true;
+      if (status === 'signed-out' || status === 'stopped' || status === 'access-denied' || status === 'error') {
+        activeSession = null;
+        managerInvitationAdapter = null;
+      }
+    }
+    if (typeof options.onState === 'function') options.onState(state);
+  }
+
+  const view = modules.createEmployeeLoginView({
+    root: authRoot,
+    hasInvitation: () => !!inviteContext
+  });
+
+  const firebaseBridge = modules.firebaseBridge.create({
+    config,
+    loadModules: () => modules.firebaseSdkModuleLoader.create({
+      importModule: url => import(url)
+    }).load()
+  });
+
+  composition = modules.createEmployeeAuthComposition({
+    view,
+    onState: renderSession,
+    runtimeOptions: {
+      initializeFirebase: async () => {
+        firebase = await firebaseBridge.initialize();
+        return firebase;
+      },
+      createAuthController: ({ firebase: f, onState, onAuthorized }) =>
+        modules.createEmployeeFirebaseAuthController({
+          db: f.db,
+          auth: f.auth,
+          authSdk: f.authSdk,
+          firestoreSdk: f.firestoreSdk,
+          inviteContext,
+          onState,
+          onAuthorized
+        }),
+      createScriptLoader: loaderOptions => {
+        if (!root.KHRuntimeScriptLoader || typeof root.KHRuntimeScriptLoader.create !== 'function') {
+          throw new Error('AUTH_FIRST_SCRIPT_LOADER_NOT_AVAILABLE');
+        }
+        return root.KHRuntimeScriptLoader.create(loaderOptions);
+      },
+      createStoreRuntime: runtimeOptions => {
+        activeSession = runtimeOptions.session;
+        if (runtimeOptions.session.role === 'manager') {
+          managerInvitationAdapter = modules.createManagerInvitationAdapter({
+            db: runtimeOptions.db,
+            auth: runtimeOptions.auth,
+            firestoreSdk: runtimeOptions.sdk,
+            session: runtimeOptions.session,
+            createId: randomId
+          });
+        } else {
+          managerInvitationAdapter = null;
+        }
+        return modules.createEmployeeKappStoreRuntime(runtimeOptions);
+      },
+      getKapp: () => root.KAPP,
+      prepareStorage,
+      loadScript,
+      installEmployeeSaveHook: ({ commit }) => modules.createEmployeeKappSaveHook({
+        target: root,
+        commit,
+        delayMs: 600,
+        onError: error => {
+          if (typeof options.onSaveError === 'function') options.onSaveError(error);
+          else setStatus('تعذر حفظ التعديلات: ' + String(error && (error.code || error.message) || error));
+        }
+      }),
+      onState: renderSession
+    }
+  });
+
+  async function createInvite(email) {
+    if (!activeSession || activeSession.role !== 'manager' || !managerInvitationAdapter) {
+      throw new Error('ACTIVE_MANAGER_SESSION_REQUIRED');
+    }
+    const invite = await managerInvitationAdapter.createInvite(email);
+    const url = new URL(root.location.href);
+    url.search = '';
+    url.searchParams.set('storeId', invite.storeId);
+    url.searchParams.set('inviteId', invite.inviteId);
+    const result = Object.freeze({ ...invite, url: url.toString() });
+    setStatus('رابط دعوة الموظف: ' + result.url);
+    return result;
+  }
+
+  async function refreshEmployees() {
+    if (!activeSession || activeSession.role !== 'manager' || !managerInvitationAdapter) {
+      throw new Error('ACTIVE_MANAGER_SESSION_REQUIRED');
+    }
+    const employees = await managerInvitationAdapter.listEmployees();
+    if (employeeList) {
+      employeeList.replaceChildren();
+      employees.forEach(employee => {
+        const row = document.createElement('div');
+        const label = document.createElement('span');
+        label.textContent = employee.email + (employee.active ? ' — نشط' : ' — معطّل');
+        row.appendChild(label);
+        if (employee.active) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = 'تعطيل';
+          button.addEventListener('click', async () => {
+            button.disabled = true;
+            try {
+              await managerInvitationAdapter.setEmployeeActive(employee.uid, false);
+              await refreshEmployees();
+            } catch (error) {
+              setStatus('تعذر تعطيل الموظف: ' + String(error && (error.code || error.message) || error));
+              button.disabled = false;
+            }
+          });
+          row.appendChild(button);
+        }
+        employeeList.appendChild(row);
+      });
+    }
+    return employees;
+  }
+
+  if (inviteButton) inviteButton.addEventListener('click', async () => {
+    inviteButton.disabled = true;
+    try {
+      if (!inviteEmail || !inviteEmail.value.trim()) throw new Error('EMPLOYEE_EMAIL_REQUIRED');
+      const invite = await createInvite(inviteEmail.value.trim());
+      setStatus('انسخ رابط الدعوة وشاركه مع الموظف: ' + invite.url);
+    } catch (error) {
+      setStatus('تعذر إنشاء الدعوة: ' + String(error && (error.code || error.message) || error));
+    } finally {
+      inviteButton.disabled = false;
+    }
+  });
+  if (inviteRefresh) inviteRefresh.addEventListener('click', () => {
+    void refreshEmployees().catch(error => setStatus('تعذر تحميل الموظفين: ' + String(error && (error.code || error.message) || error)));
+  });
+
+  return Object.freeze({
+    start: async () => {
+      if (started) throw new Error('EMPLOYEE_APP_BOOTSTRAP_ALREADY_STARTED');
+      started = true;
+      appRoot.hidden = true;
+      authRoot.hidden = false;
+      if (inviteRoot) inviteRoot.hidden = true;
+      await composition.start();
+      return Object.freeze({ started: true });
+    },
+    stop: async () => {
+      if (!started) return;
+      started = false;
+      await composition.stop();
+      activeSession = null;
+      managerInvitationAdapter = null;
+      appRoot.hidden = true;
+      authRoot.hidden = false;
+      if (inviteRoot) inviteRoot.hidden = true;
+    },
+    createInvite,
+    refreshEmployees,
+    status: () => Object.freeze({
+      started,
+      role: activeSession && activeSession.role || null,
+      storeId: activeSession && activeSession.storeId || null
+    })
+  });
+}
+
+module.exports = { createEmployeeAppBootstrap };
