@@ -1,6 +1,7 @@
 'use strict';
 
 const { createEmployeeKappSnapshot } = require('./employee-kapp-snapshot-adapter');
+const { mergeEmployeeOperationalDocuments } = require('./employee-operational-merge');
 
 /*
  * Role-aware store sync coordinator prototype.
@@ -10,7 +11,7 @@ const { createEmployeeKappSnapshot } = require('./employee-kapp-snapshot-adapter
 
 function createEmployeeStoreSyncCoordinator(options) {
   options = options || {};
-  const { session, publisher, reader, adaptSnapshot, buildPublicationPlan } = options;
+  const { session, publisher, reader, operationalReader, adaptSnapshot, buildPublicationPlan } = options;
   if (!session || !session.uid || !session.storeId ||
       !['manager', 'employee'].includes(session.role) ||
       session.emailVerified !== true || session.membershipActive !== true) {
@@ -23,7 +24,7 @@ function createEmployeeStoreSyncCoordinator(options) {
         typeof buildPublicationPlan !== 'function') {
       throw new TypeError('manager publisher and snapshot adapters are required');
     }
-    return Object.freeze({
+    const managerApi = {
       role: 'manager',
       publishSnapshot: async function(snapshot) {
         const adapted = adaptSnapshot(snapshot);
@@ -34,7 +35,17 @@ function createEmployeeStoreSyncCoordinator(options) {
         }
         return publisher.publish(plan);
       }
-    });
+    };
+    if (operationalReader && typeof operationalReader.listOperationalDocuments === 'function') {
+      managerApi.mergeOperationalDocuments = async function(snapshot) {
+        if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
+          throw new Error('MANAGER_KAPP_SNAPSHOT_REQUIRED');
+        }
+        const documents = await operationalReader.listOperationalDocuments();
+        return mergeEmployeeOperationalDocuments(snapshot, documents);
+      };
+    }
+    return Object.freeze(managerApi);
   }
 
   if (!reader || typeof reader.list !== 'function' || typeof reader.get !== 'function') {
