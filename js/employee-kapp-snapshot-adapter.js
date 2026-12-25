@@ -54,13 +54,23 @@ function createEmployeeKappSnapshot(collections) {
   }));
 
   const jobs = {};
-  if (!Array.isArray(collections.jobs)) throw new Error('EMPLOYEE_ROWS_REQUIRED:jobs');
-  for (const row of collections.jobs) {
-    if (!row || typeof row.id !== 'string' || !row.data ||
-        typeof row.data !== 'object' || String(row.data.id) !== row.id || jobs[row.id]) {
-      throw new Error('EMPLOYEE_JOB_ROW_INVALID');
+  if (Array.isArray(collections.jobs)) {
+    for (const row of collections.jobs) {
+      if (!row || typeof row.id !== 'string' || !row.data ||
+          typeof row.data !== 'object' || String(row.data.id) !== row.id || jobs[row.id]) {
+        throw new Error('EMPLOYEE_JOB_ROW_INVALID');
+      }
+      jobs[row.id] = row.data;
     }
-    jobs[row.id] = row.data;
+  } else if (collections.jobs && typeof collections.jobs === 'object') {
+    for (const [id, record] of Object.entries(collections.jobs)) {
+      if (!record || typeof record !== 'object' || String(record.id) !== id || jobs[id]) {
+        throw new Error('EMPLOYEE_JOB_ROW_INVALID');
+      }
+      jobs[id] = record;
+    }
+  } else {
+    throw new Error('EMPLOYEE_ROWS_REQUIRED:jobs');
   }
 
   return createEmployeeKappRemotePayload({
