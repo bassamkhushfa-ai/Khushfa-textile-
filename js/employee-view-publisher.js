@@ -33,6 +33,12 @@ function validatePublicationPath(storeId, item) {
     }
     return;
   }
+  if (parts[0] === 'fabs' && parts[1] === 'items' &&
+      parts[3] === 'items' && parts.length === 5) {
+    if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
+    validateDocument('fabItems', parts[4], item.data);
+    return;
+  }
   if (['cats', 'whf', 'whs', 'invg', 'inv', 'fabs'].includes(parts[0]) &&
       parts[1] === 'items' && parts.length === 3) {
     if (item.operation !== 'set') throw new Error('EMPLOYEE_VIEW_PUBLICATION_OPERATION_INVALID');
