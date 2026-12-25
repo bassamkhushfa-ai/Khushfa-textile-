@@ -1998,7 +1998,7 @@
     return '<div class="kh-dash-head"><div><span>KHUSHFA TEXTILE</span><h1>مبيعات اليوم</h1><p>'+esc(dayLabel(td))+'</p></div><button type="button" class="kh-new-sale" data-dash="newsale">＋ فاتورة جديدة</button></div>'
       +(isEmployeeSession?'<div class="kh-kpis"><div class="kh-kpi main"><small>صافي المبيعات</small><b>'+skUsdCash(net)+'</b><span>'+count+' فاتورة</span></div></div>':'<div class="kh-kpis"><div class="kh-kpi main"><small>صافي المبيعات</small><b>'+skUsdCash(net)+'</b><span>'+count+' فاتورة</span></div><div class="kh-kpi"><small>المقبوض اليوم</small><b>'+skUsdCash(receipts)+'</b></div><div class="kh-kpi"><small>المتبقي على فواتير اليوم</small><b>'+skUsdCash(remaining)+'</b></div></div>')
       +'<section class="kh-dash-panel"><div class="kh-panel-head"><div><h2>حركة المبيعات خلال اليوم</h2><p>قيمة الفواتير المسجلة حسب وقتها · كل عمود يمثل ساعتين</p></div><span class="kh-live-dot">اليوم</span></div>'+chart+'</section>'
-      +'<div class="kh-shortcuts"><button type="button" data-dash="sales">📋 <span>الفواتير</span></button><button type="button" data-dash="accounts">👥 <span>حسابات الزبائن</span></button><button type="button" data-dash="rep">📊 <span>التقارير</span></button></div>'
+      +'<div class="kh-shortcuts"><button type="button" data-dash="sales">📋 <span>الفواتير</span></button>'+(isEmployeeSession?'':'<button type="button" data-dash="accounts">👥 <span>حسابات الزبائن</span></button>')+'<button type="button" data-dash="rep">📊 <span>التقارير</span></button></div>'
       +'<section class="kh-dash-panel kh-extra"><div class="kh-panel-head"><div><h2>ملخص إضافي</h2><p>مؤشرات تساعدك على متابعة نشاط المتجر</p></div></div><div class="kh-extra-grid"><div><small>عدد الفواتير</small><b>'+count+'</b></div><div><small>الأكثر مبيعاً</small><b>'+ (top?esc(top.name)+' · '+fmoney(top.q)+' م':'لا توجد بيانات')+'</b></div></div></section>'
       +'<section class="kh-dash-panel"><div class="kh-panel-head"><div><h2>أحدث فواتير اليوم</h2><p>آخر ثلاث فواتير مسجلة</p></div><button type="button" class="kh-text-btn" data-dash="sales">عرض الكل</button></div>'+(recent||'<div class="kh-chart-empty">لا توجد مبيعات مسجلة لهذا اليوم حتى الآن.</div>')+'</section>';
   }
@@ -2675,7 +2675,7 @@
 
   /* ---------- events ---------- */
   function skAct(a,b){
-    if(isEmployeeSession&&['fx','backup','restore','accounts','purchase','purchaseaddrow','purchaseremoverow','purchasesave','purchaseview','purchaseprint'].indexOf(a)>=0){alert('هذه العملية متاحة للمدير فقط.');return;}
+    if(isEmployeeSession&&['fx','backup','restore','accounts','accountnew','accountsave','accountopen','accountpay','accountopening','accountdelete','accountprint','purchase','purchaseaddrow','purchaseremoverow','purchasesave','purchaseopen','purchaseprint','salevoid'].indexOf(a)>=0){alert('هذه العملية متاحة للمدير فقط.');return;}
     var id=b.getAttribute("data-id"),row=b.closest("[data-id]");
     if(!id&&row)id=row.getAttribute("data-id");
     var cur=(skScreen==="mat"&&skArg&&skArg.id)?skMatBy(skArg.id):null;
