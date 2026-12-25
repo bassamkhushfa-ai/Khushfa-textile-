@@ -24,6 +24,7 @@ const projection = projectEmployeeSale(legacy);
 assert.deepEqual(JSON.parse(JSON.stringify(legacy)), JSON.parse(before));
 assert.equal(projection.id, 's-1');
 assert.equal(projection.customerKey, 'customer-key-1');
+assert.equal(projection.paid, undefined, 'employee sale views must not expose payment amounts');
 assert.equal(projection.lines[0].p, '25');
 assert.equal(projection.lines[0].c, undefined);
 assert.equal(projection.lines[0].buy, undefined);
