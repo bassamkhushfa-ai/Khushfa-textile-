@@ -120,6 +120,14 @@ assert.equal(inventoryTotals(finance.inventory).get('mat-1|roll-1|1'), 14);
 assert.equal(inventoryTotals(finance.inventory).get('mat-1|roll-2|2'), 3);
 
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, pur: undefined }), /LEGACY_COLLECTION_REQUIRED:pur/);
+const duplicateStockSnapshot = { ...snapshot, stk: [
+  { id: '17982307144923gg7', name: 'stock-row-a' },
+  { id: '17982307144923gg7', name: 'stock-row-b' }
+] };
+assert.throws(
+  () => adaptLegacySnapshot(duplicateStockSnapshot),
+  /DUPLICATE_RECORD_ID:stk:17982307144923gg7:0:1/
+);
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, jobs: { 'job-key': { id: 'different-id' } } }), /JOB_KEY_ID_MISMATCH/);
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, mov: [{ id: 'bad-mov', mid: 'missing', rid: 'x', t: 'in', q: 1 }] }), /MOVEMENT_ROLL_NOT_FOUND/);
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, sal: [{ id: 'bad-sale', lines: [{ q: 1, p: 2 }] }] }), /INVALID_HISTORICAL_LINE_COST/);
