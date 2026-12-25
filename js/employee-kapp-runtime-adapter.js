@@ -90,9 +90,9 @@ function createEmployeeKappRuntimeAdapter(options) {
       }
       validateEmployeePayload(snapshot.kappPayload);
       const baseline = buildEmployeeWriteProjection(snapshot.kappPayload, session.storeId);
-      employeeWriteRuntime.setBaseline(baseline);
-      assertCurrent();
       await kapp.applyRemote(snapshot.kappPayload);
+      assertCurrent();
+      employeeWriteRuntime.setBaseline(baseline);
       assertCurrent();
       return Object.freeze({ applied: true, storeId: session.storeId,
         baselineDocuments: baseline.documents.length });
