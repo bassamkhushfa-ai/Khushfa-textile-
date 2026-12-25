@@ -124,10 +124,17 @@ const duplicateStockSnapshot = { ...snapshot, stk: [
   { id: '17982307144923gg7', name: 'stock-row-a' },
   { id: '17982307144923gg7', name: 'stock-row-b' }
 ] };
-assert.throws(
-  () => adaptLegacySnapshot(duplicateStockSnapshot),
-  /DUPLICATE_RECORD_ID:stk:17982307144923gg7:0:1/
-);
+let duplicateStockError;
+try {
+  adaptLegacySnapshot(duplicateStockSnapshot);
+} catch (error) {
+  duplicateStockError = error;
+}
+assert.match(duplicateStockError.message, /DUPLICATE_RECORD_ID:stk:17982307144923gg7:0:1/);
+assert.match(duplicateStockError.message, /same=0/);
+assert.match(duplicateStockError.message, /keys0=id,name/);
+assert.match(duplicateStockError.message, /keys1=id,name/);
+assert.match(duplicateStockError.message, /refs=0,0,0/);
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, jobs: { 'job-key': { id: 'different-id' } } }), /JOB_KEY_ID_MISMATCH/);
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, mov: [{ id: 'bad-mov', mid: 'missing', rid: 'x', t: 'in', q: 1 }] }), /MOVEMENT_ROLL_NOT_FOUND/);
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, sal: [{ id: 'bad-sale', lines: [{ q: 1, p: 2 }] }] }), /INVALID_HISTORICAL_LINE_COST/);
