@@ -2079,7 +2079,7 @@
   function skHtmlGroups(){
     var mp=skStockMap(),gs=skGrp.slice().sort(skByName);
     var h=skTop("📦 المستودع");
-    h+='<div class="bar noprint" style="margin-bottom:8px"><button type="button" class="primary" data-act="grpnew">+ مجموعة جديدة</button>'+(skImportable()?'<button type="button" data-act="imp">⬇️ استيراد من «جرد مستودع»</button>':'')+'</div>';
+    if(!isEmployeeSession)h+='<div class="bar noprint" style="margin-bottom:8px"><button type="button" class="primary" data-act="grpnew">+ مجموعة جديدة</button>'+(skImportable()?'<button type="button" data-act="imp">⬇️ استيراد من «جرد مستودع»</button>':'')+'</div>';
     h+='<div class="noprint" style="margin-bottom:10px"><input id="skQ" type="search" placeholder="ابحث عن مادة (الاسم أو الرقم)" value="'+esc(skQ)+'"></div>';
     h+='<div id="skRes"></div><div id="skGL">';
     if(!gs.length)h+='<p style="color:var(--mute)">لا توجد مجموعات بعد. اضغط «+ مجموعة جديدة» ثم أضف موادها.</p>';
