@@ -35,6 +35,7 @@ for (const name of [
   'createEmployeeStoreSync',
   'createEmployeeKappRuntimeAdapter',
   'createEmployeeKappStoreRuntime',
+  'createEmployeeKappSaveHook',
   'createEmployeeKappRemotePayload',
   'inspectKappSnapshot',
   'assertCompleteEmployeeRuntimeCoverage'
@@ -46,6 +47,7 @@ assert.equal(typeof api.firebaseSdkModuleLoader.create, 'function');
 assert.equal(typeof api.createEmployeeStoreSync, 'function');
 assert.equal(typeof api.createEmployeeKappRuntimeAdapter, 'function');
 assert.equal(typeof api.createEmployeeKappStoreRuntime, 'function');
+assert.equal(typeof api.createEmployeeKappSaveHook, 'function');
 assert.equal(typeof api.createEmployeeFirebaseAuthController, 'function');
 
 // Loading the bundle must be inert: it must not initialize Firebase,
