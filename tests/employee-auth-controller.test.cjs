@@ -7,6 +7,7 @@ const { createEmployeeAuthController } = require('../js/employee-auth-controller
 function harness({ user = null, inviteContext = null, memberships = {}, onAccept } = {}) {
   const states = [];
   const sent = [];
+  let membershipLookups = 0;
   const auth = { currentUser: user };
   let authObserver = null;
   const authSdk = {
@@ -42,8 +43,10 @@ function harness({ user = null, inviteContext = null, memberships = {}, onAccept
   const controller = createEmployeeAuthController({
     auth, authSdk, inviteContext,
     resolveStoreId: async (target, invite) => invite ? invite.storeId : target.uid,
-    resolveMembership: async (target, storeId) =>
-      memberships[storeId + '/' + target.uid] || null,
+    resolveMembership: async (target, storeId) => {
+      membershipLookups++;
+      return memberships[storeId + '/' + target.uid] || null;
+    },
     createInvitationAdapter: (target, storeId) => ({
       async acceptInvite(input) {
         if (onAccept) await onAccept(target, storeId, input);
@@ -54,8 +57,31 @@ function harness({ user = null, inviteContext = null, memberships = {}, onAccept
     }),
     onState: state => states.push(state)
   });
-  return { auth, authSdk, controller, states, sent, memberships };
+  return { auth, authSdk, controller, states, sent, memberships, get membershipLookups() { return membershipLookups; } };
 }
+
+test('startup does not inspect a persisted Firebase user until explicit sign-in', async () => {
+  const user = { uid: 'user-1', email: 'manager@example.com', emailVerified: true };
+  const h = harness({
+    user,
+    memberships: {
+      'user-1/user-1': {
+        uid: 'user-1', email: 'manager@example.com', role: 'manager', active: true
+      }
+    }
+  });
+
+  h.controller.start();
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(h.membershipLookups, 0);
+  assert.equal(h.controller.status().state, 'idle');
+  assert.equal(h.auth.currentUser.uid, 'user-1');
+
+  const signedIn = await h.controller.signIn('manager@example.com', 'secret1');
+  assert.equal(signedIn.state, 'ready');
+  assert.equal(h.membershipLookups, 1);
+});
 
 test('manager reaches ready only after verified email and active manager membership', async () => {
   const user = { uid: 'manager-uid', email: 'manager@example.com', emailVerified: true };
