@@ -7,6 +7,7 @@ const {createEmployeeAuthShell}=require('../js/employee-auth-shell');
   start:async()=>{renders.push({state:'waiting-auth'});},
   signIn:async(e,p)=>calls.push(['signIn',e,p]),
   createEmployeeAccount:async(e,p)=>calls.push(['create',e,p]),
+  createManagerAccount:async(e,p)=>calls.push(['createManager',e,p]),
   resendVerification:async()=>calls.push(['resend']),
   refreshVerification:async()=>calls.push(['refresh']),
   signOut:async()=>calls.push(['signOut'])
@@ -28,13 +29,15 @@ const {createEmployeeAuthShell}=require('../js/employee-auth-shell');
  assert.ok(renders.some(x=>x.status==='error' && x.message.includes('auth/invalid-api-key')));
  shell.setMode('create');
  await shell.submit();
+ shell.setMode('manager-create');
+ await shell.submit();
  await shell.resend(); await shell.refresh(); await shell.signOut();
  assert.deepEqual(calls.filter(x=>['signIn','create','resend','refresh','signOut'].includes(x[0])),[
   ['signIn','staff@example.com','secret1'],['create','staff@example.com','secret1'],
-  ['resend'],['refresh'],['signOut']
+  ['createManager','staff@example.com','secret1'],['resend'],['refresh'],['signOut']
  ]);
  assert.ok(renders.some(x=>x.message==='جارٍ التحقق من حالة الحساب…'));
- assert.equal(shell.status().mode,'create');
+ assert.equal(shell.status().mode,'manager-create');
  assert.equal(typeof shell.handleState,'function');
  assert.throws(()=>createEmployeeAuthShell({runtime:{},view:{}}),/runtime.start is required/);
  console.log('employee auth shell tests passed');
