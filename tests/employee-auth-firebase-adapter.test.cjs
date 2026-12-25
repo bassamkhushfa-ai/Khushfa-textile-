@@ -45,26 +45,42 @@ test('resolves membership only from the store member document using the authenti
     'auth must never fall back to legacy per-user sync paths');
 });
 
-test('missing membership is denied and does not infer a manager role', async () => {
-  const user = { uid: 'uninvited-uid', email: 'staff@example.com', emailVerified: true };
+test('legacy owner without an explicit membership is scoped to their own UID store', async () => {
+  const user = { uid: 'legacy-owner', email: 'owner@example.com', emailVerified: true };
   const auth = { currentUser: user };
-  const calls = [];
   const firestoreSdk = {
     doc: (_db, ...parts) => parts.join('/'),
-    getDoc: async path => {
-      calls.push(path);
-      return { exists: () => false };
-    },
+    getDoc: async () => ({ exists: () => false }),
     collection: (_db, ...parts) => parts.join('/'),
-    getDocs: async path => ({ forEach() {} })
+    getDocs: async () => ({ forEach() {} })
   };
   const controller = createEmployeeFirebaseAuthController({
     db: {}, auth, authSdk: authSdk(), firestoreSdk, onState() {}
   });
   const state = await controller.authorize(user);
-  assert.equal(state.state, 'store-id-required');
+  assert.equal(state.state, 'ready');
+  assert.equal(state.session.storeId, user.uid);
+  assert.equal(state.session.role, 'manager');
+  assert.equal(state.session.legacyManager, true);
+});
+
+test('employee store link without live membership is denied, never promoted to manager', async () => {
+  const user = { uid: 'linked-staff', email: 'staff@example.com', emailVerified: true };
+  const auth = { currentUser: user };
+  const firestoreSdk = {
+    doc: (_db, ...parts) => parts.join('/'),
+    getDoc: async () => ({ exists: () => false }),
+    collection: (_db, ...parts) => parts.join('/'),
+    getDocs: async () => ({ forEach(fn) {
+      fn({ data: () => ({ storeId: 'owner-store', active: true }) });
+    }})
+  };
+  const controller = createEmployeeFirebaseAuthController({
+    db: {}, auth, authSdk: authSdk(), firestoreSdk, onState() {}
+  });
+  const state = await controller.authorize(user);
+  assert.equal(state.state, 'access-denied');
   assert.equal(state.session, null);
-  assert.deepEqual(calls, ['stores/uninvited-uid/members/uninvited-uid']);
 });
 
 test('rejects membership resolution if the current Firebase user changed', async () => {
