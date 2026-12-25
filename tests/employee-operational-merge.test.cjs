@@ -36,6 +36,19 @@ test('retains existing invoice lines and audit history when only an audit docume
  assert.equal(result.sal[0].lines[0].name,'Existing');
  assert.equal(result.sal[0].priceEdits.length,2);
 });
+test('collapses exact duplicate sales rows from concurrent tab snapshots',()=>{
+ const sale={id:'rollerjob-jmy3a6n6b4812',no:'7',paid:'12',lines:[{mid:'roller-a',q:'2',p:'9',c:'4'}],priceEdits:[{lineIndex:0,oldPrice:'8',newPrice:'9',at:10}]};
+ const result=mergeEmployeeOperationalDocuments({sal:[{...sale,lines:sale.lines.map(x=>({...x})),priceEdits:sale.priceEdits.map(x=>({...x}))},{...sale,lines:sale.lines.map(x=>({...x})),priceEdits:sale.priceEdits.map(x=>({...x}))}],stk:[],mov:[]},[]);
+ assert.equal(result.sal.length,1);
+ assert.equal(result.sal[0].paid,'12');
+ assert.equal(result.sal[0].lines[0].p,'9');
+ assert.equal(result.sal[0].priceEdits.length,1);
+});
+test('refuses conflicting duplicate sales rows instead of discarding financial data',()=>{
+ const first={id:'rollerjob-conflict',no:'8',paid:'10',lines:[{mid:'roller-a',q:'2',p:'9',c:'4'}]};
+ const second={...first,paid:'15'};
+ assert.throws(()=>mergeEmployeeOperationalDocuments({sal:[first,second],stk:[],mov:[]},[]),/MERGE_DUPLICATE_ID_CONFLICT:sales:rollerjob-conflict/);
+});
 test('does not mutate original manager snapshot',()=>{
  const original={sal:[],stk:[],mov:[]},before=JSON.stringify(original);
  mergeEmployeeOperationalDocuments(original,[]);
