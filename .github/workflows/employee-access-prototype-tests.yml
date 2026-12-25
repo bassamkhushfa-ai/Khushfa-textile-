@@ -85,6 +85,8 @@ jobs:
           node tests/legacy-migration-audit.test.cjs
       - name: Verify employee modules bundle for browser runtime
         run: |
+          node --check js/measurement-app.js
+          node --check js/employee-app-bootstrap.js
           npx --yes esbuild js/employee-browser-entry.js --bundle --platform=browser --format=iife --outfile=/tmp/khushfa-employee-browser.js
           node tests/employee-browser-entry.bundle.test.cjs /tmp/khushfa-employee-browser.js
       - name: Install isolated Firestore emulator test dependencies
