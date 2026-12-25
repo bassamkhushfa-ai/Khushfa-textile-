@@ -6,7 +6,12 @@ vm.runInNewContext(fs.readFileSync("js/auth-first-script-loader.js","utf8"),sand
 const api=sandbox.KHRuntimeScriptLoader;
 (async function(){
   const calls=[];
-  const loader=api.create({async loadScript(path,session){calls.push({path,session});},async startStoreSync(session){calls.push({path:"[store-sync]",session});}});
+  const scopedStorage={getItem(){return null;},setItem(){},removeItem(){}};
+  const loader=api.create({
+    async prepareStorage(session){calls.push({path:"[storage]",session});return scopedStorage;},
+    async loadScript(path,session){assert.equal(sandbox.__khLocalStorage,scopedStorage,"scoped storage must exist before app scripts load");calls.push({path,session});},
+    async startStoreSync(session){calls.push({path:"[store-sync]",session});}
+  });
   await assert.rejects(loader.start(null),/verified active membership/);
   await assert.rejects(loader.start({uid:"u",storeId:"s",role:"employee"}),/verified active membership/);
   await assert.rejects(loader.start({uid:"u",storeId:"s",role:"employee",emailVerified:true,membershipActive:false}),/verified active membership/);
@@ -16,7 +21,8 @@ const api=sandbox.KHRuntimeScriptLoader;
   const session={uid:"employee-uid",email:"staff@example.com",storeId:"manager-uid",role:"employee",emailVerified:true,membershipActive:true};
   const result=await loader.start(session);
   assert.deepEqual(Array.from(result),Array.from(api.manifest).concat("[injected-role-aware-store-sync]"));
-  assert.deepEqual(calls.map(x=>x.path),Array.from(api.manifest).concat("[store-sync]"));
+  assert.deepEqual(calls.map(x=>x.path),["[storage]"].concat(Array.from(api.manifest),["[store-sync]"]));
+  assert.equal(sandbox.__khLocalStorage,scopedStorage);
   assert.ok(!api.manifest.includes("js/firebase-sync.js"),"legacy UID sync must never be loaded by auth-first boot");
   assert.ok(calls.every(x=>x.session.uid==="employee-uid"&&x.session.email==="staff@example.com"&&x.session.role==="employee"&&x.session.emailVerified===true&&x.session.membershipActive===true));
   assert.equal(loader.loaded().length,api.manifest.length+1);
@@ -25,11 +31,15 @@ const api=sandbox.KHRuntimeScriptLoader;
   assert.equal(loader.loaded().length,0);
 
   const failedCalls=[];
-  const failedLoader=api.create({async loadScript(path){failedCalls.push(path);if(failedCalls.length===2)throw new Error("load failed");},async startStoreSync(){failedCalls.push("[store-sync]");}});
+  const failedLoader=api.create({
+    async prepareStorage(){failedCalls.push("[storage]");return scopedStorage;},
+    async loadScript(path){failedCalls.push(path);if(failedCalls.length===3)throw new Error("load failed");},
+    async startStoreSync(){failedCalls.push("[store-sync]");}
+  });
   await assert.rejects(failedLoader.start(session),/load failed/);
   assert.equal(failedLoader.failed(),true);
   await assert.rejects(failedLoader.start(session),/create a fresh loader/);
   assert.throws(()=>failedLoader.reset(),/reload the page/);
-  assert.equal(failedCalls.length,2,"partial script loading must not be retried in the same page");
+  assert.equal(failedCalls.length,3,"partial script loading must not be retried in the same page");
   console.log("Auth-first script loader tests passed");
 })().catch(e=>{console.error(e);process.exitCode=1;});
