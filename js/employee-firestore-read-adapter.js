@@ -15,6 +15,7 @@ const SCHEMAS = {
   whs: { fields: ['id','fid','name','num','m'], required: ['id','fid'], idField: 'id' },
   invg: { fields: ['id','name'], required: ['id','name'], idField: 'id' },
   inv: { fields: ['id','gid','name','m'], required: ['id','gid'], idField: 'id' },
+  stkg: { fields: ['id','name'], required: ['id','name'], idField: 'id' },
   fabs: { fields: ['id','cust','phone','name','num','meters','date'], required: ['id'], idField: 'id' },
   fabItems: { fields: ['name','num','meters'], required: ['name','num','meters'] },
   jobs: { fields: ['id','payload'], required: ['id','payload'], idField: 'id' },
