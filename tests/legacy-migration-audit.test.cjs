@@ -4,7 +4,7 @@ const { LEGACY_COLLECTIONS } = require('../js/legacy-snapshot-adapter');
 const { buildLegacyAudit } = require('../js/legacy-migration-audit');
 
 const snapshot = Object.fromEntries(LEGACY_COLLECTIONS.map(name => [name, []]));
-snapshot.jobs = { 'job-1': { id: 'job-1', name: 'Job' } };
+snapshot.jobs = { 'job-1': { id: 'job-1', kind: 'curtain', saved: true, updated: 1, head: { name: 'Job' }, rooms: [] } };
 snapshot.stk = [{
   id: 'mat-1', name: 'Fabric', buy: '8',
   rolls: [{ id: 'roll-1', open: '10', warehouse: '1', buy: '8' }]
