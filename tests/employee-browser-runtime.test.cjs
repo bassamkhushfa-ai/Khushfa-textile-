@@ -30,7 +30,8 @@ async function scenario(role) {
       assert.equal(opts.db,firebase.db);
       return {
         publishManagerSnapshot:async()=>calls.push('manager-publish'),
-        refreshEmployeeSnapshot:async()=>calls.push('employee-refresh')
+        refreshEmployeeSnapshot:async()=>calls.push('employee-refresh'),
+        refreshManagerOperationalState:async()=>calls.push('manager-operational-refresh')
       };
     },
     getKapp:()=>({snap(){},applyRemote(){}}),
@@ -50,6 +51,7 @@ async function scenario(role) {
   await authEvents.onAuthorized(session);
   assert.ok(calls.includes('scripts'));
   assert.ok(calls.includes(role==='manager'?'manager-publish':'employee-refresh'));
+  if(role==='manager') assert.ok(calls.includes('manager-operational-refresh'));
   assert.equal(runtime.status().uid,'u1');
   await runtime.stop();
   assert.equal(runtime.status().started,false);
@@ -65,7 +67,7 @@ async function scenario(role) {
     initializeFirebase:async()=>f,
     createAuthController:o=>({start(){authorized=o.onAuthorized;},stop(){}}),
     createScriptLoader:o=>({failed:()=>false,loaded:()=>['scripts'],start:async s=>{const normalized=Object.freeze({...s,email:s.email.trim().toLowerCase()});await o.prepareStorage(normalized);await o.startStoreSync(normalized);}}),
-    createStoreRuntime:()=>({refreshEmployeeSnapshot:async()=>{}}),
+    createStoreRuntime:()=>({refreshEmployeeSnapshot:async()=>{},publishManagerSnapshot:async()=>{},refreshManagerOperationalState:async()=>{}}),
     getKapp:()=>({snap(){},applyRemote(){}}),
     prepareStorage:async()=>({getItem(){},setItem(){},removeItem(){}}),
     loadScript:async()=>{},onState:()=>{}
