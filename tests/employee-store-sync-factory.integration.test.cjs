@@ -65,6 +65,7 @@ test('manager publishes employee-safe views and employee reads them through the 
   });
 
   const adapted = { employee: { collections: {
+    cats: [], whf: [], whs: [], invg: [], inv: [],
     jobs: { 'job-1': { id: 'job-1', head: { name: 'Customer', deposit: 10 }, rooms: [{ name: 'Room', price: 99, wins: [{ w: 120, h: 220, buy: 4, photos: ['private'] }] }] } },
     sal: [{
       id: 'sale-1', no: '1', ts: 1700000000000,
