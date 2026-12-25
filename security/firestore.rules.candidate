@@ -46,6 +46,7 @@ service cloud.firestore {
           "id", "no", "ts", "d", "cust", "customerKey", "phone", "kind",
           "type", "currency", "disc", "paid", "note", "void", "rollerJobId"
         ])
+        && data.keys().hasAll(["id", "no", "ts"])
         && data.id == saleId
         && scalarField(data, "no") && scalarField(data, "ts")
         && scalarField(data, "d") && scalarField(data, "cust")
@@ -60,6 +61,7 @@ service cloud.firestore {
       return data.keys().hasOnly([
           "mid", "rid", "name", "num", "roll", "external", "q", "p"
         ])
+        && data.keys().hasAll(["name", "q", "p"])
         && data.name is string
         && data.q != null && scalarValue(data.q)
         && data.p != null && scalarValue(data.p)
@@ -70,6 +72,7 @@ service cloud.firestore {
 
     function validPriceEdit(data) {
       return data.keys().hasOnly(["lineIndex", "item", "oldPrice", "newPrice", "at"])
+        && data.keys().hasAll(["lineIndex", "oldPrice", "newPrice", "at"])
         && scalarField(data, "lineIndex") && scalarField(data, "item")
         && scalarField(data, "oldPrice") && scalarField(data, "newPrice")
         && scalarField(data, "at");
@@ -79,6 +82,7 @@ service cloud.firestore {
       return data.keys().hasOnly([
           "id", "gid", "name", "num", "warehouse", "open", "ws", "rt", "min", "external"
         ])
+        && data.keys().hasAll(["id", "name"])
         && data.id == materialId
         && data.name is string
         && scalarField(data, "gid") && scalarField(data, "num")
@@ -89,6 +93,7 @@ service cloud.firestore {
 
     function validInventoryRoll(data, rollId) {
       return data.keys().hasOnly(["id", "name", "open", "warehouse"])
+        && data.keys().hasAll(["id", "name"])
         && data.id == rollId
         && data.name is string
         && scalarField(data, "open") && scalarField(data, "warehouse");
@@ -96,6 +101,7 @@ service cloud.firestore {
 
     function validMovement(data, movementId) {
       return data.keys().hasOnly(["id", "mid", "rid", "t", "q", "ts", "d"])
+        && data.keys().hasAll(["id", "mid", "t", "q"])
         && data.id == movementId
         && data.mid is string
         && data.t in ["in", "out", "adj"]
@@ -106,6 +112,7 @@ service cloud.firestore {
 
     function hasOnlyCustomerIdentityFields(data, accountId) {
       return data.keys().hasOnly(["id", "customerKey", "name", "phone"])
+        && data.keys().hasAll(["id", "customerKey", "name"])
         && data.id == accountId
         && data.customerKey is string
         && data.name is string
