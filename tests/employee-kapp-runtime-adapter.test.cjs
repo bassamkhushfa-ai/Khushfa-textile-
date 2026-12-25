@@ -27,7 +27,7 @@ function session(role) { return { uid:'u1', storeId:'store1', role, emailVerifie
   assert.equal(applied, safe);
   assert.equal(baseline.source, safe);
   assert.deepEqual(await employee.commitEmployeeSnapshot(), { committed:true, writeCount:1 });
-  assert.equal(committedProjection.source, employeeKapp.snap());
+  assert.deepEqual(committedProjection.source, employeeKapp.snap());
 
   applied = null; current = false;
   await assert.rejects(employee.refreshEmployeeSnapshot(), /AUTH_SESSION_STALE/);
