@@ -125,6 +125,23 @@ function createEmployeeAuthController(options) {
     return authorize(credential && credential.user || auth.currentUser);
   }
 
+  async function createManagerAccount(email, password) {
+    if (inviteContext) throw new Error('MANAGER_SETUP_NOT_AVAILABLE_FROM_EMPLOYEE_INVITATION');
+    if (typeof email !== 'string' || !email.trim() ||
+        typeof password !== 'string' || password.length < 6) {
+      throw new Error('VALID_EMAIL_AND_PASSWORD_REQUIRED');
+    }
+    const normalized = normalizeEmail(email);
+    publish('creating-manager-account', null, null);
+    const credential = await authSdk.createUserWithEmailAndPassword(auth, normalized, password);
+    const user = credential && credential.user || auth.currentUser;
+    if (!user || !user.uid || normalizeEmail(user.email) !== normalized) {
+      throw new Error('MANAGER_AUTH_ACCOUNT_REQUIRED');
+    }
+    await authSdk.sendEmailVerification(user);
+    return publish('verification-sent', user, null);
+  }
+
   async function createEmployeeAccount(email, password) {
     if (!inviteContext || typeof inviteContext.storeId !== 'string' ||
         typeof inviteContext.inviteId !== 'string') throw new Error('VALID_EMPLOYEE_INVITATION_REQUIRED');
