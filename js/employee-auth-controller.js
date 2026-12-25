@@ -49,8 +49,10 @@ function createEmployeeAuthController(options) {
     publish('checking-email', user, null);
     await authSdk.reload(user);
     if (ticket !== generation) return current;
-    const refreshed = auth.currentUser || user;
-    if (!refreshed || refreshed.uid !== user.uid) return current;
+    const refreshed = auth.currentUser || null;
+    if (!refreshed || refreshed.uid !== user.uid) {
+      return publish('access-denied', user, null, 'AUTH_SESSION_MISMATCH');
+    }
     if (refreshed.emailVerified !== true) return publish('email-unverified', refreshed, null);
     if (!refreshed.email) return publish('access-denied', refreshed, null, 'AUTH_EMAIL_REQUIRED');
 
