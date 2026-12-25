@@ -24,6 +24,7 @@ const managerSession = {
 };
 const snapshot = {
   employee: { collections: {
+    cats: [], whf: [], whs: [], invg: [], inv: [],
     sal: [{
       id: 'sale-1', no: 'S-1', ts: 1, paid: 12,
       lines: [{ name: 'Fabric', q: 2, p: 6 }],
