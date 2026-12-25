@@ -15,6 +15,7 @@ const SCHEMAS = {
   whs: { fields: ['id','fid','name','num','m'], required: ['id','fid'], idField: 'id' },
   invg: { fields: ['id','name'], required: ['id','name'], idField: 'id' },
   inv: { fields: ['id','gid','name','m'], required: ['id','gid'], idField: 'id' },
+  fabs: { fields: ['id','cust','phone','items','name','num','meters','date'], required: ['id','items'], idField: 'id' },
   jobs: { fields: ['id','payload'], required: ['id','payload'], idField: 'id' },
   sales: { fields: ['id','no','ts','d','cust','customerKey','phone','kind','type','currency','disc','paid','note','void','rollerJobId'], required: ['id','no','ts'], idField: 'id' },
   lines: { fields: ['mid','rid','name','num','roll','external','q','p'], required: ['name','q','p'] },
@@ -53,6 +54,17 @@ function validateDocument(kind, id, data) {
   }
   if (schema.idField && String(data[schema.idField]) !== id) {
     throw new Error('EMPLOYEE_READ_DOCUMENT_ID_MISMATCH');
+  }
+  if (kind === 'fabs') {
+    let items;
+    try { items = JSON.parse(data.items); } catch (_) {
+      throw new Error('EMPLOYEE_FAB_ITEMS_INVALID');
+    }
+    if (!Array.isArray(items) || items.some(item => !item || typeof item !== 'object' ||
+        Array.isArray(item) || Object.keys(item).some(key => !['name','num','meters'].includes(key)) ||
+        Object.values(item).some(value => !(value === null || ['string','number','boolean'].includes(typeof value))))) {
+      throw new Error('EMPLOYEE_FAB_ITEMS_INVALID');
+    }
   }
   if (kind === 'customerAccounts' &&
       (typeof data.customerKey !== 'string' || typeof data.name !== 'string' ||
