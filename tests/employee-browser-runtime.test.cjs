@@ -60,7 +60,7 @@ async function scenario(role) {
   await r.start();
   await authorized(session);
   f.auth.currentUser={uid:'different',emailVerified:true};
-  assert.equal(r.status().runtimeLoaded,true);
+  assert.equal(r.status().runtimeLoaded,false);
   await r.stop();
   let staleAuth;
   let syncStarted=false;
