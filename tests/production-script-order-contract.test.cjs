@@ -29,18 +29,21 @@ const expectedAuthFirstManifest = [
 
 assert.deepEqual(manifest, expectedAuthFirstManifest,
   'auth-first manifest must match every production accounting script, in production order');
-for (const path of businessScripts) {
-  assert.ok(externalScripts.includes(path), `production index.html is missing ${path}`);
-}
 const position = path => externalScripts.indexOf(path);
-for (let i = 1; i < businessScripts.length; i++) {
-  assert.ok(position(businessScripts[i - 1]) < position(businessScripts[i]),
-    `production script order changed: ${businessScripts[i - 1]} must precede ${businessScripts[i]}`);
+assert.ok(position('js/auth-first-script-loader.js') >= 0,
+  'auth-first script loader must be present in the page shell');
+assert.ok(position('js/employee-browser.bundle.js') > position('js/auth-first-script-loader.js'),
+  'employee browser modules must load after the inert auth-first loader');
+for (const path of businessScripts) {
+  assert.ok(!externalScripts.includes(path), `business script must not execute statically before auth: ${path}`);
+  assert.ok(manifest.includes(path), `auth-first manifest is missing ${path}`);
 }
-assert.ok(position('js/measurement-app.js') < position('js/firebase-sync.js'),
-  'legacy firebase-sync currently starts only after accounting scripts; auth-first integration must replace this ordering');
+assert.ok(!externalScripts.includes('js/firebase-sync.js'),
+  'legacy UID-scoped Firebase sync must not execute in the auth-first app');
+assert.ok(html.includes('id="employeeAuth"') && html.includes('id="khushfaApp" hidden'),
+  'the auth gate must be visible while the accounting application remains hidden');
+assert.ok(html.includes('createEmployeeAppBootstrap'),
+  'the page must start the auth-first browser composition');
 assert.ok(!manifest.includes('js/firebase-sync.js'),
   'the legacy UID-scoped sync module must never be loaded by the employee auth-first loader');
-assert.ok(position('js/firebase-sync.js') >= 0,
-  'the legacy sync script is expected in the current production shell until a separately approved migration');
 console.log('Production script-order contract tests passed');
