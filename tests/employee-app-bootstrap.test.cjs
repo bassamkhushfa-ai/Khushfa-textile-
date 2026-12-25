@@ -57,7 +57,7 @@ function fixture(role='manager'){
   KHLocalIsolation:{createStorageFacade:()=>({getItem(){},setItem(){},removeItem(){}})},
   localStorage:{},URL,URLSearchParams,Uint8Array};
  const bootstrap=createEmployeeAppBootstrap({root,document,modules,firebaseConfig:{projectId:'khushfa-textile'}});
- return {bootstrap,auth,app,invite,email,result,list,create,refresh,modules,root,get compositionOptions(){return compositionOptions;},inviteCalls};
+ return {bootstrap,auth,app,invite,email,result,list,create,refresh,saveStatus,modules,root,get compositionOptions(){return compositionOptions;},get saveHookOptions(){return saveHookOptions;},inviteCalls};
 }
 
 test('auth-first bootstrap keeps the accounting app hidden until a verified ready state',async()=>{
