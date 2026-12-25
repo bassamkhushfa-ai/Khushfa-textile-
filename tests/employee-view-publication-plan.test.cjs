@@ -7,6 +7,7 @@ const { createEmployeeViewPublicationPlan, mapEmployeeViewPath } =
 
 function fixture() {
   return { employee: { collections: {
+    jobs: { 'job-1': { id: 'job-1', kind: 'curtain', saved: true, updated: 1, head: { name: 'Customer', deposit: 50 }, rooms: [{ name: 'Living', price: 99, wins: [{ w: 200, h: 250, buy: 8, photos: ['x'] }] }] } },
     sal: [{
       id: 's-1', no: 'S-1', ts: 1, paid: 12,
       lines: [{ name: 'Fabric', q: 2, p: 6 }],
@@ -24,8 +25,9 @@ test('maps approved source docs into isolated employee view tree', () => {
   const paths = plan.publications.map(x => x.path);
   assert.equal(plan.mode, 'employee-view-publication-plan');
   assert.equal(plan.executed, false);
-  assert.equal(plan.writeCount, 7);
+  assert.equal(plan.writeCount, 8);
   for (const path of [
+    'stores/manager-uid/employeeViews/jobs/items/job-1',
     'stores/manager-uid/employeeViews/sales/items/s-1',
     'stores/manager-uid/employeeViews/sales/items/s-1/lines/line-000000',
     'stores/manager-uid/employeeViews/sales/items/s-1/priceEdits/edit-000000',
@@ -35,6 +37,10 @@ test('maps approved source docs into isolated employee view tree', () => {
     'stores/manager-uid/employeeViews/customerAccounts/items/c-1'
   ]) assert.ok(paths.includes(path), path);
   assert.equal(plan.publications.find(x => x.path.includes('/priceEdits/')).operation, 'create');
+  const job = plan.publications.find(x => x.path.endsWith('/jobs/items/job-1'));
+  assert.equal(job.data.id, 'job-1');
+  assert.equal(JSON.parse(job.data.payload).head.deposit, undefined);
+  assert.equal(JSON.parse(job.data.payload).rooms[0].wins[0].buy, undefined);
   assert.equal(plan.publications.find(x => x.path.endsWith('/items/s-1')).operation, 'set');
 });
 
