@@ -3695,6 +3695,7 @@
             await composition.stop();
             activeSession = null;
             managerInvitationAdapter = null;
+            if (document.body && document.body.classList && typeof document.body.classList.toggle === "function") document.body.classList.toggle("kh-employee-role", false);
             appRoot.hidden = true;
             authRoot.hidden = false;
             if (inviteRoot) inviteRoot.hidden = true;
