@@ -124,6 +124,13 @@ test('employee accepts a matching invitation with one atomic membership transact
   const invite = h.docs.get('stores/manager-uid/invites/invite-1');
   assert.equal(invite.status, 'accepted');
   assert.equal(invite.acceptedBy, 'staff-uid');
+  // Store link is only a discovery hint; live membership remains authoritative.
+  assert.deepEqual(h.docs.get('users/staff-uid/storeLinks/manager-uid'), {
+    storeId: 'manager-uid',
+    role: 'employee',
+    active: true,
+    createdAt: new FakeTimestamp(h.now + 1000)
+  });
 });
 
 test('acceptance rejects unverified, mismatched, expired and existing-member cases without writes', async () => {
