@@ -212,7 +212,7 @@
         options = options || {};
         const { auth, authSdk } = options;
         if (!auth || !authSdk) throw new TypeError("auth and authSdk are required");
-        for (const name of ["signInWithEmailAndPassword", "createUserWithEmailAndPassword", "sendEmailVerification", "reload", "signOut"]) {
+        for (const name of ["signInWithEmailAndPassword", "createUserWithEmailAndPassword", "sendEmailVerification", "sendPasswordResetEmail", "reload", "signOut"]) {
           if (typeof authSdk[name] !== "function") throw new TypeError("authSdk." + name + " is required");
         }
         for (const name of ["resolveStoreId", "resolveMembership", "createInvitationAdapter", "onState"]) {
@@ -339,6 +339,11 @@
           publish("verification-sent", user, null);
           return current;
         }
+        async function resetPassword(email) {
+          if (typeof email !== "string" || !email.trim()) throw new Error("EMAIL_REQUIRED_FOR_PASSWORD_RESET");
+          await authSdk.sendPasswordResetEmail(auth, normalizeEmail(email));
+          return publish("password-reset-sent", null, null);
+        }
         async function resendVerification() {
           const user = auth.currentUser;
           if (!user || !user.uid) throw new Error("AUTH_REQUIRED");
@@ -386,6 +391,7 @@
           signIn,
           createEmployeeAccount,
           createManagerAccount,
+          resetPassword,
           resendVerification,
           refreshVerification,
           signOut,
@@ -3410,6 +3416,7 @@
           signIn: (email, password) => authCall("signIn", [email, password]),
           createEmployeeAccount: (email, password) => authCall("createEmployeeAccount", [email, password]),
           createManagerAccount: (email, password) => authCall("createManagerAccount", [email, password]),
+          resetPassword: (email) => authCall("resetPassword", [email]),
           resendVerification: () => authCall("resendVerification"),
           refreshVerification: () => authCall("refreshVerification"),
           signOut: async () => {
@@ -3874,7 +3881,7 @@
         const runtime = options.runtime;
         const view = options.view;
         if (!runtime || !view) throw new TypeError("runtime and view adapters are required");
-        for (const name of ["start", "signIn", "createEmployeeAccount", "createManagerAccount", "resendVerification", "refreshVerification", "signOut"]) {
+        for (const name of ["start", "signIn", "createEmployeeAccount", "createManagerAccount", "resetPassword", "resendVerification", "refreshVerification", "signOut"]) {
           if (typeof runtime[name] !== "function") throw new TypeError("runtime." + name + " is required");
         }
         for (const name of ["render", "readCredentials", "setBusy", "setMode", "hasInvitation"]) {
@@ -3889,6 +3896,7 @@
           "checking-email": "\u062C\u0627\u0631\u064D \u0627\u0644\u062A\u062D\u0642\u0642 \u0645\u0646 \u0627\u0644\u0628\u0631\u064A\u062F \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A\u2026",
           "email-unverified": "\u064A\u0631\u062C\u0649 \u062A\u0623\u0643\u064A\u062F \u0628\u0631\u064A\u062F\u0643 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A\u060C \u062B\u0645 \u0627\u0636\u063A\u0637 \xAB\u062A\u062D\u0642\u0642 \u0645\u062C\u062F\u062F\u0627\u064B\xBB.",
           "verification-sent": "\u0623\u0631\u0633\u0644\u0646\u0627 \u0631\u0633\u0627\u0644\u0629 \u062A\u062D\u0642\u0642 \u0625\u0644\u0649 \u0628\u0631\u064A\u062F\u0643 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A.",
+          "password-reset-sent": "\u0623\u0631\u0633\u0644\u0646\u0627 \u0631\u0627\u0628\u0637 \u0625\u0639\u0627\u062F\u0629 \u062A\u0639\u064A\u064A\u0646 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u0625\u0644\u0649 \u0628\u0631\u064A\u062F\u0643 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A \u0625\u0630\u0627 \u0643\u0627\u0646 \u0645\u0633\u062C\u0644\u0627\u064B.",
           "checking-membership": "\u062C\u0627\u0631\u064D \u0627\u0644\u062A\u062D\u0642\u0642 \u0645\u0646 \u0639\u0636\u0648\u064A\u0629 \u0645\u062A\u062C\u0631 \u062E\u0634\u0641\u0629\u2026",
           "accepting-invitation": "\u062C\u0627\u0631\u064D \u0642\u0628\u0648\u0644 \u062F\u0639\u0648\u0629 \u0627\u0644\u0645\u0648\u0638\u0641\u2026",
           "store-id-required": "\u0644\u0645 \u0646\u0639\u062B\u0631 \u0639\u0644\u0649 \u0645\u062A\u062C\u0631 \u0645\u0631\u062A\u0628\u0637 \u0628\u0647\u0630\u0627 \u0627\u0644\u062D\u0633\u0627\u0628.",
@@ -3939,6 +3947,10 @@
           render({ state: "waiting-auth" });
           await runtime.start();
         }
+        function resetPassword() {
+          const credentials = view.readCredentials();
+          return run(() => runtime.resetPassword(credentials.email));
+        }
         function submit() {
           const credentials = view.readCredentials();
           return run(() => mode === "create" ? runtime.createEmployeeAccount(credentials.email, credentials.password) : mode === "manager-create" ? runtime.createManagerAccount(credentials.email, credentials.password) : runtime.signIn(credentials.email, credentials.password));
@@ -3957,6 +3969,7 @@
           handleState: (state) => render(state),
           setMode,
           resend: () => run(() => runtime.resendVerification()),
+          resetPassword,
           refresh: () => run(() => runtime.refreshVerification()),
           signOut: () => run(() => runtime.signOut()),
           status: () => Object.freeze({ mode, busy })
@@ -4023,6 +4036,7 @@
           managerCreateMode: '[data-auth-mode="manager-create"]',
           submit: "[data-auth-submit]",
           resend: "[data-auth-resend]",
+          resetPassword: "[data-auth-reset-password]",
           refresh: "[data-auth-refresh]",
           signOut: "[data-auth-sign-out]",
           busy: "[data-auth-busy]"
@@ -4040,7 +4054,7 @@
           };
         }
         function setBusy(value) {
-          for (const name of ["submit", "signInMode", "createMode", "managerCreateMode", "resend", "refresh", "signOut"]) {
+          for (const name of ["submit", "signInMode", "createMode", "managerCreateMode", "resend", "resetPassword", "refresh", "signOut"]) {
             nodes[name].disabled = !!value;
           }
           nodes.busy.hidden = !value;
@@ -4085,6 +4099,9 @@
           });
           nodes.resend.addEventListener("click", () => {
             void shell.resend();
+          });
+          nodes.resetPassword.addEventListener("click", () => {
+            void shell.resetPassword();
           });
           nodes.refresh.addEventListener("click", () => {
             void shell.refresh();
