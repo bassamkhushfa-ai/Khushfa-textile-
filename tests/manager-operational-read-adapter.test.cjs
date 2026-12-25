@@ -30,12 +30,9 @@ test('reads operational headers and all nested documents for a verified manager'
  assert.ok(docs.some(x=>x.path.endsWith('/sales/s1/priceEdits/edit-000000')));
  assert.ok(docs.some(x=>x.path.endsWith('/inventory/m1/rolls/r1')));
  assert.ok(docs.some(x=>x.path.endsWith('/movements/mv1')));
- assert.ok(calls.some(x=>x[1]==='stores/manager-1/members/manager-1'));
+ assert.equal(calls.some(x=>x[0]==='getDoc'),false);
 });
-test('refuses inactive membership and mismatched auth before source reads',async()=>{
- const inactive=harness({noMembership:true});
- await assert.rejects(inactive.adapter.listOperationalDocuments(),/MEMBERSHIP_NOT_FOUND/);
- assert.equal(inactive.calls.some(x=>x[0]==='getDocs'),false);
+test('refuses mismatched auth before source reads',async()=>{
  const mismatch=harness({user:{uid:'other',email:session.email,emailVerified:true}});
  await assert.rejects(mismatch.adapter.listOperationalDocuments(),/AUTH_SESSION_MISMATCH/);
 });
