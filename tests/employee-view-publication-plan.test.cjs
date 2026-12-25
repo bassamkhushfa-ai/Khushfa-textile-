@@ -10,7 +10,7 @@ function fixture() {
     fabs: [], cats: [], whf: [], whs: [], invg: [], inv: [], stkg: [{ id: 'sg-1', name: 'بالمن' }],
     jobs: { 'job-1': { id: 'job-1', kind: 'curtain', saved: true, updated: 1, head: { name: 'Customer', deposit: 50 }, rooms: [{ name: 'Living', price: 99, wins: [{ w: 200, h: 250, buy: 8, photos: ['x'] }] }] } },
     sal: [{
-      id: 's-1', no: 'S-1', ts: 1, paid: 12,
+      id: 's-1', no: 'S-1', ts: 1,
       lines: [{ name: 'Fabric', q: 2, p: 6 }],
       priceEdits: [{ lineIndex: 0, oldPrice: 5, newPrice: 6, at: 2 }]
     }],
