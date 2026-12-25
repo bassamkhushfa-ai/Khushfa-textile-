@@ -26,7 +26,7 @@ function fixture(role='manager'){
  }[selector]||null);
  const body=node();
  const document={head:node(),body,getElementById:id=>({
-  employeeAuth:auth,khushfaApp:app,employeeManagerTools:invite,employeeSaveStatus:saveStatus
+  employeeAuth:auth,khushfaApp:app,employeeManagerTools:invite,employeeSaveStatus:saveStatus,employeeSyncButton:employeeSync
  }[id]||null),createElement:()=>node()};
  const session={uid:'manager-1',email:'manager@example.com',storeId:'manager-1',role,emailVerified:true,membershipActive:true};
  const firebase={db:{},auth:{currentUser:{uid:'manager-1',email:'manager@example.com',emailVerified:true}},
@@ -48,9 +48,10 @@ function fixture(role='manager'){
   createEmployeeFirebaseAuthController:()=>({}),
   createEmployeeKappStoreRuntime:()=>({
    refreshManagerOperationalState:async()=>storeSyncCalls.push('readback'),
-   publishManagerSnapshot:async()=>storeSyncCalls.push('publish')
+   publishManagerSnapshot:async()=>storeSyncCalls.push('publish'),
+   refreshEmployeeSnapshot:async()=>storeSyncCalls.push('employee-refresh')
   }),
-  createEmployeeKappSaveHook:options=>{saveHookOptions=options;return{stop(){}};},
+  createEmployeeKappSaveHook:options=>{saveHookOptions=options;return{flush:async()=>({committed:true}),pending:()=>false,stop(){}};},
   createManagerInvitationAdapter:()=>({
    createInvite:async email=>{inviteCalls.push(email);return{storeId:'manager-1',inviteId:'invite-1',email,expiresAt:123};},
    listEmployees:async()=>[{uid:'staff-1',email:'staff@example.com',active:true}],
@@ -63,7 +64,7 @@ function fixture(role='manager'){
   KHLocalIsolation:{createStorageFacade:()=>({getItem(){},setItem(){},removeItem(){}})},
   localStorage:{},URL,URLSearchParams,Uint8Array};
  const bootstrap=createEmployeeAppBootstrap({root,document,modules,firebaseConfig:{projectId:'khushfa-textile'}});
- return {bootstrap,auth,app,invite,email,result,list,create,refresh,managerSync,saveStatus,body,modules,root,get reloads(){return reloads;},get compositionOptions(){return compositionOptions;},get saveHookOptions(){return saveHookOptions;},inviteCalls,storeSyncCalls};
+ return {bootstrap,auth,app,invite,email,result,list,create,refresh,managerSync,employeeSync,saveStatus,body,modules,root,get reloads(){return reloads;},get compositionOptions(){return compositionOptions;},get saveHookOptions(){return saveHookOptions;},inviteCalls,storeSyncCalls};
 }
 
 test('auth-first bootstrap keeps the accounting app hidden until a verified ready state',async()=>{
@@ -73,6 +74,7 @@ test('auth-first bootstrap keeps the accounting app hidden until a verified read
  assert.equal(f.app.hidden,false);
  assert.equal(f.auth.hidden,true);
  assert.equal(f.invite.hidden,false);
+ assert.equal(f.employeeSync.hidden,true);
  assert.equal(f.bootstrap.status().role,'manager');
  assert.equal(f.body.classList.contains('kh-employee-role'),false);
  f.compositionOptions.runtimeOptions.installEmployeeSaveHook({commit:async()=>({committed:true})});
@@ -109,6 +111,10 @@ test('employee session never exposes manager invitation controls',async()=>{
  assert.equal(f.body.classList.contains('kh-employee-role'),true);
  await assert.rejects(f.bootstrap.createInvite('other@example.com'),/ACTIVE_MANAGER_SESSION_REQUIRED/);
  await assert.rejects(f.bootstrap.refreshStoreData(),/ACTIVE_MANAGER_SYNC_RUNTIME_REQUIRED/);
+ assert.equal(f.employeeSync.hidden,false);
+ const refreshed=await f.bootstrap.refreshEmployeeData();
+ assert.deepEqual(refreshed,{refreshed:true,storeId:'manager-1'});
+ assert.ok(f.storeSyncCalls.includes('employee-refresh'));
  await f.bootstrap.stop();
  assert.equal(f.body.classList.contains('kh-employee-role'),false);
 });
