@@ -19,7 +19,7 @@ const {createEmployeeAuthShell}=require('../js/employee-auth-shell');
  await shell.start();
  shell.handleState({state:'email-unverified',uid:'staff-uid'});
  assert.ok(renders.some(x=>x.status==='email-unverified' && x.canResend && x.canSignOut));
- shell.handleState({status:'runtime-loading',uid:'staff-uid',role:'employee'});
+ shell.handleState({status:'runtime-loading',uid:'staff-uid',session:{role:'employee'}});
  assert.ok(renders.some(x=>x.status==='runtime-loading' && x.role==='employee'));
  await shell.submit();
  shell.setMode('create');
