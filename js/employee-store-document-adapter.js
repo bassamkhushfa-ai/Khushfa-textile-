@@ -8,7 +8,7 @@
 
 const HEADER_FIELDS = new Set([
   'id', 'no', 'ts', 'd', 'cust', 'customerKey', 'phone', 'kind',
-  'type', 'currency', 'disc', 'paid', 'note', 'void', 'rollerJobId'
+  'type', 'currency', 'disc', 'note', 'void', 'rollerJobId'
 ]);
 const LINE_FIELDS = new Set([
   'mid', 'rid', 'name', 'num', 'roll', 'external', 'q', 'p'
