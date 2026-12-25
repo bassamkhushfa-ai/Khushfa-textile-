@@ -36,6 +36,10 @@ async function scenario(role) {
       };
     },
     getKapp:()=>({snap(){},applyRemote(){}}),
+    installEmployeeSaveHook:({session:hookSession,commit})=>{
+      assert.deepEqual(hookSession,session);assert.equal(typeof commit,'function');
+      calls.push('employee-save-hook');return{stop:()=>calls.push('employee-save-hook-stop')};
+    },
     prepareStorage:async()=>({getItem(){},setItem(){},removeItem(){}}),
     loadScript:async()=>{},
     onState:s=>calls.push('state:'+s.status)
@@ -57,11 +61,13 @@ async function scenario(role) {
     assert.ok(calls.indexOf('manager-operational-refresh') < calls.indexOf('manager-publish'));
     await assert.rejects(runtime.commitEmployeeSnapshot(),/EMPLOYEE_WRITE_RUNTIME_NOT_AVAILABLE/);
   } else {
+    assert.ok(calls.includes('employee-save-hook'));
     assert.deepEqual(await runtime.commitEmployeeSnapshot(),{committed:true});
     assert.ok(calls.includes('employee-save'));
   }
   assert.equal(runtime.status().uid,'u1');
   await runtime.stop();
+  if(role==='employee') assert.ok(calls.includes('employee-save-hook-stop'));
   assert.equal(runtime.status().started,false);
 }
 (async()=>{
