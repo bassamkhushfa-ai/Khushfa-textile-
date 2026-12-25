@@ -289,7 +289,6 @@ service cloud.firestore {
         return (viewName == "jobs" && data.keys().hasOnly(["id", "payload"])
             && data.keys().hasAll(["id", "payload"])
             && data.id == itemId && data.payload is string)
-          || (["cats", "whf", "whs", "invg", "inv"].hasAny([viewName]) && validCatalogView(data, viewName, itemId))
           || (viewName in ["cats", "whf", "whs", "invg", "inv"] && validCatalogView(data, viewName, itemId))
           || (viewName == "sales" && validSaleHeader(data, itemId))
           || (viewName == "inventory" && validInventoryMaterial(data, itemId))
