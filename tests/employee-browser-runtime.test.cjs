@@ -54,6 +54,7 @@ async function scenario(role) {
   assert.ok(calls.includes(role==='manager'?'manager-publish':'employee-refresh'));
   if(role==='manager') {
     assert.ok(calls.includes('manager-operational-refresh'));
+    assert.ok(calls.indexOf('manager-operational-refresh') < calls.indexOf('manager-publish'));
     await assert.rejects(runtime.commitEmployeeSnapshot(),/EMPLOYEE_WRITE_RUNTIME_NOT_AVAILABLE/);
   } else {
     assert.deepEqual(await runtime.commitEmployeeSnapshot(),{committed:true});
