@@ -8,6 +8,7 @@
 const { createEmployeeStoreSyncCoordinator } = require('./employee-store-sync-coordinator');
 const { createEmployeeViewPublisher } = require('./employee-view-publisher');
 const { createEmployeeFirestoreReadAdapter } = require('./employee-firestore-read-adapter');
+const { createManagerOperationalReadAdapter } = require('./manager-operational-read-adapter');
 const { adaptLegacySnapshot } = require('./legacy-snapshot-adapter');
 const { createEmployeeViewPublicationPlan } = require('./employee-view-publication-plan');
 
@@ -21,8 +22,9 @@ function createEmployeeStoreSync(options) {
 
   if (session.role === 'manager') {
     const publisher = createEmployeeViewPublisher({ db, auth, sdk, session });
+    const operationalReader = createManagerOperationalReadAdapter({ db, auth, sdk, session });
     return createEmployeeStoreSyncCoordinator({
-      session, publisher,
+      session, publisher, operationalReader,
       adaptSnapshot: options.adaptSnapshot || adaptLegacySnapshot,
       buildPublicationPlan: options.buildPublicationPlan || createEmployeeViewPublicationPlan
     });
