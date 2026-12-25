@@ -5,7 +5,10 @@ const { inventoryTotals, invoiceTotals, customerBalances } = require('../js/fina
 
 const empty = () => [];
 const snapshot = Object.fromEntries(LEGACY_COLLECTIONS.map(name => [name, empty()]));
-snapshot.jobs = { 'job-1': { id: 'job-1', name: 'Customer job' }, 'job-2': { name: 'Second job', costUsd: '2', purchasePrice: '3', nested: { profitUsd: '1' } } };
+snapshot.jobs = {
+  'job-1': { id: 'job-1', kind: 'curtain', saved: true, updated: 10, head: { name: 'Customer job', phone: '099000', deposit: '50', disc: '5' }, rooms: [{ name: 'Living room', price: { fab: '100' }, wins: [{ w: '200', h: '250', fabric: '3', photos: ['private-photo'], buy: '8' }] }] },
+  'job-2': { name: 'Second job', costUsd: '2', purchasePrice: '3', nested: { profitUsd: '1' }, head: { name: 'Second job', rate: '150' }, rooms: [{ name: 'Bedroom', wins: [{ w: '100', h: '200', profit: '9' }] }] }
+};
 snapshot.stkg.push({ id: 'grp-1', name: 'بالمن', buy: 8, secret: { profit: 2 } });
 snapshot.stk.push({
   id: 'mat-1', gid: 'grp-1', name: 'بالمن 1', num: '1', warehouse: '1', buy: '8.5', open: '20', ws: '12', rt: '15', secretCost: { profit: 4 },
@@ -55,8 +58,15 @@ assert.deepEqual(result.sourceManifest.jobs.ids, ['job-1', 'job-2']);
 assert.equal(result.sourceManifest.sal.count, 11);
 
 const employee = result.employee.collections;
-assert.equal(employee.jobs[0].id, 'job-1');
-assert.equal(employee.jobs.find(job => job.name === 'Second job').id, 'job-2');
+assert.equal(employee.jobs['job-1'].id, 'job-1');
+assert.equal(employee.jobs['job-1'].head.name, 'Customer job');
+assert.equal(employee.jobs['job-1'].rooms[0].wins[0].w, '200');
+assert.equal(employee.jobs['job-1'].rooms[0].wins[0].photos, undefined);
+assert.equal(employee.jobs['job-1'].rooms[0].price, undefined);
+assert.equal(employee.jobs['job-1'].head.deposit, undefined);
+assert.equal(employee.jobs['job-1'].head.disc, undefined);
+assert.equal(employee.jobs['job-2'].id, 'job-2');
+assert.equal(employee.jobs['job-2'].head.rate, undefined);
 assert.deepEqual(employee.stkg, [{ id: 'grp-1', name: 'بالمن' }]);
 assert.equal(employee.stk[0].id, 'mat-1');
 assert.equal(employee.stk[0].buy, undefined);
