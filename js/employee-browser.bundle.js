@@ -891,7 +891,10 @@
         for (const row of rows) {
           if (!row || row.id == null) throw new Error("MERGE_ID_REQUIRED:" + label);
           const id = String(row.id);
-          if (out.has(id)) throw new Error("MERGE_DUPLICATE_ID:" + label + ":" + id);
+          if (out.has(id)) {
+            if (JSON.stringify(out.get(id)) === JSON.stringify(row)) continue;
+            throw new Error("MERGE_DUPLICATE_ID_CONFLICT:" + label + ":" + id);
+          }
           out.set(id, row);
         }
         return out;
