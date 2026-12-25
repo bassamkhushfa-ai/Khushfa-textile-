@@ -32,6 +32,7 @@ test('serializes overlapping saves and schedules a follow-up commit',async()=>{
   commit:()=>{commits++;if(commits===1)return new Promise(resolve=>{release=resolve;});return Promise.resolve({committed:true});}
  });
  const first=hook.flush();
+ await Promise.resolve();
  target.__ks();
  release({committed:true});
  await first;await Promise.resolve();
