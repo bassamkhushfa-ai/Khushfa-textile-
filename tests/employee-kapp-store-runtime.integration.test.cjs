@@ -44,7 +44,7 @@ const safeSource = { employee:{ collections:{
 } } };
 (async function(){
   const store = memoryFirestore({
-    'stores/manager-1/members/manager-1':{ uid:manager.uid, role:'manager', active:true },
+    'stores/manager-1/members/manager-1':{ uid:manager.uid, email:manager.email, role:'manager', active:true },
     'stores/manager-1/members/employee-1':{ uid:employee.uid, role:'employee', active:true }
   });
   let currentManager = true, currentEmployee = true, applied = null;
