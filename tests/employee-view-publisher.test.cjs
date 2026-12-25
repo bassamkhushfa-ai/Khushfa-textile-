@@ -14,7 +14,7 @@ const membership = { uid: session.uid, email: session.email, role: 'manager', ac
 
 function fixture() {
   return { employee: { collections: {
-    fabs: [], cats: [], whf: [], whs: [], invg: [], inv: [], stkg: [],
+    fabs: [], cats: [], whf: [], whs: [], invg: [], inv: [], stkg: [{ id: 'sg-1', name: 'بالمن' }],
     jobs: { 'job-1': { id: 'job-1', head: { name: 'Customer', deposit: 40 }, rooms: [{ name: 'Room', price: 10, wins: [{ w: 100, buy: 5 }] }] } },
     sal: [{ id: 's-1', no: 'S-1', ts: 1, lines: [{ name: 'Fabric', q: 2, p: 6 }],
       priceEdits: [{ lineIndex: 0, oldPrice: 5, newPrice: 6, at: 2 }] }],
