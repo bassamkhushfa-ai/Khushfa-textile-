@@ -9,6 +9,7 @@
   var manifest=[
     "js/employee-local-isolation.js",
     "js/employee-photo-isolation.js",
+    "js/employee-indexeddb-isolation.js",
     "js/photo-store.js",
     "js/measurement-utils.js",
     "js/customer-accounts.js",
