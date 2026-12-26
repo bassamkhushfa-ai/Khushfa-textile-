@@ -82,6 +82,6 @@ test("sale line quantity field closes before price and keeps roll allocation ins
   assert.ok(quantity >= 0 && price > quantity, "quantity field must precede price field");
   assert.ok(line.slice(quantity, price).includes("+'></div>'"), "quantity wrapper must close before the price wrapper");
   assert.match(line, /data-i=/);
-  assert.match(line, /skAllocPanel\\(i\\)/);
+  assert.ok(line.includes("skAllocPanel(i)"), "allocation panel must be rendered inside the material row");
   assert.ok(line.includes("+'</div>';"), "material row must close after the allocation panel");
 });
