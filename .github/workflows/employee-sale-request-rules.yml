@@ -5,6 +5,8 @@ on:
     branches:
       - feature/employee-spark-sale-requests-clean
     paths:
+      - "workers/employee-gateway/src/catalog-generation-guard.cjs"
+      - "workers/employee-gateway/test/catalog-generation-guard.test.cjs"
       - "security/firestore.employee-requests.rules"
       - "tests/employee-sale-request.rules.test.cjs"
       - "tests/employee-catalog.rules.test.cjs"
@@ -27,6 +29,8 @@ on:
     branches:
       - main
     paths:
+      - "workers/employee-gateway/src/catalog-generation-guard.cjs"
+      - "workers/employee-gateway/test/catalog-generation-guard.test.cjs"
       - "workers/employee-gateway/src/employee-catalog-diff.cjs"
       - "workers/employee-gateway/test/employee-catalog-diff.test.cjs"
       - "security/firestore.employee-requests.rules"
@@ -80,5 +84,7 @@ jobs:
         run: npm run test:employee-catalog-rules
       - name: Run read-only employee catalog diff planner tests
         run: npm run test:employee-catalog-diff
+      - name: Run catalog generation compare-and-swap tests
+        run: npm run test:catalog-generation-guard
       - name: Run Firestore stock concurrency test
         run: npm run test:firestore-stock-concurrency
