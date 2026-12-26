@@ -216,12 +216,16 @@ export function createRollStockFirestore(api, db, session) {
         });
         movementIds.push(item.movementId);
       });
-      transaction.set(saleRef, {
+      transaction.set(saleDocumentRef, {
         saleId,
         lines: plannedLines,
         movementIds,
         actorUid: session.uid,
         createdAt: api.serverTimestamp()
+      });
+      transaction.set(stateDocumentRef, {
+        saleId, state: "active", revision: 1,
+        updatedAt: api.serverTimestamp(), updatedBy: session.uid, lastChangeId: ""
       });
       return {
         saleId,
