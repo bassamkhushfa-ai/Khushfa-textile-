@@ -5,6 +5,23 @@
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 const keyOf = (materialId, rollId) => `${String(materialId)}|${String(rollId || "")}`;
 
+/**
+ * Extracts the exact stock-related arrays from a KHUSHFA JSON backup.
+ * This is a read-only adapter: it does not mutate the backup or write data.
+ */
+export function extractLegacyStockSnapshotFromBackup(backup) {
+  if (!backup || typeof backup !== "object" || Array.isArray(backup) ||
+      backup.app !== "khushfa-measure" ||
+      !Array.isArray(backup.stk) || !Array.isArray(backup.mov) || !Array.isArray(backup.sal)) {
+    fail("invalid_khushfa_backup_stock_snapshot");
+  }
+  return Object.freeze({
+    materials: Object.freeze(backup.stk.slice()),
+    movements: Object.freeze(backup.mov.slice()),
+    sales: Object.freeze(backup.sal.slice())
+  });
+}
+
 export function parseStockQuantity(value) {
   const normalized = String(value ?? "").trim()
     .replace(/[٠-٩۰-۹]/g, digit => {
