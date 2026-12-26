@@ -199,15 +199,7 @@
       firestoreApi = modules[2];
       firebaseApp = appApi.getApps().length ? appApi.getApp() : appApi.initializeApp(CFG);
       auth = authApi.getAuth(firebaseApp);
-      try {
-        db = firestoreApi.initializeFirestore(firebaseApp, {
-          localCache: firestoreApi.persistentLocalCache({
-            tabManager: firestoreApi.persistentMultipleTabManager()
-          })
-        });
-      } catch (_) {
-        db = firestoreApi.getFirestore(firebaseApp);
-      }
+      db = firestoreApi.getFirestore(firebaseApp);
       authApi.onAuthStateChanged(auth, function (user) { void handleUser(user); });
     } catch (error) {
       showState("تعذر الاتصال بخدمة الدخول", "تحقق من الاتصال بالإنترنت ثم أعد تحميل الصفحة. " + (error && error.message ? error.message : ""), false);
