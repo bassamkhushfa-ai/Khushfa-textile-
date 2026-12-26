@@ -313,6 +313,12 @@ function createEmployeeAppBootstrap(options) {
       await composition.start();
       return Object.freeze({ started: true });
     },
+    signOut: async () => {
+      if (!composition || !composition.runtime || typeof composition.runtime.signOut !== 'function') {
+        throw new Error('AUTH_SIGN_OUT_UNAVAILABLE');
+      }
+      return composition.runtime.signOut();
+    },
     stop: async () => {
       if (!started) return;
       started = false;
