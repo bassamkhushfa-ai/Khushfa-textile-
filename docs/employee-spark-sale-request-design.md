@@ -33,3 +33,28 @@ Do not deploy Cloud Run or require Blaze. On the current Firebase Spark plan, th
 - No Cloud Run deployment.
 - No production Firestore rules/data changes.
 - No direct employee write to the canonical `sal`, `stk`, `mov`, or `pur` collections.
+
+## Production-branch architecture audit (2026-12-26)
+
+The current `main` branch was inspected before proposing any Firestore request path:
+
+- `index.html` loads `js/firebase-sync.js`, `js/measurement-app.js`, and the sales/inventory modules. It does not load an employee-role or employee-management module.
+- `js/firebase-sync.js` listens only to Firebase Auth's signed-in UID. It does not read a role, owner UID, membership record, or custom claim before syncing.
+- All canonical collections are scoped to `users/{signedInUid}/{collection}`; the sync writer directly updates `cats`, `whs`, `whf`, `inv`, `invg`, `stk`, `stkg`, `mov`, `sal`, and `pur` under that UID.
+- The existing sync is local-first and asynchronous. Its client transaction is a conflict check for a document version, not an authorization boundary or an approval workflow.
+- The existing print-request path writes to the signed-in user's own `jobs` collection; it is not a sale request channel and cannot safely be repurposed as one.
+- No tracked `firestore.rules`, Firestore emulator configuration, or root `package.json` was found on `main`.
+
+### Consequence
+
+Do not add an employee request write under `users/{managerUid}` yet. The current main-branch client has no verified mapping from an employee UID to the owning manager UID, and no rules proving that the employee may create only a constrained request while being denied access to canonical financial collections. A UI-only owner UID or role flag would be forgeable.
+
+### Required next implementation boundary
+
+1. Define a trusted owner/employee membership model. A client-writable profile field must not grant manager privileges.
+2. Define exact Firestore rules for membership lookup, request create/read, immutable submitted requests, and deny-by-default access to canonical financial collections for employees.
+3. Add Firestore Emulator configuration and tests for manager, active employee, disabled employee, unrelated signed-in user, and unauthenticated access.
+4. Only after those tests pass, implement the manager-device approval transaction and the request inbox UI.
+5. Refactor or gate the current generic sync writer; otherwise the legacy sync path may continue attempting direct canonical writes from an employee session.
+
+This audit is a blocker report, not a claim that employee approval is implemented. No production rules or data were changed.
