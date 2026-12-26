@@ -8,7 +8,7 @@ on:
       - ".github/workflows/backup-restore-browser.yml"
       - ".github/tests/**"
   push:
-    branches: ["fix/safe-backup-restore-no-overwrite"]
+    branches: ["fix/safe-backup-restore-no-overwrite", "feature/employee-invitations-phase2"]
     paths:
       - "js/measurement-app.js"
       - ".github/workflows/backup-restore-browser.yml"
