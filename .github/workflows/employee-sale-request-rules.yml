@@ -17,8 +17,6 @@ on:
       - "workers/employee-gateway/test/stock-audit.test.cjs"
       - "workers/employee-gateway/src/workspace-auth.cjs"
       - "workers/employee-gateway/test/workspace-auth.test.cjs"
-      - "tests/roll-stock-ledger.firestore.test.cjs"
-      - "docs/employee-spark-sale-request-design.md"
       - ".github/workflows/employee-sale-request-rules.yml"
   pull_request:
     branches:
@@ -32,6 +30,10 @@ on:
       - "workers/employee-gateway/test/roll-stock-ledger.test.mjs"
       - "workers/employee-gateway/src/stock-audit.cjs"
       - "workers/employee-gateway/test/stock-audit.test.cjs"
+      - "workers/employee-gateway/src/workspace-auth.cjs"
+      - "workers/employee-gateway/test/workspace-auth.test.cjs"
+      - "tests/roll-stock-ledger.firestore.test.cjs"
+      - "docs/employee-spark-sale-request-design.md"
       - ".github/workflows/employee-sale-request-rules.yml"
 
 permissions:
