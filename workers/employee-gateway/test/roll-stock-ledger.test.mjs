@@ -189,3 +189,34 @@ test("rejects non-KHUSHFA backups and backups missing any stock array", () => {
     code: "invalid_khushfa_backup_stock_snapshot"
   });
 });
+
+
+test("plans inbound, outbound and signed adjustment movements with revision guards", async () => {
+  const { planRollMovement } = await import("../src/roll-stock-ledger.mjs");
+  const current = { "m1|r1": { available: 8, revision: 3 } };
+  assert.deepEqual(planRollMovement(current, { materialId: "m1", rollId: "r1", type: "in", quantity: 4 })[0], {
+    key: "m1|r1", type: "in", quantity: 4, expectedRevision: 3,
+    nextRevision: 4, previousAvailable: 8, nextAvailable: 12
+  });
+  assert.equal(planRollMovement(current, { materialId: "m1", rollId: "r1", type: "out", quantity: 3 })[0].nextAvailable, 5);
+  assert.equal(planRollMovement(current, { materialId: "m1", rollId: "r1", type: "adj", quantity: -2 })[0].nextAvailable, 6);
+  assert.throws(() => planRollMovement(current, { materialId: "m1", rollId: "r1", type: "out", quantity: 9 }), { code: "insufficient_roll_stock" });
+  assert.throws(() => planRollMovement(current, { materialId: "m1", rollId: "r1", type: "adj", quantity: -9 }), { code: "insufficient_roll_stock" });
+  assert.throws(() => planRollMovement(current, { materialId: "m1", rollId: "r1", type: "delete", quantity: 1 }), { code: "invalid_roll_movement" });
+});
+
+test("plans warehouse transfer as paired source and destination changes", async () => {
+  const { planRollTransfer, assertRollSalePlanCurrent } = await import("../src/roll-stock-ledger.mjs");
+  const balances = {
+    "m1|r1": { available: 12, revision: 2 },
+    "m1|r2": { available: 3, revision: 8 }
+  };
+  const plan = planRollTransfer(balances, { materialId: "m1", fromRollId: "r1", toRollId: "r2", quantity: 5 });
+  assert.deepEqual(plan.map(x => [x.key, x.type, x.nextAvailable, x.nextRevision]), [
+    ["m1|r1", "out", 7, 3],
+    ["m1|r2", "in", 8, 9]
+  ]);
+  assert.equal(assertRollSalePlanCurrent(balances, plan), true);
+  assert.throws(() => planRollTransfer(balances, { materialId: "m1", fromRollId: "r1", toRollId: "r2", quantity: 13 }), { code: "insufficient_roll_stock" });
+  assert.throws(() => planRollTransfer(balances, { materialId: "m1", fromRollId: "r1", toRollId: "r1", quantity: 1 }), { code: "invalid_roll_transfer" });
+});
