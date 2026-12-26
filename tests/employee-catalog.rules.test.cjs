@@ -16,6 +16,7 @@ let env;
 
 function roll(rollId, overrides = {}) {
   return {
+    catalogId: "material-1__" + rollId,
     materialId: "material-1",
     materialName: "بالمن رقم 1",
     groupName: "بالمن",
@@ -25,7 +26,8 @@ function roll(rollId, overrides = {}) {
     availableQuantity: 15,
     unit: "m",
     warehouseNumber: 1,
-    salePrice: 12.5,
+    wholesalePrice: 12.5,
+    retailPrice: 15,
     active: true,
     updatedAt: serverTimestamp(),
     ...overrides
@@ -47,7 +49,7 @@ test.before(async () => {
     await setDoc(doc(db, "workspaces/ws1/members/owner1"), { role: "owner", active: true });
     await setDoc(doc(db, "workspaces/ws1/members/employee1"), { role: "employee", active: true });
     await setDoc(doc(db, "workspaces/ws1/members/disabled1"), { role: "employee", active: false });
-    await setDoc(doc(db, "workspaces/ws1/employeeCatalog/roll-01"), roll("roll-01", {
+    await setDoc(doc(db, "workspaces/ws1/employeeCatalog/material-1__roll-01"), roll("roll-01", {
       updatedAt: new Date("2026-12-26T08:00:00Z")
     }));
   });
@@ -60,7 +62,8 @@ test("active employee can read the non-financial roll projection", async () => {
   const snap = await assertSucceeds(getDoc(doc(db, "workspaces/ws1/employeeCatalog/roll-01")));
   assert.equal(snap.data().materialName, "بالمن رقم 1");
   assert.equal(snap.data().availableQuantity, 15);
-  assert.equal(snap.data().salePrice, 12.5);
+  assert.equal(snap.data().wholesalePrice, 12.5);
+  assert.equal(snap.data().retailPrice, 15);
   assert.equal("buyPrice" in snap.data(), false);
   assert.equal("cost" in snap.data(), false);
   assert.equal("profit" in snap.data(), false);
@@ -69,7 +72,7 @@ test("active employee can read the non-financial roll projection", async () => {
 
 test("owner can create and refresh a valid roll projection", async () => {
   const db = env.authenticatedContext("owner1").firestore();
-  const ref = doc(db, "workspaces/ws1/employeeCatalog/roll-02");
+  const ref = doc(db, "workspaces/ws1/employeeCatalog/material-1__roll-02");
   await assertSucceeds(setDoc(ref, roll("roll-02", { warehouseNumber: 2, availableQuantity: 8 })));
   await assertSucceeds(updateDoc(ref, {
     availableQuantity: 7,
@@ -80,7 +83,7 @@ test("owner can create and refresh a valid roll projection", async () => {
 test("employee cannot create, edit, or delete projection documents", async () => {
   const db = env.authenticatedContext("employee1").firestore();
   await assertFails(setDoc(
-    doc(db, "workspaces/ws1/employeeCatalog/forged-roll"),
+    doc(db, "workspaces/ws1/employeeCatalog/material-1__forged-roll"),
     roll("forged-roll")
   ));
   await assertFails(updateDoc(
@@ -109,7 +112,7 @@ test("projection rejects invalid stock, warehouse, sale price, unit, and identit
     { documentId: "bad-price", payload: roll("bad-price", { salePrice: 0 }) },
     { documentId: "bad-unit", payload: roll("bad-unit", { unit: "yard" }) },
     // Keep the document ID distinct from the payload rollId to test identity binding.
-    { documentId: "bad-id", payload: roll("different-id", { rollId: "different-id" }) }
+    { documentId: "wrong-document-id", payload: roll("different-id", { catalogId: "wrong-document-id", rollId: "different-id" }) }
   ];
   for (const item of invalid) {
     await assertFails(setDoc(
@@ -120,7 +123,7 @@ test("projection rejects invalid stock, warehouse, sale price, unit, and identit
 });
 
 test("disabled, unrelated, and anonymous users cannot read the projection", async () => {
-  const ref = "workspaces/ws1/employeeCatalog/roll-01";
+  const ref = "workspaces/ws1/employeeCatalog/material-1__roll-01";
   await assertFails(getDoc(doc(env.authenticatedContext("disabled1").firestore(), ref)));
   await assertFails(getDoc(doc(env.authenticatedContext("stranger").firestore(), ref)));
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), ref)));
