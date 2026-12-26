@@ -265,14 +265,21 @@ service cloud.firestore {
     // Canonical roll ledger is owner-only. Balance creation/migration is deliberately
     // unavailable to clients; only a separately audited migration may seed it.
     function validRollBalance(data) {
-      return data.keys().hasAll(['materialId', 'rollId', 'available', 'revision', 'updatedAt', 'updatedBy'])
-        && data.keys().hasOnly(['materialId', 'rollId', 'available', 'revision', 'updatedAt', 'updatedBy'])
+      return data.keys().hasAll([
+          'materialId', 'rollId', 'available', 'revision',
+          'updatedAt', 'updatedBy', 'lastMovementId'
+        ])
+        && data.keys().hasOnly([
+          'materialId', 'rollId', 'available', 'revision',
+          'updatedAt', 'updatedBy', 'lastMovementId'
+        ])
         && data.materialId is string && data.materialId.size() > 0 && data.materialId.size() <= 120
         && data.rollId is string && data.rollId.size() > 0 && data.rollId.size() <= 120
         && data.available is number && data.available >= 0
         && data.revision is int && data.revision >= 1
         && data.updatedAt is timestamp
-        && data.updatedBy == request.auth.uid;
+        && data.updatedBy == request.auth.uid
+        && data.lastMovementId is string && data.lastMovementId.size() > 0;
     }
 
     match /workspaces/{workspaceId}/rollBalances/{balanceId} {
@@ -282,35 +289,54 @@ service cloud.firestore {
         && validRollBalance(request.resource.data)
         && request.resource.data.materialId == resource.data.materialId
         && request.resource.data.rollId == resource.data.rollId
-        && request.resource.data.revision == resource.data.revision + 1;
+        && request.resource.data.revision == resource.data.revision + 1
+        && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId))
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.balanceDocumentId == balanceId
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.nextAvailable == request.resource.data.available
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.revision == request.resource.data.revision;
+
     }
 
     match /workspaces/{workspaceId}/stockMovements/{movementId} {
       allow get, list: if activeOwner(workspaceId);
       allow create: if activeOwner(workspaceId)
         && request.resource.data.keys().hasAll([
-          'movementId', 'operationId', 'materialId', 'rollId', 'type', 'quantity',
-          'previousAvailable', 'nextAvailable', 'revision', 'reason', 'actorUid', 'createdAt'
+          'movementId', 'operationId', 'balanceDocumentId', 'materialId', 'rollId',
+          'type', 'quantity', 'previousAvailable', 'nextAvailable',
+          'revision', 'reason', 'actorUid', 'createdAt'
         ])
         && request.resource.data.keys().hasOnly([
-          'movementId', 'operationId', 'materialId', 'rollId', 'type', 'quantity',
-          'previousAvailable', 'nextAvailable', 'revision', 'reason', 'actorUid', 'createdAt'
+          'movementId', 'operationId', 'balanceDocumentId', 'materialId', 'rollId',
+          'type', 'quantity', 'previousAvailable', 'nextAvailable',
+          'revision', 'reason', 'actorUid', 'createdAt'
         ])
         && request.resource.data.movementId == movementId
         && request.resource.data.operationId is string
+        && request.resource.data.balanceDocumentId is string
         && request.resource.data.materialId is string
         && request.resource.data.rollId is string
         && request.resource.data.type in ['in', 'out', 'adj']
         && request.resource.data.quantity is number
-        && request.resource.data.quantity != 0
+        && (request.resource.data.type == 'adj'
+          ? request.resource.data.quantity != 0
+          : request.resource.data.quantity > 0)
         && request.resource.data.previousAvailable is number
         && request.resource.data.nextAvailable is number
         && request.resource.data.nextAvailable >= 0
+        && (request.resource.data.type == 'out'
+          ? request.resource.data.nextAvailable == request.resource.data.previousAvailable - request.resource.data.quantity
+          : request.resource.data.nextAvailable == request.resource.data.previousAvailable + request.resource.data.quantity)
         && request.resource.data.revision is int
         && request.resource.data.reason is string
         && request.resource.data.reason.size() <= 240
         && request.resource.data.actorUid == request.auth.uid
-        && request.resource.data.createdAt is timestamp;
+        && request.resource.data.createdAt is timestamp
+        && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId))
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.materialId == request.resource.data.materialId
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.rollId == request.resource.data.rollId
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.available == request.resource.data.nextAvailable
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.revision == request.resource.data.revision
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.lastMovementId == movementId;
       allow update, delete: if false;
     }
 
