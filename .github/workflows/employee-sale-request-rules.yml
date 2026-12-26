@@ -7,8 +7,6 @@ on:
     paths:
       - "workers/employee-gateway/src/auth-bootstrap.cjs"
       - "workers/employee-gateway/test/auth-bootstrap.test.cjs"
-      - "workers/employee-gateway/src/auth-bootstrap.cjs"
-      - "workers/employee-gateway/test/auth-bootstrap.test.cjs"
       - "workers/employee-gateway/src/catalog-generation-guard.cjs"
       - "workers/employee-gateway/test/catalog-generation-guard.test.cjs"
       - "security/firestore.employee-requests.rules"
@@ -45,6 +43,8 @@ on:
     branches:
       - main
     paths:
+      - "workers/employee-gateway/src/auth-bootstrap.cjs"
+      - "workers/employee-gateway/test/auth-bootstrap.test.cjs"
       - "workers/employee-gateway/src/catalog-generation-guard.cjs"
       - "workers/employee-gateway/test/catalog-generation-guard.test.cjs"
       - "workers/employee-gateway/src/employee-catalog-diff.cjs"
