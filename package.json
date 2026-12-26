@@ -17,7 +17,8 @@
     "test:auth-bootstrap": "node --test workers/employee-gateway/test/auth-bootstrap.test.cjs",
     "test:workspace-storage": "node --test workers/employee-gateway/test/workspace-storage.test.cjs",
     "test:secure-startup-shell": "node --check js/secure-startup.js && node --check js/firebase-sync.js && node --check js/photo-store.js && node --check js/measurement-app.js && node --check khushfa-wh-sales.js && node --test workers/employee-gateway/test/secure-startup-shell.test.cjs && npm run test:sync-owner-guard",
-    "test:sync-owner-guard": "node --test workers/employee-gateway/test/firebase-sync-owner-guard.test.cjs"
+    "test:sync-owner-guard": "node --test workers/employee-gateway/test/firebase-sync-owner-guard.test.cjs",
+    "test:manager-sale-requests": "node --check js/manager-sale-requests.js && node --test workers/employee-gateway/test/manager-sale-requests.test.cjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
