@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseStockQuantity, reconstructLegacyRollBalances, planRollSale } from "../src/roll-stock-ledger.mjs";
+import { parseStockQuantity, reconstructLegacyRollBalances, planRollSale, extractLegacyStockSnapshotFromBackup, planLegacyRollBalanceMigration } from "../src/roll-stock-ledger.mjs";
 
 test("reconstructs roll balances from opening stock, signed movements and active sales", () => {
   const balances = reconstructLegacyRollBalances({
@@ -157,4 +157,35 @@ test("rejects a competing sale plan after another transaction advances the roll 
   );
   assert.equal(afterFirstCommit["m1|r1"].available, 3);
   assert.equal(afterFirstCommit["m1|r1"].revision, 13);
+});
+
+test("extracts the three stock arrays from a KHUSHFA backup without mutating it", () => {
+  const backup = {
+    app: "khushfa-measure",
+    version: 1,
+    stk: [{ id: "m1", rolls: [{ id: "r1", open: "12" }] }],
+    mov: [{ mid: "m1", rid: "r1", t: "out", q: "2" }],
+    sal: [{ id: "s1", void: false, lines: [{ mid: "m1", rid: "r1", q: "3" }] }]
+  };
+  const snapshot = extractLegacyStockSnapshotFromBackup(backup);
+  assert.deepEqual(snapshot, {
+    materials: backup.stk,
+    movements: backup.mov,
+    sales: backup.sal
+  });
+  assert.equal(Object.isFrozen(snapshot), true);
+  assert.equal(Object.isFrozen(snapshot.materials), true);
+  assert.equal(backup.stk[0].rolls[0].open, "12");
+  assert.deepEqual(planLegacyRollBalanceMigration(snapshot).balances, [
+    { key: "m1|r1", materialId: "m1", rollId: "r1", available: 7, revision: 0 }
+  ]);
+});
+
+test("rejects non-KHUSHFA backups and backups missing any stock array", () => {
+  assert.throws(() => extractLegacyStockSnapshotFromBackup({ app: "other", stk: [], mov: [], sal: [] }), {
+    code: "invalid_khushfa_backup_stock_snapshot"
+  });
+  assert.throws(() => extractLegacyStockSnapshotFromBackup({ app: "khushfa-measure", stk: [], mov: [] }), {
+    code: "invalid_khushfa_backup_stock_snapshot"
+  });
 });
