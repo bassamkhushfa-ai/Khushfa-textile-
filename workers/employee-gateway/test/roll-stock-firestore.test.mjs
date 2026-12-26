@@ -23,11 +23,11 @@ test.before(async () => {
     });
     await setDoc(doc(db, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1")), {
       materialId: "mat-1", rollId: "roll-1", available: 20, revision: 3,
-      updatedAt: new Date(), updatedBy: WORKSPACE
+      updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: "seed"
     });
     await setDoc(doc(db, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-2")), {
       materialId: "mat-1", rollId: "roll-2", available: 5, revision: 8,
-      updatedAt: new Date(), updatedBy: WORKSPACE
+      updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: "seed"
     });
   });
   ownerDb = env.authenticatedContext(WORKSPACE).firestore();
@@ -40,11 +40,11 @@ test.beforeEach(async () => {
     const db = context.firestore();
     await setDoc(doc(db, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1")), {
       materialId: "mat-1", rollId: "roll-1", available: 20, revision: 3,
-      updatedAt: new Date(), updatedBy: WORKSPACE
+      updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: "seed"
     });
     await setDoc(doc(db, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-2")), {
       materialId: "mat-1", rollId: "roll-2", available: 5, revision: 8,
-      updatedAt: new Date(), updatedBy: WORKSPACE
+      updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: "seed"
     });
   });
 });
