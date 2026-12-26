@@ -229,6 +229,7 @@
       "js/firebase-sync.js",
       "js/service-worker-register.js",
       "js/emoji-compat.js",
+      "js/employee-catalog-publisher.js",
       "js/manager-sale-requests.js"
     ];
     for (var i = 0; i < scripts.length; i++) {
