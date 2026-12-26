@@ -5,6 +5,8 @@ on:
     branches:
       - feature/employee-spark-sale-requests-clean
     paths:
+      - "workers/employee-gateway/src/workspace-storage.cjs"
+      - "workers/employee-gateway/test/workspace-storage.test.cjs"
       - "workers/employee-gateway/src/auth-bootstrap.cjs"
       - "workers/employee-gateway/test/auth-bootstrap.test.cjs"
       - "workers/employee-gateway/src/catalog-generation-guard.cjs"
@@ -94,6 +96,8 @@ jobs:
         run: npm run test:workspace-auth
       - name: Run fail-closed auth bootstrap tests
         run: npm run test:auth-bootstrap
+      - name: Run per-user local storage isolation tests
+        run: npm run test:workspace-storage
       - name: Run Firestore workspace membership adapter tests
         run: npm run test:firestore-workspace-membership
       - name: Run trusted Firestore workspace discovery tests
