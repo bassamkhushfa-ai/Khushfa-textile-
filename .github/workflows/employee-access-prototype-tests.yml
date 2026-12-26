@@ -64,6 +64,7 @@ jobs:
           node tests/employee-kapp-write-projection-adapter.test.cjs
           node tests/employee-kapp-store-runtime.integration.test.cjs
           node tests/employee-browser-runtime.test.cjs
+          node tests/employee-device-unlock.test.cjs
           node tests/employee-kapp-save-hook.test.cjs
           node tests/employee-app-bootstrap.test.cjs
           node tests/employee-financial-ui-contract.test.cjs
