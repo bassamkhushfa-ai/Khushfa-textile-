@@ -240,11 +240,30 @@ test("duplicate purchase id or existing roll identity cannot create a second rec
   assert.equal(balance.data().revision, 1);
 });
 
+test("purchase collision on a later line leaves earlier new rolls uncreated", async () => {
+  await assert.rejects(service().postPurchase({
+    purchaseId: "purchase-no-partial-001",
+    lines: [
+      { materialId: "mat-new", rollId: "would-be-created", quantity: 7, unitCost: 1, warehouse: "1" },
+      { materialId: "mat-1", rollId: "roll-1", quantity: 2, unitCost: 1, warehouse: "1" }
+    ]
+  }), error => error.code === "purchase_roll_already_exists");
+  const [first, purchase] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-new", "would-be-created"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockPurchases", "purchase-no-partial-001"))
+  ]);
+  assert.equal(first.exists(), false);
+  assert.equal(purchase.exists(), false);
+});
+
 test("employee cannot read or mutate canonical roll ledger", async () => {
   const balanceRef = doc(employeeDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"));
   const movementRef = doc(employeeDb, "workspaces", WORKSPACE, "stockMovements", "employee-forged");
+  const purchaseRef = doc(employeeDb, "workspaces", WORKSPACE, "stockPurchases", "employee-purchase");
   await assertFails(getDoc(balanceRef));
+  await assertFails(getDoc(purchaseRef));
   await assertFails(setDoc(movementRef, { movementId: "employee-forged" }));
+  await assertFails(setDoc(purchaseRef, { purchaseId: "employee-purchase" }));
 });
 
 test("adapter rejects employee and cross-workspace sessions before Firestore access", async () => {
