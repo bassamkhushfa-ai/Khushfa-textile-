@@ -182,6 +182,54 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Owner-controlled UID -> workspace discovery. Employees may read only
+    // their own link; they cannot create, move, reactivate, or rewrite it.
+    function validLinkedEmployee(workspaceId, employeeUid) {
+      return workspaceId is string
+        && workspaceId.size() > 0
+        && workspaceId.size() <= 128
+        && employeeUid is string
+        && employeeUid.size() > 0
+        && exists(memberPath(workspaceId, employeeUid))
+        && get(memberPath(workspaceId, employeeUid)).data.role == 'employee'
+        && get(memberPath(workspaceId, employeeUid)).data.active == true;
+    }
+
+    match /workspaceLinks/{employeeUid} {
+      allow get: if signedIn()
+        && (request.auth.uid == employeeUid
+          || activeOwner(resource.data.workspaceId));
+      allow list: if false;
+
+      allow create: if signedIn()
+        && employeeUid != request.auth.uid
+        && request.resource.data.keys().hasAll([
+          'employeeUid', 'workspaceId', 'active', 'createdAt', 'createdBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'employeeUid', 'workspaceId', 'active', 'createdAt', 'createdBy'
+        ])
+        && request.resource.data.employeeUid == employeeUid
+        && request.resource.data.active == true
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdBy == request.auth.uid
+        && activeOwner(request.resource.data.workspaceId)
+        && validLinkedEmployee(request.resource.data.workspaceId, employeeUid);
+
+      allow update: if signedIn()
+        && activeOwner(resource.data.workspaceId)
+        && request.resource.data.employeeUid == resource.data.employeeUid
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['active', 'updatedAt', 'updatedBy'])
+        && request.resource.data.active is bool
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && validLinkedEmployee(request.resource.data.workspaceId, employeeUid);
+
+      allow delete: if false;
+    }
+
     // Preserve each user's private legacy namespace; this does not share it.
     match /users/{userId}/{document=**} {
       allow read, write: if signedIn() && request.auth.uid == userId;
