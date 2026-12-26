@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { initializeTestEnvironment, assertFails } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { createRollStockFirestore, rollBalanceDocumentId } from "../src/roll-stock-firestore.mjs";
 
 const PROJECT_ID = "demo-khushfa-employee-requests";
@@ -254,6 +254,34 @@ test("purchase collision on a later line leaves earlier new rolls uncreated", as
   ]);
   assert.equal(first.exists(), false);
   assert.equal(purchase.exists(), false);
+});
+
+test("purchase rules reject a movement linked to a mismatched purchase line", async () => {
+  const movementId = "purchase-forged-line-movement";
+  const purchaseId = "purchase-forged-line";
+  const balanceId = rollBalanceDocumentId("mat-new", "roll-new");
+  const batch = writeBatch(ownerDb);
+  batch.set(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", balanceId), {
+    materialId: "mat-new", rollId: "roll-new", available: 5, revision: 1,
+    updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: movementId
+  });
+  batch.set(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", movementId), {
+    movementId, operationId: purchaseId, balanceDocumentId: balanceId,
+    materialId: "mat-new", rollId: "roll-new", type: "in", quantity: 5,
+    previousAvailable: 0, nextAvailable: 5, revision: 1,
+    reason: "purchase-invoice", actorUid: WORKSPACE, createdAt: new Date()
+  });
+  batch.set(doc(ownerDb, "workspaces", WORKSPACE, "stockPurchases", purchaseId), {
+    purchaseId, movementIds: [movementId],
+    linesByMovementId: {
+      [movementId]: {
+        materialId: "different-material", rollId: "different-roll",
+        quantity: 5, unitCost: 2, warehouse: "1"
+      }
+    },
+    actorUid: WORKSPACE, createdAt: new Date()
+  });
+  await assertFails(batch.commit());
 });
 
 test("employee cannot read or mutate canonical roll ledger", async () => {
