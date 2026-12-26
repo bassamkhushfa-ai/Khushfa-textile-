@@ -2282,6 +2282,7 @@
           source[name] = normalizeLegacyCollection(snapshot[name], name);
         }
         source.stk = collapseExactDuplicateStockRecords(source.stk);
+        source.stkg = collapseExactDuplicateStockRecords(source.stkg);
         for (const name of LEGACY_COLLECTIONS) {
           assertUniqueIds(source[name], name, source);
         }
