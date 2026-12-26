@@ -8,6 +8,8 @@ on:
       - "index.html"
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
+      - "js/measurement-app.js"
+      - "js/photo-store.js"
       - "js/firebase-sync.js"
       - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
       - "index.html"
