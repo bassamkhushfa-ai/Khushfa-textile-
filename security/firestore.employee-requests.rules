@@ -262,6 +262,58 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Canonical roll ledger is owner-only. Balance creation/migration is deliberately
+    // unavailable to clients; only a separately audited migration may seed it.
+    function validRollBalance(data) {
+      return data.keys().hasAll(['materialId', 'rollId', 'available', 'revision', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['materialId', 'rollId', 'available', 'revision', 'updatedAt', 'updatedBy'])
+        && data.materialId is string && data.materialId.size() > 0 && data.materialId.size() <= 120
+        && data.rollId is string && data.rollId.size() > 0 && data.rollId.size() <= 120
+        && data.available is number && data.available >= 0
+        && data.revision is int && data.revision >= 1
+        && data.updatedAt is timestamp
+        && data.updatedBy == request.auth.uid;
+    }
+
+    match /workspaces/{workspaceId}/rollBalances/{balanceId} {
+      allow get, list: if activeOwner(workspaceId);
+      allow create, delete: if false;
+      allow update: if activeOwner(workspaceId)
+        && validRollBalance(request.resource.data)
+        && request.resource.data.materialId == resource.data.materialId
+        && request.resource.data.rollId == resource.data.rollId
+        && request.resource.data.revision == resource.data.revision + 1;
+    }
+
+    match /workspaces/{workspaceId}/stockMovements/{movementId} {
+      allow get, list: if activeOwner(workspaceId);
+      allow create: if activeOwner(workspaceId)
+        && request.resource.data.keys().hasAll([
+          'movementId', 'operationId', 'materialId', 'rollId', 'type', 'quantity',
+          'previousAvailable', 'nextAvailable', 'revision', 'reason', 'actorUid', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'movementId', 'operationId', 'materialId', 'rollId', 'type', 'quantity',
+          'previousAvailable', 'nextAvailable', 'revision', 'reason', 'actorUid', 'createdAt'
+        ])
+        && request.resource.data.movementId == movementId
+        && request.resource.data.operationId is string
+        && request.resource.data.materialId is string
+        && request.resource.data.rollId is string
+        && request.resource.data.type in ['in', 'out', 'adj']
+        && request.resource.data.quantity is number
+        && request.resource.data.quantity != 0
+        && request.resource.data.previousAvailable is number
+        && request.resource.data.nextAvailable is number
+        && request.resource.data.nextAvailable >= 0
+        && request.resource.data.revision is int
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() <= 240
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.createdAt is timestamp;
+      allow update, delete: if false;
+    }
+
     // Preserve each user's private legacy namespace; this does not share it.
     match /users/{userId}/{document=**} {
       allow read, write: if signedIn() && request.auth.uid == userId;
