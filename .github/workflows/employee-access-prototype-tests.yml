@@ -22,6 +22,7 @@ jobs:
           node tests/firebase-singleton-bridge.test.cjs
           node tests/firebase-sdk-module-loader.test.cjs
           node tests/auth-first-script-loader.test.cjs
+          node tests/stock-group-normalizer.test.cjs
           node tests/finance-partition.test.cjs
           node tests/employee-sale-projection.test.cjs
           node tests/employee-inventory-projection.test.cjs
