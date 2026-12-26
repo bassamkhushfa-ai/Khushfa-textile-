@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { auditStock } = require("../workers/employee-gateway/src/stock-audit.cjs");
+const { auditStock } = require("../src/stock-audit.cjs");
 
 test("reconstructs per-roll balances without changing source arrays", () => {
   const snapshot = {
