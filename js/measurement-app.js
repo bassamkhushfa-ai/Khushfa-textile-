@@ -2454,7 +2454,7 @@
     if(np.length&&!confirm("هذه المواد بدون سعر بيع:\n"+np.join("\n")+"\nمتابعة؟"))return;
     var ex=s.id?skSalBy(s.id):null;
     if(ex&&!skPriceEditMode){alert("الفاتورة محفوظة. اضغط «تعديل أسعار المواد» أولاً.");return;}
-    var rec={d:s.d||ftoday(),tm:s.tm||skCurrentTime(),cust:(s.cust||"").trim(),phone:(s.phone||"").trim(),kind:s.kind,currency:"USD",disc:String(r2(skNum(s.disc))),paid:isEmployeeSession?'0':String(r2(skNum(s.paid))),note:s.note||"",void:!!s.void,
+    var rec={d:s.d||ftoday(),tm:s.tm||(ex?(ex.tm||""):skCurrentTime()),cust:(s.cust||"").trim(),phone:(s.phone||"").trim(),kind:s.kind,currency:"USD",disc:String(r2(skNum(s.disc))),paid:isEmployeeSession?'0':String(r2(skNum(s.paid))),note:s.note||"",void:!!s.void,
       lines:lines.map(function(l){
         var m=skMatBy(l.mid),r=(m.rolls||[]).filter(function(x){return String(x.id)===String(l.rid);})[0];
         var prior=ex&&(ex.lines||[]).filter(function(x){return String(x.mid)===String(l.mid)&&String(x.rid||"")===String(l.rid||"");})[0];
