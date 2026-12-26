@@ -91,3 +91,22 @@ This is why the current rules candidate allows request submission and manager re
 ## Emulator verification record
 
 GitHub Actions run `51914207547` completed successfully for the initial isolated request-rules candidate: **12 tests passed, 0 failed**. The later test-only refinement that checks an approval attempt against a still-pending request, and the extra pure-validator CI step, were committed after that run; those final test-file changes have not yet received a fresh Actions run. The rule candidate itself was unchanged after the successful emulator run.
+
+
+## Pure roll-ledger calculation core (not yet wired to production)
+
+The branch now includes `workers/employee-gateway/src/roll-stock-ledger.mjs` with tests:
+
+- Reconstructs each legacy roll balance using the same formula as the live inventory module: opening quantity + signed movements - non-void sales.
+- Normalizes Arabic/Persian numerals and decimal separators.
+- Rejects duplicate roll identities rather than silently merging balances.
+- Aggregates repeated request lines for one roll and produces a deterministic update plan containing the expected revision, next revision, and next available quantity.
+- Rejects missing/invalid balance records and quantities that exceed the balance.
+
+This is deliberately a **pure calculation layer**, not a Firestore transaction and not connected to the app. The manager approval path must still, inside one Firestore transaction, re-read every affected roll balance/revision document, compare the stored revision with `expectedRevision`, write all new balances/revisions, write the legacy-compatible sale invoice and mark the request processed. If any revision changed, the transaction must abort and the manager must refresh/review again.
+
+### Required migration and legacy-path gate
+
+Before using these balance documents, a read-only audit must compare reconstructed legacy balances with any proposed per-roll balance documents. Do not seed or alter production data as part of this branch.
+
+All stock-changing operations must be migrated to the same revision protocol before employee approval is enabled: purchase receipt/new roll, manual inbound/outbound, stocktake adjustment, warehouse transfer, sale save, invoice void/restore, and any roll/material deletion or edit affecting identity. The current legacy app still updates local arrays and uploads asynchronously; this helper does not close that bypass. No approval or production rollout is authorized by these tests.
