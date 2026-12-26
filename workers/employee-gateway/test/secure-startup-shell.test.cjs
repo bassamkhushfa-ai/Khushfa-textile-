@@ -9,12 +9,20 @@ const root = path.resolve(__dirname, "../../..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const startup = fs.readFileSync(path.join(root, "js/secure-startup.js"), "utf8");
 const sync = fs.readFileSync(path.join(root, "js/firebase-sync.js"), "utf8");
+const warehouseHtml = fs.readFileSync(path.join(root, "khushfa-wh-sales.html"), "utf8");
 
 test("index loads only the secure startup before app modules", () => {
   const staticScripts = Array.from(html.matchAll(/<script\s+src=["']([^"']+)["']/g), match => match[1]);
   assert.deepEqual(staticScripts, ["js/secure-startup.js"]);
   assert.ok(html.includes('<main id="khushfaApp" hidden>'));
   assert.ok(html.includes('id="khushfaGate"'));
+});
+
+test("standalone warehouse sales page is also gated before its module loads", () => {
+  const staticScripts = Array.from(warehouseHtml.matchAll(/<script\s+src=["']([^"']+)["']/g), match => match[1]);
+  assert.deepEqual(staticScripts, ["js/secure-startup.js"]);
+  assert.ok(warehouseHtml.includes('<main id="khushfaApp" hidden>'));
+  assert.ok(warehouseHtml.includes('data-mode="warehouse"'));
 });
 
 test("workspace membership must be verified before owner app scripts are injected", () => {
