@@ -43,3 +43,14 @@ test("employee startup is selected only after verified workspace role resolution
   assert.ok(!employeeBody.includes("js/measurement-app.js"));
   assert.ok(!employeeBody.includes("js/firebase-sync.js"));
 });
+
+test("employee request history queries only the signed-in employee's own requests", () => {
+  const history = fs.readFileSync(path.join(root, "js/employee-request-history.js"), "utf8");
+  assert.ok(startup.includes('await loadScript("js/employee-request-history.js")'));
+  assert.ok(history.includes('api.where("createdBy", "==", session.uid)'));
+  assert.ok(history.includes('api.orderBy("createdAt", "desc")'));
+  assert.ok(history.includes('api.limit(30)'));
+  assert.ok(history.includes('data.createdBy !== session.uid'));
+  assert.ok(!/collection\(context\.db,\\s*["'](?:stk|mov|sal|pur|cats|whs|whf|inv|invg|stkg)["']/.test(history));
+  assert.ok(!history.includes("localStorage"));
+});
