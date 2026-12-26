@@ -48,7 +48,7 @@ const keys = ["cats","whs","whf","inv","invg","stk","stkg","mov","sal","pur"];
       const normalize = x => x;
       const confirm = () => true;
       const alert = x => alerts.push(String(x));
-      const fn = new Function("db","store","fabs","LED","KEY2","FKEY","normalize","window","location","localStorage","confirm","alert","FileReader",
+      const fn = new Function("db","store","fabs","LED","KEY2","FKEY","normalize","window","location","appStorage","confirm","alert","FileReader",
         helper + "\n" + restore + "\nreturn doRestore;");
       const doRestore = fn(db,store,fabs,LED,"test-store","test-fabs",normalize,fakeWindow,fakeLocation,localStorage,confirm,alert,FileReader);
       const backup = {
