@@ -172,9 +172,15 @@ main{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important}
 #employeeAuth .auth-advanced-content{display:grid;gap:10px;padding-top:10px}
 #employeeAuth .auth-advanced-content .auth-modes{margin:0}
 #employeeAuth .auth-advanced-content>button{width:100%}
-#employeeAuth .kh-device-unlock-panel{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid #dce3eb;border-radius:10px;background:#f8fafc}
-#employeeAuth .kh-device-unlock-panel button,.kh-device-enroll-button{background:#fff;border:1px solid #17365d;color:#17365d}
-#employeeAuth .kh-device-unlock-panel p{margin:0;font-size:.86rem}
+#employeeAuth .kh-device-unlock-panel{display:flex;align-items:center;justify-content:center;margin:14px 0;padding:4px 0}
+#employeeAuth .kh-device-unlock-button{display:grid;place-items:center;width:58px;height:58px;min-height:58px;padding:0;border:0;border-radius:50%;background:#17365d;color:#fff;box-shadow:0 5px 14px #17365d28;cursor:pointer;transition:transform .15s ease,opacity .15s ease}
+#employeeAuth .kh-device-unlock-button:active{transform:scale(.94)}
+#employeeAuth .kh-device-unlock-button:focus-visible{outline:3px solid #bd9a55;outline-offset:3px}
+#employeeAuth .kh-device-unlock-button:disabled{opacity:.6;cursor:wait}
+#employeeAuth .kh-device-fingerprint-icon{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#employeeAuth .kh-device-unlock-panel p{margin:0;font-size:.82rem;color:#9f3030;text-align:center;overflow-wrap:anywhere}
+#employeeAuth .kh-device-unlock-panel p[hidden]{display:none!important}
+.kh-device-enroll-button{background:#fff;border:1px solid #17365d;color:#17365d}
 
 #employeeAuth [data-auth-mode][aria-pressed="true"]{background:#edf2f8;border-color:#bd9a55}
 #employeeManagerTools{margin:14px auto;padding:16px;max-width:1180px;background:#fff;border:1px solid #dce3eb;border-radius:12px}
