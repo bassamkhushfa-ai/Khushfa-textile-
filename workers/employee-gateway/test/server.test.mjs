@@ -7,7 +7,7 @@ test("Cloud Run entrypoint starts and exposes a non-sensitive health check", asy
   const port = 18000 + Math.floor(Math.random() * 1000);
   const child = spawn(process.execPath, ["src/server.mjs"], {
     cwd: new URL("..", import.meta.url),
-    env: { ...process.env, PORT: String(port) },
+    env: { ...process.env, PORT: String(port), APP_ORIGIN: "https://khushfa.example", FIREBASE_PROJECT_ID: "khushfa-test", OWNER_UID: "configured-owner", WORKSPACE_ID: "configured-workspace" },
     stdio: ["ignore", "pipe", "pipe"]
   });
   let output = "";
@@ -25,6 +25,9 @@ test("Cloud Run entrypoint starts and exposes a non-sensitive health check", asy
     assert.ok(response, "server did not start");
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { ok: true });
+    const route = await fetch("http://127.0.0.1:" + port + "/api/employee/catalog", { headers: { Origin: "https://khushfa.example" } });
+    assert.equal(route.status, 401, "configured gateway should reject missing bearer token before calling Firebase");
+    assert.deepEqual(await route.json(), { ok: false, error: "unauthorized" });
     assert.match(output, /listening on port/);
   } finally {
     child.kill("SIGTERM");
