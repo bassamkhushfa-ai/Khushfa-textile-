@@ -1,8 +1,8 @@
 import { createServer } from "node:http";
-import { createEmployeeGatewayHandler } from "./http-handler.mjs";
+import gateway from "./http-handler.mjs";
 
 const port = Number(process.env.PORT || 8080);
-const handler = createEmployeeGatewayHandler({});
+const handler = gateway.fetch;
 
 function send(res, status, body) {
   const payload = JSON.stringify(body);
