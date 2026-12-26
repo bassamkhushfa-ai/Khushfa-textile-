@@ -120,35 +120,38 @@ service cloud.firestore {
 
     // Read-only, non-financial inventory projection for active workspace members.
     // One document represents one physical roll; this is not canonical stock.
-    function validEmployeeCatalogRoll(rollId, data) {
+    function validEmployeeCatalogRoll(catalogId, data) {
       return data.keys().hasAll([
-          'materialId', 'materialName', 'groupName', 'materialNumber',
+          'catalogId', 'materialId', 'materialName', 'groupName', 'materialNumber',
           'rollId', 'rollLabel', 'availableQuantity', 'unit',
-          'warehouseNumber', 'salePrice', 'active', 'updatedAt'
+          'warehouseNumber', 'wholesalePrice', 'retailPrice', 'active', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'materialId', 'materialName', 'groupName', 'materialNumber',
+          'catalogId', 'materialId', 'materialName', 'groupName', 'materialNumber',
           'rollId', 'rollLabel', 'availableQuantity', 'unit',
-          'warehouseNumber', 'salePrice', 'active', 'updatedAt'
+          'warehouseNumber', 'wholesalePrice', 'retailPrice', 'active', 'updatedAt'
         ])
-        && data.materialId is string && data.materialId.size() > 0 && data.materialId.size() <= 120
+        && data.catalogId == catalogId
+        && data.catalogId is string && data.catalogId.size() > 0 && data.catalogId.size() <= 180
+        && data.materialId is string && data.materialId.size() > 0 && data.materialId.size() <= 80
         && data.materialName is string && data.materialName.size() > 0 && data.materialName.size() <= 160
         && data.groupName is string && data.groupName.size() <= 120
         && data.materialNumber is string && data.materialNumber.size() <= 80
-        && data.rollId == rollId
+        && data.rollId is string && data.rollId.size() > 0 && data.rollId.size() <= 80
         && data.rollLabel is string && data.rollLabel.size() <= 80
         && data.availableQuantity is number && data.availableQuantity >= 0
         && data.unit == 'm'
         && data.warehouseNumber in [1, 2, 3]
-        && data.salePrice is number && data.salePrice > 0
+        && data.wholesalePrice is number && data.wholesalePrice > 0
+        && data.retailPrice is number && data.retailPrice > 0
         && data.active is bool
         && data.updatedAt is timestamp;
     }
 
-    match /workspaces/{workspaceId}/employeeCatalog/{rollId} {
+    match /workspaces/{workspaceId}/employeeCatalog/{catalogId} {
       allow get, list: if activeOwner(workspaceId) || activeEmployee(workspaceId);
       allow create, update: if activeOwner(workspaceId)
-        && validEmployeeCatalogRoll(rollId, request.resource.data);
+        && validEmployeeCatalogRoll(catalogId, request.resource.data);
       allow delete: if activeOwner(workspaceId);
     }
 
