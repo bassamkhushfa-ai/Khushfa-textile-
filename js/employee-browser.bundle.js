@@ -2802,6 +2802,31 @@
         }
         return true;
       }
+      function buildManagerKappRemotePatch(snapshot) {
+        if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
+          throw new Error("MANAGER_KAPP_SNAPSHOT_REQUIRED");
+        }
+        const patch = {};
+        for (const key of REQUIRED_MAPS) patch[key] = {};
+        for (const [sourceKey, targetKey] of [["sal", "sal"], ["stk", "stk"], ["mov", "mov"]]) {
+          const rows = snapshot[sourceKey];
+          if (!Array.isArray(rows)) throw new Error("MANAGER_KAPP_COLLECTION_REQUIRED:" + sourceKey);
+          for (const row of rows) {
+            if (!row || row.id == null || String(row.id).trim() === "") {
+              throw new Error("MANAGER_KAPP_RECORD_ID_REQUIRED:" + sourceKey);
+            }
+            const id = String(row.id);
+            if (Object.prototype.hasOwnProperty.call(patch[targetKey], id)) {
+              if (JSON.stringify(patch[targetKey][id]) !== JSON.stringify(row)) {
+                throw new Error("MANAGER_KAPP_DUPLICATE_ID_CONFLICT:" + sourceKey + ":" + id);
+              }
+              continue;
+            }
+            patch[targetKey][id] = row;
+          }
+        }
+        return patch;
+      }
       function createEmployeeKappRuntimeAdapter2(options) {
         options = options || {};
         const { session, sync, kapp, isSessionCurrent, employeeWriteRuntime, buildEmployeeWriteProjection } = options;
@@ -2843,7 +2868,8 @@
             if (!merged || typeof merged !== "object" || Array.isArray(merged)) {
               throw new Error("MANAGER_OPERATIONAL_MERGE_INVALID");
             }
-            await kapp.applyRemote(merged);
+            const patch = buildManagerKappRemotePatch(merged);
+            await kapp.applyRemote(patch);
             assertCurrent();
             return Object.freeze({ applied: true, storeId: session.storeId });
           },
@@ -2881,7 +2907,7 @@
           }
         });
       }
-      module.exports = { REQUIRED_MAPS, validateEmployeePayload, createEmployeeKappRuntimeAdapter: createEmployeeKappRuntimeAdapter2 };
+      module.exports = { REQUIRED_MAPS, validateEmployeePayload, buildManagerKappRemotePatch, createEmployeeKappRuntimeAdapter: createEmployeeKappRuntimeAdapter2 };
     }
   });
 
