@@ -16,6 +16,7 @@
     "js/inventory-core.js",
     "js/sales-core.js",
     "js/currency-settings.js",
+    "js/stock-group-normalizer.js",
     "js/customer-accounts-ui.js",
     "js/measurement-app.js",
     "js/service-worker-register.js",
