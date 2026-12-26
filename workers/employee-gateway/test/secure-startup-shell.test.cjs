@@ -92,10 +92,15 @@ test("firebase sync reuses the Firebase app created by the startup gate", () => 
 
 test("employee app is loaded only after trusted membership resolution and never loads manager modules", () => {
   const employeeStart = startup.indexOf("async function startEmployeeApp");
+  const employeeEnd = startup.indexOf("async function handleUser", employeeStart);
+  const employeeBody = startup.slice(employeeStart, employeeEnd);
   const membershipCheck = startup.indexOf("var membership = await discoverWorkspace(user.uid)");
-  const loadEmployee = startup.indexOf('await loadScript("js/employee-app.js")');
-  const ownerStart = startup.indexOf("await startOwnerApp(user.uid)");
-  assert.ok(employeeStart > 0 && membershipCheck > 0 && loadEmployee > membershipCheck);
+  const employeeCall = startup.indexOf("await startEmployeeApp(user, membership)", membershipCheck);
+  const ownerStart = startup.indexOf("await startOwnerApp(user.uid)", membershipCheck);
+  assert.ok(employeeStart > 0 && employeeEnd > employeeStart);
+  assert.ok(employeeBody.includes('await loadScript("js/employee-app.js")'));
+  assert.ok(!employeeBody.includes("startOwnerApp"));
+  assert.ok(membershipCheck > 0 && employeeCall > membershipCheck);
   assert.ok(ownerStart > membershipCheck);
   assert.ok(startup.includes("window.KHUSHFA_FIREBASE = Object.freeze"));
   assert.ok(startup.includes("role: \"employee\""));
