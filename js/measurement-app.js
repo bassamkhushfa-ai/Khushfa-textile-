@@ -1190,7 +1190,7 @@
     cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
     /* ----- scenes in IndexedDB (stay on this phone) ----- */
     function db(cb){
-      try{var rq=indexedDB.open("khushfa-sofa",1);
+      try{var rq=indexedDB.open((window.KHUSHFA_DB_PREFIX || "") + "khushfa-sofa",1);
         rq.onupgradeneeded=function(){rq.result.createObjectStore("scenes",{keyPath:"id"});};
         rq.onsuccess=function(){cb(rq.result);};rq.onerror=function(){cb(null);};
       }catch(e){cb(null);}
