@@ -17,9 +17,9 @@ Set these Cloud Run environment variables only after the non-production project 
 - OWNER_UID: configured manager/owner UID.
 - WORKSPACE_ID: configured employee workspace ID.
 
-The runtime service account must receive only the minimum Firestore access required (initial evaluation: roles/datastore.user on the intended Firebase/Google Cloud project). Enable the Firestore API and ensure the Firebase project uses the expected database.
+Attach a dedicated runtime service account to the Cloud Run service. Grant it only the minimum Firestore access required on the intended project (initial evaluation: roles/datastore.user). Enable the Firestore API and ensure the Firebase project uses the expected database.
 
-The gateway currently obtains a Google access token by signing a service-account assertion. For Cloud Run, the preferred final setup is to use the attached runtime service account and metadata-server credentials; do not put a service-account JSON key, private key, or access token in the repository, browser bundle, or chat.
+The gateway obtains short-lived Google access tokens from the Cloud Run metadata server using the attached runtime service account. It does not read or require a service-account JSON key or private key. Never put access tokens or secrets in the repository, browser bundle, or chat.
 
 ## Not ready for deployment
 
@@ -31,7 +31,7 @@ This is deployment plumbing only. Do not deploy or enable employee operations ye
 4. There is no verified non-production Firebase project with copied test data for Firestore integration tests.
 5. The browser sale UI is not yet wired to this gateway end-to-end.
 
-Before deployment, create a dedicated staging Firebase project, use a dedicated least-privilege runtime service account, store the Firebase API key in Secret Manager, and run the complete transaction/concurrency/privacy test matrix. Never test against the live store.
+Before deployment, create a dedicated staging Firebase project, use a dedicated least-privilege runtime service account, store the Firebase web API key in Secret Manager, and run the complete transaction/concurrency/privacy test matrix. Never test against the live store.
 
 ## Deployment is intentionally manual
 
