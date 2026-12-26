@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>خشفة - المستودع والمبيعات</title>
   <link rel="stylesheet" href="khushfa-wh-sales.css" />
+<style>#khushfaApp[hidden]{display:none!important}#khushfaGate{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:20px;background:#f1f4f8;color:#172b4d;font-family:Arial,sans-serif}#khushfaGate[hidden]{display:none!important}.kh-gate-card{width:min(100%,420px);box-sizing:border-box;padding:26px;border:1px solid #dce3eb;border-radius:18px;background:#fff;box-shadow:0 12px 36px #102b4b18}.kh-gate-brand{color:#17365d;font-weight:800;letter-spacing:1px}.kh-gate-card h1{font-size:1.2rem;margin:20px 0 8px}.kh-gate-card p{line-height:1.7;color:#64748b}.kh-gate-card label{display:block;margin:14px 0 6px;font-weight:700}.kh-gate-card input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}.kh-gate-card button{width:100%;margin-top:18px;padding:12px;border:0;border-radius:9px;background:#17365d;color:white;font:inherit;font-weight:700}.kh-gate-card #khGateError{color:#b42318}</style>
 </head>
 <body>
+  <div id="khushfaGate" role="status" aria-live="polite"><div class="kh-gate-card"><div class="kh-gate-brand">KHUSHFA TEXTILE</div><h1 id="khGateTitle">التحقق من الحساب</h1><p id="khGateMessage">يتم التحقق من الصلاحيات قبل تحميل المستودع.</p><form id="khGateForm" hidden><label for="khGateEmail">البريد الإلكتروني</label><input id="khGateEmail" type="email" autocomplete="username" required><label for="khGatePassword">كلمة المرور</label><input id="khGatePassword" type="password" autocomplete="current-password" required><button id="khGateSubmit" type="submit">تسجيل الدخول</button><p id="khGateError" role="alert"></p></form><button id="khGateLogout" type="button" hidden>تسجيل الخروج</button></div></div>
+  <main id="khushfaApp" hidden>
   <section id="khWhSalesModule" class="kh-module" dir="rtl">
     <div class="kh-toolbar">
       <div class="kh-group">
@@ -56,6 +59,7 @@
       </div>
     </div>
   </section>
-  <script src="khushfa-wh-sales.js"></script>
+  </main>
+  <script src="js/secure-startup.js" data-mode="warehouse"></script>
 </body>
 </html>
