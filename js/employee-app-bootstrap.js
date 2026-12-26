@@ -75,30 +75,58 @@ function createEmployeeAppBootstrap(options) {
     deviceUnlockPanel.hidden = true;
     deviceUnlockStatus = document.createElement('p');
     deviceUnlockStatus.setAttribute('role', 'status');
-    deviceUnlockStatus.textContent = 'يمكنك فتح حسابك بالبصمة على هذا الجهاز.';
+    deviceUnlockStatus.setAttribute('aria-live', 'polite');
+    deviceUnlockStatus.hidden = true;
     deviceUnlockButton = document.createElement('button');
     deviceUnlockButton.type = 'button';
-    deviceUnlockButton.textContent = 'الدخول بالبصمة';
+    deviceUnlockButton.className = 'kh-device-unlock-button';
+    deviceUnlockButton.setAttribute('aria-label', 'التحقق بالبصمة');
+    deviceUnlockButton.setAttribute('title', 'التحقق بالبصمة');
+    const fingerprintIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    fingerprintIcon.setAttribute('viewBox', '0 0 48 48');
+    fingerprintIcon.setAttribute('aria-hidden', 'true');
+    fingerprintIcon.setAttribute('focusable', 'false');
+    fingerprintIcon.classList.add('kh-device-fingerprint-icon');
+    const paths = [
+      'M24 5.5c-9.1 0-16.5 7.4-16.5 16.5',
+      'M24 11c-6.1 0-11 4.9-11 11',
+      'M24 16.5a5.5 5.5 0 0 0-5.5 5.5',
+      'M24 5.5c9.1 0 16.5 7.4 16.5 16.5',
+      'M24 11c6.1 0 11 4.9 11 11',
+      'M24 22v4.5c0 6.5-1.1 11.1-3.4 15',
+      'M18.5 25c0 6.1-1.1 10.3-3.2 13.6',
+      'M29.5 25c0 5.3.7 9.2 2.5 12.5',
+      'M35 25c0 3.7.5 6.6 1.6 9',
+      'M13 27c-.2 2.8-.8 5.2-1.8 7.4'
+    ];
+    paths.forEach(d => {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      fingerprintIcon.appendChild(path);
+    });
+    deviceUnlockButton.appendChild(fingerprintIcon);
     deviceUnlockButton.addEventListener('click', async () => {
       const user = firebase && firebase.auth && firebase.auth.currentUser;
       if (!user || !user.uid) {
-        deviceUnlockStatus.textContent = 'انتهت جلسة Firebase. سجّل الدخول بالبريد وكلمة المرور.';
+        deviceUnlockStatus.textContent = 'انتهت الجلسة. سجّل الدخول بالبريد وكلمة المرور.';
+        deviceUnlockStatus.hidden = false;
         return;
       }
       deviceUnlockButton.disabled = true;
-      deviceUnlockStatus.textContent = 'يرجى تأكيد هويتك على الهاتف…';
+      deviceUnlockStatus.hidden = true;
       try {
         await deviceUnlock.unlock(user.uid);
         await composition.runtime.unlockPersistedSession();
       } catch (error) {
-        deviceUnlockStatus.textContent = 'تعذر الدخول بالبصمة. يمكنك استخدام البريد وكلمة المرور. ' +
+        deviceUnlockStatus.textContent = 'تعذر التحقق بالبصمة. استخدم البريد وكلمة المرور. ' +
           String(error && (error.code || error.message) || error);
+        deviceUnlockStatus.hidden = false;
       } finally {
         deviceUnlockButton.disabled = false;
       }
     });
-    deviceUnlockPanel.appendChild(deviceUnlockStatus);
     deviceUnlockPanel.appendChild(deviceUnlockButton);
+    deviceUnlockPanel.appendChild(deviceUnlockStatus);
     if (form && form.parentNode === card) card.insertBefore(deviceUnlockPanel, form);
     else card.insertBefore(deviceUnlockPanel, card.firstChild);
   }
