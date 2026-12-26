@@ -10,7 +10,8 @@
     "test:workspace-auth": "node --test workers/employee-gateway/test/workspace-auth.test.cjs",
     "test:employee-catalog-rules": "firebase emulators:exec --config firebase.employee-requests.test.json --only firestore --project demo-khushfa-employee-catalog \"node --test tests/employee-catalog.rules.test.cjs\"",
     "test:employee-catalog-diff": "node --test workers/employee-gateway/test/employee-catalog-diff.test.cjs",
-    "test:catalog-generation-guard": "node --test workers/employee-gateway/test/catalog-generation-guard.test.cjs"
+    "test:catalog-generation-guard": "node --test workers/employee-gateway/test/catalog-generation-guard.test.cjs",
+    "test:firestore-workspace-membership": "node --test workers/employee-gateway/test/firestore-workspace-membership.test.cjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
