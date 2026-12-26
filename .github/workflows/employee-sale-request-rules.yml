@@ -57,6 +57,13 @@ on:
     branches:
       - main
     paths:
+      - "index.html"
+      - "khushfa-wh-sales.html"
+      - "js/secure-startup.js"
+      - "js/measurement-app.js"
+      - "js/photo-store.js"
+      - "js/firebase-sync.js"
+      - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
       - "workers/employee-gateway/src/workspace-storage.cjs"
       - "workers/employee-gateway/test/workspace-storage.test.cjs"
       - "workers/employee-gateway/src/auth-bootstrap.cjs"
