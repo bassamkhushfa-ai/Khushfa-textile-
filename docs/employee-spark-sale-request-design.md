@@ -374,3 +374,12 @@ A line-level follow-up of the actual browser boot path confirms that simply movi
 7. Only after these tests pass should a reviewable app-integration commit be considered. Production Firestore rules/data and Hosting remain untouched until separately approved.
 
 **Current implementation status:** this audit adds no application integration. It intentionally records why a superficial guard would leak already-loaded manager data. The next code change must restructure startup and storage as one boundary; do not enable employee sign-in or claim employee permissions are active until that integration and its tests are complete.
+## Fail-closed browser auth bootstrap gate contract (2026-12-26)
+
+Added a framework-neutral auth bootstrap coordinator at workers/employee-gateway/src/auth-bootstrap.cjs with unit tests. It accepts an Auth subscription, the trusted workspace discovery function, an application start/stop pair, and an optional state observer. It does not read localStorage or access Firebase directly.
+
+The coordinator stops any prior app session when Auth changes, requires a discovered active session whose UID exactly matches the Firebase Auth UID, accepts only owner/employee roles, requires owners to resolve to their own UID workspace, freezes the minimal {uid, workspaceId, role} session, and starts the app only after these checks. Signed-out, invalid, inactive, mismatched, malformed, and discovery-error states remain blocked. A generation counter prevents a late workspace-discovery result for an old account from authorizing after account switching.
+
+Unit tests cover owner and employee authorization, malformed/inactive/mismatched results, signed-out teardown, stale discovery results after account switching, discovery errors, and disposal. The command is test:auth-bootstrap and is included in the isolated CI workflow.
+
+**Integration boundary:** this is a tested coordinator contract only. It is not yet connected to measurement-app.js or firebase-sync.js; it does not yet stop the legacy synchronous localStorage reads, nor does it change production sync behavior. Do not describe the live app as role-protected until the app boot sequence and all local stores are refactored to use this gate and browser-level no-read/no-listener tests pass.
