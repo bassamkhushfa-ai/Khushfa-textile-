@@ -8,6 +8,7 @@ on:
       - "index.html"
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
+      - "js/employee-app.js"
       - "js/measurement-app.js"
       - "js/photo-store.js"
       - "js/firebase-sync.js"
@@ -107,6 +108,8 @@ jobs:
           java-version: 21
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Run employee app syntax check
+        run: node --check js/employee-app.js
       - name: Run employee sale request contract tests
         run: node --test workers/employee-gateway/test/employee-sale-request.test.mjs
       - name: Run legacy roll ledger calculation tests
