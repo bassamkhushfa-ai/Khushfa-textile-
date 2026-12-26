@@ -284,6 +284,46 @@ test("purchase rules reject a movement linked to a mismatched purchase line", as
   await assertFails(batch.commit());
 });
 
+test("purchase rules validate every movement line, not only the first", async () => {
+  const purchaseId = "purchase-forged-second-line";
+  const firstMovementId = "purchase-second-line-first";
+  const secondMovementId = "purchase-second-line-second";
+  const firstBalanceId = rollBalanceDocumentId("mat-first", "roll-first");
+  const secondBalanceId = rollBalanceDocumentId("mat-second", "roll-second");
+  const batch = writeBatch(ownerDb);
+  for (const [materialId, rollId, balanceId, movementId] of [
+    ["mat-first", "roll-first", firstBalanceId, firstMovementId],
+    ["mat-second", "roll-second", secondBalanceId, secondMovementId]
+  ]) {
+    batch.set(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", balanceId), {
+      materialId, rollId, available: 4, revision: 1,
+      updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: movementId
+    });
+    batch.set(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", movementId), {
+      movementId, operationId: purchaseId, balanceDocumentId: balanceId,
+      materialId, rollId, type: "in", quantity: 4,
+      previousAvailable: 0, nextAvailable: 4, revision: 1,
+      reason: "purchase-invoice", actorUid: WORKSPACE, createdAt: new Date()
+    });
+  }
+  batch.set(doc(ownerDb, "workspaces", WORKSPACE, "stockPurchases", purchaseId), {
+    purchaseId,
+    movementIds: [firstMovementId, secondMovementId],
+    linesByMovementId: {
+      [firstMovementId]: {
+        materialId: "mat-first", rollId: "roll-first",
+        quantity: 4, unitCost: 2, warehouse: "1"
+      },
+      [secondMovementId]: {
+        materialId: "forged-material", rollId: "forged-roll",
+        quantity: 4, unitCost: 2, warehouse: "1"
+      }
+    },
+    actorUid: WORKSPACE, createdAt: new Date()
+  });
+  await assertFails(batch.commit());
+});
+
 test("employee cannot read or mutate canonical roll ledger", async () => {
   const balanceRef = doc(employeeDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"));
   const movementRef = doc(employeeDb, "workspaces", WORKSPACE, "stockMovements", "employee-forged");
