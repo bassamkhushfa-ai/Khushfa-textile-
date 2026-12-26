@@ -110,6 +110,7 @@ on:
       - "firebase.employee-requests.test.json"
       - "package.json"
       - "workers/employee-gateway/src/roll-stock-ledger.mjs"
+      - "workers/employee-gateway/test/roll-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/roll-stock-firestore.mjs"
       - "workers/employee-gateway/test/roll-stock-firestore.test.mjs"
       - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
