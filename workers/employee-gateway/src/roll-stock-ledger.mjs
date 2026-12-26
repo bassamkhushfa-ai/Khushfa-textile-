@@ -285,3 +285,48 @@ export function planRollTransfer(balanceDocuments, { materialId, fromRollId, toR
       previousAvailable: targetAvailable, nextAvailable: Math.round((targetAvailable + amount) * 100) / 100 })
   ].sort((a, b) => a.key.localeCompare(b.key)));
 }
+
+
+/**
+ * Read-only planner for a purchase that introduces new rolls.
+ * Each line becomes one new roll balance at revision 1 and one immutable
+ * inbound movement. The Firestore adapter must create all balances,
+ * movements, and the purchase header in one transaction.
+ */
+export function planRollPurchase({ purchaseId, lines } = {}) {
+  const id = String(purchaseId ?? "");
+  if (!id || id.length > 120 || id.includes("/") || id.includes("|") ||
+      !Array.isArray(lines) || !lines.length || lines.length > 100) {
+    fail("invalid_roll_purchase");
+  }
+  const seen = new Set();
+  const planned = lines.map((line, index) => {
+    const materialId = String(line?.materialId ?? "");
+    const rollId = String(line?.rollId ?? "");
+    const quantity = Number(line?.quantity);
+    const unitCost = Number(line?.unitCost);
+    const warehouse = String(line?.warehouse ?? "");
+    if (!materialId || !rollId || materialId.length > 120 || rollId.length > 120 ||
+        materialId.includes("/") || rollId.includes("/") ||
+        materialId.includes("|") || rollId.includes("|")) fail("invalid_purchase_roll_identity");
+    const key = keyOf(materialId, rollId);
+    if (seen.has(key)) fail("duplicate_purchase_roll");
+    seen.add(key);
+    if (!Number.isFinite(quantity) || quantity <= 0 ||
+        !Number.isFinite(unitCost) || unitCost < 0 ||
+        !["1", "2", "3"].includes(warehouse)) fail("invalid_roll_purchase_line");
+    const movementId = "purchase_" + id + "_" +
+      encodeURIComponent(materialId) + "_" + encodeURIComponent(rollId);
+    return Object.freeze({
+      index, key, materialId, rollId, quantity,
+      unitCost: Math.round(unitCost * 100) / 100,
+      warehouse, movementId, previousAvailable: 0,
+      nextAvailable: Math.round(quantity * 100) / 100,
+      revision: 1
+    });
+  });
+  return Object.freeze({
+    purchaseId: id,
+    lines: Object.freeze(planned)
+  });
+}
