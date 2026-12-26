@@ -98,7 +98,7 @@ test("sale line quantity field closes before price and keeps roll allocation ins
 test("saved sale invoice edits are limited to price fields and require an explicit price-edit mode", () => {
   const sale = sectionBetween("function skHtmlSale()", "function skSaleUpd()");
   const save = sectionBetween("function skSaleSave()", "function skSaleVoid()");
-  assert.match(sale, /saved&&!priceEditing\?' readonly':''/);
+  assert.ok(sale.includes("saved&&!priceEditing?' readonly':''"), "saved invoice fields must be read-only outside price-edit mode");
   assert.match(sale, /data-act="salepriceedit"/);
   assert.match(save, /if\(ex&&!skPriceEditMode\)/);
   assert.match(save, /if\(ex&&skPriceEditMode\)/);
