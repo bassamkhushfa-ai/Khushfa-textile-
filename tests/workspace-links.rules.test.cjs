@@ -38,6 +38,9 @@ test.before(async () => {
     await setDoc(doc(db, "workspaces/owner1/members/owner2"), {
       role: "owner", active: true
     });
+    await setDoc(doc(db, "workspaces/owner1/members/new-staff"), {
+      role: "employee", active: true
+    });
     await setDoc(doc(db, "workspaceLinks/staff1"), {
       employeeUid: "staff1",
       workspaceId: "owner1",
