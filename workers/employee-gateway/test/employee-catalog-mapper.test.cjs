@@ -51,7 +51,9 @@ test("falls back to the available sale price for both sale kinds", () => {
 
 test("skips external-order materials", () => {
   const data = snapshot({
-    materials: [{ id: "external1", external: true, rolls: [] }]
+    materials: [{ id: "external1", external: true, rolls: [] }],
+    movements: [],
+    sales: []
   });
   const result = buildEmployeeCatalogProjection(data, { updatedAt });
   assert.equal(result.documents.length, 0);
