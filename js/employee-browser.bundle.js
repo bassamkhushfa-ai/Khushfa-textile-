@@ -3971,6 +3971,7 @@
             authRoot.hidden = false;
             if (inviteRoot) inviteRoot.hidden = true;
           },
+          signOut: () => composition.signOut(),
           createInvite,
           refreshEmployees,
           refreshStoreData,
