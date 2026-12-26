@@ -89,3 +89,95 @@ export function planRollSale(balanceDocuments, lines) {
   }
   return Object.freeze(updates);
 }
+
+
+/**
+ * Build a read-only, deterministic migration plan from a frozen legacy snapshot.
+ * Existing balance documents are compared, never overwritten. The caller must
+ * review this report before any separate migration transaction is implemented.
+ */
+export function planLegacyRollBalanceMigration(snapshot, existingBalances = {}) {
+  if (!snapshot || typeof snapshot !== "object" || !Array.isArray(snapshot.materials) ||
+      !Array.isArray(snapshot.movements) || !Array.isArray(snapshot.sales) ||
+      !existingBalances || typeof existingBalances !== "object" || Array.isArray(existingBalances)) {
+    fail("invalid_legacy_snapshot");
+  }
+
+  const materialsById = new Map();
+  const rollKeys = new Set();
+  for (const material of snapshot.materials) {
+    if (!material || material.external) continue;
+    const materialId = String(material.id ?? "");
+    if (!materialId || materialsById.has(materialId)) fail("duplicate_or_missing_material_identity");
+    materialsById.set(materialId, material);
+    for (const roll of Array.isArray(material.rolls) ? material.rolls : []) {
+      const rollId = String(roll?.id ?? "");
+      if (!rollId) fail("missing_roll_identity");
+      const key = keyOf(materialId, rollId);
+      if (rollKeys.has(key)) fail("duplicate_roll_identity");
+      rollKeys.add(key);
+    }
+  }
+
+  const strictQuantity = value => {
+    if (value === null || value === undefined || String(value).trim() === "") fail("invalid_legacy_quantity");
+    const quantity = parseStockQuantity(value);
+    const normalized = String(value).trim()
+      .replace(/[٠-٩۰-۹]/g, digit => {
+        const code = digit.charCodeAt(0);
+        return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
+      })
+      .replace(/٫/g, ".").replace(/,/g, ".");
+    if (!Number.isFinite(Number(normalized)) || !Number.isFinite(quantity)) fail("invalid_legacy_quantity");
+    return quantity;
+  };
+
+  for (const movement of snapshot.movements) {
+    if (!movement) continue;
+    const key = keyOf(movement.mid, movement.rid);
+    if (!rollKeys.has(key)) fail("movement_references_missing_roll");
+    strictQuantity(movement.q);
+  }
+  for (const sale of snapshot.sales) {
+    if (!sale || sale.void) continue;
+    for (const line of Array.isArray(sale.lines) ? sale.lines : []) {
+      if (!line || line.external) continue;
+      const key = keyOf(line.mid, line.rid);
+      if (!rollKeys.has(key)) fail("sale_references_missing_roll");
+      strictQuantity(line.q);
+    }
+  }
+
+  const reconstructed = reconstructLegacyRollBalances(snapshot);
+  const plan = [];
+  let matchedExisting = 0;
+  for (const key of [...rollKeys].sort((a, b) => a.localeCompare(b))) {
+    const available = reconstructed[key];
+    if (!Number.isFinite(available) || available < -0.0001) fail("negative_legacy_roll_balance");
+    const existing = existingBalances[key];
+    let revision = 0;
+    if (existing !== undefined) {
+      if (!existing || !Number.isFinite(existing.available) ||
+          !Number.isSafeInteger(existing.revision) || existing.revision < 0) {
+        fail("invalid_existing_roll_balance");
+      }
+      if (Math.abs(Math.round(existing.available * 100) / 100 - available) > 0.0001) {
+        fail("existing_balance_mismatch");
+      }
+      revision = existing.revision;
+      matchedExisting += 1;
+    }
+    const [materialId, rollId] = key.split("|");
+    plan.push(Object.freeze({ key, materialId, rollId, available, revision }));
+  }
+
+  for (const key of Object.keys(existingBalances)) {
+    if (!rollKeys.has(key)) fail("orphan_existing_roll_balance");
+  }
+  return Object.freeze({
+    rollCount: plan.length,
+    matchedExisting,
+    createCount: plan.length - matchedExisting,
+    balances: Object.freeze(plan)
+  });
+}
