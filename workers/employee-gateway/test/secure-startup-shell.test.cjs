@@ -48,7 +48,8 @@ test("account switches after owner startup force a clean page reload", () => {
   assert.ok(startup.includes("if (ownerUid && user && user.uid !== ownerUid)"));
   assert.ok(startup.includes("window.location.reload();"));
 });
-\ntest("owner local storage is namespaced before legacy application modules load", () => {
+
+test("owner local storage is namespaced before legacy application modules load", () => {
   const install = startup.indexOf("installOwnerStorage(uid)");
   const scripts = startup.indexOf("var scripts = mode === \"warehouse\"");
   const loop = startup.indexOf("await loadScript(scripts[i])");
