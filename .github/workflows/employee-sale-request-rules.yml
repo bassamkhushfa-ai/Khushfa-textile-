@@ -15,6 +15,10 @@ on:
       - "tests/roll-stock-ledger.firestore.test.cjs"
       - "workers/employee-gateway/src/stock-audit.cjs"
       - "workers/employee-gateway/test/stock-audit.test.cjs"
+      - "workers/employee-gateway/src/workspace-auth.cjs"
+      - "workers/employee-gateway/test/workspace-auth.test.cjs"
+      - "tests/roll-stock-ledger.firestore.test.cjs"
+      - "docs/employee-spark-sale-request-design.md"
       - ".github/workflows/employee-sale-request-rules.yml"
   pull_request:
     branches:
@@ -54,6 +58,8 @@ jobs:
         run: npm run test:roll-stock-ledger
       - name: Run read-only stock integrity audit tests
         run: npm run test:stock-audit
+      - name: Run workspace authentication contract tests
+        run: npm run test:workspace-auth
       - name: Run employee request rules tests
         run: npm run test:employee-request-rules
       - name: Run Firestore stock concurrency test
