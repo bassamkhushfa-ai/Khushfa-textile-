@@ -135,3 +135,26 @@ test("rejects invalid movement kinds, negative opening stock and non-positive sa
     sales: [{ void: false, lines: [{ mid: "m1", rid: "r1", q: -1 }] }]
   }), { code: "invalid_sale_quantity" });
 });
+
+
+test("rejects a competing sale plan after another transaction advances the roll revision", async () => {
+  const { assertRollSalePlanCurrent } = await import("../src/roll-stock-ledger.mjs");
+  const original = { "m1|r1": { available: 10, revision: 12 } };
+  const firstPlan = planRollSale(original, [
+    { materialId: "m1", rollId: "r1", quantity: 7 }
+  ]);
+  const competingPlan = planRollSale(original, [
+    { materialId: "m1", rollId: "r1", quantity: 6 }
+  ]);
+
+  assert.equal(assertRollSalePlanCurrent(original, firstPlan), true);
+  const afterFirstCommit = {
+    "m1|r1": { available: firstPlan[0].nextAvailable, revision: firstPlan[0].nextRevision }
+  };
+  assert.throws(
+    () => assertRollSalePlanCurrent(afterFirstCommit, competingPlan),
+    { code: "stale_roll_balance_revision" }
+  );
+  assert.equal(afterFirstCommit["m1|r1"].available, 3);
+  assert.equal(afterFirstCommit["m1|r1"].revision, 13);
+});
