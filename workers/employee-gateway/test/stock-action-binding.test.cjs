@@ -37,6 +37,6 @@ test("roll selection and cut confirmation controls remain connected to their han
   assert.match(allocation, /data-alloc-rid/);
   assert.match(allocation, /data-alloc-q/);
   assert.match(actions, /a==="alloc"[^]*?skAllocateDraftLine\(ai\)/);
-  assert.match(actions, /a==="allocstep"\)skAllocateStep\(\)/);
+  assert.match(actions, /a==="allocstep"\)\s*\{\s*skAllocateStep\(\);?\s*\}/);
   assert.match(actions, /a==="alloccancel"\)\{skAlloc=null;skRender\(\);\}/);
 });
