@@ -50,7 +50,8 @@ function planEmployeeCatalogDiff(desiredProjection, existingDocuments, options =
     if (row.active !== true || row.unit !== "m" ||
         !Number.isFinite(row.availableQuantity) || row.availableQuantity < 0 ||
         ![1, 2, 3].includes(row.warehouseNumber) ||
-        !(row.wholesalePrice > 0) || !(row.retailPrice > 0)) {
+        !Number.isFinite(row.wholesalePrice) || row.wholesalePrice <= 0 ||
+        !Number.isFinite(row.retailPrice) || row.retailPrice <= 0) {
       fail("invalid_desired_catalog_document", { catalogId: row.catalogId });
     }
     desired.set(row.catalogId, row);
