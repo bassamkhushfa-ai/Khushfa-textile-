@@ -128,3 +128,35 @@ test("employee catalog UI is read-only and excludes manager financial fields", (
   assert.ok(!/\b(?:buyPrice|purchasePrice|costPrice|profit)\s*[:=]/i.test(employee));
   assert.ok(employee.includes('session.role !== "employee"'));
 });
+
+test("standalone warehouse module is injected only through the verified owner startup path", () => {
+  const warehouseScripts = startup.indexOf('mode === "warehouse" ? ["khushfa-wh-sales.js"]');
+  const ownerStart = startup.indexOf("async function startOwnerApp");
+  const ownerEnd = startup.indexOf("async function startEmployeeApp", ownerStart);
+  const ownerBody = startup.slice(ownerStart, ownerEnd);
+  const employeeStart = startup.indexOf("async function startEmployeeApp");
+  const employeeEnd = startup.indexOf("async function handleUser", employeeStart);
+  const employeeBody = startup.slice(employeeStart, employeeEnd);
+
+  assert.ok(ownerStart >= 0 && warehouseScripts > ownerStart && warehouseScripts < ownerEnd);
+  assert.ok(ownerBody.includes("installOwnerStorage(uid)"));
+  assert.ok(ownerBody.includes("await prepareWorkspaceDatabases(uid)"));
+  assert.ok(ownerBody.includes('mode === "warehouse" ? ["khushfa-wh-sales.js"]'));
+  assert.ok(!employeeBody.includes("khushfa-wh-sales.js"));
+  assert.ok(!warehouseHtml.includes('<script src="khushfa-wh-sales.js"'));
+  assert.ok(warehouseHtml.includes('<script src="js/secure-startup.js" data-mode="warehouse"></script>'));
+});
+
+test("legacy warehouse storage keys are isolated by the owner workspace before the warehouse module loads", () => {
+  const legacyKeys = [
+    '"khushfa_items_v1"',
+    '"khushfa_warehouses_v1"',
+    '"khushfa_fx_new_syp_v1"'
+  ];
+  for (const key of legacyKeys) assert.ok(startup.includes(key), "missing legacy migration key: " + key);
+  const ownerInstall = startup.indexOf("installOwnerStorage(uid)");
+  const warehouseLoad = startup.indexOf('mode === "warehouse" ? ["khushfa-wh-sales.js"]');
+  assert.ok(ownerInstall >= 0 && warehouseLoad > ownerInstall);
+  assert.ok(startup.includes('var prefix = "khushfa:workspace-storage:v1:" + encodeURIComponent(uid) + ":"'));
+  assert.ok(startup.includes('var target = prefix + key'));
+});
