@@ -57,11 +57,20 @@ test("Firestore transaction prevents two concurrent sales from overselling one r
     });
 
     const outcomes = await Promise.allSettled([sell(7), sell(6)]);
-    assert.equal(outcomes.filter(result => result.status === "fulfilled").length, 1);
-    assert.equal(outcomes.filter(result => result.status === "rejected").length, 1);
+    const winners = outcomes
+      .map((result, index) => ({ result, quantity: [7, 6][index] }))
+      .filter(item => item.result.status === "fulfilled");
+    const losers = outcomes.filter(result => result.status === "rejected");
+    assert.equal(winners.length, 1);
+    assert.equal(losers.length, 1);
+    assert.equal(losers[0].reason.code, "insufficient_roll_stock");
 
     const finalSnapshot = await getDoc(ref);
-    assert.equal(finalSnapshot.data().available, 3);
+    assert.equal(
+      finalSnapshot.data().available,
+      10 - winners[0].quantity,
+      "final balance must reflect exactly the one committed sale"
+    );
     assert.equal(finalSnapshot.data().revision, 13);
   });
 });
