@@ -12,6 +12,7 @@ const {
   query, where, serverTimestamp
 } = require("firebase/firestore");
 
+// These tests use an isolated demo project and never contact production Firebase.
 const PROJECT_ID = "demo-khushfa-employee-requests";
 let env;
 
