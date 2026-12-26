@@ -104,16 +104,17 @@ test("owner projection writes reject private financial and unknown fields", asyn
 test("projection rejects invalid stock, warehouse, sale price, unit, and identity", async () => {
   const db = env.authenticatedContext("owner1").firestore();
   const invalid = [
-    roll("bad-qty", { availableQuantity: -1 }),
-    roll("bad-wh", { warehouseNumber: 4 }),
-    roll("bad-price", { salePrice: 0 }),
-    roll("bad-unit", { unit: "yard" }),
-    roll("bad-id", { rollId: "different-id" })
+    { documentId: "bad-qty", payload: roll("bad-qty", { availableQuantity: -1 }) },
+    { documentId: "bad-wh", payload: roll("bad-wh", { warehouseNumber: 4 }) },
+    { documentId: "bad-price", payload: roll("bad-price", { salePrice: 0 }) },
+    { documentId: "bad-unit", payload: roll("bad-unit", { unit: "yard" }) },
+    // Keep the document ID distinct from the payload rollId to test identity binding.
+    { documentId: "bad-id", payload: roll("different-id", { rollId: "different-id" }) }
   ];
-  for (const payload of invalid) {
+  for (const item of invalid) {
     await assertFails(setDoc(
-      doc(db, "workspaces/ws1/employeeCatalog", payload.rollId),
-      payload
+      doc(db, "workspaces/ws1/employeeCatalog", item.documentId),
+      item.payload
     ));
   }
 });
