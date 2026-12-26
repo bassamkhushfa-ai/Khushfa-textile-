@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "..", "..", "js", "measurement-app.js"), "utf8");
 
@@ -39,4 +40,44 @@ test("roll selection and cut confirmation controls remain connected to their han
   assert.match(actions, /a==="alloc"[^]*?skAllocateDraftLine\(ai\)/);
   assert.match(actions, /a==="allocstep"\)\s*\{\s*skAllocateStep\(\);?\s*\}/);
   assert.match(actions, /a==="alloccancel"\)\{skAlloc=null;skRender\(\);\}/);
+});
+
+
+test("stock action binder attaches and dispatches real descendant click handlers", () => {
+  const binder = sectionBetween("function skBindActions(root)", "window.__skRefresh");
+  const calls = [];
+  function button(action, disabled = false) {
+    return {
+      disabled,
+      __skActionBound: false,
+      handler: null,
+      getAttribute(name) { return name === "data-act" ? action : null; },
+      addEventListener(type, handler) { if (type === "click") this.handler = handler; }
+    };
+  }
+  const allocate = button("allocstep");
+  const disabled = button("alloccancel", true);
+  let selector = "";
+  const root = {
+    querySelectorAll(value) { selector = value; return [allocate, disabled]; }
+  };
+  vm.runInNewContext(binder + "; skBindActions(root);", {
+    root,
+    skAct(action, target) { calls.push({ action, target }); },
+    alert(message) { throw new Error(message); },
+    console
+  });
+  assert.equal(selector, "[data-act]");
+  assert.equal(typeof allocate.handler, "function");
+  allocate.handler({ preventDefault() {}, stopPropagation() {} });
+  disabled.handler({ preventDefault() {}, stopPropagation() {} });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].action, "allocstep");
+  assert.equal(calls[0].target, allocate);
+  const originalHandler = allocate.handler;
+  vm.runInNewContext(binder + "; skBindActions(root);", {
+    root, skAct() { calls.push("duplicate"); }, alert() { throw new Error("unexpected"); }, console
+  });
+  assert.equal(allocate.handler, originalHandler);
+  assert.equal(calls.length, 1);
 });
