@@ -8,7 +8,7 @@ const {
   initializeTestEnvironment, assertSucceeds, assertFails
 } = require("@firebase/rules-unit-testing");
 const {
-  doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp
+  doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp
 } = require("firebase/firestore");
 
 const PROJECT_ID = "demo-khushfa-employee-catalog";
@@ -52,6 +52,13 @@ test.before(async () => {
     await setDoc(doc(db, "workspaces/ws1/employeeCatalog/material-1__roll-01"), roll("roll-01", {
       updatedAt: new Date("2026-12-26T08:00:00Z")
     }));
+    await setDoc(doc(db, "workspaces/ws1/employeeCatalogMeta/current"), {
+      activeGeneration: 1, activeGenerationId: "1", rowCount: 1,
+      updatedAt: new Date("2026-12-26T08:00:00Z"), updatedBy: "owner1"
+    });
+    await setDoc(doc(db, "workspaces/ws1/employeeCatalogGenerations/1/rolls/material-1__roll-01"), roll("roll-01", {
+      updatedAt: new Date("2026-12-26T08:00:00Z")
+    }));
     // Canonical legacy records remain private to the UID namespace.
     await setDoc(doc(db, "users/owner1/stk/material-1"), {
       d: JSON.stringify({ id: "material-1", buy: "4", ws: "12.5" }),
@@ -62,6 +69,45 @@ test.before(async () => {
 });
 
 test.after(async () => { if (env) await env.cleanup(); });
+
+
+test("employee reads only the generation selected by the atomic pointer", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const active = doc(db, "workspaces/ws1/employeeCatalogGenerations/1/rolls/material-1__roll-01");
+  const stale = doc(db, "workspaces/ws1/employeeCatalogGenerations/0/rolls/material-1__roll-01");
+  const meta = await assertSucceeds(getDoc(doc(db, "workspaces/ws1/employeeCatalogMeta/current")));
+  assert.equal(meta.data().activeGenerationId, "1");
+  await assertSucceeds(getDoc(active));
+  await assertFails(getDoc(stale));
+});
+
+test("owner can atomically publish a new generation and switch its pointer", async () => {
+  const db = env.authenticatedContext("owner1").firestore();
+  const batch = writeBatch(db);
+  batch.set(doc(db, "workspaces/ws1/employeeCatalogGenerations/2/rolls/material-1__roll-02"),
+    roll("roll-02", { warehouseNumber: 2, availableQuantity: 8 }));
+  batch.set(doc(db, "workspaces/ws1/employeeCatalogMeta/current"), {
+    activeGeneration: 2, activeGenerationId: "2", rowCount: 1,
+    updatedAt: serverTimestamp(), updatedBy: "owner1"
+  });
+  await assertSucceeds(batch.commit());
+
+  const employeeDb = env.authenticatedContext("employee1").firestore();
+  await assertSucceeds(getDoc(doc(employeeDb, "workspaces/ws1/employeeCatalogGenerations/2/rolls/material-1__roll-02")));
+  await assertFails(getDoc(doc(employeeDb, "workspaces/ws1/employeeCatalogGenerations/1/rolls/material-1__roll-01")));
+});
+
+test("generation pointer rejects malformed metadata and employee writes", async () => {
+  const employeeDb = env.authenticatedContext("employee1").firestore();
+  await assertFails(updateDoc(doc(employeeDb, "workspaces/ws1/employeeCatalogMeta/current"), {
+    activeGeneration: 99, activeGenerationId: "99"
+  }));
+  const ownerDb = env.authenticatedContext("owner1").firestore();
+  await assertFails(setDoc(doc(ownerDb, "workspaces/ws1/employeeCatalogMeta/current"), {
+    activeGeneration: 3, activeGenerationId: "wrong", rowCount: 1,
+    updatedAt: serverTimestamp(), updatedBy: "owner1"
+  }));
+});
 
 test("active employee can read the non-financial roll projection", async () => {
   const db = env.authenticatedContext("employee1").firestore();
