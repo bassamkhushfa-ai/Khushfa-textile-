@@ -7,7 +7,7 @@ import {
 function fail(code) { throw Object.assign(new Error(code), { code }); }
 function safeId(value, code) {
   const text = String(value ?? "");
-  if (!text || text.length > 120 || text.includes("/")) fail(code || "invalid_stock_identity");
+  if (!text || text.length > 120 || text.includes("/") || text.includes("|")) fail(code || "invalid_stock_identity");
   return text;
 }
 export function rollBalanceDocumentId(materialId, rollId) {
