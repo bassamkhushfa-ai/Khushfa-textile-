@@ -25,7 +25,8 @@
     "test:roll-stock-migration-report": "node --test workers/employee-gateway/test/roll-stock-migration-report.test.mjs",
     "test:roll-stock-purchase": "node --test workers/employee-gateway/test/roll-stock-purchase.test.mjs",
     "test:legacy-purchase-command": "node --test workers/employee-gateway/test/legacy-purchase-command.test.mjs",
-    "test:stock-action-binding": "node --test workers/employee-gateway/test/stock-action-binding.test.cjs"
+    "test:stock-action-binding": "node --test workers/employee-gateway/test/stock-action-binding.test.cjs",
+    "test:roll-cut-preview-isolation": "node --check roll-cut-test.js && node --test workers/employee-gateway/test/roll-cut-preview-isolation.test.cjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
