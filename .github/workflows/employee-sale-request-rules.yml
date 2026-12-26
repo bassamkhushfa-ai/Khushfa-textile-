@@ -26,6 +26,9 @@ on:
       - "workers/employee-gateway/test/workspace-auth.test.cjs"
       - "workers/employee-gateway/src/firestore-workspace-membership.cjs"
       - "workers/employee-gateway/test/firestore-workspace-membership.test.cjs"
+      - "tests/workspace-links.rules.test.cjs"
+      - "workers/employee-gateway/src/firestore-workspace-discovery.cjs"
+      - "workers/employee-gateway/test/firestore-workspace-discovery.test.cjs"
       - "workers/employee-gateway/src/firestore-workspace-membership.cjs"
       - "workers/employee-gateway/test/firestore-workspace-membership.test.cjs"
       - ".github/workflows/employee-sale-request-rules.yml"
@@ -82,6 +85,8 @@ jobs:
         run: npm run test:workspace-auth
       - name: Run Firestore workspace membership adapter tests
         run: npm run test:firestore-workspace-membership
+      - name: Run trusted Firestore workspace discovery tests
+        run: npm run test:firestore-workspace-discovery
       - name: Run employee request rules tests
         run: npm run test:employee-request-rules
       - name: Run employee catalog mapper tests
