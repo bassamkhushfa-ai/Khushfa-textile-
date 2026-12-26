@@ -6,10 +6,12 @@ on:
       - feature/employee-spark-sale-requests-clean
     paths:
       - "index.html"
+      - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
       - "js/firebase-sync.js"
       - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
       - "index.html"
+      - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
       - "js/firebase-sync.js"
       - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
