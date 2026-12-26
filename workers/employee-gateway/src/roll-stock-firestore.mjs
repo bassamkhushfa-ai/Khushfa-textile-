@@ -314,7 +314,7 @@ export function createRollStockFirestore(api, db, session) {
       transaction.set(changeDocumentRef, {
         changeId, saleId, action, fromState: expectedState, toState: nextState,
         revision: nextRevision, movementIds,
-        lines: lines.map(line => ({ materialId: line.materialId, rollId: line.rollId, quantity: line.quantity })),
+        linesByMovementId: Object.fromEntries(movementEntries.map(entry => [entry.movementId, { materialId: entry.materialId, rollId: entry.rollId, quantity: entry.update.quantity }])),
         actorUid: session.uid, createdAt: api.serverTimestamp()
       });
       return { saleId, changeId, state: nextState, revision: nextRevision, movementIds };
