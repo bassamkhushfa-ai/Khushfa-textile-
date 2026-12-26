@@ -109,7 +109,9 @@ test("employee app is loaded only after trusted membership resolution and never 
 
 test("employee catalog UI is read-only and excludes manager financial fields", () => {
   const employee = fs.readFileSync(path.join(root, "js/employee-app.js"), "utf8");
-  assert.ok(employee.includes('api.collection(context.db, "workspaces", session.workspaceId, "employeeCatalog")'));
+  assert.ok(employee.includes('"employeeCatalogMeta", "current"'));
+  assert.ok(employee.includes('"employeeCatalogGenerations", generation, "rolls"'));
+  assert.ok(employee.includes("activeGenerationId"));
   assert.ok(employee.includes("api.getDocs(ref)"));
   assert.ok(!/\\blocalStorage\\s*\\./.test(employee));
   // Employees may create a pending sale request only; they must never write
