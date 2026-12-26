@@ -186,3 +186,31 @@ The remaining integration blocker is unchanged: first migrate or gate every lega
 The production app's existing **Create backup** export uses the `khushfa-measure` JSON format and stores the authoritative legacy arrays under `stk` (materials/rolls), `mov` (stock movements), and `sal` (sales). The ledger module now includes `extractLegacyStockSnapshotFromBackup(backup)`, a read-only adapter that validates this format and passes copies of those three arrays to the migration planner. It does not modify the backup or write to Firestore.
 
 Two additional tests cover extraction from a realistic backup and rejection of incomplete or unrelated files. The next reconciliation step requires a real, current backup from the owner device; without it, no actual balance match report can be claimed. Do not restore or import the backup as part of this audit.
+
+
+## Employee authentication bridge — required before UI integration (2026-12-26)
+
+A second review of the current branch confirms that Firebase Auth establishes only the signed-in UID/email. The existing sync module does not resolve a trusted owner/employee role and uploads the legacy collections under `users/{uid}`. Therefore the isolated workspace rules candidate is not yet an authorization bridge for the live app.
+
+### Non-negotiable rules
+
+- Never infer manager status from an email address, a client-side flag, localStorage, a hidden button, or a workspace ID supplied by an employee.
+- A signed-in UID is an identity, not a role.
+- The trusted role source is the Firestore membership document at `workspaces/{workspaceId}/members/{uid}`, checked by Firestore Security Rules on every protected operation.
+- The workspace ID may be a public routing/configuration value, but possession of it grants no access. A valid active membership document for the authenticated UID is still mandatory.
+- The first owner membership must be provisioned out-of-band by the project owner. A client cannot create or promote its own owner membership.
+- Employee disablement is performed by the owner changing the membership's `active` field. Rules must immediately deny subsequent protected reads/writes.
+- Employee UI must fail closed while membership is unresolved, missing, disabled, malformed, or inaccessible.
+
+### Required app integration sequence
+
+1. Add an auth-state bridge that waits for Firebase Auth, resolves the configured workspace membership for the exact authenticated UID, and exposes only a minimal `{uid, role, active, workspaceId}` session result. It must not persist a trusted role in localStorage.
+2. Keep the existing owner login working, but require a valid active owner membership before enabling owner-only management, financial reports, buy prices, or customer account balances.
+3. For employees, prevent the legacy generic sync writer from attempting to write owner canonical collections. Do not merely hide controls: gate the data operations and enforce them again in Firestore Rules.
+4. Introduce the employee request collection only after the employee account is mapped to the owner's workspace. Do not write employee requests into `users/{ownerUid}` through the current generic sync path.
+5. Add an Emulator integration suite covering owner, active employee, disabled employee, unrelated user, and unauthenticated user against the exact rules and the exact collection paths used by the app.
+6. Only after the above passes, wire the manager request inbox and the read-only stock audit report. Approval remains disabled until every stock-changing legacy path participates in the same concurrency-safe transaction protocol.
+
+### Current status
+
+The current request-rule tests validate the isolated candidate model, not the live login/sync integration. The passing CI run does not certify the production Firebase project, current production rules, or employee permissions in the deployed app. No production changes have been made.
