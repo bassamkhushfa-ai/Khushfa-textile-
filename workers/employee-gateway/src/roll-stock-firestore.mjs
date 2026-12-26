@@ -11,7 +11,7 @@ function safeId(value, code) {
   return text;
 }
 export function rollBalanceDocumentId(materialId, rollId) {
-  return encodeURIComponent(materialId) + "__" + encodeURIComponent(rollId);
+  return encodeURIComponent(materialId) + "|" + encodeURIComponent(rollId);
 }
 
 /**
