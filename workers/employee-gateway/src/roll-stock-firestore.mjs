@@ -58,10 +58,11 @@ export function createRollStockFirestore(api, db, session) {
         available: update.nextAvailable,
         revision: update.nextRevision,
         updatedAt: api.serverTimestamp(),
-        updatedBy: session.uid
+        updatedBy: session.uid,
+        lastMovementId: movementId
       });
       transaction.set(ref, {
-        movementId, operationId: movementId, materialId, rollId, type, quantity,
+        movementId, operationId: movementId, balanceDocumentId: rollBalanceDocumentId(materialId, rollId), materialId, rollId, type, quantity,
         previousAvailable: update.previousAvailable, nextAvailable: update.nextAvailable,
         revision: update.nextRevision, reason: String(args.reason || "").slice(0, 240),
         actorUid: session.uid, createdAt: api.serverTimestamp()
@@ -103,10 +104,12 @@ export function createRollStockFirestore(api, db, session) {
         const isOut = update.type === "out";
         transaction.update(isOut ? sourceRef : targetRef, {
           available: update.nextAvailable, revision: update.nextRevision,
-          updatedAt: api.serverTimestamp(), updatedBy: session.uid
+          updatedAt: api.serverTimestamp(), updatedBy: session.uid,
+          lastMovementId: isOut ? outId : inId
         });
         transaction.set(isOut ? outRef : inRef, {
           movementId: isOut ? outId : inId, operationId,
+          balanceDocumentId: rollBalanceDocumentId(materialId, rollId),
           materialId, rollId, type: update.type, quantity,
           previousAvailable: update.previousAvailable, nextAvailable: update.nextAvailable,
           revision: update.nextRevision, reason: "warehouse-transfer",
