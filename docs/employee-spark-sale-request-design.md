@@ -338,3 +338,19 @@ The current membership reader requires both `workspaceId` and `uid` and reads ex
 ### Current status
 
 This is an additional source audit and implementation plan only. No production files, Firestore rules, user data, or deployed app were changed. The membership reader remains a low-level reader that requires a trusted workspace ID; it is not yet an employee workspace discovery mechanism. The legacy app still loads data before role resolution, so employee sign-in must not be treated as safe or enabled yet.
+
+
+## Trusted workspace discovery and owner-controlled employee links (2026-12-26)
+
+The missing employee-to-owner lookup is now specified in the isolated rules candidate:
+
+- An owner provisions the employee membership at `workspaces/{ownerUid}/members/{employeeUid}`.
+- The same owner creates `workspaceLinks/{employeeUid}` with `employeeUid`, `workspaceId`, `active`, `createdAt`, and `createdBy`.
+- The employee may read only their own link document. An employee cannot create, update, move, reactivate, or delete a link. Only an active owner of the linked workspace may create or update it.
+- Link creation is allowed only when the target workspace already contains an active `employee` membership for that UID. Owner-role UIDs cannot be linked as employees.
+- The authenticated client must first check whether `workspaces/{auth.uid}/members/{auth.uid}` is an active owner membership. If not present, it reads only `workspaceLinks/{auth.uid}`, validates the exact UID and active flag, then reads `workspaces/{workspaceId}/members/{auth.uid}`. Missing, disabled, malformed, or unreadable records fail closed.
+- The workspace ID must never come from localStorage, a URL, or an employee-editable profile field.
+
+Added an adapter-driven discovery module and tests at `workers/employee-gateway/src/firestore-workspace-discovery.cjs`. Added isolated Firestore Rules Emulator tests at `tests/workspace-links.rules.test.cjs` and CI commands for both suites.
+
+**Important limitation:** these are candidate rules and pure/tested adapters in the development branch only. The live app still does not call this resolver, does not gate its initial localStorage load/render on the resolved role, and still has the legacy generic sync path. The mapping is not yet created for any employee in production. No production rules, data, app code, or Hosting deployment have been changed.
