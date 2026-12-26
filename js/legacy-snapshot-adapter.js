@@ -108,6 +108,14 @@ function countMaterialReferences(source, materialId) {
   return { movements, saleLines, purchaseLines };
 }
 
+function stableRecordJson(value) {
+  if (Array.isArray(value)) return '[' + value.map(stableRecordJson).join(',') + ']';
+  if (value && typeof value === 'object') {
+    return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + stableRecordJson(value[key])).join(',') + '}';
+  }
+  return JSON.stringify(value);
+}
+
 function collapseExactDuplicateStockRecords(records) {
   const firstById = new Map();
   const unique = [];
@@ -118,10 +126,10 @@ function collapseExactDuplicateStockRecords(records) {
       unique.push(record);
       continue;
     }
-    // A byte-for-byte-equivalent duplicate is one logical legacy record.
-    // Keep one cloned instance in this read-only projection; never mutate or
-    // write back to the original snapshot. Conflicting duplicates still fail.
-    if (JSON.stringify(firstById.get(id)) !== JSON.stringify(record)) unique.push(record);
+    // Same logical JSON record, even if object properties arrived in a
+    // different order, is one legacy record. Arrays retain their order.
+    // Conflicting values remain visible and fail safely; nothing is written back.
+    if (stableRecordJson(firstById.get(id)) !== stableRecordJson(record)) unique.push(record);
   }
   return unique;
 }
@@ -137,19 +145,21 @@ function assertUniqueIds(records, collection, source) {
     if (firstIndexById.has(id)) {
       const firstIndex = firstIndexById.get(id);
       const error = ['DUPLICATE_RECORD_ID', collection, id, firstIndex, index];
-      if (collection === 'stk') {
+      if (collection === 'stk' || collection === 'stkg') {
         const first = records[firstIndex];
         const firstShape = duplicateShape(first);
         const nextShape = duplicateShape(record);
-        const refs = countMaterialReferences(source, id);
-        const same = JSON.stringify(first) === JSON.stringify(record) ? '1' : '0';
+        const same = stableRecordJson(first) === stableRecordJson(record) ? '1' : '0';
         // Metadata only: no customer, price, cost, note, or record contents are exposed.
         error.push('same=' + same);
         error.push('keys0=' + firstShape.keys);
         error.push('keys1=' + nextShape.keys);
-        error.push('rolls0=' + firstShape.rollIds);
-        error.push('rolls1=' + nextShape.rollIds);
-        error.push('refs=' + refs.movements + ',' + refs.saleLines + ',' + refs.purchaseLines);
+        if (collection === 'stk') {
+          const refs = countMaterialReferences(source, id);
+          error.push('rolls0=' + firstShape.rollIds);
+          error.push('rolls1=' + nextShape.rollIds);
+          error.push('refs=' + refs.movements + ',' + refs.saleLines + ',' + refs.purchaseLines);
+        }
       }
       throw new Error(error.join(':'));
     }
