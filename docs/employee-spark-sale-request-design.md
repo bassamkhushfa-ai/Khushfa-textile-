@@ -170,3 +170,12 @@ A manager approval transaction must, at minimum:
 8. Refuse to run until the normal manager sale, purchase, stock adjustment, void/restore, import, and generic sync paths have been brought under the same roll revision protocol. Otherwise a legacy write can invalidate the ledger immediately after approval.
 
 This is an additional integration audit only. It does not add a manager approval implementation, does not alter production app files, and does not enable employee sales.
+
+
+## Firestore transaction contention test (isolated emulator)
+
+A new emulator test now runs two real Firestore client transactions against the same test roll document. Both transactions are deliberately held until they have read the same initial revision (10 metres, revision 12). One attempts to consume 7 metres and the other 6 metres. The test expects Firestore's transaction conflict/retry behavior to allow only one commit, then verifies the stored result is exactly 3 metres at revision 13.
+
+The test uses the Firestore Emulator with security rules disabled only inside the isolated test context so it can focus on transaction contention; it does not alter production rules or data. It reuses the pure roll planner and revision assertion inside each transaction callback. This validates the Firestore transaction primitive under a forced race, but it is **not yet the manager approval implementation**: no production paths write these balance documents, no invoice is created, and no request is approved. The workflow now runs this test as a separate CI step.
+
+The remaining integration blocker is unchanged: first migrate or gate every legacy stock mutation and asynchronous sync path, then implement the manager transaction against authoritative inventory and invoice data, and only then test the complete approval flow with security rules enabled.
