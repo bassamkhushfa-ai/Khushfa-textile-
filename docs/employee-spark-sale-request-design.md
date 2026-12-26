@@ -268,3 +268,18 @@ An isolated Rules candidate and Emulator suite now define a deliberately limited
 - Disabled members and unrelated/anonymous users cannot read the projection.
 
 The Emulator tests are in `tests/employee-catalog.rules.test.cjs` and run through `npm run test:employee-catalog-rules`. This is a security contract only: no code currently generates or refreshes these projection documents from the manager's canonical legacy inventory, and the app UI does not read them yet. Do not manually populate production documents or connect the employee UI until a tested, manager-only projection publisher and stale-data policy are implemented. The candidate Rules file remains unpublished and isolated from production.
+
+
+## Pure legacy-to-employee catalog mapper (2026-12-26)
+
+A pure mapper now converts an explicit frozen legacy snapshot into a non-financial projection using `workers/employee-gateway/src/employee-catalog-mapper.cjs`. Its input contract is `materials`, `groups`, `movements`, and `sales`, plus an explicit valid `updatedAt` Date. It runs the read-only stock audit first and refuses to produce any documents if the audit reports errors, including orphan movements/sale lines, duplicate identities, invalid quantities, or negative roll balances.
+
+- External-order materials are omitted.
+- Each physical roll receives a composite catalog document ID `materialId__rollId`, so repeated roll IDs across different materials do not collide.
+- The projection carries both wholesale and retail sale prices. If one price is absent/non-positive, it follows the legacy app's current fallback behavior and uses the other positive price for both sale kinds.
+- The projection carries computed available meters, group/material labels, warehouse 1-3, roll label, active flag, and timestamp only.
+- Purchase prices, roll/material buy costs, profit, margin, invoice cost snapshots, and owner identifiers are never copied.
+- Arabic/Persian digits are normalized for quantities and prices. Invalid material/group/roll IDs, missing sale prices, invalid warehouses, and invalid timestamps fail closed.
+- The mapper is pure and read-only; it does not access localStorage, Firebase, or the network and does not publish documents.
+
+The catalog Rules contract now binds the document path to `catalogId` and allows the two separate sale-price fields. Tests cover the mapper and Rules Emulator separately. CI runs both. This remains a candidate integration component only: there is still no trusted manager-only publisher, no stale-projection refresh policy, and no employee UI integration. Do not connect it to the production sync writer or publish production Rules until those gates and the atomic stock transaction path are implemented and approved.
