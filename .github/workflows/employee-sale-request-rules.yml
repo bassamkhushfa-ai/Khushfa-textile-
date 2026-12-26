@@ -45,6 +45,8 @@ on:
     branches:
       - main
     paths:
+      - "workers/employee-gateway/src/workspace-storage.cjs"
+      - "workers/employee-gateway/test/workspace-storage.test.cjs"
       - "workers/employee-gateway/src/auth-bootstrap.cjs"
       - "workers/employee-gateway/test/auth-bootstrap.test.cjs"
       - "workers/employee-gateway/src/catalog-generation-guard.cjs"
