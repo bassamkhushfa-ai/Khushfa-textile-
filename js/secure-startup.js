@@ -181,9 +181,12 @@
 
   async function prepareWorkspaceDatabases(uid) {
     var prefix = "khushfa:workspace-db:v1:" + encodeURIComponent(uid) + ":";
+    var marker = "__khushfa_idb_migration_v1__";
     window.KHUSHFA_DB_PREFIX = prefix;
+    if (window.localStorage.getItem(marker) === "done") return;
     await migrateLegacyStore(uid, "khushfa-measure", "photos", null);
     await migrateLegacyStore(uid, "khushfa-sofa", "scenes", "id");
+    window.localStorage.setItem(marker, "done");
   }
 
   async function startOwnerApp(uid) {
