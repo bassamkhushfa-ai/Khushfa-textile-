@@ -166,3 +166,69 @@ test("manager approval commits roll balance, invoice and processed request exact
     assert.equal(finalInvoice.data().sourceRequestId, requestId);
   });
 });
+
+test("multi-roll approval aborts every write when any selected roll is insufficient", async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    const requestRef = doc(db, "transaction-test-requests", "multi-roll-abort-001");
+    const firstRollRef = doc(db, "transaction-test-balances", "m1-r1");
+    const secondRollRef = doc(db, "transaction-test-balances", "m1-r2");
+    const invoiceRef = doc(db, "transaction-test-invoices", "invoice-multi-roll-abort-001");
+
+    await setDoc(requestRef, {
+      requestId: "multi-roll-abort-001",
+      status: "pending",
+      createdBy: "employee1",
+      lines: [
+        { materialId: "m1", rollId: "r1", quantity: 4, salePrice: 10 },
+        { materialId: "m1", rollId: "r2", quantity: 6, salePrice: 10 }
+      ]
+    });
+    await setDoc(firstRollRef, { available: 8, revision: 2 });
+    await setDoc(secondRollRef, { available: 5, revision: 9 });
+
+    const approve = () => runTransaction(db, async transaction => {
+      const [requestSnapshot, firstSnapshot, secondSnapshot, invoiceSnapshot] = await Promise.all([
+        transaction.get(requestRef),
+        transaction.get(firstRollRef),
+        transaction.get(secondRollRef),
+        transaction.get(invoiceRef)
+      ]);
+      assert.equal(requestSnapshot.data().status, "pending");
+      assert.equal(invoiceSnapshot.exists(), false);
+      const request = requestSnapshot.data();
+      const balances = {
+        "m1|r1": firstSnapshot.data(),
+        "m1|r2": secondSnapshot.data()
+      };
+      const plan = planRollSale(balances, request.lines);
+      assertRollSalePlanCurrent(balances, plan);
+
+      for (const update of plan) {
+        transaction.update(update.key === "m1|r1" ? firstRollRef : secondRollRef, {
+          available: update.nextAvailable,
+          revision: update.nextRevision
+        });
+      }
+      transaction.set(invoiceRef, {
+        invoiceId: invoiceRef.id,
+        sourceRequestId: request.requestId,
+        lines: request.lines,
+        status: "posted"
+      });
+      transaction.update(requestRef, { status: "approved", invoiceId: invoiceRef.id });
+    });
+
+    await assert.rejects(approve(), { code: "insufficient_roll_stock" });
+    const [requestAfter, firstAfter, secondAfter, invoiceAfter] = await Promise.all([
+      getDoc(requestRef), getDoc(firstRollRef), getDoc(secondRollRef), getDoc(invoiceRef)
+    ]);
+    assert.equal(requestAfter.data().status, "pending");
+    assert.equal(firstAfter.data().available, 8, "first roll must not be partially deducted");
+    assert.equal(firstAfter.data().revision, 2);
+    assert.equal(secondAfter.data().available, 5);
+    assert.equal(secondAfter.data().revision, 9);
+    assert.equal(invoiceAfter.exists(), false, "invoice must not be partially created");
+  });
+});
+
