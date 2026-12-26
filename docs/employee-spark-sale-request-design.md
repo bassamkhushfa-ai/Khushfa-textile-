@@ -302,3 +302,12 @@ Added `workers/employee-gateway/src/employee-catalog-diff.cjs` and a unit suite.
 Stale rows are deactivated rather than deleted, preserving an audit trail and allowing later reactivation if a roll returns. Already inactive stale rows are left untouched. The comparison ignores `updatedAt` so a refresh does not rewrite every document merely because the timestamp changed. It validates composite IDs, duplicate IDs, non-negative balances, meter units, warehouse range, and positive sale prices; it does not mutate either input and performs no Firestore reads or writes.
 
 The new test command is `npm run test:employee-catalog-diff` and is included in the isolated GitHub Actions workflow. This is only a deterministic diff plan: no publisher, Firestore transaction, membership authorization, UI integration, production rules, or production data changes have been added. Before any publisher exists, it still needs a generation/revision protocol to prevent an older snapshot from overwriting a newer projection, a trusted manager-only read/write adapter, and a bounded strategy for large catalogs.
+
+
+## Catalog generation compare-and-swap guard (2026-12-26)
+
+Added `workers/employee-gateway/src/catalog-generation-guard.cjs`. A publisher must read one workspace catalog metadata document containing a non-negative integer `generation`, plan `expectedGeneration -> expectedGeneration + 1`, and then re-read/compare that same metadata document inside the same Firestore transaction that writes all catalog changes. If the generation differs, the publisher must abort and rebuild the projection from a fresh manager snapshot. This prevents a delayed older publisher from overwriting a newer catalog generation.
+
+The helper is pure and does not access Firestore. The unit tests prove matching-generation success, stale-generation rejection, malformed input rejection, and safe-integer exhaustion. CI runs it as `npm run test:catalog-generation-guard`.
+
+**Important limitation:** this is a compare-and-swap contract, not a publisher or Firestore transaction implementation. The current branch still has no manager-only publisher, no authoritative membership adapter in the app, no transaction that batches catalog rows plus generation metadata, and no atomic integration with stock-affecting legacy writes. Generation checks alone do not make stale stock safe. Do not connect employee sales or enable approvals until every stock writer uses the same authoritative balance/revision transaction protocol and the catalog is only an employee display projection.
