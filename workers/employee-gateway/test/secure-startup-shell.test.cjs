@@ -28,10 +28,11 @@ test("workspace membership must be verified before owner app scripts are injecte
 
 test("employee path never loads manager application modules", () => {
   const start = startup.indexOf('if (membership.role === "owner")');
-  const end = startup.indexOf("} catch (error)", start);
-  const employeeBranch = startup.slice(start, end);
+  const employeeStart = startup.indexOf("} else {", start);
+  const end = startup.indexOf("} catch (error)", employeeStart);
+  const employeeBranch = startup.slice(employeeStart, end);
   assert.ok(employeeBranch.includes("واجهة الموظف غير جاهزة بعد"));
-  assert.ok(!employeeBranch.includes("startOwnerApp") || employeeBranch.indexOf("startOwnerApp") < 0);
+  assert.ok(!employeeBranch.includes("startOwnerApp"));
   assert.ok(!employeeBranch.includes("loadScript"));
 });
 
