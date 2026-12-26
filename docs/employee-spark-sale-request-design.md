@@ -288,3 +288,17 @@ The catalog Rules contract now binds the document path to `catalogId` and allows
 ### Legacy namespace isolation check
 
 The catalog Rules Emulator suite now seeds a representative owner legacy inventory document under `users/{ownerUid}/stk/{materialId}` containing a purchase-cost field, then proves an authenticated employee cannot read that owner's private namespace while the owner can still read it. This is an explicit regression test for the existing UID-scoped sync model; it does not make the owner's legacy collections shared with employees. Employee access remains limited to the allowlisted workspace catalog projection and their own pending sale requests.
+
+
+## Read-only employee catalog reconciliation planner (2026-12-26)
+
+Added `workers/employee-gateway/src/employee-catalog-diff.cjs` and a unit suite. Given a desired projection from the pure mapper and an explicitly read existing catalog snapshot, the planner deterministically emits:
+
+- `create` for a newly projected roll;
+- `update` when a material/roll label, balance, warehouse, or sale price changes;
+- `unchanged` when the employee-visible values match;
+- `deactivate` when an existing catalog row is absent from the latest manager snapshot.
+
+Stale rows are deactivated rather than deleted, preserving an audit trail and allowing later reactivation if a roll returns. Already inactive stale rows are left untouched. The comparison ignores `updatedAt` so a refresh does not rewrite every document merely because the timestamp changed. It validates composite IDs, duplicate IDs, non-negative balances, meter units, warehouse range, and positive sale prices; it does not mutate either input and performs no Firestore reads or writes.
+
+The new test command is `npm run test:employee-catalog-diff` and is included in the isolated GitHub Actions workflow. This is only a deterministic diff plan: no publisher, Firestore transaction, membership authorization, UI integration, production rules, or production data changes have been added. Before any publisher exists, it still needs a generation/revision protocol to prevent an older snapshot from overwriting a newer projection, a trusted manager-only read/write adapter, and a bounded strategy for large catalogs.
