@@ -30,13 +30,29 @@
     '<input id="khEmployeeSearch" type="search" placeholder="اكتب اسم المادة أو المجموعة..." ' +
       'style="box-sizing:border-box;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit">' +
     '<p id="khEmployeeStatus" role="status" style="color:#64748b;padding:12px 2px">جارٍ تحميل كتالوج المواد المصرح به...</p>' +
+    '<section style="background:#fff;border:1px solid #dce3eb;border-radius:12px;padding:14px;margin:12px 0">' +
+    '<h2 style="font-size:17px;margin:0 0 10px">طلب بيع جديد</h2>' +
+    '<label style="display:block;margin:8px 0 4px">نوع البيع</label><select id="khEmployeeKind" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px"><option value="retail">مفرق</option><option value="wholesale">جملة</option></select>' +
+    '<label style="display:block;margin:8px 0 4px">اسم الزبون (اختياري)</label><input id="khEmployeeCustomer" maxlength="120" placeholder="اسم الزبون" style="box-sizing:border-box;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px">' +
+    '<p style="color:#64748b;font-size:13px;margin:10px 0">اختر المادة من القائمة لإضافتها، ثم أرسل الطلب إلى المدير للمراجعة.</p>' +
+    '<div id="khEmployeeCart" style="display:grid;gap:8px"></div>' +
+    '<button id="khEmployeeSubmit" type="button" disabled style="margin-top:12px;width:100%;padding:12px;border:0;border-radius:9px;background:#17365d;color:white;font-weight:700">إرسال طلب البيع للمدير</button>' +
+    '<p id="khEmployeeRequestStatus" role="status" style="font-size:13px;color:#64748b"></p>' +
+    '</section>' +
+    '<h2 style="font-size:17px;margin:16px 0 10px">المواد المتاحة</h2>' +
     '<div id="khEmployeeCatalog" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px"></div>';
   appRoot.appendChild(root);
 
   var search = root.querySelector("#khEmployeeSearch");
   var status = root.querySelector("#khEmployeeStatus");
   var list = root.querySelector("#khEmployeeCatalog");
+  var cartNode = root.querySelector("#khEmployeeCart");
+  var submitButton = root.querySelector("#khEmployeeSubmit");
+  var requestStatus = root.querySelector("#khEmployeeRequestStatus");
+  var kindSelect = root.querySelector("#khEmployeeKind");
+  var customerInput = root.querySelector("#khEmployeeCustomer");
   var rows = [];
+  var cart = [];
 
   function validRow(data, id) {
     return data && data.catalogId === id &&
@@ -82,10 +98,85 @@
       var prices = document.createElement("p");
       prices.textContent = "جملة: " + money(row.wholesalePrice) + " · مفرق: " + money(row.retailPrice);
       prices.style.cssText = "margin:0;color:#17365d;font-weight:700;font-size:13px";
-      card.append(heading, details, quantity, prices);
+      var add = document.createElement("button");
+      add.type = "button";
+      add.textContent = "إضافة إلى طلب البيع";
+      add.style.cssText = "width:100%;margin-top:12px;padding:10px;border:0;border-radius:8px;background:#17365d;color:#fff;font-weight:700";
+      add.addEventListener("click", function () { addRollToCart(row); });
+      card.append(heading, details, quantity, prices, add);
       list.appendChild(card);
     });
   }
+
+
+  function renderCart() {
+    cartNode.replaceChildren();
+    cart.forEach(function (line, index) {
+      var item = document.createElement("div");
+      item.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px";
+      var label = document.createElement("span");
+      label.textContent = line.materialName + " · " + line.rollLabel + " · " + line.quantity + " م · " + money(line.salePrice);
+      var remove = document.createElement("button");
+      remove.type = "button"; remove.textContent = "حذف";
+      remove.style.cssText = "border:0;border-radius:7px;padding:7px 10px;background:#f1f4f8;color:#8b3030";
+      remove.addEventListener("click", function () { cart.splice(index, 1); renderCart(); });
+      item.append(label, remove); cartNode.appendChild(item);
+    });
+    submitButton.disabled = cart.length === 0;
+    submitButton.style.opacity = cart.length ? "1" : ".55";
+  }
+
+  function addRollToCart(row) {
+    var quantityText = window.prompt("أدخل الكمية بالمتر:", "1");
+    if (quantityText === null) return;
+    var quantity = Number(String(quantityText).replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 1632); }).replace(",", "."));
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > row.availableQuantity) {
+      requestStatus.textContent = "الكمية غير صحيحة أو أكبر من المتاح في هذه اللفة.";
+      return;
+    }
+    var defaultPrice = kindSelect.value === "wholesale" ? row.wholesalePrice : row.retailPrice;
+    var priceText = window.prompt("سعر البيع للمتر بالدولار:", String(defaultPrice));
+    if (priceText === null) return;
+    var salePrice = Number(String(priceText).replace(",", "."));
+    if (!Number.isFinite(salePrice) || salePrice <= 0) {
+      requestStatus.textContent = "سعر البيع يجب أن يكون أكبر من صفر.";
+      return;
+    }
+    cart.push({
+      materialId: row.materialId, rollId: row.rollId, materialName: row.materialName,
+      rollLabel: row.rollLabel, quantity: quantity, salePrice: salePrice
+    });
+    requestStatus.textContent = "أُضيفت المادة إلى الطلب. يمكنك تعديل السعر قبل الإرسال بإزالتها وإضافتها مجدداً.";
+    renderCart();
+  }
+
+  submitButton.addEventListener("click", async function () {
+    if (!cart.length || submitButton.disabled) return;
+    submitButton.disabled = true;
+    requestStatus.textContent = "جارٍ إرسال الطلب... لن يتغير المخزون قبل اعتماد المدير.";
+    try {
+      var api = context.firestoreApi;
+      var requestId = "req_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+      var payload = {
+        requestId: requestId,
+        kind: kindSelect.value,
+        createdAt: Date.now(),
+        customerName: customerInput.value.trim(),
+        createdBy: session.uid,
+        status: "pending",
+        lines: cart.map(function (line) {
+          return { materialId: line.materialId, rollId: line.rollId, quantity: line.quantity, salePrice: line.salePrice };
+        })
+      };
+      await api.setDoc(api.doc(context.db, "workspaces", session.workspaceId, "saleRequests", requestId), payload);
+      cart = [];
+      renderCart();
+      requestStatus.textContent = "تم إرسال طلب البيع للمدير للمراجعة. لم تُخصم الكميات ولم تُنشأ فاتورة بعد.";
+    } catch (error) {
+      requestStatus.textContent = "تعذر إرسال الطلب. تحقق من اتصالك وصلاحية حساب الموظف ثم حاول مجدداً.";
+      submitButton.disabled = cart.length === 0;
+    }
+  });
 
   search.addEventListener("input", render);
 
