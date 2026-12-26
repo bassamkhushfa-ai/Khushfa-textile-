@@ -122,6 +122,22 @@ test("duplicate movement identifier is rejected without a second balance change"
   assert.equal(balance.data().available, 18);
 });
 
+test("rules reject a balance-only write or a movement-only write", async () => {
+  const balanceRef = doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"));
+  const movementRef = doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "unpaired-movement");
+  await assertFails(updateDoc(balanceRef, {
+    available: 19, revision: 4, updatedAt: new Date(), updatedBy: WORKSPACE,
+    lastMovementId: "missing-event"
+  }));
+  await assertFails(setDoc(movementRef, {
+    movementId: "unpaired-movement", operationId: "unpaired-movement",
+    balanceDocumentId: rollBalanceDocumentId("mat-1", "roll-1"),
+    materialId: "mat-1", rollId: "roll-1", type: "out", quantity: 1,
+    previousAvailable: 20, nextAvailable: 19, revision: 4, reason: "",
+    actorUid: WORKSPACE, createdAt: new Date()
+  }));
+});
+
 test("employee cannot read or mutate canonical roll ledger", async () => {
   const balanceRef = doc(employeeDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"));
   const movementRef = doc(employeeDb, "workspaces", WORKSPACE, "stockMovements", "employee-forged");
