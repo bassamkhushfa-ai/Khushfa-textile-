@@ -57,6 +57,8 @@ test.before(async () => {
       validRequest("own-request-01", "employee1"));
     await setDoc(doc(db, "workspaces/ws1/saleRequests/other-request-01"),
       validRequest("other-request-01", "employee2"));
+    await setDoc(doc(db, "workspaces/ws1/saleRequests/approve-blocked-01"),
+      validRequest("approve-blocked-01", "employee1"));
     await setDoc(doc(db, "users/owner1/sal/private-sale"), {
       d: JSON.stringify({ total: 100, cost: 60, profit: 40 })
     });
@@ -157,12 +159,13 @@ test("manager may reject a pending request but cannot approve without transactio
     reviewedAt: serverTimestamp(),
     managerNote: "Please check the roll selection."
   }));
-  await assertFails(updateDoc(ref, {
+  const approvalRef = doc(db, "workspaces/ws1/saleRequests/approve-blocked-01");
+  await assertFails(updateDoc(approvalRef, {
     status: "approved",
     reviewedBy: "owner1",
     reviewedAt: serverTimestamp()
   }));
-  await assertFails(updateDoc(ref, { customerName: "Tampered" }));
+  await assertFails(updateDoc(approvalRef, { customerName: "Tampered" }));
   await assertFails(deleteDoc(ref));
 });
 
