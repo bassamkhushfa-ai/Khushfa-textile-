@@ -212,8 +212,8 @@ test("purchase invoice creates new roll balances, inbound movements and header a
   assert.equal(firstBalance.data().revision, 1);
   assert.equal(firstBalance.data().lastMovementId, result.movementIds[0]);
   assert.equal(secondBalance.data().available, 8);
-  assert.equal(purchase.data().lines.length, 2);
-  assert.equal(purchase.data().lines[0].unitCost, 3.25);
+  assert.equal(Object.keys(purchase.data().linesByMovementId).length, 2);
+  assert.equal(purchase.data().linesByMovementId[result.movementIds[0]].unitCost, 3.25);
   for (const movementId of result.movementIds) {
     const movement = await getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", movementId));
     assert.equal(movement.data().type, "in");
