@@ -93,3 +93,39 @@ test("sale line quantity field closes before price and keeps roll allocation ins
   assert.ok(allocateButton > liveTotal && allocationPanel > allocateButton, "roll allocation button and panel must be inside the material row");
   assert.ok(rowClose > allocationPanel, "material row must close after the allocation panel");
 });
+
+
+test("saved sale invoice edits are limited to price fields and require an explicit price-edit mode", () => {
+  const sale = sectionBetween("function skHtmlSale()", "function skSaleUpd()");
+  const save = sectionBetween("function skSaleSave()", "function skSaleVoid()");
+  assert.match(sale, /saved&&!priceEditing\?' readonly':''/);
+  assert.match(sale, /data-act="salepriceedit"/);
+  assert.match(save, /if\(ex&&!skPriceEditMode\)/);
+  assert.match(save, /if\(ex&&skPriceEditMode\)/);
+  assert.match(save, /if\(!edits\.length\)/);
+  assert.match(save, /savedInvoiceSnapshot/);
+  assert.match(save, /تعذّر تأكيد حفظ التعديل/);
+});
+
+test("voiding a saved invoice restores its stock once; restoring it checks availability first", () => {
+  const inventory = sectionBetween("var inventoryFactory=window.KhushfaInventory||function(deps){", "  var skInventory=inventoryFactory");
+  const context = { window: {}, parseFloat, isFinite, String, Math };
+  vm.runInNewContext(inventory + ";this.factory=inventoryFactory;", context);
+  const sales = [{ id: "sale-1", void: false, lines: [{ mid: "m1", rid: "r1", q: "4" }] }];
+  const factory = context.factory({
+    materials: [{ id: "m1", rolls: [{ id: "r1", open: "10" }] }],
+    movements: [], sales,
+    round2: value => Math.round(value * 100) / 100,
+    toNumber: value => Number(value) || 0
+  });
+  assert.equal(factory.rollStockMap()["m1|r1"], 6);
+  sales[0].void = true;
+  assert.equal(factory.rollStockMap()["m1|r1"], 10);
+  sales[0].void = false;
+  assert.equal(factory.rollStockMap()["m1|r1"], 6);
+  const voidHandler = sectionBetween("function skSaleVoid()", "function skSaleSlip(s)");
+  assert.match(voidHandler, /if\(ex\.void\)[\s\S]*?var bad=skShort/);
+  assert.match(voidHandler, /ex\.void=false;ledSave\(LED\.sal\)/);
+  assert.match(voidHandler, /ex\.void=true;ledSave\(LED\.sal\)/);
+  assert.match(voidHandler, /if\(skPriceEditMode\)/);
+});
