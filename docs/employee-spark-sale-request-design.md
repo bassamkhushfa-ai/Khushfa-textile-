@@ -225,3 +225,33 @@ Added six unit tests and a CI script. These tests validate the resolver contract
 ### Integration remains intentionally blocked
 
 The legacy application still writes and listens under `users/{uid}/{collection}`. The employee request model lives under `workspaces/{workspaceId}/saleRequests`. No safe mapping or migration from the existing per-user data model has yet been implemented. Therefore this helper is not loaded by `index.html`, and no current login or sync behavior has been changed. Do not treat this as active employee permissions or deploy it as a standalone fix.
+
+
+## Follow-up integration gate: legacy sync writer (2026-12-26)
+
+The latest branch was re-inspected after the workspace-auth contract tests passed. The live js/firebase-sync.js still has these concrete behaviors:
+
+- onAuthStateChanged accepts any signed-in Firebase user, stores only uid and email, and immediately starts the generic listener.
+- listen() subscribes to all twelve legacy collections under users/{uid}/{collection}: jobs, fabs, cats, whs, whf, inv, invg, stk, stkg, mov, sal, and pur.
+- The generic push() writer can upload changed records to those same collections. It has no workspace membership lookup, no manager/employee role resolution, and no capability gate.
+- The existing sync badge and UI do not constitute authorization. A role flag in localStorage or a hidden menu would not prevent direct Firestore requests.
+
+### Compatibility decision
+
+Do not repoint the existing collections from users/{uid} to a workspace path. That would change the identity namespace used by the currently deployed app and risks disconnecting the manager's existing data.
+
+The safe migration must be additive and staged:
+
+1. Keep the manager's current canonical legacy namespace at users/{managerUid}/{collection} unchanged.
+2. Resolve an authenticated UID to an active membership document using a configured workspace identifier. The identifier is routing information only; Firestore Rules must verify membership and role on every protected read/write.
+3. Keep employee-owned legacy data isolated under users/{employeeUid}; it must never be treated as the manager's canonical inventory or invoices.
+4. Provide employees only a deliberately limited, non-financial read projection of the data needed to prepare requests. Do not expose purchase cost, profit, customer balances, or private invoice cost snapshots in that projection.
+5. Store employee sale requests in the isolated workspace request collection. The employee must not write the manager's legacy stk, mov, sal, or pur documents.
+6. The manager device reviews a request and, only after every stock-changing path is migrated to the same per-roll revision protocol, commits the legacy-compatible invoice and stock revisions atomically. The request's processed marker must be part of that same transaction.
+7. Change the generic sync writer only after the role/membership rules and the read-projection contract are emulator-tested. In particular, employee sessions must fail closed before the generic writer or canonical listeners start.
+
+### Current blocker and non-actions
+
+The workspace-auth module is still a pure contract helper; it is not wired into Firebase Auth, Firestore listeners, or push(). The candidate Rules file is still isolated and unpublished. There is not yet a verified owner-to-employee workspace mapping or a projection schema compatible with all current UI screens.
+
+Therefore this follow-up made no changes to js/firebase-sync.js, production Firestore Rules, Firebase settings, user records, or Hosting. It does not claim that employee permissions are active. The next implementation task is to specify and emulator-test the additive workspace projection and membership reads while preserving the manager's existing users/{managerUid} namespace.
