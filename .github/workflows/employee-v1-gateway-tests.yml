@@ -1,0 +1,27 @@
+name: Employee V1 gateway tests
+
+on:
+  pull_request:
+    paths:
+      - "workers/employee-gateway/**"
+      - ".github/workflows/employee-v1-gateway-tests.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "workers/employee-gateway/**"
+      - ".github/workflows/employee-v1-gateway-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  employee-gateway:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test employee gateway pure modules
+        run: node --test workers/employee-gateway/test/*.test.mjs
