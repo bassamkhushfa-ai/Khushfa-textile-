@@ -4351,7 +4351,7 @@
           new Uint8Array(value).forEach((byte) => {
             binary += String.fromCharCode(byte);
           });
-          return root.btoa(binary).replace(/\\+/g, "-").replace(/\\/ / g, "_").replace(/=+$/g, "");
+          return root.btoa(binary).split("+").join("-").split("/").join("_").replace(/=+$/g, "");
         }
         function fromBase64url(value) {
           const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
