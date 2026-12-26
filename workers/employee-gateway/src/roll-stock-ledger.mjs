@@ -312,16 +312,17 @@ export function planRollPurchase({ purchaseId, lines } = {}) {
     const key = keyOf(materialId, rollId);
     if (seen.has(key)) fail("duplicate_purchase_roll");
     seen.add(key);
-    if (!Number.isFinite(quantity) || quantity <= 0 ||
+    const roundedQuantity = Math.round(quantity * 100) / 100;
+    if (!Number.isFinite(quantity) || quantity <= 0 || roundedQuantity <= 0 ||
         !Number.isFinite(unitCost) || unitCost < 0 ||
         !["1", "2", "3"].includes(warehouse)) fail("invalid_roll_purchase_line");
     const movementId = "purchase_" + id + "_" +
       encodeURIComponent(materialId) + "_" + encodeURIComponent(rollId);
     return Object.freeze({
-      index, key, materialId, rollId, quantity,
+      index, key, materialId, rollId, quantity: roundedQuantity,
       unitCost: Math.round(unitCost * 100) / 100,
       warehouse, movementId, previousAvailable: 0,
-      nextAvailable: Math.round(quantity * 100) / 100,
+      nextAvailable: roundedQuantity,
       revision: 1
     });
   });
