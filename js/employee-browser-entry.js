@@ -20,6 +20,7 @@ const { createEmployeeAppBootstrap } = require('./employee-app-bootstrap');
 const { createEmployeeAuthShell } = require('./employee-auth-shell');
 const { createEmployeeAuthComposition } = require('./employee-auth-composition');
 const { createEmployeeLoginView } = require('./employee-login-view');
+const { createEmployeeDeviceUnlock } = require('./employee-device-unlock');
 const { createEmployeeKappRemotePayload } = require('./employee-kapp-remote-payload');
 const {
   inspectKappSnapshot,
@@ -41,6 +42,7 @@ const {
     createEmployeeAuthShell,
     createEmployeeAuthComposition,
     createEmployeeLoginView,
+    createEmployeeDeviceUnlock,
     createEmployeeKappRemotePayload,
     inspectKappSnapshot,
     assertCompleteEmployeeRuntimeCoverage
