@@ -166,6 +166,9 @@ function adaptLegacySnapshot(snapshot) {
   // Identical duplicate stock snapshots can be safely represented once in
   // memory because all movements and invoice lines reference the shared ID.
   source.stk = collapseExactDuplicateStockRecords(source.stk);
+  // Stock-group rows are also legacy keyed records. Collapse only exact copies;
+  // conflicting copies remain visible to assertUniqueIds and fail safely.
+  source.stkg = collapseExactDuplicateStockRecords(source.stkg);
   for (const name of LEGACY_COLLECTIONS) {
     assertUniqueIds(source[name], name, source);
   }
