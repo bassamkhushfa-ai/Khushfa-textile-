@@ -14,20 +14,20 @@ function sectionBetween(start, end) {
   return source.slice(from, to);
 }
 
-test("stock and sales action binder searches descendants of the supplied root", () => {
+test("stock action binder installs one delegated handler on the supplied root", () => {
   const binder = sectionBetween("function skBindActions(root)", "window.__skRefresh");
-  assert.match(binder, /root\.querySelectorAll\("\[data-act\]"\)/);
-  assert.doesNotMatch(binder, /querySelectorAll\("#stkView\s+\[data-act\]"\)/);
-  assert.match(binder, /if\(btn\.__skActionBound\)return/);
   assert.match(binder, /root\.addEventListener\("click"/);
+  assert.match(binder, /e\.target\.closest\("\[data-act\]"/);
+  assert.match(binder, /root\.contains\(target\)/);
+  assert.match(binder, /root\.__skDelegatedActionsBound/);
+  assert.match(binder, /if\(!target\|\|!root\.contains\(target\)\|\|target\.disabled\)return/);
 });
 
-test("stock and sales action handler safely dispatches enabled buttons", () => {
+test("stock action handler safely dispatches enabled dynamic controls", () => {
   const binder = sectionBetween("function skBindActions(root)", "window.__skRefresh");
   assert.match(binder, /e\.preventDefault\(\)/);
   assert.match(binder, /e\.stopPropagation\(\)/);
-  assert.match(binder, /if\(btn\.disabled\)return/);
-  assert.match(binder, /skAct\(btn\.getAttribute\("data-act"\),btn\)/);
+  assert.match(binder, /skAct\(target\.getAttribute\("data-act"\),target\)/);
 });
 
 test("roll selection and cut confirmation controls remain connected to their handlers", () => {
