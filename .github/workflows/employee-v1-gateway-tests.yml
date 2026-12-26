@@ -6,6 +6,7 @@ on:
     branches:
       - feature/employee-v1-credit-ledger-contract
       - feature/employee-gateway-cloud-run-prep
+      - feature/employee-spark-sale-requests
     paths:
       - "workers/employee-gateway/**"
       - "js/firebase-sync.js"
