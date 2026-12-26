@@ -58,6 +58,13 @@ test("owner local storage is namespaced before legacy application modules load",
   assert.ok(startup.includes("__legacy_owner_migration_v1__"));
 });
 
+test("startup and sync do not enable shared persistent Firestore cache", () => {
+  assert.ok(startup.includes("db = firestoreApi.getFirestore(firebaseApp)"));
+  assert.ok(!startup.includes("persistentLocalCache"));
+  assert.ok(sync.includes("db=F.getFirestore(app)"));
+  assert.ok(!sync.includes("persistentLocalCache"));
+});
+
 test("firebase sync reuses the Firebase app created by the startup gate", () => {
   assert.ok(sync.includes("m[0].getApps().length?m[0].getApp():m[0].initializeApp(CFG)"));
 });
