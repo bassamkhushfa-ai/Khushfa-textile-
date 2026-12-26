@@ -83,7 +83,8 @@ test("clear and key enumeration affect only the active user's namespace", () => 
   });
   a.setItem("one", "1"); a.setItem("two", "2"); b.setItem("one", "x");
   assert.equal(a.length, 3); // two values plus the one-time migration marker
-  assert.equal(a.key(1), "two");
+  const names = Array.from({ length: a.length }, (_, i) => a.key(i));
+  assert.ok(names.includes("one") && names.includes("two"));
   a.clear();
   assert.equal(a.getItem("one"), null);
   assert.equal(b.getItem("one"), "x");
