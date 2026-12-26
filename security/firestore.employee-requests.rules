@@ -355,6 +355,13 @@ service cloud.firestore {
             && request.resource.data.revision == 1)
         && (request.resource.data.reason == 'purchase-invoice'
           ? existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId))
+            && request.resource.data.movementId in getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.movementIds
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].materialId == request.resource.data.materialId
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].rollId == request.resource.data.rollId
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].quantity == request.resource.data.quantity
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].unitCost is number
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].unitCost >= 0
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].warehouse in ['1', '2', '3']
           : true);
       allow update, delete: if false;
     }
@@ -362,18 +369,17 @@ service cloud.firestore {
     match /workspaces/{workspaceId}/stockPurchases/{purchaseId} {
       allow get, list: if activeOwner(workspaceId);
       allow create: if activeOwner(workspaceId)
-        && request.resource.data.keys().hasAll(['purchaseId', 'lines', 'movementIds', 'actorUid', 'createdAt'])
-        && request.resource.data.keys().hasOnly(['purchaseId', 'lines', 'movementIds', 'actorUid', 'createdAt'])
+        && request.resource.data.keys().hasAll(['purchaseId', 'linesByMovementId', 'movementIds', 'actorUid', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['purchaseId', 'linesByMovementId', 'movementIds', 'actorUid', 'createdAt'])
         && request.resource.data.purchaseId == purchaseId
-        && request.resource.data.lines is list
-        && request.resource.data.lines.size() > 0
-        && request.resource.data.lines.size() <= 100
+        && request.resource.data.linesByMovementId is map
+        && request.resource.data.linesByMovementId.keys().size() > 0
+        && request.resource.data.linesByMovementId.keys().size() <= 100
         && request.resource.data.movementIds is list
-        && request.resource.data.movementIds.size() == request.resource.data.lines.size()
+        && request.resource.data.movementIds.size() == request.resource.data.linesByMovementId.keys().size()
+        && request.resource.data.linesByMovementId.keys().hasOnly(request.resource.data.movementIds)
         && request.resource.data.actorUid == request.auth.uid
-        && request.resource.data.createdAt is timestamp
-        && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.movementIds[0]))
-        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.movementIds[0])).data.operationId == purchaseId;
+        && request.resource.data.createdAt is timestamp;
       allow update, delete: if false;
     }
 
