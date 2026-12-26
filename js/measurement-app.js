@@ -2298,7 +2298,7 @@
     var title=m?esc(m.name)+(m.num?'/'+esc(m.num):'')+(external?' — طلب خارجي':(rr?' — '+esc(rr.name)+' — مستودع '+esc(String(rr.warehouse||m.warehouse||"1")):' — اختر الرول')):'مادة محذوفة';
     return '<div class="fitem" data-i="'+i+'"><div class="fitem-h"><span>'+title+'</span>'+(saved?'':'<button type="button" data-act="lndel" aria-label="حذف السطر" style="width:34px;height:34px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--danger);color:var(--danger)">✕</button>')+'</div>'
       +'<div class="fitem-v">'+(external?'مبيع خارجي — لا يُخصم من المستودع':'المتوفر في الرول: <b>'+fmoney(available)+' م</b>')+' <span data-lw style="color:var(--danger);font-weight:700" hidden>⚠️ أكثر من المتوفر</span></div>'
-      +'<div><label>الكمية (متر)</label><input data-ln="q" type="text" inputmode="decimal" value="'+esc(l.q)+'" placeholder="أدخل الكمية"'+(saved?' readonly':'')+'></div></div>'
+      +'<div><label>الكمية (متر)</label><input data-ln="q" type="text" inputmode="decimal" value="'+esc(l.q)+'" placeholder="أدخل الكمية"'+(saved?' readonly':'')+'></div>'
       +'<div><label>سعر المتر</label><input data-ln="p" data-price-usd="'+esc(l.p)+'" type="text" inputmode="decimal" value="'+esc(l.p)+'" placeholder="'+(m?fmoney(skPrice(m,skDraft.kind)):"")+'"'+(saved&&!priceEditing?' readonly':'')+'><small style="color:var(--mute)">ل.س جديدة</small></div></div>'
       +'<div class="fitem-v" data-lt></div>'+(group?'<button type="button" class="primary" data-act="alloc" style="width:100%;margin-top:8px">اختيار الرول وتأكيد القص</button>'+skAllocPanel(i):'')+'</div>';
   }
