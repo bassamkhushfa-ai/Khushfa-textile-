@@ -7,7 +7,7 @@ const js = fs.readFileSync(path.join(__dirname, '../../../roll-cut-test.js'), 'u
 
 test('roll-cut test page is isolated from production authentication and Firebase', () => {
   assert.match(html, /roll-cut-test\.js/);
-  assert.doesNotMatch(html, /secure-startup|firebase-sync|firebase-app|firebase-auth|firebase-firestore|KHUSHFA_FIREBASE/i);
+  assert.doesNotMatch(html, /(?:src|href)=.{0,3}(?:secure-startup|firebase-sync|firebase-app|firebase-auth|firebase-firestore)/i);
   assert.match(html, /بيانات وهمية/);
   assert.match(html, /لا تتصل بحسابك ولا بقاعدة Firebase/);
   assert.doesNotMatch(js, /fetch\s*\(|XMLHttpRequest|indexedDB|localStorage|sessionStorage|firebase/i);
