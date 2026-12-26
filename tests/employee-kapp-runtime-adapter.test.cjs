@@ -46,7 +46,8 @@ function session(role) { return { uid:'u1', storeId:'store1', role, emailVerifie
 
   let managerApplied = null;
   let mergeInput = null;
-  const managerBase = { sal:[{ id:'sale1', paid:35, lines:[{ p:8, c:3 }] }], stk:[{ id:'mat1', buy:4 }] };
+  const duplicateMaterial = { id:'mat1', buy:4, rolls:[] };
+  const managerBase = { sal:[{ id:'sale1', paid:35, lines:[{ p:8, c:3 }] }], stk:[duplicateMaterial, { ...duplicateMaterial }], mov:[] };
   const managerRuntime = createEmployeeKappRuntimeAdapter({
     session:session('manager'),
     sync:{
@@ -63,10 +64,16 @@ function session(role) { return { uid:'u1', storeId:'store1', role, emailVerifie
   });
   assert.deepEqual(await managerRuntime.refreshManagerOperationalState(), { applied:true, storeId:'store1' });
   assert.equal(mergeInput, managerBase);
-  assert.equal(managerApplied.sal[0].lines[0].p, 12);
-  assert.equal(managerApplied.sal[0].lines[0].c, 3);
-  assert.equal(managerApplied.sal[0].paid, 35);
-  assert.equal(managerApplied.stk[0].buy, 4);
+  assert.equal(Object.keys(managerApplied.sal).length, 1);
+  assert.equal(managerApplied.sal.sale1.lines[0].p, 12);
+  assert.equal(managerApplied.sal.sale1.lines[0].c, 3);
+  assert.equal(managerApplied.sal.sale1.paid, 35);
+  assert.equal(Object.keys(managerApplied.stk).length, 1);
+  assert.equal(managerApplied.stk.mat1.buy, 4);
+  assert.deepEqual(managerApplied.stk.mat1.rolls, []);
+  assert.deepEqual(managerApplied.mov, {});
+  assert.deepEqual(managerApplied.jobs, {});
+  assert.throws(() => buildManagerKappRemotePatch({ sal:[], stk:[duplicateMaterial, { id:'mat1', buy:9, rolls:[] }], mov:[] }), /DUPLICATE_ID_CONFLICT/);
   await assert.rejects(employee.refreshManagerOperationalState(), /MANAGER_OPERATIONAL_READBACK_NOT_AVAILABLE/);
 
   let managerApplyCount = 0;
