@@ -57,6 +57,9 @@ test("owner local storage is namespaced before legacy application modules load",
   assert.ok(install >= 0 && scripts > install && loop > scripts);
   assert.ok(startup.includes("khushfa:workspace-storage:v1:"));
   assert.ok(startup.includes("__legacy_owner_migration_v1__"));
+  assert.ok(startup.includes("__khushfa_legacy_owner_uid_v1__"));
+  assert.ok(startup.includes("legacyOwnerUid === uid"));
+  assert.ok(startup.includes("window.KHUSHFA_LEGACY_OWNER_UID = legacyOwnerUid"));
 });
 
 test("photo and sofa IndexedDB stores are isolated and migrated before app modules load", () => {
@@ -65,6 +68,8 @@ test("photo and sofa IndexedDB stores are isolated and migrated before app modul
   assert.ok(prepare >= 0 && scripts > prepare);
   assert.ok(startup.includes("khushfa:workspace-db:v1:"));
   assert.ok(startup.includes("__khushfa_idb_migration_v1__"));
+  assert.ok(startup.includes("window.KHUSHFA_LEGACY_OWNER_UID === uid"));
+  assert.ok(startup.includes("Legacy IndexedDB is shared and may be copied into only its claimed owner workspace."));
   assert.ok(startup.includes("var existingKeys = store.getAllKeys()"));
   assert.ok(startup.includes("existingKeys.result.length === 0"));
   assert.ok(startup.includes("Never overwrite a workspace database that already contains user data."));
