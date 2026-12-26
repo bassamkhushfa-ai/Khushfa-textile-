@@ -110,3 +110,37 @@ This is deliberately a **pure calculation layer**, not a Firestore transaction a
 Before using these balance documents, a read-only audit must compare reconstructed legacy balances with any proposed per-roll balance documents. Do not seed or alter production data as part of this branch.
 
 All stock-changing operations must be migrated to the same revision protocol before employee approval is enabled: purchase receipt/new roll, manual inbound/outbound, stocktake adjustment, warehouse transfer, sale save, invoice void/restore, and any roll/material deletion or edit affecting identity. The current legacy app still updates local arrays and uploads asynchronously; this helper does not close that bypass. No approval or production rollout is authorized by these tests.
+
+
+## Detailed legacy stock-write path inventory (2026-12-26)
+
+The follow-up audit traced the current production implementation in `js/measurement-app.js`, `js/inventory-core.js`, and `js/firebase-sync.js`. This is a source-code inventory, not a claim that these paths are transaction-safe.
+
+| Path | Current mutation | Required treatment before approval |
+|---|---|---|
+| Purchase receipt — `skPurchaseSave` | Creates or finds a material, creates a roll, appends an inbound `mov` record, and appends a `pur` invoice; persists `stk`, `mov`, and `pur` separately. | One transaction must create/update the roll balance/revision, movement, purchase record, and idempotency marker together. |
+| Add a new roll — `skIn` | Adds a roll to `stk`, then separately appends an inbound movement through `skAddMov`. | Roll creation and initial receipt must be one guarded operation; no gap between roll identity and balance. |
+| Manual stock out — `skOut` | Appends an outbound `mov` record after a client-side availability check. | Re-read and revision-check the selected roll inside the same transaction that records the movement. |
+| Stocktake — `skAdj` | Calculates a difference locally and appends an adjustment movement. | Apply the adjustment against the current revision in a transaction; stale counts must be reviewed, not blindly applied. |
+| Sale save — `skSaleSave` | Checks derived stock locally, then appends/updates one `sal` invoice and persists it locally. | Approval must atomically consume every affected roll balance, write the legacy invoice with its cost snapshot, and mark the request processed. |
+| Invoice void/restore — `skSaleVoid` | Toggles `sal.void`; stock is then recalculated from the sales history. Restore performs a local availability check. | Reverse/reapply every affected roll balance in the same transaction as the invoice state change; use idempotency and revision checks. |
+| Delete roll — `skRollDel` | Removes a zero-balance roll from `stk`; historical movement rows may remain. | Retire/tombstone the roll identity; never erase or reuse an identity referenced by historical movements or invoices. |
+| Delete material — `skMatDel` | Removes movement rows and the material after a client-side sales check. | Disallow hard deletion of any identity with history; use a transactionally guarded archival/tombstone path. |
+| Warehouse assignment — `rollwh` action | Changes the roll's warehouse label in `stk`; this is metadata reassignment, not a quantity transfer. | A real inter-warehouse transfer must be represented as a paired, atomic transfer event. Metadata-only reassignment must be explicitly distinguished from physical transfer. |
+| Startup normalization — `skEnsureRolls` | May merge duplicate materials, create roll IDs, and rewrite historical `mov` and `sal.lines` references, then saves multiple collections. | Treat as a migration, not ordinary startup behavior; freeze writes, produce a dry-run report, validate referential integrity, and migrate atomically or with a resumable migration protocol. |
+| Cost backfill — `skEnsureRollCosts` | Fills missing roll buy-cost values and legacy sale-line cost snapshots during startup. | Keep owner-only; never allow employee-triggered sync to expose costs. Make migration deterministic and auditable. |
+| Backup restore/import — `doRestore` / import path | Merges stock, movement, sale, and purchase arrays into local storage, then triggers generic sync. | Validate the full dataset and reconcile balances before accepting; imported stock changes must go through the same revision protocol. |
+| Cloud pull/apply — `onDocs` / `KAPP.applyRemote` | Applies collection documents locally and persists each collection separately. | Prevent employee sessions from pulling owner finance data; ensure canonical stock/sales changes are coordinated and cannot bypass revision checks. |
+| Cloud push — `push` | Uploads changed documents one at a time with per-document version conflict checks. | Replace/gate the generic client writer for protected stock collections; per-document conflict detection is not a multi-document stock transaction. |
+
+### Findings that affect the implementation order
+
+1. The current UI's warehouse selector only edits `roll.warehouse`; the audit did not find a dedicated transfer workflow. A future transfer operation must be implemented as a paired source/destination movement under one revision-checked transaction.
+2. `skEnsureRolls` runs during app startup and can rewrite historical identifiers. It must be separated from normal startup before a balance ledger is introduced; otherwise it can mutate the source history while a migration or approval is running.
+3. The current sale model derives balances from opening quantities, movements, and non-void sales. A new per-roll balance document therefore needs a verified baseline and a compatibility/reconciliation strategy; it cannot simply be treated as the source of truth on first launch.
+4. The generic sync writer persists `stk`, `mov`, `sal`, and `pur` as independent documents. It must be denied or routed through a guarded operation for every protected stock mutation, not merely for employee requests.
+5. No production writes, Firestore rules changes, data migration, or Hosting deployment were performed during this audit.
+
+### Next safe engineering step
+
+Build a pure, deterministic migration planner that reads a frozen snapshot of legacy `stk`, `mov`, and `sal`, emits per-roll opening balances/revisions plus a reconciliation report, and refuses duplicate identities, missing roll references, negative balances, or mismatches. Test this planner against emulator fixtures and legacy edge cases first. Do not seed Firestore or switch the live inventory calculation until the report is reviewed and every mutation path above has a guarded adapter.
