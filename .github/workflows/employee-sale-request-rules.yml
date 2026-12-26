@@ -10,6 +10,10 @@ on:
       - "tests/employee-catalog.rules.test.cjs"
       - "workers/employee-gateway/src/employee-catalog-mapper.cjs"
       - "workers/employee-gateway/test/employee-catalog-mapper.test.cjs"
+      - "workers/employee-gateway/src/employee-catalog-diff.cjs"
+      - "workers/employee-gateway/test/employee-catalog-diff.test.cjs"
+      - "workers/employee-gateway/src/employee-catalog-diff.cjs"
+      - "workers/employee-gateway/test/employee-catalog-diff.test.cjs"
       - "firebase.employee-requests.test.json"
       - "package.json"
       - "docs/employee-spark-sale-request-design.md"
@@ -74,5 +78,7 @@ jobs:
         run: npm run test:employee-catalog-mapper
       - name: Run employee catalog projection rules tests
         run: npm run test:employee-catalog-rules
+      - name: Run read-only employee catalog diff planner tests
+        run: npm run test:employee-catalog-diff
       - name: Run Firestore stock concurrency test
         run: npm run test:firestore-stock-concurrency
