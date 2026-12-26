@@ -153,6 +153,19 @@ const duplicateGroupResult = adaptLegacySnapshot({
 });
 assert.deepEqual(duplicateGroupResult.employee.collections.stkg, [{ id: 'grp-1', name: 'بالمن' }]);
 assert.equal(duplicateGroupResult.sourceManifest.stkg.count, 1);
+const reorderedGroupDuplicate = {
+  ...snapshot,
+  stkg: [
+    { id: 'grp-order', name: 'بالمن', details: { color: 'blue', width: 2 } },
+    { details: { width: 2, color: 'blue' }, name: 'بالمن', id: 'grp-order' }
+  ]
+};
+const reorderedGroupResult = adaptLegacySnapshot(reorderedGroupDuplicate);
+assert.equal(reorderedGroupResult.sourceManifest.stkg.count, 1);
+assert.throws(() => adaptLegacySnapshot({
+  ...snapshot,
+  stkg: [identicalGroup, { id: 'grp-1', name: 'مجموعة مختلفة' }]
+}), /DUPLICATE_RECORD_ID:stkg:grp-1:0:1:same=0/);
 assert.throws(() => adaptLegacySnapshot({
   ...snapshot,
   stkg: [identicalGroup, { id: 'grp-1', name: 'مجموعة مختلفة' }]
