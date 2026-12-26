@@ -3732,29 +3732,57 @@
           deviceUnlockPanel.hidden = true;
           deviceUnlockStatus = document.createElement("p");
           deviceUnlockStatus.setAttribute("role", "status");
-          deviceUnlockStatus.textContent = "\u064A\u0645\u0643\u0646\u0643 \u0641\u062A\u062D \u062D\u0633\u0627\u0628\u0643 \u0628\u0627\u0644\u0628\u0635\u0645\u0629 \u0639\u0644\u0649 \u0647\u0630\u0627 \u0627\u0644\u062C\u0647\u0627\u0632.";
+          deviceUnlockStatus.setAttribute("aria-live", "polite");
+          deviceUnlockStatus.hidden = true;
           deviceUnlockButton = document.createElement("button");
           deviceUnlockButton.type = "button";
-          deviceUnlockButton.textContent = "\u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u0627\u0644\u0628\u0635\u0645\u0629";
+          deviceUnlockButton.className = "kh-device-unlock-button";
+          deviceUnlockButton.setAttribute("aria-label", "\u0627\u0644\u062A\u062D\u0642\u0642 \u0628\u0627\u0644\u0628\u0635\u0645\u0629");
+          deviceUnlockButton.setAttribute("title", "\u0627\u0644\u062A\u062D\u0642\u0642 \u0628\u0627\u0644\u0628\u0635\u0645\u0629");
+          const fingerprintIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          fingerprintIcon.setAttribute("viewBox", "0 0 48 48");
+          fingerprintIcon.setAttribute("aria-hidden", "true");
+          fingerprintIcon.setAttribute("focusable", "false");
+          fingerprintIcon.classList.add("kh-device-fingerprint-icon");
+          const paths = [
+            "M24 5.5c-9.1 0-16.5 7.4-16.5 16.5",
+            "M24 11c-6.1 0-11 4.9-11 11",
+            "M24 16.5a5.5 5.5 0 0 0-5.5 5.5",
+            "M24 5.5c9.1 0 16.5 7.4 16.5 16.5",
+            "M24 11c6.1 0 11 4.9 11 11",
+            "M24 22v4.5c0 6.5-1.1 11.1-3.4 15",
+            "M18.5 25c0 6.1-1.1 10.3-3.2 13.6",
+            "M29.5 25c0 5.3.7 9.2 2.5 12.5",
+            "M35 25c0 3.7.5 6.6 1.6 9",
+            "M13 27c-.2 2.8-.8 5.2-1.8 7.4"
+          ];
+          paths.forEach((d) => {
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.setAttribute("d", d);
+            fingerprintIcon.appendChild(path);
+          });
+          deviceUnlockButton.appendChild(fingerprintIcon);
           deviceUnlockButton.addEventListener("click", async () => {
             const user = firebase && firebase.auth && firebase.auth.currentUser;
             if (!user || !user.uid) {
-              deviceUnlockStatus.textContent = "\u0627\u0646\u062A\u0647\u062A \u062C\u0644\u0633\u0629 Firebase. \u0633\u062C\u0651\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u0627\u0644\u0628\u0631\u064A\u062F \u0648\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631.";
+              deviceUnlockStatus.textContent = "\u0627\u0646\u062A\u0647\u062A \u0627\u0644\u062C\u0644\u0633\u0629. \u0633\u062C\u0651\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u0627\u0644\u0628\u0631\u064A\u062F \u0648\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631.";
+              deviceUnlockStatus.hidden = false;
               return;
             }
             deviceUnlockButton.disabled = true;
-            deviceUnlockStatus.textContent = "\u064A\u0631\u062C\u0649 \u062A\u0623\u0643\u064A\u062F \u0647\u0648\u064A\u062A\u0643 \u0639\u0644\u0649 \u0627\u0644\u0647\u0627\u062A\u0641\u2026";
+            deviceUnlockStatus.hidden = true;
             try {
               await deviceUnlock.unlock(user.uid);
               await composition.runtime.unlockPersistedSession();
             } catch (error) {
-              deviceUnlockStatus.textContent = "\u062A\u0639\u0630\u0631 \u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u0627\u0644\u0628\u0635\u0645\u0629. \u064A\u0645\u0643\u0646\u0643 \u0627\u0633\u062A\u062E\u062F\u0627\u0645 \u0627\u0644\u0628\u0631\u064A\u062F \u0648\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631. " + String(error && (error.code || error.message) || error);
+              deviceUnlockStatus.textContent = "\u062A\u0639\u0630\u0631 \u0627\u0644\u062A\u062D\u0642\u0642 \u0628\u0627\u0644\u0628\u0635\u0645\u0629. \u0627\u0633\u062A\u062E\u062F\u0645 \u0627\u0644\u0628\u0631\u064A\u062F \u0648\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631. " + String(error && (error.code || error.message) || error);
+              deviceUnlockStatus.hidden = false;
             } finally {
               deviceUnlockButton.disabled = false;
             }
           });
-          deviceUnlockPanel.appendChild(deviceUnlockStatus);
           deviceUnlockPanel.appendChild(deviceUnlockButton);
+          deviceUnlockPanel.appendChild(deviceUnlockStatus);
           if (form && form.parentNode === card) card.insertBefore(deviceUnlockPanel, form);
           else card.insertBefore(deviceUnlockPanel, card.firstChild);
         }
