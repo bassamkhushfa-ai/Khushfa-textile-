@@ -144,3 +144,29 @@ The follow-up audit traced the current production implementation in `js/measurem
 ### Next safe engineering step
 
 Build a pure, deterministic migration planner that reads a frozen snapshot of legacy `stk`, `mov`, and `sal`, emits per-roll opening balances/revisions plus a reconciliation report, and refuses duplicate identities, missing roll references, negative balances, or mismatches. Test this planner against emulator fixtures and legacy edge cases first. Do not seed Firestore or switch the live inventory calculation until the report is reviewed and every mutation path above has a guarded adapter.
+
+
+## Legacy sale persistence and customer-account integration audit (2026-12-26)
+
+A focused follow-up inspected `js/measurement-app.js`, `js/firebase-sync.js`, `js/sales-core.js`, and `js/customer-accounts.js` on `main`.
+
+- A normal sale invoice is stored in the local sales array with `id`, `no`, `ts`, `d`, `tm`, `cust`, `phone`, `kind`, `currency`, `disc`, `paid`, `note`, `void`, and `lines`. Each line snapshots `mid`, `rid`, `name`, `num`, `roll`, `external`, `q`, `p`, and `c`.
+- The sync layer persists each record under `users/{signedInUid}/{collection}/{recordId}` as a wrapper containing numeric `u` and JSON-string `d`. The sales listener later parses `d` back into the local sales array.
+- The sales core allocates the next invoice number by scanning the currently loaded sales array and taking max numeric `no` + 1. There is no transaction-backed invoice-number counter in the current app. A future online approval must account for concurrent approvals and for manager-device invoices that have not synced yet; simply using the employee request ID or a separate counter would not preserve the current numbering behavior by itself.
+- Customer credit account rows are calculated from the same sales array. Wholesale invoices therefore affect account balances through their saved invoice values, while opening-balance and payment records are separate sale-array records. An approval implementation must preserve the existing invoice semantics and must not create a duplicate account/payment entry.
+- The current invoice-save function creates a new random local invoice ID, assigns the next number, snapshots the selected roll's buy cost into line field `c`, and then saves the whole sales array locally before asynchronous cloud sync.
+
+### Required transaction contract before implementation
+
+A manager approval transaction must, at minimum:
+
+1. Authenticate as the workspace owner and verify the employee membership and pending request inside the authorization model.
+2. Read the request and all affected roll-balance/revision documents before writing anything.
+3. Read the authoritative material/roll metadata needed to construct legacy-compatible invoice lines, including the manager-only buy-cost snapshot. Never accept `c`, `buyPrice`, or cost fields from the employee request.
+4. Preserve the current invoice fields and line fields, including private cost snapshot `c`, while keeping the employee-facing request free of those values.
+5. Atomically write every affected roll balance/revision, the legacy-wrapped `users/{ownerUid}/sal/{invoiceId}` document, and the request's processed status/idempotency marker.
+6. Define a concurrency-safe invoice-number allocation compatible with the current app's max-number logic, including unsynced local manager invoices. If this cannot be guaranteed, approval must not claim globally unique invoice numbering.
+7. Ensure wholesale approval is reflected exactly once in the existing customer-account calculations; opening balances and payments must remain separate records.
+8. Refuse to run until the normal manager sale, purchase, stock adjustment, void/restore, import, and generic sync paths have been brought under the same roll revision protocol. Otherwise a legacy write can invalidate the ledger immediately after approval.
+
+This is an additional integration audit only. It does not add a manager approval implementation, does not alter production app files, and does not enable employee sales.
