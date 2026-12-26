@@ -14,7 +14,7 @@ function createEmployeeAppBootstrap(options) {
     throw new TypeError('browser root, document, employee modules and Firebase config are required');
   }
   for (const name of ['createEmployeeAuthComposition','createEmployeeLoginView',
-    'createEmployeeFirebaseAuthController','createEmployeeKappStoreRuntime',
+    'createEmployeeFirebaseAuthController','createEmployeeDeviceUnlock','createEmployeeKappStoreRuntime',
     'createManagerInvitationAdapter','createEmployeeKappSaveHook']) {
     if (typeof modules[name] !== 'function') throw new TypeError('employee module missing: ' + name);
   }
@@ -43,6 +43,11 @@ function createEmployeeAppBootstrap(options) {
   let activeSession = null;
   let composition = null;
   let started = false;
+  const deviceUnlock = modules.createEmployeeDeviceUnlock({ root });
+  let deviceUnlockPanel = null;
+  let deviceUnlockButton = null;
+  let deviceUnlockStatus = null;
+  let deviceEnrollButton = null;
 
   function setStatus(message) {
     if (inviteResult) inviteResult.textContent = String(message || '');
@@ -60,6 +65,80 @@ function createEmployeeAppBootstrap(options) {
     const bytes = new Uint8Array(16);
     root.crypto.getRandomValues(bytes);
     return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+  }
+  function ensureDeviceUnlockPanel() {
+    if (deviceUnlockPanel) return;
+    const card = authRoot.querySelector('.auth-card') || authRoot;
+    const form = authRoot.querySelector('[data-auth-form]');
+    deviceUnlockPanel = document.createElement('div');
+    deviceUnlockPanel.className = 'kh-device-unlock-panel';
+    deviceUnlockPanel.hidden = true;
+    deviceUnlockStatus = document.createElement('p');
+    deviceUnlockStatus.setAttribute('role', 'status');
+    deviceUnlockStatus.textContent = 'يمكنك فتح حسابك بالبصمة على هذا الجهاز.';
+    deviceUnlockButton = document.createElement('button');
+    deviceUnlockButton.type = 'button';
+    deviceUnlockButton.textContent = 'الدخول بالبصمة';
+    deviceUnlockButton.addEventListener('click', async () => {
+      const user = firebase && firebase.auth && firebase.auth.currentUser;
+      if (!user || !user.uid) {
+        deviceUnlockStatus.textContent = 'انتهت جلسة Firebase. سجّل الدخول بالبريد وكلمة المرور.';
+        return;
+      }
+      deviceUnlockButton.disabled = true;
+      deviceUnlockStatus.textContent = 'يرجى تأكيد هويتك على الهاتف…';
+      try {
+        await deviceUnlock.unlock(user.uid);
+        await composition.runtime.unlockPersistedSession();
+      } catch (error) {
+        deviceUnlockStatus.textContent = 'تعذر الدخول بالبصمة. يمكنك استخدام البريد وكلمة المرور. ' +
+          String(error && (error.code || error.message) || error);
+      } finally {
+        deviceUnlockButton.disabled = false;
+      }
+    });
+    deviceUnlockPanel.appendChild(deviceUnlockStatus);
+    deviceUnlockPanel.appendChild(deviceUnlockButton);
+    if (form && form.parentNode === card) card.insertBefore(deviceUnlockPanel, form);
+    else card.insertBefore(deviceUnlockPanel, card.firstChild);
+  }
+  function offerDeviceEnrollment(session) {
+    if (!deviceUnlock.supported()) return;
+    const brand = document.querySelector('main .brand');
+    if (!brand) return;
+    deviceUnlock.hasCredential(session.uid).then(hasCredential => {
+      if (hasCredential || !activeSession || activeSession.uid !== session.uid || deviceEnrollButton) return;
+      deviceEnrollButton = document.createElement('button');
+      deviceEnrollButton.type = 'button';
+      deviceEnrollButton.className = 'kh-device-enroll-button';
+      deviceEnrollButton.textContent = 'تفعيل الدخول بالبصمة على هذا الجهاز';
+      deviceEnrollButton.addEventListener('click', async () => {
+        deviceEnrollButton.disabled = true;
+        try {
+          await deviceUnlock.enroll(session.uid);
+          deviceEnrollButton.textContent = 'تم تفعيل الدخول بالبصمة';
+          deviceEnrollButton.disabled = true;
+        } catch (error) {
+          deviceEnrollButton.disabled = false;
+          if (typeof root.alert === 'function') root.alert('تعذر تفعيل الدخول بالبصمة: ' +
+            String(error && (error.code || error.message) || error));
+        }
+      });
+      brand.appendChild(deviceEnrollButton);
+    }).catch(() => {});
+  }
+  function refreshDeviceUnlockAvailability() {
+    const user = firebase && firebase.auth && firebase.auth.currentUser;
+    if (!user || !user.uid || !deviceUnlock.supported()) {
+      if (deviceUnlockPanel) deviceUnlockPanel.hidden = true;
+      return;
+    }
+    ensureDeviceUnlockPanel();
+    deviceUnlock.hasCredential(user.uid).then(hasCredential => {
+      if (deviceUnlockPanel) deviceUnlockPanel.hidden = !hasCredential;
+    }).catch(() => {
+      if (deviceUnlockPanel) deviceUnlockPanel.hidden = true;
+    });
   }
   function loadScript(path) {
     return new Promise((resolve, reject) => {
@@ -101,7 +180,10 @@ function createEmployeeAppBootstrap(options) {
       if (employeeSyncButton) employeeSyncButton.hidden = state.session.role !== 'employee';
       if (managerSyncButton) managerSyncButton.hidden = state.session.role !== 'manager';
       activeSession = state.session;
+      offerDeviceEnrollment(state.session);
     } else {
+      if (status === 'idle') refreshDeviceUnlockAvailability();
+      if (status === 'signed-out' && deviceUnlockPanel) deviceUnlockPanel.hidden = true;
       appRoot.hidden = true;
       authRoot.hidden = false;
       if (inviteRoot) inviteRoot.hidden = true;
