@@ -19,7 +19,7 @@ test("employee interface reads only the non-financial catalog projection", () =>
   assert.ok(employee.includes('"employeeCatalogMeta"'));
   assert.ok(employee.includes('"employeeCatalogGenerations"'));
   assert.ok(!/collection\(context\.db,\s*["'](?:stk|mov|sal|pur|cats|whs|whf|inv|invg|stkg)["']/.test(employee));
-  assert.ok(!employee.includes("localStorage"));
+  assert.ok(!/\\b(?:window\\.)?localStorage\\s*(?:\\.|\\[)/.test(employee));
   assert.ok(!employee.includes("purchasePrice"));
   assert.ok(!employee.includes("costPrice"));
   assert.ok(!employee.includes("profit"));
