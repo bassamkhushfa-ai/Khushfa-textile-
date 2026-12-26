@@ -43,7 +43,7 @@ function fixture(role='manager'){
      options.runtimeOptions.createStoreRuntime({session,db:f.db,auth:f.auth,sdk:f.firestoreSdk,kapp:{}});
      if(role==='employee')options.runtimeOptions.installEmployeeSaveHook({commit:async()=>({committed:true})});
      options.onState({state:'ready',session});
-   },stop:async()=>{}};
+   },stop:async()=>{},runtime:{signOut:async()=>{signOutCalls++;return 'signed-out';}}};
   },
   createEmployeeFirebaseAuthController:()=>({}),
   createEmployeeKappStoreRuntime:()=>({
