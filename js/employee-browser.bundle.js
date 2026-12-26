@@ -2232,6 +2232,20 @@
         }
         return { movements, saleLines, purchaseLines };
       }
+      function collapseExactDuplicateStockRecords(records) {
+        const firstById = /* @__PURE__ */ new Map();
+        const unique = [];
+        for (const record of records) {
+          const id = record && record.id != null ? String(record.id) : null;
+          if (id == null || !firstById.has(id)) {
+            if (id != null) firstById.set(id, record);
+            unique.push(record);
+            continue;
+          }
+          if (JSON.stringify(firstById.get(id)) !== JSON.stringify(record)) unique.push(record);
+        }
+        return unique;
+      }
       function assertUniqueIds(records, collection, source) {
         const firstIndexById = /* @__PURE__ */ new Map();
         for (let index = 0; index < records.length; index++) {
@@ -2267,6 +2281,7 @@
         for (const name of LEGACY_COLLECTIONS) {
           source[name] = normalizeLegacyCollection(snapshot[name], name);
         }
+        source.stk = collapseExactDuplicateStockRecords(source.stk);
         for (const name of LEGACY_COLLECTIONS) {
           assertUniqueIds(source[name], name, source);
         }
