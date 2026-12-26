@@ -342,3 +342,59 @@ test("adapter rejects employee and cross-workspace sessions before Firestore acc
     uid: "owner-other", workspaceId: WORKSPACE, role: "owner"
   }), error => error.code === "active_owner_session_required");
 });
+
+
+test("manual stock out and adjustment update balance exactly once with audit movements", async () => {
+  const svc = service();
+  const out = await svc.postMovement({
+    movementId: "manual-out-001", materialId: "mat-1", rollId: "roll-1",
+    type: "out", quantity: 3, reason: "manual issue"
+  });
+  assert.equal(out.available, 17);
+  const adjustment = await svc.postMovement({
+    movementId: "manual-adjust-001", materialId: "mat-1", rollId: "roll-1",
+    type: "adj", quantity: -2, reason: "stock count correction"
+  });
+  assert.equal(adjustment.available, 15);
+  assert.equal(adjustment.revision, 5);
+  const [balance, outMovement, adjustmentMovement] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "manual-out-001")),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "manual-adjust-001"))
+  ]);
+  assert.equal(balance.data().available, 15);
+  assert.equal(balance.data().revision, 5);
+  assert.equal(outMovement.data().type, "out");
+  assert.equal(adjustmentMovement.data().type, "adj");
+  assert.equal(adjustmentMovement.data().quantity, -2);
+});
+
+test("manual stock out cannot make a roll negative or leave a movement behind", async () => {
+  await assert.rejects(service().postMovement({
+    movementId: "manual-out-too-large", materialId: "mat-1", rollId: "roll-2",
+    type: "out", quantity: 6, reason: "over issue"
+  }), error => error.code === "insufficient_roll_stock");
+  const [balance, movement] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-2"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "manual-out-too-large"))
+  ]);
+  assert.equal(balance.data().available, 5);
+  assert.equal(balance.data().revision, 8);
+  assert.equal(movement.exists(), false);
+});
+
+test("duplicate transfer operation cannot move the same quantity twice", async () => {
+  const svc = service();
+  const args = {
+    operationId: "transfer-idempotency", materialId: "mat-1",
+    fromRollId: "roll-1", toRollId: "roll-2", quantity: 2
+  };
+  await svc.transfer(args);
+  await assert.rejects(svc.transfer(args), error => error.code === "stock_transfer_already_exists");
+  const [source, target] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-2")))
+  ]);
+  assert.equal(source.data().available, 18);
+  assert.equal(target.data().available, 7);
+});
