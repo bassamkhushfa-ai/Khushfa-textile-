@@ -2,6 +2,7 @@ import {
   planRollMovement,
   planRollTransfer,
   planRollSale,
+  planRollPurchase,
   assertRollSalePlanCurrent
 } from "./roll-stock-ledger.mjs";
 
@@ -69,6 +70,71 @@ export function createRollStockFirestore(api, db, session) {
         actorUid: session.uid, createdAt: api.serverTimestamp()
       });
       return { movementId, available: update.nextAvailable, revision: update.nextRevision };
+    });
+  }
+
+  async function postPurchase(args) {
+    const purchaseId = safeId(args.purchaseId, "invalid_stock_purchase_id");
+    const plan = planRollPurchase({ purchaseId, lines: args.lines });
+    const purchaseRef = api.doc(db, ...root, "stockPurchases", purchaseId);
+    const entries = plan.lines.map(line => ({
+      line,
+      balanceRef: balanceRef(line.materialId, line.rollId),
+      movementRef: movementRef(line.movementId),
+      balanceId: rollBalanceDocumentId(line.materialId, line.rollId)
+    }));
+    return api.runTransaction(db, async transaction => {
+      const [purchaseSnap, balanceSnaps, movementSnaps] = await Promise.all([
+        transaction.get(purchaseRef),
+        Promise.all(entries.map(entry => transaction.get(entry.balanceRef))),
+        Promise.all(entries.map(entry => transaction.get(entry.movementRef)))
+      ]);
+      if (purchaseSnap.exists()) fail("stock_purchase_already_exists");
+      if (balanceSnaps.some(snap => snap.exists())) fail("purchase_roll_already_exists");
+      if (movementSnaps.some(snap => snap.exists())) fail("stock_purchase_movement_already_exists");
+      const movementIds = [];
+      for (const entry of entries) {
+        const line = entry.line;
+        transaction.create(entry.balanceRef, {
+          materialId: line.materialId,
+          rollId: line.rollId,
+          available: line.nextAvailable,
+          revision: 1,
+          updatedAt: api.serverTimestamp(),
+          updatedBy: session.uid,
+          lastMovementId: line.movementId
+        });
+        transaction.create(entry.movementRef, {
+          movementId: line.movementId,
+          operationId: purchaseId,
+          balanceDocumentId: entry.balanceId,
+          materialId: line.materialId,
+          rollId: line.rollId,
+          type: "in",
+          quantity: line.quantity,
+          previousAvailable: 0,
+          nextAvailable: line.nextAvailable,
+          revision: 1,
+          reason: "purchase-invoice",
+          actorUid: session.uid,
+          createdAt: api.serverTimestamp()
+        });
+        movementIds.push(line.movementId);
+      }
+      transaction.create(purchaseRef, {
+        purchaseId,
+        lines: plan.lines.map(line => ({
+          materialId: line.materialId,
+          rollId: line.rollId,
+          quantity: line.quantity,
+          unitCost: line.unitCost,
+          warehouse: line.warehouse
+        })),
+        movementIds,
+        actorUid: session.uid,
+        createdAt: api.serverTimestamp()
+      });
+      return { purchaseId, movementIds, rollCount: entries.length };
     });
   }
 
@@ -211,7 +277,7 @@ export function createRollStockFirestore(api, db, session) {
     });
   }
 
-  return Object.freeze({ postMovement, postSale, transfer });
+  return Object.freeze({ postMovement, postPurchase, postSale, transfer });
 }
 
 if (typeof window !== "undefined") {
