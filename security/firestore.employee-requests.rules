@@ -1,0 +1,156 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberPath(workspaceId, uid) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(uid);
+    }
+
+    function activeOwner(workspaceId) {
+      return signedIn()
+        && exists(memberPath(workspaceId, request.auth.uid))
+        && get(memberPath(workspaceId, request.auth.uid)).data.active == true
+        && get(memberPath(workspaceId, request.auth.uid)).data.role == 'owner';
+    }
+
+    function activeEmployee(workspaceId) {
+      return signedIn()
+        && exists(memberPath(workspaceId, request.auth.uid))
+        && get(memberPath(workspaceId, request.auth.uid)).data.active == true
+        && get(memberPath(workspaceId, request.auth.uid)).data.role == 'employee';
+    }
+
+    function validLine(line) {
+      return line is map
+        && line.keys().hasAll(['materialId', 'rollId', 'quantity', 'salePrice'])
+        && line.keys().hasOnly(['materialId', 'rollId', 'quantity', 'salePrice'])
+        && line.materialId is string
+        && line.materialId.size() > 0
+        && line.materialId.size() <= 120
+        && line.rollId is string
+        && line.rollId.size() > 0
+        && line.rollId.size() <= 120
+        && line.quantity is number
+        && line.quantity > 0
+        && line.salePrice is number
+        && line.salePrice > 0;
+    }
+
+    function validLines(lines) {
+      return lines is list
+        && lines.size() >= 1
+        && lines.size() <= 20
+        && validLine(lines[0])
+        && (lines.size() < 2 || validLine(lines[1]))
+        && (lines.size() < 3 || validLine(lines[2]))
+        && (lines.size() < 4 || validLine(lines[3]))
+        && (lines.size() < 5 || validLine(lines[4]))
+        && (lines.size() < 6 || validLine(lines[5]))
+        && (lines.size() < 7 || validLine(lines[6]))
+        && (lines.size() < 8 || validLine(lines[7]))
+        && (lines.size() < 9 || validLine(lines[8]))
+        && (lines.size() < 10 || validLine(lines[9]))
+        && (lines.size() < 11 || validLine(lines[10]))
+        && (lines.size() < 12 || validLine(lines[11]))
+        && (lines.size() < 13 || validLine(lines[12]))
+        && (lines.size() < 14 || validLine(lines[13]))
+        && (lines.size() < 15 || validLine(lines[14]))
+        && (lines.size() < 16 || validLine(lines[15]))
+        && (lines.size() < 17 || validLine(lines[16]))
+        && (lines.size() < 18 || validLine(lines[17]))
+        && (lines.size() < 19 || validLine(lines[18]))
+        && (lines.size() < 20 || validLine(lines[19]));
+    }
+
+    function validSaleRequest(requestId, data) {
+      return data.keys().hasAll([
+          'requestId', 'kind', 'createdAt', 'customerName',
+          'createdBy', 'status', 'lines'
+        ])
+        && data.keys().hasOnly([
+          'requestId', 'kind', 'createdAt', 'customerName',
+          'createdBy', 'status', 'lines'
+        ])
+        && data.requestId == requestId
+        && data.requestId is string
+        && data.requestId.matches('^[A-Za-z0-9_-]{8,80}$')
+        && data.kind in ['retail', 'wholesale']
+        && data.createdAt is int
+        && data.createdAt >= 0
+        && data.customerName is string
+        && data.customerName.size() <= 120
+        && data.createdBy == request.auth.uid
+        && data.status == 'pending'
+        && validLines(data.lines);
+    }
+
+    // The first owner membership is created manually in Firebase Console.
+    // No client can grant itself the owner role.
+    match /workspaces/{workspaceId}/members/{memberUid} {
+      allow get: if signedIn()
+        && (request.auth.uid == memberUid || activeOwner(workspaceId));
+      allow list: if activeOwner(workspaceId);
+
+      allow create: if activeOwner(workspaceId)
+        && memberUid != request.auth.uid
+        && request.resource.data.keys().hasAll(['role', 'active', 'email', 'createdAt', 'createdBy'])
+        && request.resource.data.keys().hasOnly(['role', 'active', 'email', 'createdAt', 'createdBy'])
+        && request.resource.data.role == 'employee'
+        && request.resource.data.active == true
+        && request.resource.data.email is string
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdBy == request.auth.uid;
+
+      allow update: if activeOwner(workspaceId)
+        && memberUid != request.auth.uid
+        && resource.data.role == 'employee'
+        && request.resource.data.role == 'employee'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['active', 'updatedAt', 'updatedBy'])
+        && request.resource.data.active is bool
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+
+      allow delete: if false;
+    }
+
+    // Employee requests are isolated from canonical sales and inventory.
+    // Managers may review/reject; approval remains denied until an atomic
+    // manager-side invoice + stock transaction is implemented and tested.
+    match /workspaces/{workspaceId}/saleRequests/{requestId} {
+      allow create: if activeEmployee(workspaceId)
+        && validSaleRequest(requestId, request.resource.data);
+
+      allow get: if activeOwner(workspaceId)
+        || (activeEmployee(workspaceId) && resource.data.createdBy == request.auth.uid);
+
+      allow list: if activeOwner(workspaceId)
+        || (activeEmployee(workspaceId) && resource.data.createdBy == request.auth.uid);
+
+      allow update: if activeOwner(workspaceId)
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'rejected'
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt is timestamp
+        && (!('managerNote' in request.resource.data)
+          || (request.resource.data.managerNote is string
+            && request.resource.data.managerNote.size() <= 500))
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'reviewedBy', 'reviewedAt', 'managerNote']);
+
+      allow delete: if false;
+    }
+
+    // Preserve each user's private legacy namespace; this does not share it.
+    match /users/{userId}/{document=**} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
