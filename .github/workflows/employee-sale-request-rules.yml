@@ -5,6 +5,14 @@ on:
     branches:
       - feature/employee-spark-sale-requests-clean
     paths:
+      - "index.html"
+      - "js/secure-startup.js"
+      - "js/firebase-sync.js"
+      - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
+      - "index.html"
+      - "js/secure-startup.js"
+      - "js/firebase-sync.js"
+      - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
       - "workers/employee-gateway/src/workspace-storage.cjs"
       - "workers/employee-gateway/test/workspace-storage.test.cjs"
       - "workers/employee-gateway/src/auth-bootstrap.cjs"
@@ -98,6 +106,8 @@ jobs:
         run: npm run test:workspace-auth
       - name: Run fail-closed auth bootstrap tests
         run: npm run test:auth-bootstrap
+      - name: Run secure startup shell regression tests
+        run: npm run test:secure-startup-shell
       - name: Run per-user local storage isolation tests
         run: npm run test:workspace-storage
       - name: Run Firestore workspace membership adapter tests
