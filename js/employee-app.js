@@ -182,7 +182,17 @@
 
   async function loadCatalog() {
     var api = context.firestoreApi;
-    var ref = api.collection(context.db, "workspaces", session.workspaceId, "employeeCatalog");
+    var metaRef = api.doc(context.db, "workspaces", session.workspaceId, "employeeCatalogMeta", "current");
+    var meta = await api.getDoc(metaRef);
+    if (!meta.exists() || !meta.data().activeGenerationId || !/^[1-9][0-9]*$/.test(meta.data().activeGenerationId)) {
+      rows = [];
+      render();
+      status.textContent = "لم ينشر المدير كتالوج المواد بعد.";
+      return;
+    }
+    var generation = meta.data().activeGenerationId;
+    var ref = api.collection(context.db, "workspaces", session.workspaceId,
+      "employeeCatalogGenerations", generation, "rolls");
     var snapshot = await api.getDocs(ref);
     rows = [];
     snapshot.forEach(function (doc) {
