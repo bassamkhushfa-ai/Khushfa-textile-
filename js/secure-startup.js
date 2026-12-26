@@ -164,12 +164,21 @@
         await new Promise(function (resolve, reject) {
           var tx = target.transaction(storeName, "readwrite");
           var store = tx.objectStore(storeName);
-          values.values.forEach(function (value, index) {
-            if (keyPath) store.put(value);
-            else store.put(value, values.keys[index]);
-          });
+          var existingKeys = store.getAllKeys();
+          existingKeys.onsuccess = function () {
+            // Never overwrite a workspace database that already contains user data.
+            if (existingKeys.result && existingKeys.result.length === 0) {
+              values.values.forEach(function (value, index) {
+                if (keyPath) store.put(value);
+                else store.put(value, values.keys[index]);
+              });
+            }
+          };
+          existingKeys.onerror = function () {
+            try { tx.abort(); } catch (_) {}
+          };
           tx.oncomplete = resolve;
-          tx.onerror = tx.onabort = function () { reject(tx.error || new Error("تعذر نقل بيانات قاعدة مساحة العمل.")); };
+          tx.onerror = tx.onabort = function () { reject(tx.error || existingKeys.error || new Error("تعذر نقل بيانات قاعدة مساحة العمل.")); };
         });
       }
     } finally {
