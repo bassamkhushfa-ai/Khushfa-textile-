@@ -175,7 +175,7 @@ service cloud.firestore {
       allow get, list: if (activeOwner(workspaceId) || activeEmployee(workspaceId))
         && activeCatalogGeneration(workspaceId, generation);
       allow create, update: if activeOwner(workspaceId)
-        && activeCatalogGeneration(workspaceId, generation)
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/employeeCatalogMeta/current).data.activeGenerationId == generation
         && validEmployeeCatalogRoll(catalogId, request.resource.data);
       allow delete: if false;
     }
