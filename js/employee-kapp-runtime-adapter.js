@@ -102,7 +102,8 @@ function createEmployeeKappRuntimeAdapter(options) {
       if (!merged || typeof merged !== 'object' || Array.isArray(merged)) {
         throw new Error('MANAGER_OPERATIONAL_MERGE_INVALID');
       }
-      const patch = buildManagerKappRemotePatch(merged);\n      await kapp.applyRemote(patch);
+      const patch = buildManagerKappRemotePatch(merged);
+      await kapp.applyRemote(patch);
       assertCurrent();
       return Object.freeze({ applied: true, storeId: session.storeId });
     },
