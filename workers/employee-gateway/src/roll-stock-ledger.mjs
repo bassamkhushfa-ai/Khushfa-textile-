@@ -189,3 +189,26 @@ export function planLegacyRollBalanceMigration(snapshot, existingBalances = {}) 
     balances: Object.freeze(plan)
   });
 }
+
+
+/**
+ * Transaction precondition: call this with balance documents freshly read
+ * through the SAME Firestore transaction that will perform the writes.
+ * It rejects a plan computed from an older snapshot, including a competing
+ * sale that has already advanced the roll revision.
+ */
+export function assertRollSalePlanCurrent(currentBalances, updates) {
+  if (!currentBalances || typeof currentBalances !== "object" || !Array.isArray(updates) || !updates.length) {
+    fail("invalid_roll_sale_plan");
+  }
+  for (const update of updates) {
+    const current = currentBalances[update.key];
+    if (!current || !Number.isSafeInteger(current.revision) ||
+        current.revision !== update.expectedRevision ||
+        !Number.isFinite(current.available) ||
+        Math.abs(Math.round(current.available * 100) / 100 - update.previousAvailable) > 0.0001) {
+      fail("stale_roll_balance_revision");
+    }
+  }
+  return true;
+}
