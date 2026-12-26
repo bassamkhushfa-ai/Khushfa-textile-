@@ -54,6 +54,8 @@ on:
       - "docs/employee-spark-sale-request-design.md"
       - "workers/employee-gateway/src/roll-stock-ledger.mjs"
       - "workers/employee-gateway/test/roll-stock-purchase.test.mjs"
+      - "workers/employee-gateway/src/legacy-purchase-command.mjs"
+      - "workers/employee-gateway/test/legacy-purchase-command.test.mjs"
       - "workers/employee-gateway/src/roll-stock-firestore.mjs"
       - "workers/employee-gateway/test/roll-stock-firestore.test.mjs"
       - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
@@ -111,6 +113,8 @@ on:
       - "package.json"
       - "workers/employee-gateway/src/roll-stock-ledger.mjs"
       - "workers/employee-gateway/test/roll-stock-purchase.test.mjs"
+      - "workers/employee-gateway/src/legacy-purchase-command.mjs"
+      - "workers/employee-gateway/test/legacy-purchase-command.test.mjs"
       - "workers/employee-gateway/src/roll-stock-firestore.mjs"
       - "workers/employee-gateway/test/roll-stock-firestore.test.mjs"
       - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
@@ -154,6 +158,8 @@ jobs:
         run: npm run test:roll-stock-ledger
       - name: Run roll purchase planner tests
         run: npm run test:roll-stock-purchase
+      - name: Run legacy purchase invoice command tests
+        run: npm run test:legacy-purchase-command
       - name: Run read-only stock integrity audit tests
         run: npm run test:stock-audit
       - name: Run legacy roll migration report tests
