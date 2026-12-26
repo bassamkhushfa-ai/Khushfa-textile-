@@ -10,7 +10,13 @@ on:
       - "js/secure-startup.js"
       - "js/employee-app.js"
       - "js/employee-catalog-publisher.js"
+      - "js/employee-catalog-stock-audit.js"
+      - "js/employee-catalog-mapper.js"
+      - "workers/employee-gateway/test/employee-catalog-browser-integration.test.cjs"
       - "js/manager-sale-requests.js"
+      - "js/employee-catalog-stock-audit.js"
+      - "js/employee-catalog-mapper.js"
+      - "workers/employee-gateway/test/employee-catalog-browser-integration.test.cjs"
       - "workers/employee-gateway/test/manager-sale-requests.test.cjs"
       - "js/measurement-app.js"
       - "js/photo-store.js"
@@ -154,6 +160,8 @@ jobs:
         run: npm run test:employee-catalog-diff
       - name: Run atomic employee catalog publisher tests
         run: npm run test:employee-catalog-publisher
+      - name: Run browser catalog projection integration tests
+        run: npm run test:employee-catalog-browser
       - name: Run catalog generation compare-and-swap tests
         run: npm run test:catalog-generation-guard
       - name: Run Firestore stock concurrency test
