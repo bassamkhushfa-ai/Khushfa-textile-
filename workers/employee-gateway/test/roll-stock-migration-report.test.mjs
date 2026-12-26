@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildLegacyRollMigrationAuditReport } from "../src/roll-stock-migration-report.mjs";
 
-test("builds a read-only stock migration audit summary from legacy data", () => {
+test("builds a read-only stock migration preflight summary from legacy data", () => {
   const snapshot = {
     materials: [
       { id: "m1", rolls: [{ id: "r1", open: 20 }, { id: "r2", open: 10 }] },
@@ -21,7 +21,8 @@ test("builds a read-only stock migration audit summary from legacy data", () => 
 
   assert.deepEqual(report, {
     readOnly: true,
-    readyForReview: true,
+    preflightPassed: true,
+    migrationApplied: false,
     materialCount: 1,
     rollCount: 2,
     movementCount: 1,
@@ -46,7 +47,7 @@ test("audit fails closed on missing legacy roll references", () => {
   }), error => error.code === "movement_references_missing_roll");
 });
 
-test("audit does not claim migration readiness when an existing balance differs", () => {
+test("audit rejects an existing balance that differs from reconstructed stock", () => {
   assert.throws(() => buildLegacyRollMigrationAuditReport({
     materials: [{ id: "m1", rolls: [{ id: "r1", open: 4 }] }],
     movements: [],
