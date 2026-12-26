@@ -293,7 +293,8 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId))
         && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.balanceDocumentId == balanceId
         && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.nextAvailable == request.resource.data.available
-        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.revision == request.resource.data.revision;
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.revision == request.resource.data.revision
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.previousAvailable == resource.data.available;
 
     }
 
@@ -336,7 +337,9 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.rollId == request.resource.data.rollId
         && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.available == request.resource.data.nextAvailable
         && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.revision == request.resource.data.revision
-        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.lastMovementId == movementId;
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.lastMovementId == movementId
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.available == request.resource.data.previousAvailable
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.revision + 1 == request.resource.data.revision;
       allow update, delete: if false;
     }
 
