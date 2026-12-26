@@ -80,9 +80,9 @@ test("manager approval commits roll balance, invoice and processed request exact
   await env.withSecurityRulesDisabled(async context => {
     const db = context.firestore();
     const requestId = "approval-request-001";
-    const requestRef = doc(db, "transaction-tests/requests", requestId);
-    const balanceRef = doc(db, "transaction-tests/balances", "m1-r1");
-    const invoiceRef = doc(db, "transaction-tests/invoices", "invoice-" + requestId);
+    const requestRef = doc(db, "transaction-test-requests", requestId);
+    const balanceRef = doc(db, "transaction-test-balances", "m1-r1");
+    const invoiceRef = doc(db, "transaction-test-invoices", "invoice-" + requestId);
 
     await setDoc(requestRef, {
       requestId,
