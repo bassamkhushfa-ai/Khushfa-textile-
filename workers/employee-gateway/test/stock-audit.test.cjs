@@ -51,3 +51,31 @@ test("supports signed stocktake adjustments", () => {
   assert.equal(report.balances["m|r"], 3);
   assert.equal(report.counts.errors, 0);
 });
+
+test("matches the live inventory-core roll calculation for valid ledger records", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const vm = require("node:vm");
+  const source = fs.readFileSync(path.join(__dirname, "../../../js/inventory-core.js"), "utf8");
+  const sandbox = { window: {} };
+  vm.runInNewContext(source, sandbox, { filename: "js/inventory-core.js" });
+  const materials = [{ id: "m", rolls: [{ id: "r", open: "20" }] }];
+  const movements = [
+    { mid: "m", rid: "r", t: "in", q: "5" },
+    { mid: "m", rid: "r", t: "out", q: "2" },
+    { mid: "m", rid: "r", t: "adj", q: "-3" }
+  ];
+  const sales = [
+    { id: "s1", void: false, lines: [{ mid: "m", rid: "r", q: "4" }] },
+    { id: "s2", void: true, lines: [{ mid: "m", rid: "r", q: "99" }] }
+  ];
+  const liveInventory = sandbox.window.KhushfaInventory({
+    materials, movements, sales,
+    round2: n => Math.round((n + Number.EPSILON) * 100) / 100,
+    toNumber: n => Number(n) || 0
+  });
+  const liveBalance = liveInventory.rollStockMap()["m|r"];
+  const auditBalance = auditStock({ materials, movements, sales }).balances["m|r"];
+  assert.equal(liveBalance, 16);
+  assert.equal(auditBalance, liveBalance);
+});
