@@ -150,6 +150,11 @@
 
   async function handleUser(user) {
     if (disposed) return;
+    if (ownerUid && user && user.uid !== ownerUid) {
+      disposed = true;
+      window.location.reload();
+      return;
+    }
     if (!user) {
       if (ownerUid) {
         disposed = true;
