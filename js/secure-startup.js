@@ -229,6 +229,8 @@
       "js/firebase-sync.js",
       "js/service-worker-register.js",
       "js/emoji-compat.js",
+      "js/employee-catalog-stock-audit.js",
+      "js/employee-catalog-mapper.js",
       "js/employee-catalog-publisher.js",
       "js/manager-sale-requests.js"
     ];
