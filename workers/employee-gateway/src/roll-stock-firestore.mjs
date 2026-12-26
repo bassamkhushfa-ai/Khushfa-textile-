@@ -121,15 +121,19 @@ export function createRollStockFirestore(api, db, session) {
         });
         movementIds.push(line.movementId);
       }
-      transaction.set(purchaseRef, {
-        purchaseId,
-        lines: plan.lines.map(line => ({
+      const linesByMovementId = Object.fromEntries(plan.lines.map(line => [
+        line.movementId,
+        {
           materialId: line.materialId,
           rollId: line.rollId,
           quantity: line.quantity,
           unitCost: line.unitCost,
           warehouse: line.warehouse
-        })),
+        }
+      ]));
+      transaction.set(purchaseRef, {
+        purchaseId,
+        linesByMovementId,
         movementIds,
         actorUid: session.uid,
         createdAt: api.serverTimestamp()
