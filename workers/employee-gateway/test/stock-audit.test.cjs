@@ -45,3 +45,9 @@ test("detects duplicate IDs and invalid opening balances", () => {
   assert.ok(codes.includes("duplicate_roll_id"));
   assert.ok(codes.includes("duplicate_material_id"));
 });
+
+test("supports signed stocktake adjustments", () => {
+  const report = auditStock({ materials: [{ id: "m", rolls: [{ id: "r", open: "5" }] }], movements: [{ mid: "m", rid: "r", t: "adj", q: "-2" }] });
+  assert.equal(report.balances["m|r"], 3);
+  assert.equal(report.counts.errors, 0);
+});
