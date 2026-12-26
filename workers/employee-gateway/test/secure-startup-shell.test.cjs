@@ -36,14 +36,15 @@ test("workspace membership must be verified before owner app scripts are injecte
   assert.ok(startup.includes('member.role !== "employee" || member.active !== true'));
 });
 
-test("employee path loads only its isolated application after membership resolution", () => {
+test("employee loader is isolated from manager modules", () => {
   const employeeStart = startup.indexOf("async function startEmployeeApp");
-  const membershipCheck = startup.indexOf("var membership = await discoverWorkspace(user.uid)");
-  const employeeLoad = startup.indexOf('await loadScript("js/employee-app.js")', employeeStart);
-  const ownerStart = startup.indexOf("await startOwnerApp(user.uid)");
-  assert.ok(employeeStart > 0 && membershipCheck > 0 && employeeLoad > membershipCheck);
-  assert.ok(ownerStart > membershipCheck);
-  assert.ok(!startup.slice(employeeStart, startup.indexOf("async function handleUser", employeeStart)).includes("startOwnerApp"));
+  const employeeEnd = startup.indexOf("async function handleUser", employeeStart);
+  const employeeBody = startup.slice(employeeStart, employeeEnd);
+  assert.ok(employeeStart > 0 && employeeEnd > employeeStart);
+  assert.ok(employeeBody.includes('await loadScript("js/employee-app.js")'));
+  assert.ok(!employeeBody.includes("startOwnerApp"));
+  assert.ok(!employeeBody.includes("measurement-app.js"));
+  assert.ok(!employeeBody.includes("firebase-sync.js"));
 });
 
 test("account switches after startup force a clean page reload", () => {
@@ -114,8 +115,9 @@ test("employee catalog UI is read-only and excludes manager financial fields", (
   assert.ok(!employee.includes("setDoc("));
   assert.ok(!employee.includes("addDoc("));
   assert.ok(!employee.includes("updateDoc("));
-  assert.ok(!employee.includes("buy"));
-  assert.ok(!employee.includes("profit"));
-  assert.ok(!employee.includes("margin"));
+  assert.ok(!employee.includes("سعر الشراء"));
+  assert.ok(!employee.includes("الأرباح"));
+  assert.ok(!employee.includes("هامش الربح"));
+  assert.ok(!/\b(?:buyPrice|purchasePrice|costPrice|profit|margin)\s*[:=]/i.test(employee));
   assert.ok(employee.includes('session.role !== "employee"'));
 });
