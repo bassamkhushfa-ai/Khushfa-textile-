@@ -18,7 +18,7 @@
     "js/currency-settings.js",
     "js/stock-group-normalizer.js",
     "js/customer-accounts-ui.js",
-    "js/measurement-app.js?v=202612262205",
+    "js/measurement-app.js?v=202612262230",
     "js/service-worker-register.js",
     "js/emoji-compat.js"
   ];
