@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require("@firebase/rules-unit-testing");
 const { doc, getDoc, setDoc, updateDoc } = require("firebase/firestore");
-const { createRollStockFirestore, rollBalanceDocumentId } = require("./roll-stock-firestore.mjs");
+const { createRollStockFirestore, rollBalanceDocumentId } = require("../src/roll-stock-firestore.mjs");
 
 const PROJECT_ID = "demo-khushfa-employee-requests";
 const WORKSPACE = "owner-ledger-test";
