@@ -229,3 +229,58 @@ export function assertRollSalePlanCurrent(currentBalances, updates) {
   }
   return true;
 }
+
+
+/**
+ * Plans one inventory movement against a freshly-read roll balance.
+ * The caller must commit the returned balance and an immutable movement
+ * record together in one Firestore transaction.
+ */
+export function planRollMovement(balanceDocuments, { materialId, rollId, type, quantity } = {}) {
+  if (!materialId || !rollId || !["in", "out", "adj"].includes(type)) fail("invalid_roll_movement");
+  const amount = Number(quantity);
+  if (!Number.isFinite(amount) || (type === "adj" ? amount === 0 : amount <= 0)) fail("invalid_roll_movement_quantity");
+  const key = keyOf(materialId, rollId);
+  const current = balanceDocuments && balanceDocuments[key];
+  if (!current || !Number.isFinite(current.available) ||
+      !Number.isSafeInteger(current.revision) || current.revision < 0) {
+    fail("missing_or_invalid_roll_balance");
+  }
+  const available = Math.round(current.available * 100) / 100;
+  const delta = type === "out" ? -amount : amount;
+  const nextAvailable = Math.round((available + delta) * 100) / 100;
+  if (nextAvailable < -0.0001) fail("insufficient_roll_stock");
+  return Object.freeze([Object.freeze({
+    key, type, quantity: amount, expectedRevision: current.revision,
+    nextRevision: current.revision + 1, previousAvailable: available,
+    nextAvailable: Math.max(0, nextAvailable)
+  })]);
+}
+
+/** Plans a two-roll warehouse transfer as one all-or-nothing transaction. */
+export function planRollTransfer(balanceDocuments, { materialId, fromRollId, toRollId, quantity } = {}) {
+  if (!materialId || !fromRollId || !toRollId || String(fromRollId) === String(toRollId)) fail("invalid_roll_transfer");
+  const amount = Number(quantity);
+  if (!Number.isFinite(amount) || amount <= 0) fail("invalid_roll_transfer_quantity");
+  const sourceKey = keyOf(materialId, fromRollId);
+  const targetKey = keyOf(materialId, toRollId);
+  const source = balanceDocuments && balanceDocuments[sourceKey];
+  const target = balanceDocuments && balanceDocuments[targetKey];
+  for (const current of [source, target]) {
+    if (!current || !Number.isFinite(current.available) ||
+        !Number.isSafeInteger(current.revision) || current.revision < 0) {
+      fail("missing_or_invalid_roll_balance");
+    }
+  }
+  const sourceAvailable = Math.round(source.available * 100) / 100;
+  const targetAvailable = Math.round(target.available * 100) / 100;
+  if (amount > sourceAvailable + 0.0001) fail("insufficient_roll_stock");
+  return Object.freeze([
+    Object.freeze({ key: sourceKey, type: "out", quantity: amount,
+      expectedRevision: source.revision, nextRevision: source.revision + 1,
+      previousAvailable: sourceAvailable, nextAvailable: Math.max(0, Math.round((sourceAvailable - amount) * 100) / 100) }),
+    Object.freeze({ key: targetKey, type: "in", quantity: amount,
+      expectedRevision: target.revision, nextRevision: target.revision + 1,
+      previousAvailable: targetAvailable, nextAvailable: Math.round((targetAvailable + amount) * 100) / 100 })
+  ].sort((a, b) => a.key.localeCompare(b.key)));
+}
