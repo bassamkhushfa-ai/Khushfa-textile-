@@ -6,6 +6,7 @@
     "test:roll-stock-ledger": "node --test workers/employee-gateway/test/roll-stock-ledger.test.mjs",
     "test:firestore-stock-concurrency": "firebase emulators:exec --config firebase.employee-requests.test.json --only firestore --project demo-khushfa-employee-requests \"node --test tests/roll-stock-ledger.firestore.test.cjs\"",
     "test:stock-audit": "node --test workers/employee-gateway/test/stock-audit.test.cjs",
+    "test:employee-catalog-mapper": "node --test workers/employee-gateway/test/employee-catalog-mapper.test.cjs",
     "test:workspace-auth": "node --test workers/employee-gateway/test/workspace-auth.test.cjs",
     "test:employee-catalog-rules": "firebase emulators:exec --config firebase.employee-requests.test.json --only firestore --project demo-khushfa-employee-catalog \"node --test tests/employee-catalog.rules.test.cjs\""
   },
