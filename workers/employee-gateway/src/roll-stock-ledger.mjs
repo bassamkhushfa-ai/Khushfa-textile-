@@ -333,3 +333,48 @@ export function planRollPurchase({ purchaseId, lines } = {}) {
     lines: Object.freeze(planned)
   });
 }
+
+
+/**
+ * Plans the stock side of a saved-sale state change.
+ * "void" returns sold quantities to their original rolls; "restore" deducts
+ * them again. The caller must commit every returned update and an immutable
+ * movement/action record in one Firestore transaction.
+ */
+export function planRollSaleStateChange(balanceDocuments, lines, action) {
+  if (!balanceDocuments || typeof balanceDocuments !== "object" ||
+      !Array.isArray(lines) || !lines.length || !["void", "restore"].includes(action)) {
+    fail("invalid_roll_sale_state_change");
+  }
+  const totals = new Map();
+  for (const line of lines) {
+    const materialId = String(line?.materialId ?? "");
+    const rollId = String(line?.rollId ?? "");
+    const quantity = Number(line?.quantity);
+    if (!materialId || !rollId || !Number.isFinite(quantity) || quantity <= 0) {
+      fail("invalid_roll_sale_state_change_line");
+    }
+    const key = keyOf(materialId, rollId);
+    totals.set(key, Math.round(((totals.get(key) || 0) + quantity) * 100) / 100);
+  }
+  const type = action === "void" ? "in" : "out";
+  const updates = [];
+  for (const [key, quantity] of [...totals.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const current = balanceDocuments[key];
+    if (!current || !Number.isFinite(current.available) ||
+        !Number.isSafeInteger(current.revision) || current.revision < 0) {
+      fail("missing_or_invalid_roll_balance");
+    }
+    const previousAvailable = Math.round(current.available * 100) / 100;
+    const nextAvailable = Math.round((previousAvailable + (type === "in" ? quantity : -quantity)) * 100) / 100;
+    if (nextAvailable < -0.0001) fail("insufficient_roll_stock");
+    updates.push(Object.freeze({
+      key, action, type, quantity,
+      expectedRevision: current.revision,
+      nextRevision: current.revision + 1,
+      previousAvailable,
+      nextAvailable: Math.max(0, nextAvailable)
+    }));
+  }
+  return Object.freeze(updates);
+}
