@@ -4520,38 +4520,52 @@
           return raw;
         }
         async function enroll(uid) {
-          if (!supported()) throw new Error("DEVICE_BIOMETRIC_NOT_SUPPORTED");
-          if (typeof uid !== "string" || !uid.trim()) throw new Error("AUTH_UID_REQUIRED");
-          const challenge = bytes(32);
-          const userId = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(uid));
-          const credential = await credentials.create({ publicKey: {
-            challenge,
-            rp: { name: "KHUSHFA TEXTILE", id: root.location.hostname },
-            user: { id: userId, name: "khushfa-user", displayName: "KHUSHFA account" },
-            pubKeyCredParams: [{ type: "public-key", alg: -7 }],
-            authenticatorSelection: {
-              authenticatorAttachment: "platform",
-              residentKey: "discouraged",
-              requireResidentKey: false,
-              userVerification: "required"
-            },
-            timeout: 6e4,
-            attestation: "none"
-          } });
-          if (!credential || !credential.rawId || !credential.response || !credential.response.clientDataJSON || !credential.response.attestationObject) {
-            throw new Error("DEVICE_UNLOCK_REGISTRATION_INVALID");
+          let stage = "support-check";
+          try {
+            if (!supported()) throw new Error("DEVICE_BIOMETRIC_NOT_SUPPORTED");
+            if (typeof uid !== "string" || !uid.trim()) throw new Error("AUTH_UID_REQUIRED");
+            stage = "prepare-challenge";
+            const challenge = bytes(32);
+            stage = "prepare-user-id";
+            const userId = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(uid));
+            stage = "webauthn-create";
+            const credential = await credentials.create({ publicKey: {
+              challenge,
+              rp: { name: "KHUSHFA TEXTILE", id: root.location.hostname },
+              user: { id: userId, name: "khushfa-user", displayName: "KHUSHFA account" },
+              pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+              authenticatorSelection: {
+                authenticatorAttachment: "platform",
+                residentKey: "discouraged",
+                requireResidentKey: false,
+                userVerification: "required"
+              },
+              timeout: 6e4,
+              attestation: "none"
+            } });
+            stage = "validate-credential";
+            if (!credential || !credential.rawId || !credential.response || !credential.response.clientDataJSON || !credential.response.attestationObject) {
+              throw new Error("DEVICE_UNLOCK_REGISTRATION_INVALID");
+            }
+            stage = "validate-client-data";
+            parseClientData(credential.response.clientDataJSON, base64url(challenge), "webauthn.create");
+            stage = "parse-attestation";
+            const key = publicKeyFromAttestation(credential.response.attestationObject);
+            if (base64url(key.credentialId) !== base64url(credential.rawId)) {
+              throw new Error("DEVICE_UNLOCK_CREDENTIAL_MISMATCH");
+            }
+            stage = "verify-authenticator";
+            await verifyRpId(key.authData);
+            stage = "save-device-record";
+            await save(uid, {
+              credentialId: base64url(credential.rawId),
+              publicKey: { x: key.x, y: key.y }
+            });
+            return Object.freeze({ enrolled: true });
+          } catch (error) {
+            const detail = error && (error.name ? error.name + ": " : "") + (error.message || String(error));
+            throw new Error("DEVICE_ENROLL_STAGE_" + stage + ": " + detail);
           }
-          parseClientData(credential.response.clientDataJSON, base64url(challenge), "webauthn.create");
-          const key = publicKeyFromAttestation(credential.response.attestationObject);
-          if (base64url(key.credentialId) !== base64url(credential.rawId)) {
-            throw new Error("DEVICE_UNLOCK_CREDENTIAL_MISMATCH");
-          }
-          await verifyRpId(key.authData);
-          await save(uid, {
-            credentialId: base64url(credential.rawId),
-            publicKey: { x: key.x, y: key.y }
-          });
-          return Object.freeze({ enrolled: true });
         }
         async function unlock(uid) {
           if (!supported()) throw new Error("DEVICE_BIOMETRIC_NOT_SUPPORTED");
