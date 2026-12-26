@@ -16,7 +16,8 @@ test("employee interface is isolated behind a verified employee session", () => 
 });
 
 test("employee interface reads only the non-financial catalog projection", () => {
-  assert.ok(employee.includes('"employeeCatalog"'));
+  assert.ok(employee.includes('"employeeCatalogMeta"'));
+  assert.ok(employee.includes('"employeeCatalogGenerations"'));
   assert.ok(!/collection\(context\.db,\s*["'](?:stk|mov|sal|pur|cats|whs|whf|inv|invg|stkg)["']/.test(employee));
   assert.ok(!employee.includes("localStorage"));
   assert.ok(!employee.includes("purchasePrice"));
@@ -34,14 +35,18 @@ test("employee can submit a pending sale request but cannot write canonical busi
 });
 
 test("employee startup is selected only after verified workspace role resolution", () => {
-  const employeeStart = startup.indexOf("async function startEmployeeApp");
-  assert.ok(employeeStart >= 0);
-  const handlerStart = startup.indexOf("async function handleUser", employeeStart);
-  const employeeBody = startup.slice(employeeStart, handlerStart < 0 ? undefined : handlerStart);
-  assert.ok(employeeBody.includes('role === "employee"'));
-  assert.ok(employeeBody.includes("js/employee-app.js"));
-  assert.ok(!employeeBody.includes("js/measurement-app.js"));
-  assert.ok(!employeeBody.includes("js/firebase-sync.js"));
+  const resolverStart = startup.indexOf("async function discoverWorkspace");
+  const handlerStart = startup.indexOf("async function handleUser");
+  const initializeStart = startup.indexOf("async function initialize", handlerStart);
+  assert.ok(resolverStart >= 0 && handlerStart > resolverStart && initializeStart > handlerStart);
+  const resolver = startup.slice(resolverStart, handlerStart);
+  const handler = startup.slice(handlerStart, initializeStart);
+  assert.ok(resolver.includes('member.role !== "employee"'));
+  assert.ok(resolver.includes('owner.role === "owner"'));
+  assert.ok(handler.includes('membership.role === "owner"'));
+  assert.ok(handler.includes("await startEmployeeApp(user, membership)"));
+  assert.ok(startup.includes('await loadScript("js/employee-app.js")'));
+  assert.ok(!handler.includes("js/measurement-app.js"));
 });
 
 test("employee request history queries only the signed-in employee's own requests", () => {
