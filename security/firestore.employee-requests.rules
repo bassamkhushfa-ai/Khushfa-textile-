@@ -148,6 +148,38 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function activeCatalogGeneration(workspaceId, generation) {
+      let metaPath = /databases/$(database)/documents/workspaces/$(workspaceId)/employeeCatalogMeta/current;
+      return exists(metaPath)
+        && get(metaPath).data.activeGenerationId == generation;
+    }
+
+    match /workspaces/{workspaceId}/employeeCatalogMeta/{metaId} {
+      allow get: if metaId == 'current' && (activeOwner(workspaceId) || activeEmployee(workspaceId));
+      allow list: if false;
+      allow create, update: if metaId == 'current' && activeOwner(workspaceId)
+        && request.resource.data.keys().hasAll(['activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(['activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'])
+        && request.resource.data.activeGeneration is int
+        && request.resource.data.activeGeneration > 0
+        && request.resource.data.activeGenerationId == string(request.resource.data.activeGeneration)
+        && request.resource.data.rowCount is int
+        && request.resource.data.rowCount >= 0
+        && request.resource.data.rowCount <= 399
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /workspaces/{workspaceId}/employeeCatalogGenerations/{generation}/rolls/{catalogId} {
+      allow get, list: if (activeOwner(workspaceId) || activeEmployee(workspaceId))
+        && activeCatalogGeneration(workspaceId, generation);
+      allow create, update: if activeOwner(workspaceId)
+        && activeCatalogGeneration(workspaceId, generation)
+        && validEmployeeCatalogRoll(catalogId, request.resource.data);
+      allow delete: if false;
+    }
+
     match /workspaces/{workspaceId}/employeeCatalog/{catalogId} {
       allow get, list: if activeOwner(workspaceId) || activeEmployee(workspaceId);
       allow create, update: if activeOwner(workspaceId)
