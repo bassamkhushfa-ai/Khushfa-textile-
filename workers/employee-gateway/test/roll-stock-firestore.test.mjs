@@ -72,6 +72,61 @@ test("owner movement atomically updates balance and appends immutable movement",
   await assertFails(updateDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "movement-in-001"), { reason: "rewritten" }));
 });
 
+test("sale invoice and all roll deductions commit atomically", async () => {
+  const result = await service().postSale({
+    saleId: "sale-atomic-001",
+    lines: [
+      { materialId: "mat-1", rollId: "roll-1", quantity: 3 },
+      { materialId: "mat-1", rollId: "roll-1", quantity: 2 },
+      { materialId: "mat-1", rollId: "roll-2", quantity: 1 }
+    ]
+  });
+  assert.equal(result.balances.length, 2);
+  const [source, target, sale] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-2"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSales", "sale-atomic-001"))
+  ]);
+  assert.equal(source.data().available, 15);
+  assert.equal(target.data().available, 4);
+  assert.equal(source.data().revision, 4);
+  assert.equal(target.data().revision, 9);
+  assert.equal(sale.data().lines.length, 3);
+  assert.equal(sale.data().movementIds.length, 2);
+  for (const movementId of sale.data().movementIds) {
+    const movement = await getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", movementId));
+    assert.equal(movement.data().type, "out");
+    assert.equal(movement.data().reason, "sale-invoice");
+  }
+  await assertFails(updateDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSales", "sale-atomic-001"), { note: "rewrite" }));
+});
+
+test("insufficient sale does not create invoice or deduct any roll", async () => {
+  await assert.rejects(service().postSale({
+    saleId: "sale-insufficient-001",
+    lines: [{ materialId: "mat-1", rollId: "roll-2", quantity: 99 }]
+  }), error => error.code === "insufficient_roll_stock");
+  const [balance, sale] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-2"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSales", "sale-insufficient-001"))
+  ]);
+  assert.equal(balance.data().available, 5);
+  assert.equal(balance.data().revision, 8);
+  assert.equal(sale.exists(), false);
+});
+
+test("duplicate sale id cannot deduct stock twice", async () => {
+  const svc = service();
+  const args = {
+    saleId: "sale-idempotency-001",
+    lines: [{ materialId: "mat-1", rollId: "roll-1", quantity: 2 }]
+  };
+  await svc.postSale(args);
+  await assert.rejects(svc.postSale(args), error => error.code === "stock_sale_already_exists");
+  const balance = await getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1")));
+  assert.equal(balance.data().available, 18);
+});
+
 test("transfer changes both roll balances and writes both movement records atomically", async () => {
   const result = await service().transfer({
     operationId: "transfer-001", materialId: "mat-1",
