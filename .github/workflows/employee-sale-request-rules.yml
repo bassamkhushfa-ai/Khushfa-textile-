@@ -9,6 +9,8 @@ on:
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
       - "js/employee-app.js"
+      - "js/manager-sale-requests.js"
+      - "workers/employee-gateway/test/manager-sale-requests.test.cjs"
       - "js/measurement-app.js"
       - "js/photo-store.js"
       - "js/firebase-sync.js"
@@ -61,6 +63,8 @@ on:
       - "index.html"
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
+      - "js/manager-sale-requests.js"
+      - "workers/employee-gateway/test/manager-sale-requests.test.cjs"
       - "js/measurement-app.js"
       - "js/photo-store.js"
       - "js/firebase-sync.js"
@@ -109,7 +113,9 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Run employee app syntax check
-        run: node --check js/employee-app.js
+        run: node --check js/employee-app.js && node --check js/manager-sale-requests.js
+      - name: Run manager sale request inbox tests
+        run: npm run test:manager-sale-requests
       - name: Run employee sale request contract tests
         run: node --test workers/employee-gateway/test/employee-sale-request.test.mjs
       - name: Run legacy roll ledger calculation tests
