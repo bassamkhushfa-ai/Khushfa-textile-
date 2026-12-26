@@ -3,6 +3,7 @@ import {
   planRollTransfer,
   planRollSale,
   planRollPurchase,
+  planRollSaleStateChange,
   assertRollSalePlanCurrent
 } from "./roll-stock-ledger.mjs";
 
@@ -32,6 +33,9 @@ export function createRollStockFirestore(api, db, session) {
   const balanceRef = (materialId, rollId) =>
     api.doc(db, ...root, "rollBalances", rollBalanceDocumentId(materialId, rollId));
   const movementRef = movementId => api.doc(db, ...root, "stockMovements", movementId);
+  const saleRef = saleId => api.doc(db, ...root, "stockSales", saleId);
+  const saleStateRef = saleId => api.doc(db, ...root, "stockSaleStates", saleId);
+  const saleStateChangeRef = changeId => api.doc(db, ...root, "stockSaleStateChanges", changeId);
 
   async function postMovement(args) {
     const materialId = safeId(args.materialId);
@@ -150,7 +154,8 @@ export function createRollStockFirestore(api, db, session) {
       rollId: safeId(line.rollId),
       quantity: Number(line.quantity)
     }));
-    const saleRef = api.doc(db, ...root, "stockSales", saleId);
+    const saleDocumentRef = saleRef(saleId);
+    const stateDocumentRef = saleStateRef(saleId);
     const plannedLines = lines.map(line => ({
       materialId: line.materialId, rollId: line.rollId, quantity: line.quantity
     }));
@@ -162,11 +167,13 @@ export function createRollStockFirestore(api, db, session) {
         unique.set(key, { ...line, key, ref: balanceRef(line.materialId, line.rollId) });
       }
       const entries = [...unique.entries()].sort(([a], [b]) => a.localeCompare(b));
-      const [saleSnap, balanceSnaps] = await Promise.all([
-        transaction.get(saleRef),
+      const [saleSnap, stateSnap, balanceSnaps] = await Promise.all([
+        transaction.get(saleDocumentRef),
+        transaction.get(stateDocumentRef),
         Promise.all(entries.map(([, entry]) => transaction.get(entry.ref)))
       ]);
       if (saleSnap.exists()) fail("stock_sale_already_exists");
+      if (balanceSnaps.length < 0 || stateSnap?.exists?.()) fail("stock_sale_state_already_exists");
       const balances = {};
       entries.forEach(([key], index) => {
         const snap = balanceSnaps[index];
@@ -226,6 +233,94 @@ export function createRollStockFirestore(api, db, session) {
     });
   }
 
+
+  async function changeSaleState(args) {
+    const saleId = safeId(args.saleId, "invalid_stock_sale_id");
+    const changeId = safeId(args.changeId, "invalid_stock_sale_state_change_id");
+    const action = args.action;
+    if (!["void", "restore"].includes(action)) fail("invalid_stock_sale_state_action");
+    const saleDocumentRef = saleRef(saleId);
+    const stateDocumentRef = saleStateRef(saleId);
+    const changeDocumentRef = saleStateChangeRef(changeId);
+    return api.runTransaction(db, async transaction => {
+      const [saleSnap, stateSnap, changeSnap] = await Promise.all([
+        transaction.get(saleDocumentRef), transaction.get(stateDocumentRef),
+        transaction.get(changeDocumentRef)
+      ]);
+      if (!saleSnap.exists()) fail("stock_sale_not_found");
+      if (!stateSnap.exists()) fail("stock_sale_state_not_found");
+      if (changeSnap.exists()) fail("stock_sale_state_change_already_exists");
+      const sale = saleSnap.data();
+      const state = stateSnap.data();
+      const expectedState = action === "void" ? "active" : "void";
+      const nextState = action === "void" ? "void" : "active";
+      if (state.state !== expectedState) fail("invalid_stock_sale_state_transition");
+      const lines = (Array.isArray(sale.lines) ? sale.lines : []).map(line => ({
+        materialId: safeId(line.materialId),
+        rollId: safeId(line.rollId),
+        quantity: Number(line.quantity)
+      }));
+      if (!lines.length) fail("invalid_stock_sale_lines");
+      const totals = new Map();
+      for (const line of lines) {
+        const key = line.materialId + "|" + line.rollId;
+        totals.set(key, (totals.get(key) || 0) + line.quantity);
+      }
+      const entries = [...totals.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key]) => {
+        const split = key.indexOf("|");
+        const materialId = key.slice(0, split);
+        const rollId = key.slice(split + 1);
+        return { key, materialId, rollId, ref: balanceRef(materialId, rollId) };
+      });
+      const balanceSnaps = await Promise.all(entries.map(entry => transaction.get(entry.ref)));
+      const balances = {};
+      entries.forEach((entry, index) => {
+        if (!balanceSnaps[index].exists()) fail("roll_balance_not_migrated");
+        balances[entry.key] = balanceSnaps[index].data();
+      });
+      const updates = planRollSaleStateChange(balances, lines, action);
+      const movementEntries = updates.map(update => {
+        const entry = entries.find(item => item.key === update.key);
+        const movementId = changeId + "_" + encodeURIComponent(entry.materialId) + "_" + encodeURIComponent(entry.rollId);
+        safeId(movementId, "invalid_stock_movement_id");
+        return { update, ...entry, movementId, movementDocumentRef: movementRef(movementId) };
+      });
+      const movementSnaps = await Promise.all(movementEntries.map(entry => transaction.get(entry.movementDocumentRef)));
+      if (movementSnaps.some(snap => snap.exists())) fail("stock_sale_state_movement_already_exists");
+      const movementIds = [];
+      for (const entry of movementEntries) {
+        const { update, materialId, rollId, movementId, movementDocumentRef } = entry;
+        transaction.update(entry.ref, {
+          available: update.nextAvailable, revision: update.nextRevision,
+          updatedAt: api.serverTimestamp(), updatedBy: session.uid,
+          lastMovementId: movementId
+        });
+        transaction.set(movementDocumentRef, {
+          movementId, operationId: changeId,
+          balanceDocumentId: rollBalanceDocumentId(materialId, rollId),
+          materialId, rollId, type: update.type, quantity: update.quantity,
+          previousAvailable: update.previousAvailable, nextAvailable: update.nextAvailable,
+          revision: update.nextRevision, reason: action === "void" ? "sale-void" : "sale-restore",
+          actorUid: session.uid, createdAt: api.serverTimestamp()
+        });
+        movementIds.push(movementId);
+      }
+      const nextRevision = Number(state.revision) + 1;
+      transaction.update(stateDocumentRef, {
+        state: nextState, revision: nextRevision,
+        updatedAt: api.serverTimestamp(), updatedBy: session.uid,
+        lastChangeId: changeId
+      });
+      transaction.set(changeDocumentRef, {
+        changeId, saleId, action, fromState: expectedState, toState: nextState,
+        revision: nextRevision, movementIds,
+        lines: lines.map(line => ({ materialId: line.materialId, rollId: line.rollId, quantity: line.quantity })),
+        actorUid: session.uid, createdAt: api.serverTimestamp()
+      });
+      return { saleId, changeId, state: nextState, revision: nextRevision, movementIds };
+    });
+  }
+
   async function transfer(args) {
     const materialId = safeId(args.materialId);
     const fromRollId = safeId(args.fromRollId);
@@ -281,7 +376,7 @@ export function createRollStockFirestore(api, db, session) {
     });
   }
 
-  return Object.freeze({ postMovement, postPurchase, postSale, transfer });
+  return Object.freeze({ postMovement, postPurchase, postSale, changeSaleState, transfer });
 }
 
 if (typeof window !== "undefined") {
