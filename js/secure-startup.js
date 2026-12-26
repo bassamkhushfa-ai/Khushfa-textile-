@@ -10,6 +10,7 @@
     appId: "1:673514170975:web:68870f23a23885dee349ea"
   };
   var FIREBASE_BASE = "https://www.gstatic.com/firebasejs/10.12.2/";
+  var mode = document.currentScript && document.currentScript.getAttribute("data-mode") === "warehouse" ? "warehouse" : "main";
   var gate = document.getElementById("khushfaGate");
   var appRoot = document.getElementById("khushfaApp");
   var title = document.getElementById("khGateTitle");
@@ -85,6 +86,7 @@
     Object.defineProperty(window, "localStorage", {
       configurable: true, enumerable: true, value: Object.freeze(scoped)
     });
+    window.KHUSHFA_WORKSPACE_SESSION = Object.freeze({ uid: uid, workspaceId: uid, role: "owner" });
   }
 
   async function discoverWorkspace(uid) {
@@ -131,7 +133,7 @@
     if (!safeSegment(uid)) throw new Error("تعذر التحقق من هوية المدير.");
     installOwnerStorage(uid);
     ownerUid = uid;
-    var scripts = [
+    var scripts = mode === "warehouse" ? ["khushfa-wh-sales.js"] : [
       "js/photo-store.js",
       "js/measurement-utils.js",
       "js/customer-accounts.js",
