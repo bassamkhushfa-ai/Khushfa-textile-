@@ -71,3 +71,23 @@ A separate candidate has now been added at `security/firestore.employee-requests
 - The owner can review requests and reject them. **Approval is intentionally denied** in this candidate until the manager-side transaction proves invoice creation and stock changes atomically.
 
 The candidate has a separate Emulator config and test suite. A GitHub Actions workflow is being added so the rule parser and authorization cases are exercised without touching production Firebase.
+
+
+## Legacy invoice and stock calculation audit
+
+A second source-level audit of `js/measurement-app.js`, `js/inventory-core.js`, and `js/firebase-sync.js` found an important integration constraint:
+
+- The live app does not store a single authoritative on-hand quantity per roll. It calculates roll balance as opening quantity (`stk` roll `open`) plus/minus stock movements (`mov`) minus quantities on non-void sales (`sal`).
+- A saved sales invoice is one legacy object containing fields such as `id`, `no`, `ts`, `d`, `tm`, `cust`, `phone`, `kind`, `currency`, `disc`, `paid`, `note`, `void`, and `lines`. Each line contains `mid`, `rid`, `name`, `num`, `roll`, `external`, `q`, `p`, and private cost snapshot `c`.
+- The current sale-save function checks stock locally, appends the invoice to local `skSal`, and calls the local ledger save. Firebase sync uploads changed documents asynchronously after the local write; this is not a transaction that protects the stock check against another device.
+- Because the stock balance is derived from the entire sales/movement history, simply writing an invoice and a request status in one transaction would not by itself guarantee that two manager devices cannot approve more fabric than remains.
+
+### Consequence for manager approval
+
+Before enabling approval, we need a concurrency-safe authoritative stock primitive (for example, per-roll balance/revision documents maintained by every stock-affecting operation) and a compatibility adapter that preserves the existing invoice schema and private `c` cost snapshots only in the owner's private namespace. All stock-changing paths must participate in the same transaction/version protocol; otherwise the old asynchronous sync can bypass the new guard.
+
+This is why the current rules candidate allows request submission and manager rejection only. It does not allow an approval status or employee stock/sale writes.
+
+## Emulator verification record
+
+GitHub Actions run `51914207547` completed successfully for the initial isolated request-rules candidate: **12 tests passed, 0 failed**. The later test-only refinement that checks an approval attempt against a still-pending request, and the extra pure-validator CI step, were committed after that run; those final test-file changes have not yet received a fresh Actions run. The rule candidate itself was unchanged after the successful emulator run.
