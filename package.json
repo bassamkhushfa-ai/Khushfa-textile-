@@ -21,7 +21,8 @@
     "test:sync-owner-guard": "node --test workers/employee-gateway/test/firebase-sync-owner-guard.test.cjs",
     "test:manager-sale-requests": "node --check js/manager-sale-requests.js && node --test workers/employee-gateway/test/manager-sale-requests.test.cjs",
     "test:employee-catalog-browser": "node --check js/employee-catalog-stock-audit.js && node --check js/employee-catalog-mapper.js && node --check js/manager-sale-requests.js && node --test workers/employee-gateway/test/employee-catalog-browser-integration.test.cjs",
-    "test:firestore-roll-adapter": "firebase emulators:exec --config firebase.employee-requests.test.json --only firestore --project demo-khushfa-employee-requests \"node --test workers/employee-gateway/test/roll-stock-firestore.test.mjs\""
+    "test:firestore-roll-adapter": "firebase emulators:exec --config firebase.employee-requests.test.json --only firestore --project demo-khushfa-employee-requests \"node --test workers/employee-gateway/test/roll-stock-firestore.test.mjs\"",
+    "test:roll-stock-migration-report": "node --test workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
