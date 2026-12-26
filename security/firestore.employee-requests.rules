@@ -117,6 +117,41 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+
+    // Read-only, non-financial inventory projection for active workspace members.
+    // One document represents one physical roll; this is not canonical stock.
+    function validEmployeeCatalogRoll(rollId, data) {
+      return data.keys().hasAll([
+          'materialId', 'materialName', 'groupName', 'materialNumber',
+          'rollId', 'rollLabel', 'availableQuantity', 'unit',
+          'warehouseNumber', 'salePrice', 'active', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'materialId', 'materialName', 'groupName', 'materialNumber',
+          'rollId', 'rollLabel', 'availableQuantity', 'unit',
+          'warehouseNumber', 'salePrice', 'active', 'updatedAt'
+        ])
+        && data.materialId is string && data.materialId.size() > 0 && data.materialId.size() <= 120
+        && data.materialName is string && data.materialName.size() > 0 && data.materialName.size() <= 160
+        && data.groupName is string && data.groupName.size() <= 120
+        && data.materialNumber is string && data.materialNumber.size() <= 80
+        && data.rollId == rollId
+        && data.rollLabel is string && data.rollLabel.size() <= 80
+        && data.availableQuantity is number && data.availableQuantity >= 0
+        && data.unit == 'm'
+        && data.warehouseNumber in [1, 2, 3]
+        && data.salePrice is number && data.salePrice > 0
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    match /workspaces/{workspaceId}/employeeCatalog/{rollId} {
+      allow get, list: if activeOwner(workspaceId) || activeEmployee(workspaceId);
+      allow create, update: if activeOwner(workspaceId)
+        && validEmployeeCatalogRoll(rollId, request.resource.data);
+      allow delete: if activeOwner(workspaceId);
+    }
+
     // Employee requests are isolated from canonical sales and inventory.
     // Managers may review/reject; approval remains denied until an atomic
     // manager-side invoice + stock transaction is implemented and tested.
