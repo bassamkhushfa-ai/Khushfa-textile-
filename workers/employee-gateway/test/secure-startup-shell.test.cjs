@@ -36,7 +36,11 @@ test("employee path never loads manager application modules", () => {
   assert.ok(!employeeBranch.includes("loadScript"));
 });
 
-test("account switches after owner startup force a clean page reload", () => {\n  assert.ok(startup.includes("if (ownerUid && user && user.uid !== ownerUid)"));\n  assert.ok(startup.includes("window.location.reload();"));\n});\n\ntest("owner local storage is namespaced before legacy application modules load", () => {
+test("account switches after owner startup force a clean page reload", () => {
+  assert.ok(startup.includes("if (ownerUid && user && user.uid !== ownerUid)"));
+  assert.ok(startup.includes("window.location.reload();"));
+});
+\ntest("owner local storage is namespaced before legacy application modules load", () => {
   const install = startup.indexOf("installOwnerStorage(uid)");
   const scripts = startup.indexOf("var scripts = [");
   const loop = startup.indexOf("await loadScript(scripts[i])");
