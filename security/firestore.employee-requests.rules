@@ -367,7 +367,14 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].unitCost is number
             && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].unitCost >= 0
             && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].warehouse in ['1', '2', '3']
-          : true);
+          : (request.resource.data.reason in ['sale-void', 'sale-restore']
+            ? existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.operationId))
+              && request.resource.data.movementId in getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.operationId)).data.movementIds
+              && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.operationId)).data.action == (request.resource.data.reason == 'sale-void' ? 'void' : 'restore')
+              && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].materialId == request.resource.data.materialId
+              && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].rollId == request.resource.data.rollId
+              && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].quantity == request.resource.data.quantity
+            : true));
       allow update, delete: if false;
     }
 
@@ -400,6 +407,58 @@ service cloud.firestore {
         && request.resource.data.movementIds is list
         && request.resource.data.movementIds.size() > 0
         && request.resource.data.movementIds.size() <= 100
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.createdAt is timestamp;
+      allow update, delete: if false;
+    }
+
+
+    match /workspaces/{workspaceId}/stockSaleStates/{saleId} {
+      allow get, list: if activeOwner(workspaceId);
+      allow create: if activeOwner(workspaceId)
+        && request.resource.data.keys().hasAll(['saleId', 'state', 'revision', 'updatedAt', 'updatedBy', 'lastChangeId'])
+        && request.resource.data.keys().hasOnly(['saleId', 'state', 'revision', 'updatedAt', 'updatedBy', 'lastChangeId'])
+        && request.resource.data.saleId == saleId
+        && request.resource.data.state == 'active'
+        && request.resource.data.revision == 1
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.lastChangeId == ''
+        && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSales/$(saleId));
+      allow update: if activeOwner(workspaceId)
+        && request.resource.data.saleId == resource.data.saleId
+        && request.resource.data.state in ['active', 'void']
+        && request.resource.data.state != resource.data.state
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.lastChangeId is string
+        && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.lastChangeId))
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.lastChangeId)).data.saleId == saleId
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.lastChangeId)).data.toState == request.resource.data.state
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.lastChangeId)).data.revision == request.resource.data.revision
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'revision', 'updatedAt', 'updatedBy', 'lastChangeId']);
+      allow delete: if false;
+    }
+
+    match /workspaces/{workspaceId}/stockSaleStateChanges/{changeId} {
+      allow get, list: if activeOwner(workspaceId);
+      allow create: if activeOwner(workspaceId)
+        && request.resource.data.keys().hasAll(['changeId', 'saleId', 'action', 'fromState', 'toState', 'revision', 'movementIds', 'linesByMovementId', 'actorUid', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['changeId', 'saleId', 'action', 'fromState', 'toState', 'revision', 'movementIds', 'linesByMovementId', 'actorUid', 'createdAt'])
+        && request.resource.data.changeId == changeId
+        && request.resource.data.saleId is string
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSales/$(request.resource.data.saleId))
+        && request.resource.data.action in ['void', 'restore']
+        && request.resource.data.fromState == (request.resource.data.action == 'void' ? 'active' : 'void')
+        && request.resource.data.toState == (request.resource.data.action == 'void' ? 'void' : 'active')
+        && request.resource.data.revision is int
+        && request.resource.data.movementIds is list
+        && request.resource.data.movementIds.size() > 0
+        && request.resource.data.movementIds.size() <= 100
+        && request.resource.data.linesByMovementId is map
+        && request.resource.data.linesByMovementId.keys().size() == request.resource.data.movementIds.size()
+        && request.resource.data.linesByMovementId.keys().hasOnly(request.resource.data.movementIds)
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.createdAt is timestamp;
       allow update, delete: if false;
