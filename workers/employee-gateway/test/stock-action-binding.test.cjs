@@ -19,7 +19,7 @@ test("stock and sales action binder searches descendants of the supplied root", 
   assert.match(binder, /root\.querySelectorAll\("\[data-act\]"\)/);
   assert.doesNotMatch(binder, /querySelectorAll\("#stkView\s+\[data-act\]"\)/);
   assert.match(binder, /if\(btn\.__skActionBound\)return/);
-  assert.match(binder, /btn\.addEventListener\("click"/);
+  assert.match(binder, /root\.addEventListener\("click"/);
 });
 
 test("stock and sales action handler safely dispatches enabled buttons", () => {
@@ -38,46 +38,39 @@ test("roll selection and cut confirmation controls remain connected to their han
   assert.match(allocation, /data-alloc-rid/);
   assert.match(allocation, /data-alloc-q/);
   assert.match(actions, /a==="alloc"[^]*?skAllocateDraftLine\(ai\)/);
-  assert.match(actions, /a==="allocstep"\)\s*\{\s*skAllocateStep\(\);?\s*\}/);
+  assert.match(actions, /a==="allocstep"\)\{skAllocateStep\(b\);\}/);
   assert.match(actions, /a==="alloccancel"\)\{skAlloc=null;skRender\(\);\}/);
 });
 
 
-test("stock action binder attaches and dispatches real descendant click handlers", () => {
+test("delegated stock action binder dispatches dynamic descendant controls", () => {
   const binder = sectionBetween("function skBindActions(root)", "window.__skRefresh");
   const calls = [];
-  function button(action, disabled = false) {
-    return {
-      disabled,
-      __skActionBound: false,
-      handler: null,
-      getAttribute(name) { return name === "data-act" ? action : null; },
-      addEventListener(type, handler) { if (type === "click") this.handler = handler; }
-    };
-  }
-  const allocate = button("allocstep");
-  const disabled = button("alloccancel", true);
-  let selector = "";
+  let clickHandler = null;
+  const target = {
+    disabled: false,
+    getAttribute(name) { return name === "data-act" ? "allocstep" : null; },
+    closest(selector) { return selector === "[data-act]" ? this : null; }
+  };
   const root = {
-    querySelectorAll(value) { selector = value; return [allocate, disabled]; }
+    __skDelegatedActionsBound: false,
+    addEventListener(type, handler) { if (type === "click") clickHandler = handler; },
+    contains(node) { return node === target; }
   };
   vm.runInNewContext(binder + "; skBindActions(root);", {
-    root,
-    skAct(action, target) { calls.push({ action, target }); },
-    alert(message) { throw new Error(message); },
-    console
+    root, skAct(action, button) { calls.push({ action, button }); },
+    alert(message) { throw new Error(message); }, console
   });
-  assert.equal(selector, "[data-act]");
-  assert.equal(typeof allocate.handler, "function");
-  allocate.handler({ preventDefault() {}, stopPropagation() {} });
-  disabled.handler({ preventDefault() {}, stopPropagation() {} });
+  assert.equal(typeof clickHandler, "function");
+  let prevented = false, stopped = false;
+  clickHandler({ target, preventDefault() { prevented = true; }, stopPropagation() { stopped = true; } });
+  assert.equal(prevented, true);
+  assert.equal(stopped, true);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].action, "allocstep");
-  assert.equal(calls[0].target, allocate);
-  const originalHandler = allocate.handler;
+  assert.equal(calls[0].button, target);
   vm.runInNewContext(binder + "; skBindActions(root);", {
     root, skAct() { calls.push("duplicate"); }, alert() { throw new Error("unexpected"); }, console
   });
-  assert.equal(allocate.handler, originalHandler);
   assert.equal(calls.length, 1);
 });
