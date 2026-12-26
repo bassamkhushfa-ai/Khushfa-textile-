@@ -283,3 +283,8 @@ A pure mapper now converts an explicit frozen legacy snapshot into a non-financi
 - The mapper is pure and read-only; it does not access localStorage, Firebase, or the network and does not publish documents.
 
 The catalog Rules contract now binds the document path to `catalogId` and allows the two separate sale-price fields. Tests cover the mapper and Rules Emulator separately. CI runs both. This remains a candidate integration component only: there is still no trusted manager-only publisher, no stale-projection refresh policy, and no employee UI integration. Do not connect it to the production sync writer or publish production Rules until those gates and the atomic stock transaction path are implemented and approved.
+
+
+### Legacy namespace isolation check
+
+The catalog Rules Emulator suite now seeds a representative owner legacy inventory document under `users/{ownerUid}/stk/{materialId}` containing a purchase-cost field, then proves an authenticated employee cannot read that owner's private namespace while the owner can still read it. This is an explicit regression test for the existing UID-scoped sync model; it does not make the owner's legacy collections shared with employees. Employee access remains limited to the allowlisted workspace catalog projection and their own pending sale requests.
