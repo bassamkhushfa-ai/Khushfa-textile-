@@ -1,0 +1,218 @@
+(function () {
+  "use strict";
+
+  var CFG = {
+    apiKey: "AIzaSyAJzeLxBzZlJWh6v1ygE29dnxrkbFCdtlE",
+    authDomain: "khushfa-textile.firebaseapp.com",
+    projectId: "khushfa-textile",
+    storageBucket: "khushfa-textile.firebasestorage.app",
+    messagingSenderId: "673514170975",
+    appId: "1:673514170975:web:68870f23a23885dee349ea"
+  };
+  var FIREBASE_BASE = "https://www.gstatic.com/firebasejs/10.12.2/";
+  var gate = document.getElementById("khushfaGate");
+  var appRoot = document.getElementById("khushfaApp");
+  var title = document.getElementById("khGateTitle");
+  var message = document.getElementById("khGateMessage");
+  var form = document.getElementById("khGateForm");
+  var emailInput = document.getElementById("khGateEmail");
+  var passwordInput = document.getElementById("khGatePassword");
+  var submit = document.getElementById("khGateSubmit");
+  var errorBox = document.getElementById("khGateError");
+  var authApi, firestoreApi, auth, db, firebaseApp;
+  var started = false;
+  var disposed = false;
+  var ownerUid = null;
+
+  var LEGACY_KEYS = [
+    "curtain-measure-form-v2", "khushfa-jobs-v1", "khushfa-fab-v1",
+    "khushfa-cat-v1", "khushfa-wh-v1", "khushfa-whf-v1",
+    "khushfa-inv-v1", "khushfa-invg-v1", "khushfa-wh-trash-v1",
+    "khushfa-notified", "khushfa-lastbackup", "khushfa-printed",
+    "khushfa-skm-v1", "khushfa-skg-v1", "khushfa-skv-v1",
+    "khushfa-sks-v1", "khushfa-skp-v1", "khushfa-sync-meta",
+    "khushfa-sync-conflicts", "khushfa_items_v1",
+    "khushfa_warehouses_v1", "khushfa_fx_new_syp_v1"
+  ];
+
+  function showState(heading, detail, allowLogin) {
+    title.textContent = heading;
+    message.textContent = detail;
+    form.hidden = !allowLogin;
+    if (allowLogin) passwordInput.value = "";
+  }
+
+  function safeSegment(value) {
+    return typeof value === "string" && value.trim() && !value.includes("/");
+  }
+
+  function installOwnerStorage(uid) {
+    var original = window.localStorage;
+    var prefix = "khushfa:workspace-storage:v1:" + encodeURIComponent(uid) + ":";
+    var marker = prefix + "__legacy_owner_migration_v1__";
+    if (original.getItem(marker) !== "done") {
+      LEGACY_KEYS.forEach(function (key) {
+        var target = prefix + key;
+        if (original.getItem(target) === null) {
+          var value = original.getItem(key);
+          if (value !== null) original.setItem(target, value);
+        }
+      });
+      original.setItem(marker, "done");
+    }
+    function keys() {
+      var found = [];
+      for (var i = 0; i < original.length; i++) {
+        var key = original.key(i);
+        if (key && key.indexOf(prefix) === 0) found.push(key);
+      }
+      return found;
+    }
+    var scoped = {
+      get length() { return keys().length; },
+      key: function (i) { var k = keys()[Number(i)]; return k === undefined ? null : k.slice(prefix.length); },
+      getItem: function (key) { return original.getItem(prefix + String(key)); },
+      setItem: function (key, value) { original.setItem(prefix + String(key), String(value)); },
+      removeItem: function (key) { original.removeItem(prefix + String(key)); },
+      clear: function () { keys().forEach(function (key) { original.removeItem(key); }); }
+    };
+    Object.defineProperty(scoped, "workspaceSession", {
+      enumerable: false,
+      value: Object.freeze({ uid: uid, workspaceId: uid, role: "owner" })
+    });
+    Object.defineProperty(window, "localStorage", {
+      configurable: true, enumerable: true, value: Object.freeze(scoped)
+    });
+  }
+
+  async function discoverWorkspace(uid) {
+    var ownRef = firestoreApi.doc(db, "workspaces", uid, "members", uid);
+    var ownSnap = await firestoreApi.getDoc(ownRef);
+    if (ownSnap.exists()) {
+      var owner = ownSnap.data();
+      if (owner && owner.role === "owner" && owner.active === true) {
+        return { role: "owner", workspaceId: uid };
+      }
+      throw new Error("حساب المدير غير نشط أو أن بيانات عضويته غير صحيحة.");
+    }
+
+    var linkSnap = await firestoreApi.getDoc(firestoreApi.doc(db, "workspaceLinks", uid));
+    if (!linkSnap.exists()) throw new Error("لا يوجد ربط نشط لهذا الحساب ضمن مساحة عمل. راجع المدير.");
+    var link = linkSnap.data();
+    if (!link || link.employeeUid !== uid || !safeSegment(link.workspaceId) || link.active !== true) {
+      throw new Error("ربط حساب الموظف غير صالح أو غير نشط.");
+    }
+    var workspaceId = link.workspaceId.trim();
+    var memberSnap = await firestoreApi.getDoc(
+      firestoreApi.doc(db, "workspaces", workspaceId, "members", uid)
+    );
+    if (!memberSnap.exists()) throw new Error("عضوية الموظف غير موجودة.");
+    var member = memberSnap.data();
+    if (!member || member.role !== "employee" || member.active !== true) {
+      throw new Error("عضوية الموظف غير نشطة أو غير صحيحة.");
+    }
+    return { role: "employee", workspaceId: workspaceId };
+  }
+
+  function loadScript(path) {
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement("script");
+      script.src = path;
+      script.onload = resolve;
+      script.onerror = function () { reject(new Error("تعذر تحميل " + path)); };
+      document.body.appendChild(script);
+    });
+  }
+
+  async function startOwnerApp(uid) {
+    if (started || disposed) return;
+    if (!safeSegment(uid)) throw new Error("تعذر التحقق من هوية المدير.");
+    installOwnerStorage(uid);
+    ownerUid = uid;
+    var scripts = [
+      "js/photo-store.js",
+      "js/measurement-utils.js",
+      "js/customer-accounts.js",
+      "js/inventory-core.js",
+      "js/sales-core.js",
+      "js/currency-settings.js",
+      "js/customer-accounts-ui.js",
+      "js/measurement-app.js?v=107",
+      "js/firebase-sync.js",
+      "js/service-worker-register.js",
+      "js/emoji-compat.js"
+    ];
+    for (var i = 0; i < scripts.length; i++) await loadScript(scripts[i]);
+    started = true;
+    appRoot.hidden = false;
+    gate.hidden = true;
+  }
+
+  async function handleUser(user) {
+    if (disposed) return;
+    if (!user) {
+      if (ownerUid) {
+        disposed = true;
+        window.location.reload();
+        return;
+      }
+      showState("تسجيل الدخول", "أدخل بيانات حسابك للمتابعة. لن تُحمّل بيانات التطبيق قبل التحقق من الصلاحية.", true);
+      return;
+    }
+    showState("التحقق من الصلاحيات", "يتم التحقق من عضوية الحساب ومساحة العمل قبل فتح أي بيانات.", false);
+    try {
+      var membership = await discoverWorkspace(user.uid);
+      if (disposed) return;
+      if (membership.role === "owner") {
+        await startOwnerApp(user.uid);
+        return;
+      }
+      showState("واجهة الموظف غير جاهزة بعد", "تم التحقق من أن هذا الحساب موظف، لكن واجهة الموظف الآمنة وطلبات البيع لم تكتمل بعد. لم يتم تحميل بيانات المدير أو وحدات المخزون.", false);
+    } catch (error) {
+      showState("تعذر السماح بالدخول", error && error.message ? error.message : "فشل التحقق من عضوية الحساب.", false);
+    }
+  }
+
+  async function initialize() {
+    try {
+      var modules = await Promise.all([
+        import(FIREBASE_BASE + "firebase-app.js"),
+        import(FIREBASE_BASE + "firebase-auth.js"),
+        import(FIREBASE_BASE + "firebase-firestore.js")
+      ]);
+      var appApi = modules[0];
+      authApi = modules[1];
+      firestoreApi = modules[2];
+      firebaseApp = appApi.getApps().length ? appApi.getApp() : appApi.initializeApp(CFG);
+      auth = authApi.getAuth(firebaseApp);
+      try {
+        db = firestoreApi.initializeFirestore(firebaseApp, {
+          localCache: firestoreApi.persistentLocalCache({
+            tabManager: firestoreApi.persistentMultipleTabManager()
+          })
+        });
+      } catch (_) {
+        db = firestoreApi.getFirestore(firebaseApp);
+      }
+      authApi.onAuthStateChanged(auth, function (user) { void handleUser(user); });
+    } catch (error) {
+      showState("تعذر الاتصال بخدمة الدخول", "تحقق من الاتصال بالإنترنت ثم أعد تحميل الصفحة. " + (error && error.message ? error.message : ""), false);
+    }
+  }
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    errorBox.textContent = "";
+    submit.disabled = true;
+    authApi.signInWithEmailAndPassword(auth, emailInput.value.trim(), passwordInput.value)
+      .catch(function (error) {
+        errorBox.textContent = error && error.code && /invalid-credential|wrong-password|user-not-found/.test(error.code)
+          ? "البريد الإلكتروني أو كلمة المرور غير صحيحة."
+          : (error && error.message ? error.message : "تعذر تسجيل الدخول.");
+      })
+      .finally(function () { submit.disabled = false; });
+  });
+
+  showState("التحقق من الحساب", "يتم التحقق من صلاحية الدخول قبل تحميل بيانات التطبيق.", false);
+  void initialize();
+})();
