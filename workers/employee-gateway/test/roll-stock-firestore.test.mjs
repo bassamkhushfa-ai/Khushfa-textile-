@@ -101,6 +101,76 @@ test("sale invoice and all roll deductions commit atomically", async () => {
   await assertFails(updateDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSales", "sale-atomic-001"), { note: "rewrite" }));
 });
 
+
+test("saved sale void and restore atomically return and re-deduct original roll quantities", async () => {
+  const svc = service();
+  await svc.postSale({
+    saleId: "sale-state-roundtrip",
+    lines: [
+      { materialId: "mat-1", rollId: "roll-1", quantity: 4 },
+      { materialId: "mat-1", rollId: "roll-2", quantity: 2 }
+    ]
+  });
+  const voided = await svc.changeSaleState({
+    saleId: "sale-state-roundtrip", changeId: "sale-state-roundtrip-void", action: "void"
+  });
+  assert.equal(voided.state, "void");
+  assert.equal(voided.revision, 2);
+  const [roll1AfterVoid, roll2AfterVoid, stateAfterVoid, voidEvent] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-2"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSaleStates", "sale-state-roundtrip")),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSaleStateChanges", "sale-state-roundtrip-void"))
+  ]);
+  assert.equal(roll1AfterVoid.data().available, 20);
+  assert.equal(roll2AfterVoid.data().available, 5);
+  assert.equal(stateAfterVoid.data().state, "void");
+  assert.equal(voidEvent.data().action, "void");
+  const restored = await svc.changeSaleState({
+    saleId: "sale-state-roundtrip", changeId: "sale-state-roundtrip-restore", action: "restore"
+  });
+  assert.equal(restored.state, "active");
+  assert.equal(restored.revision, 3);
+  const [roll1AfterRestore, roll2AfterRestore, stateAfterRestore] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-2"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSaleStates", "sale-state-roundtrip"))
+  ]);
+  assert.equal(roll1AfterRestore.data().available, 16);
+  assert.equal(roll2AfterRestore.data().available, 3);
+  assert.equal(stateAfterRestore.data().state, "active");
+});
+
+test("saved sale state transitions are idempotent and restore rejects insufficient stock", async () => {
+  const svc = service();
+  await svc.postSale({
+    saleId: "sale-state-guard",
+    lines: [{ materialId: "mat-1", rollId: "roll-2", quantity: 4 }]
+  });
+  await svc.changeSaleState({ saleId: "sale-state-guard", changeId: "sale-state-guard-void", action: "void" });
+  await assert.rejects(
+    svc.changeSaleState({ saleId: "sale-state-guard", changeId: "sale-state-guard-void-again", action: "void" }),
+    error => error.code === "invalid_stock_sale_state_transition"
+  );
+  await env.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(), "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-2")), {
+      available: 2, revision: 50
+    });
+  });
+  await assert.rejects(
+    svc.changeSaleState({ saleId: "sale-state-guard", changeId: "sale-state-guard-restore", action: "restore" }),
+    error => error.code === "insufficient_roll_stock"
+  );
+  const [balance, state, restoreEvent] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-2"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSaleStates", "sale-state-guard")),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSaleStateChanges", "sale-state-guard-restore"))
+  ]);
+  assert.equal(balance.data().available, 2);
+  assert.equal(state.data().state, "void");
+  assert.equal(restoreEvent.exists(), false);
+});
+
 test("insufficient sale does not create invoice or deduct any roll", async () => {
   await assert.rejects(service().postSale({
     saleId: "sale-insufficient-001",
