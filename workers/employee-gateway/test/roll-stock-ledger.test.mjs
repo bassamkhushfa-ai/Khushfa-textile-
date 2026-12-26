@@ -115,3 +115,23 @@ test("refuses mismatched, malformed or orphaned pre-existing balance documents",
     "m1|gone": { available: 5, revision: 0 }
   }), { code: "orphan_existing_roll_balance" });
 });
+
+
+test("rejects invalid movement kinds, negative opening stock and non-positive sale quantities", async () => {
+  const { planLegacyRollBalanceMigration } = await import("../src/roll-stock-ledger.mjs");
+  assert.throws(() => planLegacyRollBalanceMigration({
+    materials: [{ id: "m1", rolls: [{ id: "r1", open: -1 }] }],
+    movements: [],
+    sales: []
+  }), { code: "negative_opening_roll_balance" });
+  assert.throws(() => planLegacyRollBalanceMigration({
+    materials: [{ id: "m1", rolls: [{ id: "r1", open: 5 }] }],
+    movements: [{ mid: "m1", rid: "r1", t: "transfer", q: 1 }],
+    sales: []
+  }), { code: "invalid_movement_type" });
+  assert.throws(() => planLegacyRollBalanceMigration({
+    materials: [{ id: "m1", rolls: [{ id: "r1", open: 5 }] }],
+    movements: [],
+    sales: [{ void: false, lines: [{ mid: "m1", rid: "r1", q: -1 }] }]
+  }), { code: "invalid_sale_quantity" });
+});
