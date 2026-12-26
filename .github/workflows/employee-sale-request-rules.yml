@@ -26,6 +26,8 @@ on:
       - "package.json"
       - "workers/employee-gateway/src/roll-stock-ledger.mjs"
       - "workers/employee-gateway/test/roll-stock-ledger.test.mjs"
+      - "workers/employee-gateway/src/stock-audit.cjs"
+      - "workers/employee-gateway/test/stock-audit.test.cjs"
       - ".github/workflows/employee-sale-request-rules.yml"
 
 permissions:
