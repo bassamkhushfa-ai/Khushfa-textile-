@@ -173,7 +173,7 @@ export function createRollStockFirestore(api, db, session) {
         Promise.all(entries.map(([, entry]) => transaction.get(entry.ref)))
       ]);
       if (saleSnap.exists()) fail("stock_sale_already_exists");
-      if (balanceSnaps.length < 0 || stateSnap?.exists?.()) fail("stock_sale_state_already_exists");
+      if (stateSnap.exists()) fail("stock_sale_state_already_exists");
       const balances = {};
       entries.forEach(([key], index) => {
         const snap = balanceSnaps[index];
