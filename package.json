@@ -1,0 +1,12 @@
+{
+  "name": "khushfa-employee-request-rules-tests",
+  "private": true,
+  "scripts": {
+    "test:employee-request-rules": "firebase emulators:exec --config firebase.employee-requests.test.json --only firestore --project demo-khushfa-employee-requests \"node --test tests/employee-sale-request.rules.test.cjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "3.0.4",
+    "firebase": "10.12.2",
+    "firebase-tools": "13.29.2"
+  }
+}
