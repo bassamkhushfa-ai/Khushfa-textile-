@@ -40,5 +40,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run employee sale request contract tests
         run: node --test workers/employee-gateway/test/employee-sale-request.test.mjs
+      - name: Run legacy roll ledger calculation tests
+        run: npm run test:roll-stock-ledger
       - name: Run employee request rules tests
         run: npm run test:employee-request-rules
