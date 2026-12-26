@@ -112,9 +112,16 @@ test("employee catalog UI is read-only and excludes manager financial fields", (
   assert.ok(employee.includes('api.collection(context.db, "workspaces", session.workspaceId, "employeeCatalog")'));
   assert.ok(employee.includes("api.getDocs(ref)"));
   assert.ok(!/\\blocalStorage\\s*\\./.test(employee));
-  assert.ok(!employee.includes("setDoc("));
+  // Employees may create a pending sale request only; they must never write
+  // manager inventory, invoices, purchases, or financial ledgers directly.
+  assert.equal((employee.match(/api\\.setDoc\\(/g) || []).length, 1);
+  assert.ok(employee.includes('api.doc(context.db, "workspaces", session.workspaceId, "saleRequests", requestId)'));
+  assert.ok(employee.includes('status: "pending"'));
+  assert.ok(employee.includes("createdBy: session.uid"));
   assert.ok(!employee.includes("addDoc("));
   assert.ok(!employee.includes("updateDoc("));
+  assert.ok(!employee.includes("deleteDoc("));
+  assert.ok(!/\\b(?:inventory|invoices|purchases|profits|costs)\\s*[:=]/i.test(employee));
   assert.ok(!employee.includes("سعر الشراء"));
   assert.ok(!employee.includes("الأرباح"));
   assert.ok(!employee.includes("هامش الربح"));
