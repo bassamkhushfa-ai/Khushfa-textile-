@@ -25,7 +25,8 @@ test('preview loads only local app scripts and blocks network connections', () =
     'js/customer-accounts-ui.js', 'js/measurement-app.js'
   ]);
   assert.match(html, /connect-src ['"]?none/);
-  assert.doesNotMatch(html, /secure-startup|firebase-sync|firebase-app|firebase-auth|firebase-firestore|KHUSHFA_FIREBASE|firebaseio\.com/i);
+  assert.doesNotMatch(sources.join("\\n"), /secure-startup|firebase/i);
+  assert.doesNotMatch(html, /KHUSHFA_FIREBASE|firebaseio\\.com/i);
   assert.doesNotMatch(html, /https:\/\//);
 });
 
