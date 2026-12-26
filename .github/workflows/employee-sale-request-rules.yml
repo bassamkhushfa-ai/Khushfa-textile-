@@ -38,5 +38,7 @@ jobs:
           java-version: 21
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Run employee sale request contract tests
+        run: node --test workers/employee-gateway/test/employee-sale-request.test.mjs
       - name: Run employee request rules tests
         run: npm run test:employee-request-rules
