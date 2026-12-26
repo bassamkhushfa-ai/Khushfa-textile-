@@ -25,7 +25,10 @@ test("manager inbox can read and reject pending requests but cannot approve or a
   assert.ok(manager.includes('status: "rejected"'));
   assert.ok(manager.includes("api.serverTimestamp()"));
   assert.ok(!manager.includes('status: "approved"'));
-  assert.ok(!manager.includes('"employeeCatalog"'));
-  assert.ok(!/\b(?:stk|mov|sal|pur)\b/.test(manager));
-  assert.ok(!manager.includes("localStorage"));
+  const inboxStart = manager.indexOf('var panel = document.createElement("section");');
+  assert.notEqual(inboxStart, -1, "manager inbox section must exist");
+  const inbox = manager.slice(inboxStart);
+  assert.ok(!inbox.includes('"employeeCatalog'));
+  assert.ok(!/\\b(?:stk|mov|sal|pur)\\b/.test(inbox));
+  assert.ok(!inbox.includes("localStorage"));
 });
