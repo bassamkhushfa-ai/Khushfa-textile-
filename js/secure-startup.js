@@ -25,6 +25,7 @@
   var started = false;
   var disposed = false;
   var ownerUid = null;
+  var activeUid = null;
 
   var LEGACY_KEYS = [
     "curtain-measure-form-v2", "khushfa-jobs-v1", "khushfa-fab-v1",
@@ -239,15 +240,28 @@
     gate.hidden = true;
   }
 
+  async function startEmployeeApp(user, membership) {
+    if (started || disposed) return;
+    if (!safeSegment(user.uid) || !safeSegment(membership.workspaceId)) throw new Error("تعذر التحقق من مساحة عمل الموظف.");
+    var session = Object.freeze({ uid: user.uid, workspaceId: membership.workspaceId, role: "employee" });
+    window.KHUSHFA_WORKSPACE_SESSION = session;
+    window.KHUSHFA_FIREBASE = Object.freeze({ firestoreApi: firestoreApi, db: db, session: session });
+    await loadScript("js/employee-app.js");
+    if (disposed) return;
+    started = true;
+    appRoot.hidden = false;
+    gate.hidden = true;
+  }
+
   async function handleUser(user) {
     if (disposed) return;
-    if (ownerUid && user && user.uid !== ownerUid) {
+    if (activeUid && user && user.uid !== activeUid) {
       disposed = true;
       window.location.reload();
       return;
     }
     if (!user) {
-      if (ownerUid) {
+      if (activeUid || ownerUid) {
         disposed = true;
         window.location.reload();
         return;
@@ -259,11 +273,12 @@
     try {
       var membership = await discoverWorkspace(user.uid);
       if (disposed) return;
+      activeUid = user.uid;
       if (membership.role === "owner") {
         await startOwnerApp(user.uid);
         return;
       }
-      showState("واجهة الموظف غير جاهزة بعد", "تم التحقق من أن هذا الحساب موظف، لكن واجهة الموظف الآمنة وطلبات البيع لم تكتمل بعد. لم يتم تحميل بيانات المدير أو وحدات المخزون.", false, true);
+      await startEmployeeApp(user, membership);
     } catch (error) {
       showState("تعذر السماح بالدخول", error && error.message ? error.message : "فشل التحقق من عضوية الحساب.", false, true);
     }

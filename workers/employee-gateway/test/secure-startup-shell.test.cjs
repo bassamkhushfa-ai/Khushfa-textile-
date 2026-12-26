@@ -87,3 +87,29 @@ test("startup and sync do not enable shared persistent Firestore cache", () => {
 test("firebase sync reuses the Firebase app created by the startup gate", () => {
   assert.ok(sync.includes("m[0].getApps().length?m[0].getApp():m[0].initializeApp(CFG)"));
 });
+
+
+test("employee app is loaded only after trusted membership resolution and never loads manager modules", () => {
+  const employeeStart = startup.indexOf("async function startEmployeeApp");
+  const membershipCheck = startup.indexOf("var membership = await discoverWorkspace(user.uid)");
+  const loadEmployee = startup.indexOf('await loadScript("js/employee-app.js")');
+  const ownerStart = startup.indexOf("await startOwnerApp(user.uid)");
+  assert.ok(employeeStart > 0 && membershipCheck > 0 && loadEmployee > membershipCheck);
+  assert.ok(ownerStart > membershipCheck);
+  assert.ok(startup.includes("window.KHUSHFA_FIREBASE = Object.freeze"));
+  assert.ok(startup.includes("role: \"employee\""));
+});
+
+test("employee catalog UI is read-only and excludes manager financial fields", () => {
+  const employee = fs.readFileSync(path.join(root, "js/employee-app.js"), "utf8");
+  assert.ok(employee.includes('api.collection(context.db, "workspaces", session.workspaceId, "employeeCatalog")'));
+  assert.ok(employee.includes("api.getDocs(ref)"));
+  assert.ok(!employee.includes("localStorage"));
+  assert.ok(!employee.includes("setDoc("));
+  assert.ok(!employee.includes("addDoc("));
+  assert.ok(!employee.includes("updateDoc("));
+  assert.ok(!employee.includes("buy"));
+  assert.ok(!employee.includes("profit"));
+  assert.ok(!employee.includes("margin"));
+  assert.ok(employee.includes('session.role !== "employee"'));
+});
