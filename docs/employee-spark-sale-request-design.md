@@ -214,3 +214,14 @@ A second review of the current branch confirms that Firebase Auth establishes on
 ### Current status
 
 The current request-rule tests validate the isolated candidate model, not the live login/sync integration. The passing CI run does not certify the production Firebase project, current production rules, or employee permissions in the deployed app. No production changes have been made.
+
+
+## Workspace authentication contract added (2026-12-26)
+
+Added `workers/employee-gateway/src/workspace-auth.cjs` as a pure, fail-closed membership resolver. It accepts the authenticated UID, a configured workspace ID, and a caller-supplied membership reader. It returns only a minimal session shape and never trusts email, local storage, client role flags, or arbitrary membership fields. Missing configuration, missing/disabled/invalid membership, and read errors all deny access. Capability checks distinguish employee sale-request creation from owner-only financial data, employee management, stock audit, and approval.
+
+Added six unit tests and a CI script. These tests validate the resolver contract only; they do not connect it to Firebase Auth, the deployed app, or production Firestore Rules.
+
+### Integration remains intentionally blocked
+
+The legacy application still writes and listens under `users/{uid}/{collection}`. The employee request model lives under `workspaces/{workspaceId}/saleRequests`. No safe mapping or migration from the existing per-user data model has yet been implemented. Therefore this helper is not loaded by `index.html`, and no current login or sync behavior has been changed. Do not treat this as active employee permissions or deploy it as a standalone fix.
