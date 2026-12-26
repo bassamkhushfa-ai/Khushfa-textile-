@@ -220,3 +220,22 @@ test("plans warehouse transfer as paired source and destination changes", async 
   assert.throws(() => planRollTransfer(balances, { materialId: "m1", fromRollId: "r1", toRollId: "r2", quantity: 13 }), { code: "insufficient_roll_stock" });
   assert.throws(() => planRollTransfer(balances, { materialId: "m1", fromRollId: "r1", toRollId: "r1", quantity: 1 }), { code: "invalid_roll_transfer" });
 });
+
+
+test("refuses malformed material roll lists instead of silently omitting inventory", async () => {
+  const { planLegacyRollBalanceMigration } = await import("../src/roll-stock-ledger.mjs");
+  assert.throws(() => planLegacyRollBalanceMigration({
+    materials: [{ id: "m1" }],
+    movements: [],
+    sales: []
+  }), { code: "invalid_legacy_roll_list" });
+});
+
+test("rejects zero-quantity stocktake adjustments consistently with the stock audit", async () => {
+  const { planLegacyRollBalanceMigration } = await import("../src/roll-stock-ledger.mjs");
+  assert.throws(() => planLegacyRollBalanceMigration({
+    materials: [{ id: "m1", rolls: [{ id: "r1", open: 5 }] }],
+    movements: [{ mid: "m1", rid: "r1", t: "adj", q: 0 }],
+    sales: []
+  }), { code: "invalid_movement_quantity" });
+});
