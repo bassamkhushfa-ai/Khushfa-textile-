@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const root = path.resolve(__dirname, "../../../..");
+const root = path.resolve(__dirname, "../../..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const startup = fs.readFileSync(path.join(root, "js/secure-startup.js"), "utf8");
 const sync = fs.readFileSync(path.join(root, "js/firebase-sync.js"), "utf8");
