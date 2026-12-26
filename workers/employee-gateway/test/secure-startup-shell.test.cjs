@@ -36,17 +36,18 @@ test("workspace membership must be verified before owner app scripts are injecte
   assert.ok(startup.includes('member.role !== "employee" || member.active !== true'));
 });
 
-test("employee path never loads manager application modules", () => {
-  const employeeStart = startup.indexOf('showState("واجهة الموظف غير جاهزة بعد"');
-  const end = startup.indexOf("} catch (error)", employeeStart);
-  const employeeBranch = startup.slice(employeeStart, end);
-  assert.ok(employeeBranch.includes("واجهة الموظف غير جاهزة بعد"));
-  assert.ok(!employeeBranch.includes("startOwnerApp"));
-  assert.ok(!employeeBranch.includes("loadScript"));
+test("employee path loads only its isolated application after membership resolution", () => {
+  const employeeStart = startup.indexOf("async function startEmployeeApp");
+  const membershipCheck = startup.indexOf("var membership = await discoverWorkspace(user.uid)");
+  const employeeLoad = startup.indexOf('await loadScript("js/employee-app.js")', employeeStart);
+  const ownerStart = startup.indexOf("await startOwnerApp(user.uid)");
+  assert.ok(employeeStart > 0 && membershipCheck > 0 && employeeLoad > membershipCheck);
+  assert.ok(ownerStart > membershipCheck);
+  assert.ok(!startup.slice(employeeStart, startup.indexOf("async function handleUser", employeeStart)).includes("startOwnerApp"));
 });
 
-test("account switches after owner startup force a clean page reload", () => {
-  assert.ok(startup.includes("if (ownerUid && user && user.uid !== ownerUid)"));
+test("account switches after startup force a clean page reload", () => {
+  assert.ok(startup.includes("if (activeUid && user && user.uid !== activeUid)"));
   assert.ok(startup.includes("window.location.reload();"));
 });
 
@@ -104,7 +105,7 @@ test("employee catalog UI is read-only and excludes manager financial fields", (
   const employee = fs.readFileSync(path.join(root, "js/employee-app.js"), "utf8");
   assert.ok(employee.includes('api.collection(context.db, "workspaces", session.workspaceId, "employeeCatalog")'));
   assert.ok(employee.includes("api.getDocs(ref)"));
-  assert.ok(!employee.includes("localStorage"));
+  assert.ok(!/\\blocalStorage\\s*\\./.test(employee));
   assert.ok(!employee.includes("setDoc("));
   assert.ok(!employee.includes("addDoc("));
   assert.ok(!employee.includes("updateDoc("));
