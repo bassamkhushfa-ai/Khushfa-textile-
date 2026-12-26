@@ -8,6 +8,7 @@ on:
       - "security/firestore.employee-requests.rules"
       - "tests/employee-sale-request.rules.test.cjs"
       - "tests/employee-catalog.rules.test.cjs"
+      - "tests/employee-catalog.rules.test.cjs"
       - "firebase.employee-requests.test.json"
       - "package.json"
       - "docs/employee-spark-sale-request-design.md"
@@ -25,6 +26,7 @@ on:
     paths:
       - "security/firestore.employee-requests.rules"
       - "tests/employee-sale-request.rules.test.cjs"
+      - "tests/employee-catalog.rules.test.cjs"
       - "firebase.employee-requests.test.json"
       - "package.json"
       - "workers/employee-gateway/src/roll-stock-ledger.mjs"
