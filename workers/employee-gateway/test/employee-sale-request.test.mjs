@@ -7,6 +7,7 @@ const valid = () => ({
   kind: "retail",
   createdAt: 1798272000000,
   customerName: "Customer",
+  createdBy: "employee1",
   lines: [{ materialId: "material1", rollId: "roll1", quantity: 3.5, salePrice: 12 }]
 });
 
