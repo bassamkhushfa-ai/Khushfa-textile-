@@ -7,6 +7,7 @@ on:
     paths:
       - "security/firestore.employee-requests.rules"
       - "tests/employee-sale-request.rules.test.cjs"
+      - "tests/employee-catalog.rules.test.cjs"
       - "firebase.employee-requests.test.json"
       - "package.json"
       - "docs/employee-spark-sale-request-design.md"
@@ -64,5 +65,7 @@ jobs:
         run: npm run test:workspace-auth
       - name: Run employee request rules tests
         run: npm run test:employee-request-rules
+      - name: Run employee catalog projection rules tests
+        run: npm run test:employee-catalog-rules
       - name: Run Firestore stock concurrency test
         run: npm run test:firestore-stock-concurrency
