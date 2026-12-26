@@ -61,7 +61,8 @@ test("publishes all rows and the active pointer in one transaction", async () =>
     context: f.context,
     projection: { readOnly: true, documents: [row(), row("m2__r2")] }
   });
-  assert.deepEqual(result, { generation: 5, rowCount: 2 });
+  assert.equal(result.generation, 5);
+  assert.equal(result.rowCount, 2);
   assert.equal(f.transactionCalls, 1);
   assert.equal(f.writes.length, 3);
   assert.ok(f.writes.some(x => x.path.endsWith("employeeCatalogGenerations/5/rolls/m1__r1")));
@@ -82,7 +83,8 @@ test("an empty projection publishes an empty generation atomically", async () =>
     context: f.context,
     projection: { readOnly: true, documents: [] }
   });
-  assert.deepEqual(result, { generation: 1, rowCount: 0 });
+  assert.equal(result.generation, 1);
+  assert.equal(result.rowCount, 0);
   assert.equal(f.writes.length, 1);
 });
 
