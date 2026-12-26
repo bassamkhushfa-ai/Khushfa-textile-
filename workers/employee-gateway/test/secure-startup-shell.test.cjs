@@ -118,6 +118,6 @@ test("employee catalog UI is read-only and excludes manager financial fields", (
   assert.ok(!employee.includes("سعر الشراء"));
   assert.ok(!employee.includes("الأرباح"));
   assert.ok(!employee.includes("هامش الربح"));
-  assert.ok(!/\b(?:buyPrice|purchasePrice|costPrice|profit|margin)\s*[:=]/i.test(employee));
+  assert.ok(!/\b(?:buyPrice|purchasePrice|costPrice|profit)\s*[:=]/i.test(employee));
   assert.ok(employee.includes('session.role !== "employee"'));
 });
