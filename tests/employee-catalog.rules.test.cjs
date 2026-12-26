@@ -1,0 +1,131 @@
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  initializeTestEnvironment, assertSucceeds, assertFails
+} = require("@firebase/rules-unit-testing");
+const {
+  doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp
+} = require("firebase/firestore");
+
+const PROJECT_ID = "demo-khushfa-employee-catalog";
+let env;
+
+function roll(rollId, overrides = {}) {
+  return {
+    materialId: "material-1",
+    materialName: "بالمن رقم 1",
+    groupName: "بالمن",
+    materialNumber: "1",
+    rollId,
+    rollLabel: "رول 15",
+    availableQuantity: 15,
+    unit: "m",
+    warehouseNumber: 1,
+    salePrice: 12.5,
+    active: true,
+    updatedAt: serverTimestamp(),
+    ...overrides
+  };
+}
+
+test.before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules: fs.readFileSync(
+        path.join(__dirname, "..", "security", "firestore.employee-requests.rules"),
+        "utf8"
+      )
+    }
+  });
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "workspaces/ws1/members/owner1"), { role: "owner", active: true });
+    await setDoc(doc(db, "workspaces/ws1/members/employee1"), { role: "employee", active: true });
+    await setDoc(doc(db, "workspaces/ws1/members/disabled1"), { role: "employee", active: false });
+    await setDoc(doc(db, "workspaces/ws1/employeeCatalog/roll-01"), roll("roll-01", {
+      updatedAt: new Date("2026-12-26T08:00:00Z")
+    }));
+  });
+});
+
+test.after(async () => { if (env) await env.cleanup(); });
+
+test("active employee can read the non-financial roll projection", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  const snap = await assertSucceeds(getDoc(doc(db, "workspaces/ws1/employeeCatalog/roll-01")));
+  assert.equal(snap.data().materialName, "بالمن رقم 1");
+  assert.equal(snap.data().availableQuantity, 15);
+  assert.equal(snap.data().salePrice, 12.5);
+  assert.equal("buyPrice" in snap.data(), false);
+  assert.equal("cost" in snap.data(), false);
+  assert.equal("profit" in snap.data(), false);
+  await assertSucceeds(getDocs(collection(db, "workspaces/ws1/employeeCatalog")));
+});
+
+test("owner can create and refresh a valid roll projection", async () => {
+  const db = env.authenticatedContext("owner1").firestore();
+  const ref = doc(db, "workspaces/ws1/employeeCatalog/roll-02");
+  await assertSucceeds(setDoc(ref, roll("roll-02", { warehouseNumber: 2, availableQuantity: 8 })));
+  await assertSucceeds(updateDoc(ref, {
+    availableQuantity: 7,
+    updatedAt: serverTimestamp()
+  }));
+});
+
+test("employee cannot create, edit, or delete projection documents", async () => {
+  const db = env.authenticatedContext("employee1").firestore();
+  await assertFails(setDoc(
+    doc(db, "workspaces/ws1/employeeCatalog/forged-roll"),
+    roll("forged-roll")
+  ));
+  await assertFails(updateDoc(
+    doc(db, "workspaces/ws1/employeeCatalog/roll-01"),
+    { availableQuantity: 999, updatedAt: serverTimestamp() }
+  ));
+  await assertFails(deleteDoc(doc(db, "workspaces/ws1/employeeCatalog/roll-01")));
+});
+
+test("owner projection writes reject private financial and unknown fields", async () => {
+  const db = env.authenticatedContext("owner1").firestore();
+  for (const field of ["buyPrice", "cost", "profit", "margin", "purchaseCost", "ownerUid"]) {
+    const payload = roll("bad-" + field, { [field]: 100 });
+    await assertFails(setDoc(
+      doc(db, "workspaces/ws1/employeeCatalog", payload.rollId),
+      payload
+    ));
+  }
+});
+
+test("projection rejects invalid stock, warehouse, sale price, unit, and identity", async () => {
+  const db = env.authenticatedContext("owner1").firestore();
+  const invalid = [
+    roll("bad-qty", { availableQuantity: -1 }),
+    roll("bad-wh", { warehouseNumber: 4 }),
+    roll("bad-price", { salePrice: 0 }),
+    roll("bad-unit", { unit: "yard" }),
+    roll("bad-id", { rollId: "different-id" })
+  ];
+  for (const payload of invalid) {
+    await assertFails(setDoc(
+      doc(db, "workspaces/ws1/employeeCatalog", payload.rollId),
+      payload
+    ));
+  }
+});
+
+test("disabled, unrelated, and anonymous users cannot read the projection", async () => {
+  const ref = "workspaces/ws1/employeeCatalog/roll-01";
+  await assertFails(getDoc(doc(env.authenticatedContext("disabled1").firestore(), ref)));
+  await assertFails(getDoc(doc(env.authenticatedContext("stranger").firestore(), ref)));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), ref)));
+});
+
+test("owner can delete a projection entry", async () => {
+  const db = env.authenticatedContext("owner1").firestore();
+  await assertSucceeds(deleteDoc(doc(db, "workspaces/ws1/employeeCatalog/roll-01")));
+});
