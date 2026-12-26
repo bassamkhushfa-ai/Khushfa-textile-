@@ -31,7 +31,7 @@ function fixture(role='manager'){
  const session={uid:'manager-1',email:'manager@example.com',storeId:'manager-1',role,emailVerified:true,membershipActive:true};
  const firebase={db:{},auth:{currentUser:{uid:'manager-1',email:'manager@example.com',emailVerified:true}},
   authSdk:{},firestoreSdk:{}};
- let compositionOptions=null,inviteCalls=[],saveHookOptions=null,storeSyncCalls=[];
+ let compositionOptions=null,inviteCalls=[],saveHookOptions=null,storeSyncCalls=[],signOutCalls=0;
  const modules={
   firebaseBridge:{create:()=>({initialize:async()=>firebase})},
   firebaseSdkModuleLoader:{create:()=>({load:async()=>({})})},
@@ -67,7 +67,7 @@ function fixture(role='manager'){
   KHLocalIsolation:{createStorageFacade:()=>({getItem(){},setItem(){},removeItem(){}})},
   localStorage:{},URL,URLSearchParams,Uint8Array};
  const bootstrap=createEmployeeAppBootstrap({root,document,modules,firebaseConfig:{projectId:'khushfa-textile'}});
- return {bootstrap,auth,app,invite,email,result,list,create,refresh,managerSync,employeeSync,saveStatus,body,modules,root,get reloads(){return reloads;},get compositionOptions(){return compositionOptions;},get saveHookOptions(){return saveHookOptions;},inviteCalls,storeSyncCalls};
+ return {bootstrap,auth,app,invite,email,result,list,create,refresh,managerSync,employeeSync,saveStatus,body,modules,root,get reloads(){return reloads;},get compositionOptions(){return compositionOptions;},get saveHookOptions(){return saveHookOptions;},inviteCalls,storeSyncCalls,get signOutCalls(){return signOutCalls;}};
 }
 
 test('auth-first bootstrap keeps the accounting app hidden until a verified ready state',async()=>{
@@ -88,6 +88,15 @@ test('auth-first bootstrap keeps the accounting app hidden until a verified read
  await f.bootstrap.stop();
  assert.equal(f.app.hidden,true);
  assert.equal(f.auth.hidden,false);
+});
+
+
+test('bootstrap exposes sign-out and delegates to the auth runtime',async()=>{
+ const f=fixture();
+ await f.bootstrap.start();
+ assert.equal(typeof f.bootstrap.signOut,'function');
+ assert.equal(await f.bootstrap.signOut(),'signed-out');
+ assert.equal(f.signOutCalls,1);
 });
 
 test('manager can create a shareable invitation URL and list employees',async()=>{
