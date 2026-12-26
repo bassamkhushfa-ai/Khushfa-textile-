@@ -354,8 +354,13 @@ service cloud.firestore {
             && request.resource.data.previousAvailable == 0
             && request.resource.data.revision == 1)
         && (request.resource.data.reason == 'purchase-invoice'
-          ? existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId))
+          ? request.resource.data.type == 'in'
+            && request.resource.data.previousAvailable == 0
+            && request.resource.data.revision == 1
+            && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId))
             && request.resource.data.movementId in getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.movementIds
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].keys().hasAll(['materialId', 'rollId', 'quantity', 'unitCost', 'warehouse'])
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].keys().hasOnly(['materialId', 'rollId', 'quantity', 'unitCost', 'warehouse'])
             && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].materialId == request.resource.data.materialId
             && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].rollId == request.resource.data.rollId
             && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].quantity == request.resource.data.quantity
