@@ -71,6 +71,90 @@ export function createRollStockFirestore(api, db, session) {
     });
   }
 
+  async function postSale(args) {
+    const saleId = safeId(args.saleId, "invalid_stock_sale_id");
+    if (!Array.isArray(args.lines) || !args.lines.length) fail("invalid_stock_sale_lines");
+    const lines = args.lines.map(line => ({
+      materialId: safeId(line.materialId),
+      rollId: safeId(line.rollId),
+      quantity: Number(line.quantity)
+    }));
+    const saleRef = api.doc(db, ...root, "stockSales", saleId);
+    const plannedLines = lines.map(line => ({
+      materialId: line.materialId, rollId: line.rollId, quantity: line.quantity
+    }));
+    return api.runTransaction(db, async transaction => {
+      const unique = new Map();
+      for (const line of plannedLines) {
+        if (!Number.isFinite(line.quantity) || line.quantity <= 0) fail("invalid_stock_sale_line");
+        const key = line.materialId + "|" + line.rollId;
+        unique.set(key, { ...line, key, ref: balanceRef(line.materialId, line.rollId) });
+      }
+      const entries = [...unique.entries()].sort(([a], [b]) => a.localeCompare(b));
+      const [saleSnap, balanceSnaps] = await Promise.all([
+        transaction.get(saleRef),
+        Promise.all(entries.map(([, entry]) => transaction.get(entry.ref)))
+      ]);
+      if (saleSnap.exists()) fail("stock_sale_already_exists");
+      const balances = {};
+      entries.forEach(([key], index) => {
+        const snap = balanceSnaps[index];
+        if (!snap.exists()) fail("roll_balance_not_migrated");
+        balances[key] = snap.data();
+      });
+      const plan = planRollSale(balances, plannedLines);
+      assertRollSalePlanCurrent(balances, plan);
+      const movementRefs = plan.map(update => {
+        const [materialId, rollId] = update.key.split("|");
+        const movementId = "sale_" + saleId + "_" + encodeURIComponent(materialId) + "_" + encodeURIComponent(rollId);
+        return { update, materialId, rollId, movementId, ref: movementRef(movementId) };
+      });
+      const movementSnaps = await Promise.all(movementRefs.map(item => transaction.get(item.ref)));
+      if (movementSnaps.some(snap => snap.exists())) fail("stock_sale_movement_already_exists");
+      const movementIds = [];
+      movementRefs.forEach((item, index) => {
+        const update = item.update;
+        transaction.update(balanceRef(item.materialId, item.rollId), {
+          available: update.nextAvailable,
+          revision: update.nextRevision,
+          updatedAt: api.serverTimestamp(),
+          updatedBy: session.uid,
+          lastMovementId: item.movementId
+        });
+        transaction.set(item.ref, {
+          movementId: item.movementId,
+          operationId: saleId,
+          balanceDocumentId: rollBalanceDocumentId(item.materialId, item.rollId),
+          materialId: item.materialId,
+          rollId: item.rollId,
+          type: "out",
+          quantity: update.quantity,
+          previousAvailable: update.previousAvailable,
+          nextAvailable: update.nextAvailable,
+          revision: update.nextRevision,
+          reason: "sale-invoice",
+          actorUid: session.uid,
+          createdAt: api.serverTimestamp()
+        });
+        movementIds.push(item.movementId);
+      });
+      transaction.set(saleRef, {
+        saleId,
+        lines: plannedLines,
+        movementIds,
+        actorUid: session.uid,
+        createdAt: api.serverTimestamp()
+      });
+      return {
+        saleId,
+        movementIds,
+        balances: plan.map(update => ({
+          key: update.key, available: update.nextAvailable, revision: update.nextRevision
+        }))
+      };
+    });
+  }
+
   async function transfer(args) {
     const materialId = safeId(args.materialId);
     const fromRollId = safeId(args.fromRollId);
@@ -126,7 +210,7 @@ export function createRollStockFirestore(api, db, session) {
     });
   }
 
-  return Object.freeze({ postMovement, transfer });
+  return Object.freeze({ postMovement, postSale, transfer });
 }
 
 if (typeof window !== "undefined") {
