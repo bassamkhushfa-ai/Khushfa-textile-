@@ -255,3 +255,16 @@ The safe migration must be additive and staged:
 The workspace-auth module is still a pure contract helper; it is not wired into Firebase Auth, Firestore listeners, or push(). The candidate Rules file is still isolated and unpublished. There is not yet a verified owner-to-employee workspace mapping or a projection schema compatible with all current UI screens.
 
 Therefore this follow-up made no changes to js/firebase-sync.js, production Firestore Rules, Firebase settings, user records, or Hosting. It does not claim that employee permissions are active. The next implementation task is to specify and emulator-test the additive workspace projection and membership reads while preserving the manager's existing users/{managerUid} namespace.
+
+
+## Non-financial employee inventory projection contract (2026-12-26)
+
+An isolated Rules candidate and Emulator suite now define a deliberately limited employee-facing catalog at `workspaces/{workspaceId}/employeeCatalog/{rollId}`. Each document represents one physical roll and permits only: material ID/name, group and material number, roll ID/label, available quantity in meters, warehouse number 1-3, sale price, active flag, and update timestamp.
+
+- Active workspace owners and employees may read the projection.
+- Only an active owner may create, update, or delete projection documents.
+- The exact field allowlist rejects purchase cost, buy price, profit, margin, owner UID, and arbitrary extra fields.
+- Quantities cannot be negative; sale price must be positive; unit must be meters; warehouse number must be 1, 2, or 3; document roll ID must match its path.
+- Disabled members and unrelated/anonymous users cannot read the projection.
+
+The Emulator tests are in `tests/employee-catalog.rules.test.cjs` and run through `npm run test:employee-catalog-rules`. This is a security contract only: no code currently generates or refreshes these projection documents from the manager's canonical legacy inventory, and the app UI does not read them yet. Do not manually populate production documents or connect the employee UI until a tested, manager-only projection publisher and stale-data policy are implemented. The candidate Rules file remains unpublished and isolated from production.
