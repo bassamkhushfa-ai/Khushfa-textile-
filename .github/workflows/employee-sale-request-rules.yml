@@ -53,6 +53,8 @@ on:
       - "package.json"
       - "docs/employee-spark-sale-request-design.md"
       - "workers/employee-gateway/src/roll-stock-ledger.mjs"
+      - "workers/employee-gateway/src/roll-stock-firestore.mjs"
+      - "workers/employee-gateway/test/roll-stock-firestore.test.cjs"
       - "workers/employee-gateway/test/roll-stock-ledger.test.mjs"
       - "tests/roll-stock-ledger.firestore.test.cjs"
       - "workers/employee-gateway/src/stock-audit.cjs"
@@ -103,6 +105,8 @@ on:
       - "firebase.employee-requests.test.json"
       - "package.json"
       - "workers/employee-gateway/src/roll-stock-ledger.mjs"
+      - "workers/employee-gateway/src/roll-stock-firestore.mjs"
+      - "workers/employee-gateway/test/roll-stock-firestore.test.cjs"
       - "workers/employee-gateway/test/roll-stock-ledger.test.mjs"
       - "workers/employee-gateway/src/stock-audit.cjs"
       - "workers/employee-gateway/test/stock-audit.test.cjs"
@@ -170,3 +174,5 @@ jobs:
         run: npm run test:catalog-generation-guard
       - name: Run Firestore stock concurrency test
         run: npm run test:firestore-stock-concurrency
+      - name: Run owner-only Firestore roll ledger adapter tests
+        run: npm run test:firestore-roll-adapter
