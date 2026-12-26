@@ -54,3 +54,64 @@ test("rejects duplicate legacy roll identities instead of silently merging balan
     materials: [{ id: "m1", rolls: [{ id: "r1", open: 2 }, { id: "r1", open: 3 }] }]
   }), { code: "duplicate_roll_identity" });
 });
+
+
+test("creates a read-only migration plan and preserves matching existing revisions", async () => {
+  const { planLegacyRollBalanceMigration } = await import("../src/roll-stock-ledger.mjs");
+  const snapshot = {
+    materials: [{ id: "m1", rolls: [{ id: "r1", open: "20" }, { id: "r2", open: "8" }] }],
+    movements: [{ mid: "m1", rid: "r1", t: "out", q: "2" }],
+    sales: [{ void: false, lines: [{ mid: "m1", rid: "r1", q: "3" }] }]
+  };
+  const plan = planLegacyRollBalanceMigration(snapshot, {
+    "m1|r1": { available: 15, revision: 7 }
+  });
+  assert.deepEqual(plan, {
+    rollCount: 2,
+    matchedExisting: 1,
+    createCount: 1,
+    balances: [
+      { key: "m1|r1", materialId: "m1", rollId: "r1", available: 15, revision: 7 },
+      { key: "m1|r2", materialId: "m1", rollId: "r2", available: 8, revision: 0 }
+    ]
+  });
+  assert.equal(Object.isFrozen(plan), true);
+  assert.equal(Object.isFrozen(plan.balances), true);
+});
+
+test("refuses missing historical roll references and negative reconstructed balances", async () => {
+  const { planLegacyRollBalanceMigration } = await import("../src/roll-stock-ledger.mjs");
+  assert.throws(() => planLegacyRollBalanceMigration({
+    materials: [{ id: "m1", rolls: [{ id: "r1", open: 5 }] }],
+    movements: [{ mid: "m1", rid: "gone", t: "in", q: 1 }],
+    sales: []
+  }), { code: "movement_references_missing_roll" });
+  assert.throws(() => planLegacyRollBalanceMigration({
+    materials: [{ id: "m1", rolls: [{ id: "r1", open: 5 }] }],
+    movements: [],
+    sales: [{ void: false, lines: [{ mid: "m1", rid: "gone", q: 1 }] }]
+  }), { code: "sale_references_missing_roll" });
+  assert.throws(() => planLegacyRollBalanceMigration({
+    materials: [{ id: "m1", rolls: [{ id: "r1", open: 1 }] }],
+    movements: [],
+    sales: [{ void: false, lines: [{ mid: "m1", rid: "r1", q: 2 }] }]
+  }), { code: "negative_legacy_roll_balance" });
+});
+
+test("refuses mismatched, malformed or orphaned pre-existing balance documents", async () => {
+  const { planLegacyRollBalanceMigration } = await import("../src/roll-stock-ledger.mjs");
+  const snapshot = {
+    materials: [{ id: "m1", rolls: [{ id: "r1", open: 5 }] }],
+    movements: [],
+    sales: []
+  };
+  assert.throws(() => planLegacyRollBalanceMigration(snapshot, {
+    "m1|r1": { available: 4, revision: 2 }
+  }), { code: "existing_balance_mismatch" });
+  assert.throws(() => planLegacyRollBalanceMigration(snapshot, {
+    "m1|r1": { available: 5, revision: -1 }
+  }), { code: "invalid_existing_roll_balance" });
+  assert.throws(() => planLegacyRollBalanceMigration(snapshot, {
+    "m1|gone": { available: 5, revision: 0 }
+  }), { code: "orphan_existing_roll_balance" });
+});
