@@ -55,7 +55,11 @@ on:
       - "workers/employee-gateway/src/roll-stock-ledger.mjs"
       - "workers/employee-gateway/src/roll-stock-firestore.mjs"
       - "workers/employee-gateway/test/roll-stock-firestore.test.mjs"
+      - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
+      - "workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
       - "workers/employee-gateway/test/roll-stock-ledger.test.mjs"
+      - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
+      - "workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
       - "tests/roll-stock-ledger.firestore.test.cjs"
       - "workers/employee-gateway/src/stock-audit.cjs"
       - "workers/employee-gateway/test/stock-audit.test.cjs"
@@ -107,7 +111,11 @@ on:
       - "workers/employee-gateway/src/roll-stock-ledger.mjs"
       - "workers/employee-gateway/src/roll-stock-firestore.mjs"
       - "workers/employee-gateway/test/roll-stock-firestore.test.mjs"
+      - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
+      - "workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
       - "workers/employee-gateway/test/roll-stock-ledger.test.mjs"
+      - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
+      - "workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
       - "workers/employee-gateway/src/stock-audit.cjs"
       - "workers/employee-gateway/test/stock-audit.test.cjs"
       - "workers/employee-gateway/src/workspace-auth.cjs"
@@ -144,6 +152,8 @@ jobs:
         run: npm run test:roll-stock-ledger
       - name: Run read-only stock integrity audit tests
         run: npm run test:stock-audit
+      - name: Run legacy roll migration report tests
+        run: npm run test:roll-stock-migration-report
       - name: Run workspace authentication contract tests
         run: npm run test:workspace-auth
       - name: Run fail-closed auth bootstrap tests
