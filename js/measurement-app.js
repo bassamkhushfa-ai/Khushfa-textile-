@@ -1761,6 +1761,26 @@
   function skLoad(k){try{var a=JSON.parse(appStorage.getItem(k)||"[]");return Array.isArray(a)?a:[];}catch(e){return [];}}
   var skMat=skLoad(SKM).filter(function(x){return x&&typeof x==="object";}),skGrp=skLoad(SKG).filter(function(x){return x&&typeof x==="object";}),skMov=skLoad(SKV).filter(function(x){return x&&typeof x==="object";}),skSal=skLoad(SKS).filter(function(x){return x&&typeof x==="object";}),skPur=skLoad(SKP).filter(function(x){return x&&typeof x==="object";});skSal.forEach(function(s){s.lines=Array.isArray(s.lines)?s.lines.filter(function(x){return x&&typeof x==="object";}):[];});skPur.forEach(function(p){p.lines=Array.isArray(p.lines)?p.lines.filter(function(x){return x&&typeof x==="object";}):[];});
   LED.stk={key:SKM,arr:skMat,f:[]};LED.stkg={key:SKG,arr:skGrp,f:[]};LED.mov={key:SKV,arr:skMov,f:[]};LED.sal={key:SKS,arr:skSal,f:[]};LED.pur={key:SKP,arr:skPur,f:[]};
+  function skNormalizeOrderGroups(refreshStored){
+    if(refreshStored){
+      var persisted=skLoad(SKG),byId={};
+      persisted.concat(skGrp).forEach(function(group){
+        if(group&&group.id!=null)byId[String(group.id)]=group;
+      });
+      var latest=Object.keys(byId).map(function(id){return byId[id];});
+      skGrp.splice.apply(skGrp,[0,skGrp.length].concat(latest));
+    }
+    var result=window.KhushfaStockGroups.normalizeOrderGroups({
+      groups:skGrp,materials:skMat,purchases:skPur,sales:skSal
+    });
+    if(result.groupsChanged)ledSave(LED.stkg);
+    if(result.materialsChanged)ledSave(LED.stk);
+    if(result.purchasesChanged)ledSave(LED.pur);
+    if(result.salesChanged)ledSave(LED.sal);
+    return result;
+  }
+  // Repair previously-created reserved Order groups in memory and local storage.
+  skNormalizeOrderGroups(false);
   var skScreen="home",skArg=null,skDraft=null,skPeriod="day",skQ="",skAlloc=null,skPurchaseDraft=null,skPriceEditMode=false;
 
   function r2(x){return Math.round(x*100)/100;}
@@ -2497,7 +2517,7 @@
       var a="٠١٢٣٤٥٦٧٨٩",p="۰۱۲۳۴۵۶۷۸۹",i=a.indexOf(d);
       return String(i>=0?i:p.indexOf(d));
     });
-    var group=skGrp.filter(function(g){return String(g.name||"").trim().toLowerCase()==="order";})[0];
+    // Refresh the latest shared group list before creating a reserved group;\n    // another open tab may have created it after this tab was loaded.\n    skNormalizeOrderGroups(true);\n    var group=skGrp.filter(function(g){return String(g.name||"").replace(/\\s+/g,"").toLowerCase()==="order";})[0];
     if(!group){group={id:ledNewId(),name:"Order"};skGrp.push(group);ledSave(LED.stkg);}
     var m=skMat.filter(function(x){
       return x.gid===group.id&&x.external&&invNorm(x.name)===invNorm(name)&&String(x.num||"").trim()===num;
