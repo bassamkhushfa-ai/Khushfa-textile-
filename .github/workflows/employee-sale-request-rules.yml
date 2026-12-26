@@ -89,6 +89,8 @@ jobs:
         run: npm run test:firestore-workspace-discovery
       - name: Run employee request rules tests
         run: npm run test:employee-request-rules
+      - name: Run owner-controlled workspace link rules tests
+        run: npm run test:workspace-links-rules
       - name: Run employee catalog mapper tests
         run: npm run test:employee-catalog-mapper
       - name: Run employee catalog projection rules tests
