@@ -63,8 +63,8 @@
         return;
       }
       var q = num(v.q);
-      if (q === null || q <= 0) {
-        issue("invalid_movement_quantity", "error", ref, "كمية الحركة غير موجبة أو غير رقمية");
+      if (q === null || (v.t === "adj" ? q === 0 : q <= 0)) {
+        issue("invalid_movement_quantity", "error", ref, "كمية الحركة غير صالحة أو غير رقمية");
         return;
       }
       if (["in", "out", "adj"].indexOf(String(v.t)) < 0) {
