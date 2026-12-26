@@ -1,0 +1,164 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "../../..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const startup = fs.readFileSync(path.join(root, "js/secure-startup.js"), "utf8");
+const sync = fs.readFileSync(path.join(root, "js/firebase-sync.js"), "utf8");
+const photoStore = fs.readFileSync(path.join(root, "js/photo-store.js"), "utf8");
+const measurementApp = fs.readFileSync(path.join(root, "js/measurement-app.js"), "utf8");
+const warehouseHtml = fs.readFileSync(path.join(root, "khushfa-wh-sales.html"), "utf8");
+
+test("index loads only the secure startup before app modules", () => {
+  const staticScripts = Array.from(html.matchAll(/<script\s+src=["']([^"']+)["']/g), match => match[1]);
+  assert.deepEqual(staticScripts, ["js/secure-startup.js"]);
+  assert.ok(html.includes('<main id="khushfaApp" hidden>'));
+  assert.ok(html.includes('id="khushfaGate"'));
+});
+
+test("standalone warehouse sales page is also gated before its module loads", () => {
+  const staticScripts = Array.from(warehouseHtml.matchAll(/<script\s+src=["']([^"']+)["']/g), match => match[1]);
+  assert.deepEqual(staticScripts, ["js/secure-startup.js"]);
+  assert.ok(warehouseHtml.includes('<main id="khushfaApp" hidden>'));
+  assert.ok(warehouseHtml.includes('data-mode="warehouse"'));
+});
+
+test("workspace membership must be verified before owner app scripts are injected", () => {
+  const membershipCheck = startup.indexOf("var membership = await discoverWorkspace(user.uid)");
+  const ownerStart = startup.indexOf("await startOwnerApp(user.uid)");
+  assert.ok(membershipCheck >= 0 && ownerStart > membershipCheck);
+  assert.ok(startup.includes('owner.role === "owner" && owner.active === true'));
+  assert.ok(startup.includes("link.active !== true"));
+  assert.ok(startup.includes('member.role !== "employee" || member.active !== true'));
+});
+
+test("employee loader is isolated from manager modules", () => {
+  const employeeStart = startup.indexOf("async function startEmployeeApp");
+  const employeeEnd = startup.indexOf("async function handleUser", employeeStart);
+  const employeeBody = startup.slice(employeeStart, employeeEnd);
+  assert.ok(employeeStart > 0 && employeeEnd > employeeStart);
+  assert.ok(employeeBody.includes('await loadScript("js/employee-app.js")'));
+  assert.ok(!employeeBody.includes("startOwnerApp"));
+  assert.ok(!employeeBody.includes("measurement-app.js"));
+  assert.ok(!employeeBody.includes("firebase-sync.js"));
+});
+
+test("account switches after startup force a clean page reload", () => {
+  assert.ok(startup.includes("if (activeUid && user && user.uid !== activeUid)"));
+  assert.ok(startup.includes("window.location.reload();"));
+});
+
+test("owner local storage is namespaced before legacy application modules load", () => {
+  const install = startup.indexOf("installOwnerStorage(uid)");
+  const scripts = startup.indexOf("var scripts = mode === \"warehouse\"");
+  const loop = startup.indexOf("await loadScript(scripts[i])");
+  assert.ok(install >= 0 && scripts > install && loop > scripts);
+  assert.ok(startup.includes("khushfa:workspace-storage:v1:"));
+  assert.ok(startup.includes("__legacy_owner_migration_v1__"));
+  assert.ok(startup.includes("__khushfa_legacy_owner_uid_v1__"));
+  assert.ok(startup.includes("legacyOwnerUid === uid"));
+  assert.ok(startup.includes("window.KHUSHFA_LEGACY_OWNER_UID = legacyOwnerUid"));
+});
+
+test("photo and sofa IndexedDB stores are isolated and migrated before app modules load", () => {
+  const prepare = startup.indexOf("await prepareWorkspaceDatabases(uid)");
+  const scripts = startup.indexOf("var scripts = mode");
+  assert.ok(prepare >= 0 && scripts > prepare);
+  assert.ok(startup.includes("khushfa:workspace-db:v1:"));
+  assert.ok(startup.includes("__khushfa_idb_migration_v1__"));
+  assert.ok(startup.includes("window.KHUSHFA_LEGACY_OWNER_UID === uid"));
+  assert.ok(startup.includes("Legacy IndexedDB is shared and may be copied into only its claimed owner workspace."));
+  assert.ok(startup.includes("var existingKeys = store.getAllKeys()"));
+  assert.ok(startup.includes("existingKeys.result.length === 0"));
+  assert.ok(startup.includes("Never overwrite a workspace database that already contains user data."));
+  assert.ok(photoStore.includes('(g.KHUSHFA_DB_PREFIX || "") + "khushfa-measure"'));
+  assert.ok(measurementApp.includes('(window.KHUSHFA_DB_PREFIX || "") + "khushfa-sofa"'));
+});
+
+test("startup and sync do not enable shared persistent Firestore cache", () => {
+  assert.ok(startup.includes("db = firestoreApi.getFirestore(firebaseApp)"));
+  assert.ok(!startup.includes("persistentLocalCache"));
+  assert.ok(sync.includes("db=F.getFirestore(app)"));
+  assert.ok(!sync.includes("persistentLocalCache"));
+});
+
+test("firebase sync reuses the Firebase app created by the startup gate", () => {
+  assert.ok(sync.includes("m[0].getApps().length?m[0].getApp():m[0].initializeApp(CFG)"));
+});
+
+
+test("employee app is loaded only after trusted membership resolution and never loads manager modules", () => {
+  const employeeStart = startup.indexOf("async function startEmployeeApp");
+  const employeeEnd = startup.indexOf("async function handleUser", employeeStart);
+  const employeeBody = startup.slice(employeeStart, employeeEnd);
+  const membershipCheck = startup.indexOf("var membership = await discoverWorkspace(user.uid)");
+  const employeeCall = startup.indexOf("await startEmployeeApp(user, membership)", membershipCheck);
+  const ownerStart = startup.indexOf("await startOwnerApp(user.uid)", membershipCheck);
+  assert.ok(employeeStart > 0 && employeeEnd > employeeStart);
+  assert.ok(employeeBody.includes('await loadScript("js/employee-app.js")'));
+  assert.ok(!employeeBody.includes("startOwnerApp"));
+  assert.ok(membershipCheck > 0 && employeeCall > membershipCheck);
+  assert.ok(ownerStart > membershipCheck);
+  assert.ok(startup.includes("window.KHUSHFA_FIREBASE = Object.freeze"));
+  assert.ok(startup.includes("role: \"employee\""));
+});
+
+test("employee catalog UI is read-only and excludes manager financial fields", () => {
+  const employee = fs.readFileSync(path.join(root, "js/employee-app.js"), "utf8");
+  assert.ok(employee.includes('"employeeCatalogMeta", "current"'));
+  assert.ok(employee.includes('"employeeCatalogGenerations", generation, "rolls"'));
+  assert.ok(employee.includes("activeGenerationId"));
+  assert.ok(employee.includes("api.getDocs(ref)"));
+  assert.ok(!/\\blocalStorage\\s*\\./.test(employee));
+  // Employees may create a pending sale request only; they must never write
+  // manager inventory, invoices, purchases, or financial ledgers directly.
+  assert.equal(employee.split("api.setDoc(").length - 1, 1);
+  assert.ok(employee.includes('api.doc(context.db, "workspaces", session.workspaceId, "saleRequests", requestId)'));
+  assert.ok(employee.includes('status: "pending"'));
+  assert.ok(employee.includes("createdBy: session.uid"));
+  assert.ok(!employee.includes("addDoc("));
+  assert.ok(!employee.includes("updateDoc("));
+  assert.ok(!employee.includes("deleteDoc("));
+  assert.ok(!/\\b(?:inventory|invoices|purchases|profits|costs)\\s*[:=]/i.test(employee));
+  assert.ok(!employee.includes("سعر الشراء"));
+  assert.ok(!employee.includes("الأرباح"));
+  assert.ok(!employee.includes("هامش الربح"));
+  assert.ok(!/\b(?:buyPrice|purchasePrice|costPrice|profit)\s*[:=]/i.test(employee));
+  assert.ok(employee.includes('session.role !== "employee"'));
+});
+
+test("standalone warehouse module is injected only through the verified owner startup path", () => {
+  const warehouseScripts = startup.indexOf('mode === "warehouse" ? ["khushfa-wh-sales.js"]');
+  const ownerStart = startup.indexOf("async function startOwnerApp");
+  const ownerEnd = startup.indexOf("async function startEmployeeApp", ownerStart);
+  const ownerBody = startup.slice(ownerStart, ownerEnd);
+  const employeeStart = startup.indexOf("async function startEmployeeApp");
+  const employeeEnd = startup.indexOf("async function handleUser", employeeStart);
+  const employeeBody = startup.slice(employeeStart, employeeEnd);
+
+  assert.ok(ownerStart >= 0 && warehouseScripts > ownerStart && warehouseScripts < ownerEnd);
+  assert.ok(ownerBody.includes("installOwnerStorage(uid)"));
+  assert.ok(ownerBody.includes("await prepareWorkspaceDatabases(uid)"));
+  assert.ok(ownerBody.includes('mode === "warehouse" ? ["khushfa-wh-sales.js"]'));
+  assert.ok(!employeeBody.includes("khushfa-wh-sales.js"));
+  assert.ok(!warehouseHtml.includes('<script src="khushfa-wh-sales.js"'));
+  assert.ok(warehouseHtml.includes('<script src="js/secure-startup.js" data-mode="warehouse"></script>'));
+});
+
+test("legacy warehouse storage keys are isolated by the owner workspace before the warehouse module loads", () => {
+  const legacyKeys = [
+    '"khushfa_items_v1"',
+    '"khushfa_warehouses_v1"',
+    '"khushfa_fx_new_syp_v1"'
+  ];
+  for (const key of legacyKeys) assert.ok(startup.includes(key), "missing legacy migration key: " + key);
+  const ownerInstall = startup.indexOf("installOwnerStorage(uid)");
+  const warehouseLoad = startup.indexOf('mode === "warehouse" ? ["khushfa-wh-sales.js"]');
+  assert.ok(ownerInstall >= 0 && warehouseLoad > ownerInstall);
+  assert.ok(startup.includes('var prefix = "khushfa:workspace-storage:v1:" + encodeURIComponent(uid) + ":"'));
+  assert.ok(startup.includes('var target = prefix + key'));
+});

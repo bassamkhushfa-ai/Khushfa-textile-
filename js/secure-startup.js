@@ -1,0 +1,335 @@
+(function () {
+  "use strict";
+
+  var CFG = {
+    apiKey: "AIzaSyAJzeLxBzZlJWh6v1ygE29dnxrkbFCdtlE",
+    authDomain: "khushfa-textile.firebaseapp.com",
+    projectId: "khushfa-textile",
+    storageBucket: "khushfa-textile.firebasestorage.app",
+    messagingSenderId: "673514170975",
+    appId: "1:673514170975:web:68870f23a23885dee349ea"
+  };
+  var FIREBASE_BASE = "https://www.gstatic.com/firebasejs/10.12.2/";
+  var mode = document.currentScript && document.currentScript.getAttribute("data-mode") === "warehouse" ? "warehouse" : "main";
+  var gate = document.getElementById("khushfaGate");
+  var appRoot = document.getElementById("khushfaApp");
+  var title = document.getElementById("khGateTitle");
+  var message = document.getElementById("khGateMessage");
+  var form = document.getElementById("khGateForm");
+  var emailInput = document.getElementById("khGateEmail");
+  var passwordInput = document.getElementById("khGatePassword");
+  var submit = document.getElementById("khGateSubmit");
+  var errorBox = document.getElementById("khGateError");
+  var logoutButton = document.getElementById("khGateLogout");
+  var authApi, firestoreApi, auth, db, firebaseApp;
+  var started = false;
+  var disposed = false;
+  var ownerUid = null;
+  var activeUid = null;
+
+  var LEGACY_KEYS = [
+    "curtain-measure-form-v2", "khushfa-jobs-v1", "khushfa-fab-v1",
+    "khushfa-cat-v1", "khushfa-wh-v1", "khushfa-whf-v1",
+    "khushfa-inv-v1", "khushfa-invg-v1", "khushfa-wh-trash-v1",
+    "khushfa-notified", "khushfa-lastbackup", "khushfa-printed",
+    "khushfa-skm-v1", "khushfa-skg-v1", "khushfa-skv-v1",
+    "khushfa-sks-v1", "khushfa-skp-v1", "khushfa-sync-meta",
+    "khushfa-sync-conflicts", "khushfa_items_v1",
+    "khushfa_warehouses_v1", "khushfa_fx_new_syp_v1"
+  ];
+
+  function showState(heading, detail, allowLogin, allowLogout) {
+    title.textContent = heading;
+    message.textContent = detail;
+    form.hidden = !allowLogin;
+    logoutButton.hidden = !allowLogout;
+    if (allowLogin) passwordInput.value = "";
+  }
+
+  function safeSegment(value) {
+    return typeof value === "string" && value.trim() && !value.includes("/");
+  }
+
+  function installOwnerStorage(uid) {
+    var original = window.localStorage;
+    var prefix = "khushfa:workspace-storage:v1:" + encodeURIComponent(uid) + ":";
+    var marker = prefix + "__legacy_owner_migration_v1__";
+    var legacyOwnerMarker = "__khushfa_legacy_owner_uid_v1__";
+    var legacyOwnerUid = original.getItem(legacyOwnerMarker);
+    if (!legacyOwnerUid) {
+      // Claim the shared legacy data once, so a second workspace cannot inherit it.
+      original.setItem(legacyOwnerMarker, uid);
+      legacyOwnerUid = uid;
+    }
+    window.KHUSHFA_LEGACY_OWNER_UID = legacyOwnerUid;
+    if (legacyOwnerUid === uid && original.getItem(marker) !== "done") {
+      LEGACY_KEYS.forEach(function (key) {
+        var target = prefix + key;
+        if (original.getItem(target) === null) {
+          var value = original.getItem(key);
+          if (value !== null) original.setItem(target, value);
+        }
+      });
+      original.setItem(marker, "done");
+    }
+    function keys() {
+      var found = [];
+      for (var i = 0; i < original.length; i++) {
+        var key = original.key(i);
+        if (key && key.indexOf(prefix) === 0) found.push(key);
+      }
+      return found;
+    }
+    var scoped = {
+      get length() { return keys().length; },
+      key: function (i) { var k = keys()[Number(i)]; return k === undefined ? null : k.slice(prefix.length); },
+      getItem: function (key) { return original.getItem(prefix + String(key)); },
+      setItem: function (key, value) { original.setItem(prefix + String(key), String(value)); },
+      removeItem: function (key) { original.removeItem(prefix + String(key)); },
+      clear: function () { keys().forEach(function (key) { original.removeItem(key); }); }
+    };
+    Object.defineProperty(scoped, "workspaceSession", {
+      enumerable: false,
+      value: Object.freeze({ uid: uid, workspaceId: uid, role: "owner" })
+    });
+    Object.defineProperty(window, "localStorage", {
+      configurable: true, enumerable: true, value: Object.freeze(scoped)
+    });
+    window.KHUSHFA_WORKSPACE_SESSION = Object.freeze({ uid: uid, workspaceId: uid, role: "owner" });
+  }
+
+  async function discoverWorkspace(uid) {
+    var ownRef = firestoreApi.doc(db, "workspaces", uid, "members", uid);
+    var ownSnap = await firestoreApi.getDoc(ownRef);
+    if (ownSnap.exists()) {
+      var owner = ownSnap.data();
+      if (owner && owner.role === "owner" && owner.active === true) {
+        return { role: "owner", workspaceId: uid };
+      }
+      throw new Error("حساب المدير غير نشط أو أن بيانات عضويته غير صحيحة.");
+    }
+
+    var linkSnap = await firestoreApi.getDoc(firestoreApi.doc(db, "workspaceLinks", uid));
+    if (!linkSnap.exists()) throw new Error("لا يوجد ربط نشط لهذا الحساب ضمن مساحة عمل. راجع المدير.");
+    var link = linkSnap.data();
+    if (!link || link.employeeUid !== uid || !safeSegment(link.workspaceId) || link.active !== true) {
+      throw new Error("ربط حساب الموظف غير صالح أو غير نشط.");
+    }
+    var workspaceId = link.workspaceId.trim();
+    var memberSnap = await firestoreApi.getDoc(
+      firestoreApi.doc(db, "workspaces", workspaceId, "members", uid)
+    );
+    if (!memberSnap.exists()) throw new Error("عضوية الموظف غير موجودة.");
+    var member = memberSnap.data();
+    if (!member || member.role !== "employee" || member.active !== true) {
+      throw new Error("عضوية الموظف غير نشطة أو غير صحيحة.");
+    }
+    return { role: "employee", workspaceId: workspaceId };
+  }
+
+  function loadScript(path) {
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement("script");
+      script.src = path;
+      script.onload = resolve;
+      script.onerror = function () { reject(new Error("تعذر تحميل " + path)); };
+      document.body.appendChild(script);
+    });
+  }
+
+
+  function openWorkspaceDb(name, storeName, keyPath) {
+    return new Promise(function (resolve, reject) {
+      var request = indexedDB.open(name, 1);
+      request.onupgradeneeded = function () {
+        if (!request.result.objectStoreNames.contains(storeName)) {
+          request.result.createObjectStore(storeName, keyPath ? { keyPath: keyPath } : undefined);
+        }
+      };
+      request.onsuccess = function () { resolve(request.result); };
+      request.onerror = function () { reject(request.error || new Error("تعذر فتح قاعدة بيانات مساحة العمل.")); };
+    });
+  }
+
+  async function migrateLegacyStore(uid, baseName, storeName, keyPath) {
+    var prefix = "khushfa:workspace-db:v1:" + encodeURIComponent(uid) + ":";
+    var targetName = prefix + baseName;
+    var source = await openWorkspaceDb(baseName, storeName, keyPath);
+    var target = await openWorkspaceDb(targetName, storeName, keyPath);
+    try {
+      if (!source.objectStoreNames.contains(storeName) || !target.objectStoreNames.contains(storeName)) return;
+      var sourceTx = source.transaction(storeName, "readonly");
+      var sourceStore = sourceTx.objectStore(storeName);
+      var values = await new Promise(function (resolve, reject) {
+        var get = sourceStore.getAll();
+        var keys = sourceStore.getAllKeys();
+        var data, ids, done = 0;
+        function finish() { if (++done === 2) resolve({ values: data, keys: ids }); }
+        get.onsuccess = function () { data = get.result || []; finish(); };
+        keys.onsuccess = function () { ids = keys.result || []; finish(); };
+        get.onerror = keys.onerror = function () { reject(get.error || keys.error || new Error("تعذر قراءة البيانات القديمة.")); };
+      });
+      if (values.values.length) {
+        await new Promise(function (resolve, reject) {
+          var tx = target.transaction(storeName, "readwrite");
+          var store = tx.objectStore(storeName);
+          var existingKeys = store.getAllKeys();
+          existingKeys.onsuccess = function () {
+            // Never overwrite a workspace database that already contains user data.
+            if (existingKeys.result && existingKeys.result.length === 0) {
+              values.values.forEach(function (value, index) {
+                if (keyPath) store.put(value);
+                else store.put(value, values.keys[index]);
+              });
+            }
+          };
+          existingKeys.onerror = function () {
+            try { tx.abort(); } catch (_) {}
+          };
+          tx.oncomplete = resolve;
+          tx.onerror = tx.onabort = function () { reject(tx.error || existingKeys.error || new Error("تعذر نقل بيانات قاعدة مساحة العمل.")); };
+        });
+      }
+    } finally {
+      source.close();
+      target.close();
+    }
+    return targetName;
+  }
+
+  async function prepareWorkspaceDatabases(uid) {
+    var prefix = "khushfa:workspace-db:v1:" + encodeURIComponent(uid) + ":";
+    var marker = "__khushfa_idb_migration_v1__";
+    window.KHUSHFA_DB_PREFIX = prefix;
+    if (window.localStorage.getItem(marker) === "done") return;
+    // Legacy IndexedDB is shared and may be copied into only its claimed owner workspace.
+    if (window.KHUSHFA_LEGACY_OWNER_UID === uid) {
+      await migrateLegacyStore(uid, "khushfa-measure", "photos", null);
+      await migrateLegacyStore(uid, "khushfa-sofa", "scenes", "id");
+    }
+    window.localStorage.setItem(marker, "done");
+  }
+
+  async function startOwnerApp(uid) {
+    if (started || disposed) return;
+    if (!safeSegment(uid)) throw new Error("تعذر التحقق من هوية المدير.");
+    installOwnerStorage(uid);
+    window.KHUSHFA_FIREBASE = Object.freeze({ firestoreApi: firestoreApi, db: db, session: window.KHUSHFA_WORKSPACE_SESSION });
+    ownerUid = uid;
+    await prepareWorkspaceDatabases(uid);
+    var scripts = mode === "warehouse" ? ["khushfa-wh-sales.js"] : [
+      "js/photo-store.js",
+      "js/measurement-utils.js",
+      "js/customer-accounts.js",
+      "js/inventory-core.js",
+      "js/sales-core.js",
+      "js/currency-settings.js",
+      "js/customer-accounts-ui.js",
+      "js/measurement-app.js?v=107",
+      "js/firebase-sync.js",
+      "js/service-worker-register.js",
+      "js/emoji-compat.js",
+      "js/employee-catalog-stock-audit.js",
+      "js/employee-catalog-mapper.js",
+      "js/employee-catalog-publisher.js",
+      "js/manager-sale-requests.js"
+    ];
+    for (var i = 0; i < scripts.length; i++) {
+      await loadScript(scripts[i]);
+      if (scripts[i].indexOf("measurement-app.js") === 0 && typeof window.khushfaOpenSection !== "function") {
+        throw new Error("تم تحميل ملف التطبيق لكن لم تكتمل تهيئة الواجهة.");
+      }
+    }
+    started = true;
+    appRoot.hidden = false;
+    gate.hidden = true;
+  }
+
+  async function startEmployeeApp(user, membership) {
+    if (started || disposed) return;
+    if (!safeSegment(user.uid) || !safeSegment(membership.workspaceId)) throw new Error("تعذر التحقق من مساحة عمل الموظف.");
+    var session = Object.freeze({ uid: user.uid, workspaceId: membership.workspaceId, role: "employee" });
+    window.KHUSHFA_WORKSPACE_SESSION = session;
+    window.KHUSHFA_FIREBASE = Object.freeze({ firestoreApi: firestoreApi, db: db, session: session });
+    await loadScript("js/employee-app.js");
+    await loadScript("js/employee-request-history.js");
+    if (disposed) return;
+    started = true;
+    appRoot.hidden = false;
+    gate.hidden = true;
+  }
+
+  async function handleUser(user) {
+    if (disposed) return;
+    if (activeUid && user && user.uid !== activeUid) {
+      disposed = true;
+      window.location.reload();
+      return;
+    }
+    if (!user) {
+      if (activeUid || ownerUid) {
+        disposed = true;
+        window.location.reload();
+        return;
+      }
+      showState("تسجيل الدخول", "أدخل بيانات حسابك للمتابعة. لن تُحمّل بيانات التطبيق قبل التحقق من الصلاحية.", true);
+      return;
+    }
+    showState("التحقق من الصلاحيات", "يتم التحقق من عضوية الحساب ومساحة العمل قبل فتح أي بيانات.", false);
+    try {
+      var membership = await discoverWorkspace(user.uid);
+      if (disposed) return;
+      activeUid = user.uid;
+      if (membership.role === "owner") {
+        await startOwnerApp(user.uid);
+        return;
+      }
+      await startEmployeeApp(user, membership);
+    } catch (error) {
+      showState("تعذر السماح بالدخول", error && error.message ? error.message : "فشل التحقق من عضوية الحساب.", false, true);
+    }
+  }
+
+  async function initialize() {
+    try {
+      var modules = await Promise.all([
+        import(FIREBASE_BASE + "firebase-app.js"),
+        import(FIREBASE_BASE + "firebase-auth.js"),
+        import(FIREBASE_BASE + "firebase-firestore.js")
+      ]);
+      var appApi = modules[0];
+      authApi = modules[1];
+      firestoreApi = modules[2];
+      firebaseApp = appApi.getApps().length ? appApi.getApp() : appApi.initializeApp(CFG);
+      auth = authApi.getAuth(firebaseApp);
+      db = firestoreApi.getFirestore(firebaseApp);
+      authApi.onAuthStateChanged(auth, function (user) { void handleUser(user); });
+    } catch (error) {
+      showState("تعذر الاتصال بخدمة الدخول", "تحقق من الاتصال بالإنترنت ثم أعد تحميل الصفحة. " + (error && error.message ? error.message : ""), false);
+    }
+  }
+
+  logoutButton.addEventListener("click", function () {
+    logoutButton.disabled = true;
+    authApi.signOut(auth).catch(function () {
+      logoutButton.disabled = false;
+      errorBox.textContent = "تعذر تسجيل الخروج. أعد تحميل الصفحة وحاول مجدداً.";
+    });
+  });
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    errorBox.textContent = "";
+    submit.disabled = true;
+    authApi.signInWithEmailAndPassword(auth, emailInput.value.trim(), passwordInput.value)
+      .catch(function (error) {
+        errorBox.textContent = error && error.code && /invalid-credential|wrong-password|user-not-found/.test(error.code)
+          ? "البريد الإلكتروني أو كلمة المرور غير صحيحة."
+          : (error && error.message ? error.message : "تعذر تسجيل الدخول.");
+      })
+      .finally(function () { submit.disabled = false; });
+  });
+
+  showState("التحقق من الحساب", "يتم التحقق من صلاحية الدخول قبل تحميل بيانات التطبيق.", false);
+  void initialize();
+})();

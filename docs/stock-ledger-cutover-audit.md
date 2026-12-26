@@ -1,0 +1,44 @@
+# Stock ledger cutover audit (read-only)
+
+Audit target: `feature/employee-spark-sale-requests-clean` at the inspected source snapshot after commit `0023473fb1d5ac42f75cf82cbcb3b3e8eca0ab23`.
+
+This document records legacy write paths that must be migrated before enabling employee sale approval or stock deduction. It does not change runtime behavior, Firestore rules, production data, or deployment configuration.
+
+## Confirmed legacy write paths
+
+| Area | Source location | Current write behavior | Required ledger cutover |
+|---|---|---|---|
+| Purchase invoice | `js/measurement-app.js:2184-2210` (`skPurchaseSave`) | Mutates material/roll arrays and movement array, then calls `ledSave` separately for `stk`, `mov`, and `pur`. These are separate local writes, not one atomic transaction. | One idempotent purchase transaction that creates/updates roll balance, immutable inbound movement, and purchase record together. |
+| Manual stock in | `js/measurement-app.js:2211-2220` (`skIn`) | Creates a roll in `stk`, then appends inbound movement via `skAddMov`. | Atomic roll creation + inbound movement + balance revision. |
+| Manual stock out | `js/measurement-app.js:2221-2230` (`skOut`) | Appends outbound movement to local `mov`. | Atomic validated outbound movement and balance update. |
+| Stock adjustment | `js/measurement-app.js:2231-2240` (`skAdj`) | Appends signed adjustment movement to local `mov`. | Atomic revision-checked adjustment with audit reason. |
+| Roll/material maintenance | `js/measurement-app.js:2124-2155`, `2241-2270`, event handlers near `skAct` | Edits material/roll metadata in `stk`; deletes may remove related movement records; warehouse changes are local-only writes. | Separate metadata commands; never erase immutable movement history. Roll deletion should be a tombstone after zero-balance and reference checks. |
+| Legacy invoice save/edit | `js/measurement-app.js:2395+` (`skSaleSave`) | Creates or overwrites invoice records in `sal`; stock is derived later by replaying active invoices, not committed with the invoice. | One transaction must reserve/decrement all selected roll balances and persist canonical sale + movements with an idempotency key. Editing needs reversal-and-repost or a controlled delta transaction. |
+| Invoice void/restore | `js/measurement-app.js:~2440+` (`skSaleVoid`) | Toggles `void` on a sale record; stock availability changes implicitly through derived calculations. | Atomic reversal movements and sale state transition; restore must revalidate stock and be idempotent. |
+| Startup normalization | `js/measurement-app.js:1808-1875` (`skEnsureRolls`, `skEnsureRollCosts`) | Rewrites `stk`, `mov`, and `sal` during app startup, including merging duplicate materials and backfilling roll references/cost snapshots. | Run as an explicit, audited, owner-only migration before ledger cutover; never mutate canonical ledger state as a page-load side effect. |
+| Backup restore/import | `js/measurement-app.js:1412-1455`, `2060+` / `2276+` | Restores local storage values and imports old inventory records directly into legacy arrays. | Validate a complete backup first, then migrate/restore through a controlled transaction or a staged owner-only import. |
+| Generic Firebase sync | `js/firebase-sync.js:~90-210`, `266+` | Mirrors whole legacy `stk/stkg/mov/sal/pur` collections as independent documents under `users/{uid}`; no cross-collection stock transaction. | Keep disabled for employee writes; replace inventory sync with the canonical ledger/catalog APIs and explicit owner migration. |
+| Separate warehouse-sales module | `khushfa-wh-sales.js:1-30` and form handlers below | Maintains a second independent localStorage inventory (`khushfa_items_v1`) and warehouse list. | Decide whether this module is retired or separately migrated; it is not currently backed by the roll ledger. |
+
+## Existing ledger capability (not yet wired to the UI)
+
+- `workers/employee-gateway/src/roll-stock-ledger.mjs` provides pure planners for inbound/outbound/adjustment, sale posting, and warehouse transfer.
+- `workers/employee-gateway/src/roll-stock-firestore.mjs` provides owner-only Firestore transactions for movement, sale posting, and transfer, with revision checks and immutable movement records.
+- The adapter deliberately rejects missing roll-balance documents (`roll_balance_not_migrated`). It does not silently seed balances from legacy data.
+- The read-only migration report in `workers/employee-gateway/src/roll-stock-migration-report.mjs` can calculate a proposed migration and detect mismatches; it does not write Firestore.
+
+## Safe cutover order
+
+1. Build and review a read-only migration report against a fresh owner backup; reconcile every mismatch and missing roll.
+2. Add transactional adapters for purchase, manual in/out, adjustment, invoice edit/void/restore, and transfer.
+3. Add idempotency keys and transaction-level revision checks to every command.
+4. Route every UI write path through those adapters; remove startup stock mutations and legacy generic sync for ledger collections.
+5. Add integration tests proving each legacy entry point is blocked or routed through the ledger, including offline/retry and duplicate submission cases.
+6. Only after all paths pass, separately review the employee approval workflow and publish rules. Do not enable approval or stock deduction before then.
+
+## Explicit non-goals
+
+- No merge to `main`.
+- No Firebase Hosting deployment.
+- No Firestore production rules or production data changes.
+- No Firebase Blaze upgrade.

@@ -1190,7 +1190,7 @@
     cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
     /* ----- scenes in IndexedDB (stay on this phone) ----- */
     function db(cb){
-      try{var rq=indexedDB.open("khushfa-sofa",1);
+      try{var rq=indexedDB.open((window.KHUSHFA_DB_PREFIX || "") + "khushfa-sofa",1);
         rq.onupgradeneeded=function(){rq.result.createObjectStore("scenes",{keyPath:"id"});};
         rq.onsuccess=function(){cb(rq.result);};rq.onerror=function(){cb(null);};
       }catch(e){cb(null);}
@@ -1947,17 +1947,15 @@
     skBindActions(stkView);
   }
   function skBindActions(root){
-    if(!root)return;
-    root.querySelectorAll("#stkView [data-act]").forEach(function(btn){
-      if(btn.__skActionBound)return;
-      btn.__skActionBound=true;
-      btn.addEventListener("click",function(e){
-        e.preventDefault();
-        e.stopPropagation();
-        if(btn.disabled)return;
-        try{skAct(btn.getAttribute("data-act"),btn);}
-        catch(err){console.error("Khushfa stock/sales action failed:",err);alert("تعذر تنفيذ هذا الزر: "+(err&&err.message?err.message:"خطأ غير معروف"));}
-      });
+    if(!root||root.__skDelegatedActionsBound)return;
+    root.__skDelegatedActionsBound=true;
+    root.addEventListener("click",function(e){
+      var target=e.target&&e.target.closest?e.target.closest("[data-act]"):null;
+      if(!target||!root.contains(target)||target.disabled)return;
+      e.preventDefault();
+      e.stopPropagation();
+      try{skAct(target.getAttribute("data-act"),target);}
+      catch(err){console.error("Khushfa stock/sales action failed:",err);alert("تعذر تنفيذ هذا الزر: "+(err&&err.message?err.message:"خطأ غير معروف"));}
     });
   }
   window.__skRefresh=function(){
@@ -2301,7 +2299,7 @@
     return '<div class="fitem" data-i="'+i+'"><div class="fitem-h"><span>'+title+'</span>'+(saved?'':'<button type="button" data-act="lndel" aria-label="حذف السطر" style="width:34px;height:34px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--danger);color:var(--danger)">✕</button>')+'</div>'
       +'<div class="fitem-v">'+(external?'مبيع خارجي — لا يُخصم من المستودع':'المتوفر في الرول: <b>'+fmoney(available)+' م</b>')+' <span data-lw style="color:var(--danger);font-weight:700" hidden>⚠️ أكثر من المتوفر</span></div>'
       +'<div><label>الكمية (متر)</label><input data-ln="q" type="text" inputmode="decimal" value="'+esc(l.q)+'" placeholder="أدخل الكمية"'+(saved?' readonly':'')+'></div>'
-      +'<div><label>سعر المتر</label><input data-ln="p" data-price-usd="'+esc(l.p)+'" type="text" inputmode="decimal" value="'+esc(l.p)+'" placeholder="'+(m?fmoney(skPrice(m,skDraft.kind)):"")+'"'+(saved&&!priceEditing?' readonly':'')+'><small style="color:var(--mute)">ل.س جديدة</small></div></div>'
+      +'<div><label>سعر المتر</label><input data-ln="p" data-price-usd="'+esc(l.p)+'" type="text" inputmode="decimal" value="'+esc(l.p)+'" placeholder="'+(m?fmoney(skPrice(m,skDraft.kind)):"")+'"'+(saved&&!priceEditing?' readonly':'')+'><small style="color:var(--mute)">ل.س جديدة</small></div>'
       +'<div class="fitem-v" data-lt></div>'+(group?'<button type="button" class="primary" data-act="alloc" style="width:100%;margin-top:8px">اختيار الرول وتأكيد القص</button>'+skAllocPanel(i):'')+'</div>';
   }
   function skAllocPanel(index){
@@ -2322,9 +2320,10 @@
     if(requested<=0){alert("أدخل عدد الأمتار أولاً، مثل 12.5، ثم اضغط اختيار الرول.");return;}
     skAlloc={index:index,remaining:requested,allocated:[]};skRender();
   }
-  function skAllocateStep(){
+  function skAllocateStep(button){
     if(!skAlloc||!skDraft)return;
-    var index=skAlloc.index,l=skDraft.lines[index],panel=stkView.querySelector('.fitem[data-i="'+index+'"]');
+    var index=skAlloc.index,l=skDraft.lines[index],panel=button&&button.closest?button.closest('.fitem[data-i]'):null;
+    if(!panel)panel=stkView.querySelector('.fitem[data-i="'+index+'"]');
     if(!l||!panel){skAlloc=null;return;}
     var sel=panel.querySelector("[data-alloc-rid]"),qtyEl=panel.querySelector("[data-alloc-q]");
     var rid=sel&&sel.value,qty=r2(skNum(qtyEl&&qtyEl.value));
@@ -2738,7 +2737,7 @@
     else if(a==="settings"){stkGo("settings");}
     else if(a==="lndel"){var it=b.closest(".fitem[data-i]");if(it&&skDraft){skDraft.lines.splice(+it.getAttribute("data-i"),1);skRender();}}
     else if(a==="alloc"){var al=b.closest(".fitem[data-i]");if(al&&skDraft){var ai=+al.getAttribute("data-i"),aq=al.querySelector('[data-ln="q"]'),aline=skDraft.lines[ai];if(aline&&aq)aline.q=aq.value;skAllocateDraftLine(ai);}}
-    else if(a==="allocstep"){skAllocateStep();}
+    else if(a==="allocstep"){skAllocateStep(b);}
     else if(a==="alloccancel"){skAlloc=null;skRender();}
     else if(a==="salesave"){skSaleSave();}
     else if(a==="salevoid"){skSaleVoid();}

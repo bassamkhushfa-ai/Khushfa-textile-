@@ -1,0 +1,214 @@
+name: Employee sale request rules tests
+
+on:
+  push:
+    branches:
+      - feature/employee-spark-sale-requests-clean
+    paths:
+      - "index.html"
+      - "khushfa-wh-sales.html"
+      - "js/secure-startup.js"
+      - "js/employee-app.js"
+      - "js/employee-request-history.js"
+      - "workers/employee-gateway/test/employee-app.test.cjs"
+      - "js/employee-request-history.js"
+      - "workers/employee-gateway/test/employee-app.test.cjs"
+      - "js/employee-catalog-publisher.js"
+      - "js/employee-catalog-stock-audit.js"
+      - "js/employee-catalog-mapper.js"
+      - "workers/employee-gateway/test/employee-catalog-browser-integration.test.cjs"
+      - "js/manager-sale-requests.js"
+      - "js/employee-catalog-stock-audit.js"
+      - "js/employee-catalog-mapper.js"
+      - "workers/employee-gateway/test/employee-catalog-browser-integration.test.cjs"
+      - "workers/employee-gateway/test/manager-sale-requests.test.cjs"
+      - "js/measurement-app.js"
+      - "js/photo-store.js"
+      - "js/firebase-sync.js"
+      - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
+      - "index.html"
+      - "khushfa-wh-sales.html"
+      - "js/secure-startup.js"
+      - "js/firebase-sync.js"
+      - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
+      - "workers/employee-gateway/src/workspace-storage.cjs"
+      - "workers/employee-gateway/test/workspace-storage.test.cjs"
+      - "workers/employee-gateway/src/auth-bootstrap.cjs"
+      - "workers/employee-gateway/test/auth-bootstrap.test.cjs"
+      - "workers/employee-gateway/src/catalog-generation-guard.cjs"
+      - "workers/employee-gateway/test/catalog-generation-guard.test.cjs"
+      - "security/firestore.employee-requests.rules"
+      - "tests/employee-sale-request.rules.test.cjs"
+      - "tests/employee-catalog.rules.test.cjs"
+      - "workers/employee-gateway/src/employee-catalog-mapper.cjs"
+      - "workers/employee-gateway/test/employee-catalog-mapper.test.cjs"
+      - "workers/employee-gateway/src/employee-catalog-diff.cjs"
+      - "js/employee-catalog-publisher.js"
+      - "workers/employee-gateway/test/employee-catalog-publisher.test.cjs"
+      - "workers/employee-gateway/test/employee-catalog-diff.test.cjs"
+      - "workers/employee-gateway/test/employee-catalog-publisher.test.cjs"
+      - "js/employee-catalog-publisher.js"
+      - "workers/employee-gateway/test/employee-catalog-publisher.test.cjs"
+      - "firebase.employee-requests.test.json"
+      - "package.json"
+      - "docs/employee-spark-sale-request-design.md"
+      - "workers/employee-gateway/src/roll-stock-ledger.mjs"
+      - "workers/employee-gateway/test/roll-stock-purchase.test.mjs"
+      - "workers/employee-gateway/src/legacy-purchase-command.mjs"
+      - "workers/employee-gateway/test/legacy-purchase-command.test.mjs"
+      - "workers/employee-gateway/test/stock-action-binding.test.cjs"
+      - "roll-cut-test.html"
+      - "roll-cut-test.js"
+      - "roll-cut-preview/**"
+      - "workers/employee-gateway/test/roll-cut-preview-isolation.test.cjs"
+      - "workers/employee-gateway/test/roll-cut-app-preview-isolation.test.cjs"
+      - "workers/employee-gateway/src/roll-stock-firestore.mjs"
+      - "workers/employee-gateway/test/roll-stock-firestore.test.mjs"
+      - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
+      - "workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
+      - "workers/employee-gateway/test/roll-stock-ledger.test.mjs"
+      - "workers/employee-gateway/test/stock-action-binding.test.cjs"
+      - "roll-cut-test.html"
+      - "roll-cut-test.js"
+      - "workers/employee-gateway/test/roll-cut-preview-isolation.test.cjs"
+      - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
+      - "workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
+      - "tests/roll-stock-ledger.firestore.test.cjs"
+      - "workers/employee-gateway/src/stock-audit.cjs"
+      - "workers/employee-gateway/test/stock-audit.test.cjs"
+      - "workers/employee-gateway/src/workspace-auth.cjs"
+      - "workers/employee-gateway/test/workspace-auth.test.cjs"
+      - "workers/employee-gateway/src/firestore-workspace-membership.cjs"
+      - "workers/employee-gateway/test/firestore-workspace-membership.test.cjs"
+      - "workers/employee-gateway/src/firestore-workspace-discovery.cjs"
+      - "workers/employee-gateway/test/firestore-workspace-discovery.test.cjs"
+      - "tests/workspace-links.rules.test.cjs"
+      - "workers/employee-gateway/src/firestore-workspace-membership.cjs"
+      - "workers/employee-gateway/test/firestore-workspace-membership.test.cjs"
+      - "tests/workspace-links.rules.test.cjs"
+      - "workers/employee-gateway/src/firestore-workspace-discovery.cjs"
+      - "workers/employee-gateway/test/firestore-workspace-discovery.test.cjs"
+      - "workers/employee-gateway/src/firestore-workspace-membership.cjs"
+      - "workers/employee-gateway/test/firestore-workspace-membership.test.cjs"
+      - ".github/workflows/employee-sale-request-rules.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "index.html"
+      - "khushfa-wh-sales.html"
+      - "js/secure-startup.js"
+      - "js/employee-app.js"
+      - "js/employee-catalog-publisher.js"
+      - "js/manager-sale-requests.js"
+      - "workers/employee-gateway/test/manager-sale-requests.test.cjs"
+      - "js/measurement-app.js"
+      - "js/photo-store.js"
+      - "js/firebase-sync.js"
+      - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
+      - "workers/employee-gateway/src/workspace-storage.cjs"
+      - "workers/employee-gateway/test/workspace-storage.test.cjs"
+      - "workers/employee-gateway/src/auth-bootstrap.cjs"
+      - "workers/employee-gateway/test/auth-bootstrap.test.cjs"
+      - "workers/employee-gateway/src/catalog-generation-guard.cjs"
+      - "workers/employee-gateway/test/catalog-generation-guard.test.cjs"
+      - "workers/employee-gateway/src/employee-catalog-diff.cjs"
+      - "workers/employee-gateway/test/employee-catalog-diff.test.cjs"
+      - "security/firestore.employee-requests.rules"
+      - "tests/employee-sale-request.rules.test.cjs"
+      - "tests/employee-catalog.rules.test.cjs"
+      - "workers/employee-gateway/src/employee-catalog-mapper.cjs"
+      - "workers/employee-gateway/test/employee-catalog-mapper.test.cjs"
+      - "firebase.employee-requests.test.json"
+      - "package.json"
+      - "workers/employee-gateway/src/roll-stock-ledger.mjs"
+      - "workers/employee-gateway/test/roll-stock-purchase.test.mjs"
+      - "workers/employee-gateway/src/legacy-purchase-command.mjs"
+      - "workers/employee-gateway/test/legacy-purchase-command.test.mjs"
+      - "workers/employee-gateway/src/roll-stock-firestore.mjs"
+      - "workers/employee-gateway/test/roll-stock-firestore.test.mjs"
+      - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
+      - "workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
+      - "workers/employee-gateway/test/roll-stock-ledger.test.mjs"
+      - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
+      - "workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
+      - "workers/employee-gateway/src/stock-audit.cjs"
+      - "workers/employee-gateway/test/stock-audit.test.cjs"
+      - "workers/employee-gateway/src/workspace-auth.cjs"
+      - "workers/employee-gateway/test/workspace-auth.test.cjs"
+      - "tests/roll-stock-ledger.firestore.test.cjs"
+      - "docs/employee-spark-sale-request-design.md"
+      - ".github/workflows/employee-sale-request-rules.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  firestore-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run employee app syntax check
+        run: node --check js/employee-app.js && node --check js/employee-request-history.js && node --check js/manager-sale-requests.js && node --test workers/employee-gateway/test/employee-app.test.cjs
+      - name: Run stock action binding regression tests
+        run: npm run test:stock-action-binding
+      - name: Run isolated roll-cut preview safety tests
+        run: npm run test:roll-cut-preview-isolation
+      - name: Run original app preview isolation tests
+        run: npm run test:roll-cut-app-preview-isolation
+      - name: Run manager sale request inbox tests
+        run: npm run test:manager-sale-requests
+      - name: Run employee sale request contract tests
+        run: node --test workers/employee-gateway/test/employee-sale-request.test.mjs
+      - name: Run legacy roll ledger calculation tests
+        run: npm run test:roll-stock-ledger
+      - name: Run roll purchase planner tests
+        run: npm run test:roll-stock-purchase
+      - name: Run legacy purchase invoice command tests
+        run: npm run test:legacy-purchase-command
+      - name: Run read-only stock integrity audit tests
+        run: npm run test:stock-audit
+      - name: Run legacy roll migration report tests
+        run: npm run test:roll-stock-migration-report
+      - name: Run workspace authentication contract tests
+        run: npm run test:workspace-auth
+      - name: Run fail-closed auth bootstrap tests
+        run: npm run test:auth-bootstrap
+      - name: Run secure startup shell regression tests
+        run: npm run test:secure-startup-shell
+      - name: Run per-user local storage isolation tests
+        run: npm run test:workspace-storage
+      - name: Run Firestore workspace membership adapter tests
+        run: npm run test:firestore-workspace-membership
+      - name: Run trusted Firestore workspace discovery tests
+        run: npm run test:firestore-workspace-discovery
+      - name: Run employee request rules tests
+        run: npm run test:employee-request-rules
+      - name: Run owner-controlled workspace link rules tests
+        run: npm run test:workspace-links-rules
+      - name: Run employee catalog mapper tests
+        run: npm run test:employee-catalog-mapper
+      - name: Run employee catalog projection rules tests
+        run: npm run test:employee-catalog-rules
+      - name: Run read-only employee catalog diff planner tests
+        run: npm run test:employee-catalog-diff
+      - name: Run atomic employee catalog publisher tests
+        run: npm run test:employee-catalog-publisher
+      - name: Run browser catalog projection integration tests
+        run: npm run test:employee-catalog-browser
+      - name: Run catalog generation compare-and-swap tests
+        run: npm run test:catalog-generation-guard
+      - name: Run Firestore stock concurrency test
+        run: npm run test:firestore-stock-concurrency
+      - name: Run owner-only Firestore roll ledger adapter tests
+        run: npm run test:firestore-roll-adapter

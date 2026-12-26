@@ -1,0 +1,476 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberPath(workspaceId, uid) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(uid);
+    }
+
+    function activeOwner(workspaceId) {
+      return signedIn()
+        && exists(memberPath(workspaceId, request.auth.uid))
+        && get(memberPath(workspaceId, request.auth.uid)).data.active == true
+        && get(memberPath(workspaceId, request.auth.uid)).data.role == 'owner';
+    }
+
+    function activeEmployee(workspaceId) {
+      return signedIn()
+        && exists(memberPath(workspaceId, request.auth.uid))
+        && get(memberPath(workspaceId, request.auth.uid)).data.active == true
+        && get(memberPath(workspaceId, request.auth.uid)).data.role == 'employee';
+    }
+
+    function validLine(line) {
+      return line is map
+        && line.keys().hasAll(['materialId', 'rollId', 'quantity', 'salePrice'])
+        && line.keys().hasOnly(['materialId', 'rollId', 'quantity', 'salePrice'])
+        && line.materialId is string
+        && line.materialId.size() > 0
+        && line.materialId.size() <= 120
+        && line.rollId is string
+        && line.rollId.size() > 0
+        && line.rollId.size() <= 120
+        && line.quantity is number
+        && line.quantity > 0
+        && line.salePrice is number
+        && line.salePrice > 0;
+    }
+
+    function validLines(lines) {
+      return lines is list
+        && lines.size() >= 1
+        && lines.size() <= 20
+        && validLine(lines[0])
+        && (lines.size() < 2 || validLine(lines[1]))
+        && (lines.size() < 3 || validLine(lines[2]))
+        && (lines.size() < 4 || validLine(lines[3]))
+        && (lines.size() < 5 || validLine(lines[4]))
+        && (lines.size() < 6 || validLine(lines[5]))
+        && (lines.size() < 7 || validLine(lines[6]))
+        && (lines.size() < 8 || validLine(lines[7]))
+        && (lines.size() < 9 || validLine(lines[8]))
+        && (lines.size() < 10 || validLine(lines[9]))
+        && (lines.size() < 11 || validLine(lines[10]))
+        && (lines.size() < 12 || validLine(lines[11]))
+        && (lines.size() < 13 || validLine(lines[12]))
+        && (lines.size() < 14 || validLine(lines[13]))
+        && (lines.size() < 15 || validLine(lines[14]))
+        && (lines.size() < 16 || validLine(lines[15]))
+        && (lines.size() < 17 || validLine(lines[16]))
+        && (lines.size() < 18 || validLine(lines[17]))
+        && (lines.size() < 19 || validLine(lines[18]))
+        && (lines.size() < 20 || validLine(lines[19]));
+    }
+
+    function validSaleRequest(requestId, data) {
+      return data.keys().hasAll([
+          'requestId', 'kind', 'createdAt', 'customerName',
+          'createdBy', 'status', 'lines'
+        ])
+        && data.keys().hasOnly([
+          'requestId', 'kind', 'createdAt', 'customerName',
+          'createdBy', 'status', 'lines'
+        ])
+        && data.requestId == requestId
+        && data.requestId is string
+        && data.requestId.matches('^[A-Za-z0-9_-]{8,80}$')
+        && data.kind in ['retail', 'wholesale']
+        && data.createdAt is int
+        && data.createdAt >= 0
+        && data.customerName is string
+        && data.customerName.size() <= 120
+        && data.createdBy == request.auth.uid
+        && data.status == 'pending'
+        && validLines(data.lines);
+    }
+
+    // The first owner membership is created manually in Firebase Console.
+    // No client can grant itself the owner role.
+    match /workspaces/{workspaceId}/members/{memberUid} {
+      allow get: if signedIn()
+        && (request.auth.uid == memberUid || activeOwner(workspaceId));
+      allow list: if activeOwner(workspaceId);
+
+      allow create: if activeOwner(workspaceId)
+        && memberUid != request.auth.uid
+        && request.resource.data.keys().hasAll(['role', 'active', 'email', 'createdAt', 'createdBy'])
+        && request.resource.data.keys().hasOnly(['role', 'active', 'email', 'createdAt', 'createdBy'])
+        && request.resource.data.role == 'employee'
+        && request.resource.data.active == true
+        && request.resource.data.email is string
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdBy == request.auth.uid;
+
+      allow update: if activeOwner(workspaceId)
+        && memberUid != request.auth.uid
+        && resource.data.role == 'employee'
+        && request.resource.data.role == 'employee'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['active', 'updatedAt', 'updatedBy'])
+        && request.resource.data.active is bool
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+
+      allow delete: if false;
+    }
+
+
+    // Read-only, non-financial inventory projection for active workspace members.
+    // One document represents one physical roll; this is not canonical stock.
+    function validEmployeeCatalogRoll(catalogId, data) {
+      return data.keys().hasAll([
+          'catalogId', 'materialId', 'materialName', 'groupName', 'materialNumber',
+          'rollId', 'rollLabel', 'availableQuantity', 'unit',
+          'warehouseNumber', 'wholesalePrice', 'retailPrice', 'active', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'catalogId', 'materialId', 'materialName', 'groupName', 'materialNumber',
+          'rollId', 'rollLabel', 'availableQuantity', 'unit',
+          'warehouseNumber', 'wholesalePrice', 'retailPrice', 'active', 'updatedAt'
+        ])
+        && data.catalogId == catalogId
+        && data.catalogId is string && data.catalogId.size() > 0 && data.catalogId.size() <= 180
+        && data.materialId is string && data.materialId.size() > 0 && data.materialId.size() <= 80
+        && data.materialName is string && data.materialName.size() > 0 && data.materialName.size() <= 160
+        && data.groupName is string && data.groupName.size() <= 120
+        && data.materialNumber is string && data.materialNumber.size() <= 80
+        && data.rollId is string && data.rollId.size() > 0 && data.rollId.size() <= 80
+        && data.rollLabel is string && data.rollLabel.size() <= 80
+        && data.availableQuantity is number && data.availableQuantity >= 0
+        && data.unit == 'm'
+        && data.warehouseNumber in [1, 2, 3]
+        && data.wholesalePrice is number && data.wholesalePrice > 0
+        && data.retailPrice is number && data.retailPrice > 0
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function activeCatalogGeneration(workspaceId, generation) {
+      let metaPath = /databases/$(database)/documents/workspaces/$(workspaceId)/employeeCatalogMeta/current;
+      return exists(metaPath)
+        && get(metaPath).data.activeGenerationId == generation;
+    }
+
+    match /workspaces/{workspaceId}/employeeCatalogMeta/{metaId} {
+      allow get: if metaId == 'current' && (activeOwner(workspaceId) || activeEmployee(workspaceId));
+      allow list: if false;
+      allow create, update: if metaId == 'current' && activeOwner(workspaceId)
+        && request.resource.data.keys().hasAll(['activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(['activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'])
+        && request.resource.data.activeGeneration is int
+        && request.resource.data.activeGeneration > 0
+        && request.resource.data.activeGenerationId == string(request.resource.data.activeGeneration)
+        && request.resource.data.rowCount is int
+        && request.resource.data.rowCount >= 0
+        && request.resource.data.rowCount <= 399
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /workspaces/{workspaceId}/employeeCatalogGenerations/{generation}/rolls/{catalogId} {
+      allow get, list: if (activeOwner(workspaceId) || activeEmployee(workspaceId))
+        && activeCatalogGeneration(workspaceId, generation);
+      allow create, update: if activeOwner(workspaceId)
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/employeeCatalogMeta/current).data.activeGenerationId == generation
+        && validEmployeeCatalogRoll(catalogId, request.resource.data);
+      allow delete: if false;
+    }
+
+    match /workspaces/{workspaceId}/employeeCatalog/{catalogId} {
+      allow get, list: if activeOwner(workspaceId) || activeEmployee(workspaceId);
+      allow create, update: if activeOwner(workspaceId)
+        && validEmployeeCatalogRoll(catalogId, request.resource.data);
+      allow delete: if activeOwner(workspaceId);
+    }
+
+    // Employee requests are isolated from canonical sales and inventory.
+    // Managers may review/reject; approval remains denied until an atomic
+    // manager-side invoice + stock transaction is implemented and tested.
+    match /workspaces/{workspaceId}/saleRequests/{requestId} {
+      allow create: if activeEmployee(workspaceId)
+        && validSaleRequest(requestId, request.resource.data);
+
+      allow get: if activeOwner(workspaceId)
+        || (activeEmployee(workspaceId) && resource.data.createdBy == request.auth.uid);
+
+      allow list: if activeOwner(workspaceId)
+        || (activeEmployee(workspaceId) && resource.data.createdBy == request.auth.uid);
+
+      allow update: if activeOwner(workspaceId)
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'rejected'
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt is timestamp
+        && (!('managerNote' in request.resource.data)
+          || (request.resource.data.managerNote is string
+            && request.resource.data.managerNote.size() <= 500))
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'reviewedBy', 'reviewedAt', 'managerNote']);
+
+      allow delete: if false;
+    }
+
+    // Owner-controlled UID -> workspace discovery. Employees may read only
+    // their own link; they cannot create, move, reactivate, or rewrite it.
+    function validLinkedEmployee(workspaceId, employeeUid) {
+      return workspaceId is string
+        && workspaceId.size() > 0
+        && workspaceId.size() <= 128
+        && employeeUid is string
+        && employeeUid.size() > 0
+        && exists(memberPath(workspaceId, employeeUid))
+        && get(memberPath(workspaceId, employeeUid)).data.role == 'employee'
+        && get(memberPath(workspaceId, employeeUid)).data.active == true;
+    }
+
+    match /workspaceLinks/{employeeUid} {
+      allow get: if signedIn()
+        && (request.auth.uid == employeeUid
+          || activeOwner(resource.data.workspaceId));
+      allow list: if false;
+
+      allow create: if signedIn()
+        && employeeUid != request.auth.uid
+        && request.resource.data.keys().hasAll([
+          'employeeUid', 'workspaceId', 'active', 'createdAt', 'createdBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'employeeUid', 'workspaceId', 'active', 'createdAt', 'createdBy'
+        ])
+        && request.resource.data.employeeUid == employeeUid
+        && request.resource.data.active == true
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdBy == request.auth.uid
+        && activeOwner(request.resource.data.workspaceId)
+        && validLinkedEmployee(request.resource.data.workspaceId, employeeUid);
+
+      allow update: if signedIn()
+        && activeOwner(resource.data.workspaceId)
+        && request.resource.data.employeeUid == resource.data.employeeUid
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['active', 'updatedAt', 'updatedBy'])
+        && request.resource.data.active is bool
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && validLinkedEmployee(request.resource.data.workspaceId, employeeUid);
+
+      allow delete: if false;
+    }
+
+    // Canonical roll ledger is owner-only. Balance creation/migration is deliberately
+    // unavailable to clients; only a separately audited migration may seed it.
+    function validRollBalance(data) {
+      return data.keys().hasAll([
+          'materialId', 'rollId', 'available', 'revision',
+          'updatedAt', 'updatedBy', 'lastMovementId'
+        ])
+        && data.keys().hasOnly([
+          'materialId', 'rollId', 'available', 'revision',
+          'updatedAt', 'updatedBy', 'lastMovementId'
+        ])
+        && data.materialId is string && data.materialId.size() > 0 && data.materialId.size() <= 120
+        && data.rollId is string && data.rollId.size() > 0 && data.rollId.size() <= 120
+        && data.available is number && data.available >= 0
+        && data.revision is int && data.revision >= 1
+        && data.updatedAt is timestamp
+        && data.updatedBy == request.auth.uid
+        && data.lastMovementId is string && data.lastMovementId.size() > 0;
+    }
+
+    match /workspaces/{workspaceId}/rollBalances/{balanceId} {
+      allow get, list: if activeOwner(workspaceId);
+      allow delete: if false;
+      allow create: if activeOwner(workspaceId)
+        && validRollBalance(request.resource.data)
+        && request.resource.data.revision == 1
+        && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId))
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.balanceDocumentId == balanceId
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.type == 'in'
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.previousAvailable == 0
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.nextAvailable == request.resource.data.available
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.revision == 1;
+      allow update: if activeOwner(workspaceId)
+        && validRollBalance(request.resource.data)
+        && request.resource.data.materialId == resource.data.materialId
+        && request.resource.data.rollId == resource.data.rollId
+        && request.resource.data.revision == resource.data.revision + 1
+        && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId))
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.balanceDocumentId == balanceId
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.nextAvailable == request.resource.data.available
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.revision == request.resource.data.revision
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockMovements/$(request.resource.data.lastMovementId)).data.previousAvailable == resource.data.available;
+
+    }
+
+    match /workspaces/{workspaceId}/stockMovements/{movementId} {
+      allow get, list: if activeOwner(workspaceId);
+      allow create: if activeOwner(workspaceId)
+        && request.resource.data.keys().hasAll([
+          'movementId', 'operationId', 'balanceDocumentId', 'materialId', 'rollId',
+          'type', 'quantity', 'previousAvailable', 'nextAvailable',
+          'revision', 'reason', 'actorUid', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'movementId', 'operationId', 'balanceDocumentId', 'materialId', 'rollId',
+          'type', 'quantity', 'previousAvailable', 'nextAvailable',
+          'revision', 'reason', 'actorUid', 'createdAt'
+        ])
+        && request.resource.data.movementId == movementId
+        && request.resource.data.operationId is string
+        && request.resource.data.balanceDocumentId is string
+        && request.resource.data.materialId is string
+        && request.resource.data.rollId is string
+        && request.resource.data.type in ['in', 'out', 'adj']
+        && request.resource.data.quantity is number
+        && (request.resource.data.type == 'adj'
+          ? request.resource.data.quantity != 0
+          : request.resource.data.quantity > 0)
+        && request.resource.data.previousAvailable is number
+        && request.resource.data.nextAvailable is number
+        && request.resource.data.nextAvailable >= 0
+        && (request.resource.data.type == 'out'
+          ? request.resource.data.nextAvailable == request.resource.data.previousAvailable - request.resource.data.quantity
+          : request.resource.data.nextAvailable == request.resource.data.previousAvailable + request.resource.data.quantity)
+        && request.resource.data.revision is int
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() <= 240
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId))
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.materialId == request.resource.data.materialId
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.rollId == request.resource.data.rollId
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.available == request.resource.data.nextAvailable
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.revision == request.resource.data.revision
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.lastMovementId == movementId
+        && (exists(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId))
+          ? get(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.available == request.resource.data.previousAvailable
+            && get(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.revision + 1 == request.resource.data.revision
+          : request.resource.data.type == 'in'
+            && request.resource.data.previousAvailable == 0
+            && request.resource.data.revision == 1)
+        && (request.resource.data.reason == 'purchase-invoice'
+          ? request.resource.data.type == 'in'
+            && request.resource.data.previousAvailable == 0
+            && request.resource.data.revision == 1
+            && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId))
+            && request.resource.data.movementId in getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.movementIds
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].keys().hasAll(['materialId', 'rollId', 'quantity', 'unitCost', 'warehouse'])
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].keys().hasOnly(['materialId', 'rollId', 'quantity', 'unitCost', 'warehouse'])
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].materialId == request.resource.data.materialId
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].rollId == request.resource.data.rollId
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].quantity == request.resource.data.quantity
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].unitCost is number
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].unitCost >= 0
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].warehouse in ['1', '2', '3']
+          : (request.resource.data.reason in ['sale-void', 'sale-restore']
+            ? existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.operationId))
+              && request.resource.data.movementId in getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.operationId)).data.movementIds
+              && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.operationId)).data.action == (request.resource.data.reason == 'sale-void' ? 'void' : 'restore')
+              && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].materialId == request.resource.data.materialId
+              && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].rollId == request.resource.data.rollId
+              && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].quantity == request.resource.data.quantity
+            : true));
+      allow update, delete: if false;
+    }
+
+    match /workspaces/{workspaceId}/stockPurchases/{purchaseId} {
+      allow get, list: if activeOwner(workspaceId);
+      allow create: if activeOwner(workspaceId)
+        && request.resource.data.keys().hasAll(['purchaseId', 'linesByMovementId', 'movementIds', 'actorUid', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['purchaseId', 'linesByMovementId', 'movementIds', 'actorUid', 'createdAt'])
+        && request.resource.data.purchaseId == purchaseId
+        && request.resource.data.linesByMovementId is map
+        && request.resource.data.linesByMovementId.keys().size() > 0
+        && request.resource.data.linesByMovementId.keys().size() <= 100
+        && request.resource.data.movementIds is list
+        && request.resource.data.movementIds.size() == request.resource.data.linesByMovementId.keys().size()
+        && request.resource.data.linesByMovementId.keys().hasOnly(request.resource.data.movementIds)
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.createdAt is timestamp;
+      allow update, delete: if false;
+    }
+
+    match /workspaces/{workspaceId}/stockSales/{saleId} {
+      allow get, list: if activeOwner(workspaceId);
+      allow create: if activeOwner(workspaceId)
+        && request.resource.data.keys().hasAll(['saleId', 'lines', 'movementIds', 'actorUid', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['saleId', 'lines', 'movementIds', 'actorUid', 'createdAt'])
+        && request.resource.data.saleId == saleId
+        && request.resource.data.lines is list
+        && request.resource.data.lines.size() > 0
+        && request.resource.data.lines.size() <= 100
+        && request.resource.data.movementIds is list
+        && request.resource.data.movementIds.size() > 0
+        && request.resource.data.movementIds.size() <= 100
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.createdAt is timestamp;
+      allow update, delete: if false;
+    }
+
+
+    match /workspaces/{workspaceId}/stockSaleStates/{saleId} {
+      allow get, list: if activeOwner(workspaceId);
+      allow create: if activeOwner(workspaceId)
+        && request.resource.data.keys().hasAll(['saleId', 'state', 'revision', 'updatedAt', 'updatedBy', 'lastChangeId'])
+        && request.resource.data.keys().hasOnly(['saleId', 'state', 'revision', 'updatedAt', 'updatedBy', 'lastChangeId'])
+        && request.resource.data.saleId == saleId
+        && request.resource.data.state == 'active'
+        && request.resource.data.revision == 1
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.lastChangeId == ''
+        && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSales/$(saleId));
+      allow update: if activeOwner(workspaceId)
+        && request.resource.data.saleId == resource.data.saleId
+        && request.resource.data.state in ['active', 'void']
+        && request.resource.data.state != resource.data.state
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.lastChangeId is string
+        && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.lastChangeId))
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.lastChangeId)).data.saleId == saleId
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.lastChangeId)).data.toState == request.resource.data.state
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.lastChangeId)).data.revision == request.resource.data.revision
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'revision', 'updatedAt', 'updatedBy', 'lastChangeId']);
+      allow delete: if false;
+    }
+
+    match /workspaces/{workspaceId}/stockSaleStateChanges/{changeId} {
+      allow get, list: if activeOwner(workspaceId);
+      allow create: if activeOwner(workspaceId)
+        && request.resource.data.keys().hasAll(['changeId', 'saleId', 'action', 'fromState', 'toState', 'revision', 'movementIds', 'linesByMovementId', 'actorUid', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['changeId', 'saleId', 'action', 'fromState', 'toState', 'revision', 'movementIds', 'linesByMovementId', 'actorUid', 'createdAt'])
+        && request.resource.data.changeId == changeId
+        && request.resource.data.saleId is string
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSales/$(request.resource.data.saleId))
+        && request.resource.data.action in ['void', 'restore']
+        && request.resource.data.fromState == (request.resource.data.action == 'void' ? 'active' : 'void')
+        && request.resource.data.toState == (request.resource.data.action == 'void' ? 'void' : 'active')
+        && request.resource.data.revision is int
+        && request.resource.data.movementIds is list
+        && request.resource.data.movementIds.size() > 0
+        && request.resource.data.movementIds.size() <= 100
+        && request.resource.data.linesByMovementId is map
+        && request.resource.data.linesByMovementId.keys().size() == request.resource.data.movementIds.size()
+        && request.resource.data.linesByMovementId.keys().hasOnly(request.resource.data.movementIds)
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.createdAt is timestamp;
+      allow update, delete: if false;
+    }
+
+    // Preserve each user's private legacy namespace; this does not share it.
+    match /users/{userId}/{document=**} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

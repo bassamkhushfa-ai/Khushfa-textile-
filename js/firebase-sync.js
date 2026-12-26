@@ -1,7 +1,14 @@
 (function(){
   var CFG={apiKey:"AIzaSyAJzeLxBzZlJWh6v1ygE29dnxrkbFCdtlE",authDomain:"khushfa-textile.firebaseapp.com",projectId:"khushfa-textile",storageBucket:"khushfa-textile.firebasestorage.app",messagingSenderId:"673514170975",appId:"1:673514170975:web:68870f23a23885dee349ea"};
   var B="https://www.gstatic.com/firebasejs/10.12.2/";
+  function validOwnerSession(authUid){
+    var session=window.KHUSHFA_WORKSPACE_SESSION;
+    return !!session&&session.role==="owner"&&typeof session.uid==="string"&&session.uid.length>0&&session.uid===authUid&&session.workspaceId===authUid;
+  }
+  var initialSession=window.KHUSHFA_WORKSPACE_SESSION;
+  if(!initialSession||!validOwnerSession(initialSession.uid))return;
   var MK="khushfa-sync-meta",meta=null,fb=null,uid=null,email="",timer=null,unsubs=[],state="loading",lastErr="",syncReady=false,syncInit={};
+  window.KHUSHFA_SYNC_STATUS=function(){return Object.freeze({ready:syncReady,uid:uid});};
   try{meta=JSON.parse(localStorage.getItem(MK)||"null");}catch(e){}
   if(!meta||!meta.jobs||!meta.fabs)meta={jobs:{},fabs:{},uid:null};
   meta.cats=meta.cats||{};meta.whs=meta.whs||{};meta.whf=meta.whf||{};meta.inv=meta.inv||{};meta.invg=meta.invg||{};meta.stk=meta.stk||{};meta.stkg=meta.stkg||{};meta.mov=meta.mov||{};meta.sal=meta.sal||{};meta.pur=meta.pur||{};
@@ -31,6 +38,7 @@
   }
 
   function resolveConflict(key,choice){
+    if(!validOwnerSession(uid))return;
     var c=conflicts[key];if(!c||!window.KAPP)return;
     if(!syncReady){alert("انتظر اكتمال تحميل بيانات السحابة قبل حل التعارض.");return;}
     var col=c.col,id=String(c.id),remote=c.remote,changes={jobs:{},fabs:{},cats:{},whs:{},whf:{},inv:{},invg:{},stk:{},stkg:{},mov:{},sal:{},pur:{}};
@@ -102,7 +110,7 @@
   /* ---------- push (local -> cloud) ---------- */
   var syncRunning=false,syncQueued=false,syncTask=null;
   function push(){
-    if(!fb||!uid||!window.KAPP||!syncReady)return Promise.resolve();
+    if(!validOwnerSession(uid)||!fb||!uid||!window.KAPP||!syncReady)return Promise.resolve();
     if(syncRunning){syncQueued=true;return syncTask||Promise.resolve();}
     syncRunning=true;syncQueued=false;lastErr="";
     var sn=window.KAPP.snap(),tasks=[],changed=false,u;
@@ -192,12 +200,13 @@
     });
     return syncTask;
   }
-  window.__ks=function(){if(window.__ksApplying)return;clearTimeout(timer);timer=setTimeout(push,1200);};
+  window.__ks=function(){if(!validOwnerSession(uid)||window.__ksApplying)return;clearTimeout(timer);timer=setTimeout(push,1200);};
   document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){clearTimeout(timer);push();}});
 
   /* ---------- print requests (phone -> laptop) ---------- */
   window.__ksPrint=function(o){
     return new Promise(function(res,rej){
+      if(!validOwnerSession(uid)){rej("unauthorized");return;}
       if(!fb||!uid){rej("login");return;}
       if(!navigator.onLine){rej("offline");return;}
       var done=false,t=setTimeout(function(){if(!done){done=true;rej("timeout");}},9000);
@@ -207,11 +216,11 @@
         .catch(function(e){if(!done){done=true;clearTimeout(t);rej((e&&e.code)||"error");}});
     });
   };
-  window.__ksDel=function(id){try{if(fb&&uid)fb.delDoc(fb.doc(fb.db,"users",uid,"jobs",id)).catch(function(){});}catch(e){}};
+  window.__ksDel=function(id){try{if(validOwnerSession(uid)&&fb&&uid)fb.delDoc(fb.doc(fb.db,"users",uid,"jobs",id)).catch(function(){});}catch(e){}};
 
   /* ---------- pull (cloud -> local) ---------- */
   function onDocs(col,docs){
-    if(!window.KAPP)return;
+    if(!validOwnerSession(uid)||!window.KAPP)return;
     var sn=window.KAPP.snap(),ch={jobs:{},fabs:{},cats:{},whs:{},whf:{},inv:{},invg:{},stk:{},stkg:{},mov:{},sal:{},pur:{}},us={},any=false;
     docs.forEach(function(d){
       var id=d.id,x=d.data(),m=meta[col][id];
@@ -249,6 +258,7 @@
     if(any)push();
   }
   function listen(){
+    if(!validOwnerSession(uid)||!fb||!uid)return;
     unsubs.forEach(function(f){try{f();}catch(e){}});unsubs=[];
     syncReady=false;syncInit={};
     var cols=["jobs","fabs","cats","whs","whf","inv","invg","stk","stkg","mov","sal","pur"];
@@ -266,14 +276,13 @@
 
   /* ---------- start ---------- */
   Promise.all([import(B+"firebase-app.js"),import(B+"firebase-auth.js"),import(B+"firebase-firestore.js")]).then(function(m){
-    var app=m[0].initializeApp(CFG),A=m[1],F=m[2];
+    var app=m[0].getApps().length?m[0].getApp():m[0].initializeApp(CFG),A=m[1],F=m[2];
     var auth=A.getAuth(app),db;
-    try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});}
-    catch(e){db=F.getFirestore(app);}
+    db=F.getFirestore(app);
     fb={auth:auth,db:db,signIn:A.signInWithEmailAndPassword,signOut:A.signOut,doc:F.doc,setDoc:F.setDoc,runTransaction:F.runTransaction,getDoc:F.getDoc,delDoc:F.deleteDoc,collection:F.collection,onSnapshot:F.onSnapshot};
     state="ready";
     A.onAuthStateChanged(auth,function(u){
-      if(u){
+      if(u&&validOwnerSession(u.uid)){
         uid=u.uid;email=u.email||"";
         if(meta.uid&&meta.uid!==uid)meta={jobs:{},fabs:{},cats:{},whs:{},whf:{},inv:{},invg:{},stk:{},stkg:{},mov:{},sal:{},pur:{},uid:uid};
         meta.uid=uid;saveMeta();

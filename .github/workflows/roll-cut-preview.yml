@@ -1,0 +1,34 @@
+name: Deploy isolated roll-cut test preview
+
+on:
+  push:
+    branches:
+      - feature/employee-spark-sale-requests-clean
+    paths:
+      - "roll-cut-preview/**"
+      - "firebase.roll-cut-preview.json"
+      - ".github/workflows/roll-cut-preview.yml"
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout test-only files
+        uses: actions/checkout@v4
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/673514170975/locations/global/workloadIdentityPools/khushfa-github/providers/github-khushfa
+          service_account: khushfa-github-deploy@khushfa-textile.iam.gserviceaccount.com
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+      - name: Deploy test-only Hosting preview channel
+        run: firebase hosting:channel:deploy roll-cut-test --expires 7d --project khushfa-textile --config firebase.roll-cut-preview.json
