@@ -1974,7 +1974,14 @@
     else if(skScreen==="account")h=skHtmlAccount();
     else if(skScreen==="rep")h=skHtmlRep();
     else h=skHtmlHome();
+    var employeeTools=document.getElementById("employeeManagerTools");
+    var employeeToolsParking=document.getElementById("employeeManagerToolsParking");
+    if(employeeTools&&employeeToolsParking&&employeeTools.parentNode!==employeeToolsParking)employeeToolsParking.appendChild(employeeTools);
     stkView.innerHTML=h;
+    if(skScreen==="settings"&&!isEmployeeSession&&employeeTools){
+      var employeeToolsSlot=document.getElementById("employeeManagerToolsSlot");
+      if(employeeToolsSlot)employeeToolsSlot.appendChild(employeeTools);
+    }
     if(skScreen==="grp")skSearch(skQ);
     if(skScreen==="sales")skSalesList("");
     if(skScreen==="accounts")skAccountsList("");
@@ -2036,6 +2043,7 @@
     return skTop("المزيد")
       +'<section class="sk-module-group"><h3>إدارة الزبائن</h3><div class="sk-module-grid"><button type="button" class="sk-module primary" data-act="accounts"><span class="sk-module-icon">💳</span><b>بطاقة حساب</b><small>إنشاء حسابات البيع الآجل وإدخال رصيد أول المدة ومتابعة الدفعات</small></button></div></section>'
       +'<section class="sk-module-group"><h3>المشتريات</h3><div class="sk-module-grid"><button type="button" class="sk-module primary" data-act="purchase"><span class="sk-module-icon">🛒</span><b>فاتورة شراء</b><small>إدخال المشتريات وإضافة الرولات إلى مجموعة مواد خارجية</small></button></div></section>'
+      +'<div id="employeeManagerToolsSlot"></div>'
       +'<section class="job"><h3>إعدادات العملة</h3><p style="color:var(--mute)">سعر الصرف مخفي عن شاشة العمل والفواتير، ويمكن تغييره من هنا فقط.</p><div class="kv"><span>السعر الحالي</span><b>1 = '+fmoney(skRate())+' ليرة سورية جديدة</b></div><button type="button" class="primary" data-act="fx">تعديل سعر الصرف</button></section>'
       +'<section class="job"><h3>النسخ الاحتياطي للبيانات</h3><p style="color:var(--mute)">احفظ نسخة من بيانات المتجر وصوره على جهازك، أو استرجع نسخة سابقة مع دمج البيانات دون حذف الموجود حالياً.</p><div class="bar"><button type="button" class="primary" data-act="backup">💾 إنشاء نسخة احتياطية</button><button type="button" data-act="restore">📥 استرجاع نسخة</button></div><input id="backupRestoreInput" type="file" accept=".json,application/json" hidden></section>';
   }
