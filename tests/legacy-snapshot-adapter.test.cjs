@@ -135,6 +135,17 @@ assert.match(duplicateStockError.message, /same=0/);
 assert.match(duplicateStockError.message, /keys0=id,name/);
 assert.match(duplicateStockError.message, /keys1=id,name/);
 assert.match(duplicateStockError.message, /refs=0,0,0/);
+const identicalDuplicateSnapshot = { ...snapshot, stk: [snapshot.stk[0], JSON.parse(JSON.stringify(snapshot.stk[0]))] };
+const identicalDuplicateOriginal = JSON.stringify(identicalDuplicateSnapshot);
+const identicalDuplicateResult = adaptLegacySnapshot(identicalDuplicateSnapshot);
+assert.equal(identicalDuplicateResult.sourceManifest.stk.count, 1);
+assert.deepEqual(identicalDuplicateResult.sourceManifest.stk.ids, ['mat-1']);
+assert.equal(identicalDuplicateResult.managerFinance.legacyInventoryRecords.length, 1);
+assert.equal(identicalDuplicateResult.managerFinance.inventory.length, 2);
+assert.deepEqual(JSON.stringify(identicalDuplicateSnapshot), identicalDuplicateOriginal);
+assert.equal(identicalDuplicateResult.managerFinance.purchases[0].lines[0].mid, 'mat-1');
+assert.equal(identicalDuplicateResult.managerFinance.saleCosts[0].lines[0].mid, 'mat-1');
+
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, jobs: { 'job-key': { id: 'different-id' } } }), /JOB_KEY_ID_MISMATCH/);
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, mov: [{ id: 'bad-mov', mid: 'missing', rid: 'x', t: 'in', q: 1 }] }), /MOVEMENT_ROLL_NOT_FOUND/);
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, sal: [{ id: 'bad-sale', lines: [{ q: 1, p: 2 }] }] }), /INVALID_HISTORICAL_LINE_COST/);
