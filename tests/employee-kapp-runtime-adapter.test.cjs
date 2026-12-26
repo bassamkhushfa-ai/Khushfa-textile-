@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const { createEmployeeKappRuntimeAdapter, validateEmployeePayload } = require('../js/employee-kapp-runtime-adapter');
+const { createEmployeeKappRuntimeAdapter, validateEmployeePayload, buildManagerKappRemotePatch } = require('../js/employee-kapp-runtime-adapter');
 const maps = ['jobs','fabs','cats','whs','whf','inv','invg','stk','stkg','mov','sal','pur'];
 function payload() { const out = {}; for (const key of maps) out[key] = {}; out.open = {}; return out; }
 function session(role) { return { uid:'u1', storeId:'store1', role, emailVerified:true, membershipActive:true }; }
