@@ -52,11 +52,14 @@ function fixture(role='manager'){
    refreshEmployeeSnapshot:async()=>storeSyncCalls.push('employee-refresh')
   }),
   createEmployeeKappSaveHook:options=>{saveHookOptions=options;return{flush:async()=>({committed:true}),pending:()=>false,stop(){}};},
-  createManagerInvitationAdapter:()=>({
-   createInvite:async email=>{inviteCalls.push(email);return{storeId:'manager-1',inviteId:'invite-1',email,expiresAt:123};},
-   listEmployees:async()=>[{uid:'staff-1',email:'staff@example.com',active:true}],
-   setEmployeeActive:async(uid,active)=>({uid,active})
-  })
+  createManagerInvitationAdapter:()=>{
+   let employeeActive=true;
+   return {
+    createInvite:async email=>{inviteCalls.push(email);return{storeId:'manager-1',inviteId:'invite-1',email,expiresAt:123};},
+    listEmployees:async()=>[{uid:'staff-1',email:'staff@example.com',active:employeeActive}],
+    setEmployeeActive:async(uid,active)=>{employeeActive=active;return{uid,active};}
+   };
+  }
  };
  let reloads=0;
  const root={document,location:{href:'https://khushfa-textile.web.app/',search:'',reload:()=>{reloads++;}},
@@ -101,6 +104,20 @@ test('manager can create a shareable invitation URL and list employees',async()=
  assert.deepEqual(synced,{refreshed:true,storeId:'manager-1'});
  assert.deepEqual(f.storeSyncCalls,['readback','publish']);
  assert.equal(f.list.children.length,1);
+});
+
+test('manager can deactivate and reactivate an employee from the visible employee list',async()=>{
+ const f=fixture();
+ await f.bootstrap.start();
+ await f.bootstrap.refreshEmployees();
+ assert.equal(f.list.children.length,1);
+ assert.equal(f.list.children[0].children[1].textContent,'تعطيل');
+ await f.list.children[0].children[1].listeners.click();
+ assert.equal(f.result.textContent,'تم تعطيل حساب الموظف.');
+ assert.equal(f.list.children[0].children[1].textContent,'إعادة تفعيل');
+ await f.list.children[0].children[1].listeners.click();
+ assert.equal(f.result.textContent,'تمت إعادة تفعيل حساب الموظف.');
+ assert.equal(f.list.children[0].children[1].textContent,'تعطيل');
 });
 
 test('employee session never exposes manager invitation controls',async()=>{
