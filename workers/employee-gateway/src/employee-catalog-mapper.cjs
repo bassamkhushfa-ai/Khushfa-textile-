@@ -36,6 +36,24 @@ function buildEmployeeCatalogProjection(snapshot, options = {}) {
     fail("valid_updated_at_required");
   }
 
+  // Validate identities before the broader audit so malformed IDs have a
+  // deterministic mapper error and can never become Firestore document paths.
+  for (const material of snapshot.materials) {
+    if (!material || typeof material !== "object") fail("invalid_material");
+    if (material.external) continue;
+    const materialId = String(material.id ?? "");
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(materialId)) {
+      fail("invalid_material_identity_or_group", { materialId });
+    }
+    if (!Array.isArray(material.rolls)) fail("invalid_roll_list", { materialId });
+    for (const roll of material.rolls) {
+      const rollId = String(roll?.id ?? "");
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(rollId)) {
+        fail("invalid_roll_identity", { materialId, rollId });
+      }
+    }
+  }
+
   const audit = auditStock(snapshot);
   if (audit.counts.errors) fail("stock_audit_failed", audit.issues.filter((issue) => issue.severity === "error"));
 
