@@ -74,3 +74,11 @@ test("delegated stock action binder dispatches dynamic descendant controls", () 
   });
   assert.equal(calls.length, 1);
 });
+
+test("sale line quantity field closes before price and keeps roll allocation inside its material row", () => {
+  const line = sectionBetween("function skLineHtml(l,i,mp)", "function skAllocPanel(index)");
+  assert.match(line, /placeholder="أدخل الكمية"[^]*?\+'><\\/div><\\/div>'\\s*\+ '<div><label>سعر المتر/);
+  assert.match(line, /data-i=/);
+  assert.match(line, /skAllocPanel\(i\)/);
+  assert.match(line, /\+ '\\<\\/div>';/);
+});
