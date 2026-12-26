@@ -9,6 +9,8 @@ const root = path.resolve(__dirname, "../../..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const startup = fs.readFileSync(path.join(root, "js/secure-startup.js"), "utf8");
 const sync = fs.readFileSync(path.join(root, "js/firebase-sync.js"), "utf8");
+const photoStore = fs.readFileSync(path.join(root, "js/photo-store.js"), "utf8");
+const measurementApp = fs.readFileSync(path.join(root, "js/measurement-app.js"), "utf8");
 const warehouseHtml = fs.readFileSync(path.join(root, "khushfa-wh-sales.html"), "utf8");
 
 test("index loads only the secure startup before app modules", () => {
@@ -55,6 +57,16 @@ test("owner local storage is namespaced before legacy application modules load",
   assert.ok(install >= 0 && scripts > install && loop > scripts);
   assert.ok(startup.includes("khushfa:workspace-storage:v1:"));
   assert.ok(startup.includes("__legacy_owner_migration_v1__"));
+});
+
+test("photo and sofa IndexedDB stores are isolated and migrated before app modules load", () => {
+  const prepare = startup.indexOf("await prepareWorkspaceDatabases(uid)");
+  const scripts = startup.indexOf("var scripts = mode === \\"warehouse\\"");
+  assert.ok(prepare >= 0 && scripts > prepare);
+  assert.ok(startup.includes("khushfa:workspace-db:v1:"));
+  assert.ok(startup.includes("__khushfa_idb_migration_v1__"));
+  assert.ok(photoStore.includes('(g.KHUSHFA_DB_PREFIX || "") + "khushfa-measure"'));
+  assert.ok(measurementApp.includes('(window.KHUSHFA_DB_PREFIX || "") + "khushfa-sofa"'));
 });
 
 test("startup and sync do not enable shared persistent Firestore cache", () => {
