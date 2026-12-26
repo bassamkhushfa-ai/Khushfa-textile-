@@ -179,3 +179,10 @@ A new emulator test now runs two real Firestore client transactions against the 
 The test uses the Firestore Emulator with security rules disabled only inside the isolated test context so it can focus on transaction contention; it does not alter production rules or data. It reuses the pure roll planner and revision assertion inside each transaction callback. This validates the Firestore transaction primitive under a forced race, but it is **not yet the manager approval implementation**: no production paths write these balance documents, no invoice is created, and no request is approved. The workflow now runs this test as a separate CI step.
 
 The remaining integration blocker is unchanged: first migrate or gate every legacy stock mutation and asynchronous sync path, then implement the manager transaction against authoritative inventory and invoice data, and only then test the complete approval flow with security rules enabled.
+
+
+## Read-only reconciliation input from the app backup
+
+The production app's existing **Create backup** export uses the `khushfa-measure` JSON format and stores the authoritative legacy arrays under `stk` (materials/rolls), `mov` (stock movements), and `sal` (sales). The ledger module now includes `extractLegacyStockSnapshotFromBackup(backup)`, a read-only adapter that validates this format and passes copies of those three arrays to the migration planner. It does not modify the backup or write to Firestore.
+
+Two additional tests cover extraction from a realistic backup and rejection of incomplete or unrelated files. The next reconciliation step requires a real, current backup from the owner device; without it, no actual balance match report can be claimed. Do not restore or import the backup as part of this audit.
