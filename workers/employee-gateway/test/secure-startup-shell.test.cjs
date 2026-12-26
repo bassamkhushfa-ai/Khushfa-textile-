@@ -50,7 +50,7 @@ test("account switches after owner startup force a clean page reload", () => {
 });
 \ntest("owner local storage is namespaced before legacy application modules load", () => {
   const install = startup.indexOf("installOwnerStorage(uid)");
-  const scripts = startup.indexOf("var scripts = [");
+  const scripts = startup.indexOf("var scripts = mode === \"warehouse\"");
   const loop = startup.indexOf("await loadScript(scripts[i])");
   assert.ok(install >= 0 && scripts > install && loop > scripts);
   assert.ok(startup.includes("khushfa:workspace-storage:v1:"));
