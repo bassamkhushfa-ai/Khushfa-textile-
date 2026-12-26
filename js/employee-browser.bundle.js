@@ -3891,22 +3891,22 @@
               const label = document.createElement("span");
               label.textContent = employee.email + (employee.active ? " \u2014 \u0646\u0634\u0637" : " \u2014 \u0645\u0639\u0637\u0651\u0644");
               row.appendChild(label);
-              if (employee.active) {
-                const button = document.createElement("button");
-                button.type = "button";
-                button.textContent = "\u062A\u0639\u0637\u064A\u0644";
-                button.addEventListener("click", async () => {
-                  button.disabled = true;
-                  try {
-                    await managerInvitationAdapter.setEmployeeActive(employee.uid, false);
-                    await refreshEmployees();
-                  } catch (error) {
-                    setStatus("\u062A\u0639\u0630\u0631 \u062A\u0639\u0637\u064A\u0644 \u0627\u0644\u0645\u0648\u0638\u0641: " + String(error && (error.code || error.message) || error));
-                    button.disabled = false;
-                  }
-                });
-                row.appendChild(button);
-              }
+              const button = document.createElement("button");
+              button.type = "button";
+              button.textContent = employee.active ? "\u062A\u0639\u0637\u064A\u0644" : "\u0625\u0639\u0627\u062F\u0629 \u062A\u0641\u0639\u064A\u0644";
+              button.addEventListener("click", async () => {
+                button.disabled = true;
+                const nextActive = !employee.active;
+                try {
+                  await managerInvitationAdapter.setEmployeeActive(employee.uid, nextActive);
+                  setStatus(nextActive ? "\u062A\u0645\u062A \u0625\u0639\u0627\u062F\u0629 \u062A\u0641\u0639\u064A\u0644 \u062D\u0633\u0627\u0628 \u0627\u0644\u0645\u0648\u0638\u0641." : "\u062A\u0645 \u062A\u0639\u0637\u064A\u0644 \u062D\u0633\u0627\u0628 \u0627\u0644\u0645\u0648\u0638\u0641.");
+                  await refreshEmployees();
+                } catch (error) {
+                  setStatus((nextActive ? "\u062A\u0639\u0630\u0631\u062A \u0625\u0639\u0627\u062F\u0629 \u062A\u0641\u0639\u064A\u0644 \u0627\u0644\u0645\u0648\u0638\u0641: " : "\u062A\u0639\u0630\u0631 \u062A\u0639\u0637\u064A\u0644 \u0627\u0644\u0645\u0648\u0638\u0641: ") + String(error && (error.code || error.message) || error));
+                  button.disabled = false;
+                }
+              });
+              row.appendChild(button);
               employeeList.appendChild(row);
             });
           }
