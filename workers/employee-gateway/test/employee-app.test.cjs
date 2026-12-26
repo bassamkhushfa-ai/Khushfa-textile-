@@ -1,0 +1,45 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "../../..");
+const employee = fs.readFileSync(path.join(root, "js/employee-app.js"), "utf8");
+const startup = fs.readFileSync(path.join(root, "js/secure-startup.js"), "utf8");
+
+test("employee interface is isolated behind a verified employee session", () => {
+  assert.ok(employee.includes('session.role !== "employee"'));
+  assert.ok(employee.includes("context.session !== session"));
+  assert.ok(employee.includes("session.uid"));
+  assert.ok(employee.includes("session.workspaceId"));
+});
+
+test("employee interface reads only the non-financial catalog projection", () => {
+  assert.ok(employee.includes('"employeeCatalog"'));
+  assert.ok(!/collection\(context\.db,\s*["'](?:stk|mov|sal|pur|cats|whs|whf|inv|invg|stkg)["']/.test(employee));
+  assert.ok(!employee.includes("localStorage"));
+  assert.ok(!employee.includes("purchasePrice"));
+  assert.ok(!employee.includes("costPrice"));
+  assert.ok(!employee.includes("profit"));
+});
+
+test("employee can submit a pending sale request but cannot write canonical business records", () => {
+  assert.ok(employee.includes('"saleRequests"'));
+  assert.ok(employee.includes('status: "pending"'));
+  assert.ok(employee.includes("api.setDoc"));
+  assert.ok(!/collection\(context\.db,\s*["'](?:stk|mov|sal|pur)["']/.test(employee));
+  assert.ok(!employee.includes("api.runTransaction"));
+  assert.ok(employee.includes("لم تُخصم الكميات ولم تُنشأ فاتورة بعد"));
+});
+
+test("employee startup is selected only after verified workspace role resolution", () => {
+  const employeeStart = startup.indexOf("async function startEmployeeApp");
+  assert.ok(employeeStart >= 0);
+  const handlerStart = startup.indexOf("async function handleUser", employeeStart);
+  const employeeBody = startup.slice(employeeStart, handlerStart < 0 ? undefined : handlerStart);
+  assert.ok(employeeBody.includes('role === "employee"'));
+  assert.ok(employeeBody.includes("js/employee-app.js"));
+  assert.ok(!employeeBody.includes("js/measurement-app.js"));
+  assert.ok(!employeeBody.includes("js/firebase-sync.js"));
+});
