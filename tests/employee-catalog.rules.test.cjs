@@ -52,6 +52,12 @@ test.before(async () => {
     await setDoc(doc(db, "workspaces/ws1/employeeCatalog/material-1__roll-01"), roll("roll-01", {
       updatedAt: new Date("2026-12-26T08:00:00Z")
     }));
+    // Canonical legacy records remain private to the UID namespace.
+    await setDoc(doc(db, "users/owner1/stk/material-1"), {
+      d: JSON.stringify({ id: "material-1", buy: "4", ws: "12.5" }),
+      u: 1,
+      del: false
+    });
   });
 });
 
@@ -127,6 +133,17 @@ test("disabled, unrelated, and anonymous users cannot read the projection", asyn
   await assertFails(getDoc(doc(env.authenticatedContext("disabled1").firestore(), ref)));
   await assertFails(getDoc(doc(env.authenticatedContext("stranger").firestore(), ref)));
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), ref)));
+});
+
+
+test("employee cannot read the owner's private legacy inventory namespace", async () => {
+  const employeeDb = env.authenticatedContext("employee1").firestore();
+  const ownerDb = env.authenticatedContext("owner1").firestore();
+  const ownerStock = doc(employeeDb, "users/owner1/stk/material-1");
+  await assertFails(getDoc(ownerStock));
+  const ownStock = doc(ownerDb, "users/owner1/stk/material-1");
+  const ownerSnap = await assertSucceeds(getDoc(ownStock));
+  assert.equal(JSON.parse(ownerSnap.data().d).buy, "4");
 });
 
 test("owner can delete a projection entry", async () => {
