@@ -15,7 +15,8 @@
     "test:workspace-links-rules": "firebase emulators:exec --config firebase.employee-requests.test.json --only firestore --project demo-khushfa-workspace-links \"node --test tests/workspace-links.rules.test.cjs\"",
     "test:firestore-workspace-discovery": "node --test workers/employee-gateway/test/firestore-workspace-discovery.test.cjs",
     "test:auth-bootstrap": "node --test workers/employee-gateway/test/auth-bootstrap.test.cjs",
-    "test:workspace-storage": "node --test workers/employee-gateway/test/workspace-storage.test.cjs"
+    "test:workspace-storage": "node --test workers/employee-gateway/test/workspace-storage.test.cjs",
+    "test:secure-startup-shell": "node --test workers/employee-gateway/test/secure-startup-shell.test.cjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
