@@ -36,6 +36,7 @@ function fixture(role='manager'){
   firebaseBridge:{create:()=>({initialize:async()=>firebase})},
   firebaseSdkModuleLoader:{create:()=>({load:async()=>({})})},
   createEmployeeLoginView:()=>({}),
+  createEmployeeDeviceUnlock:()=>({supported:()=>false,hasCredential:async()=>false,enroll:async()=>{},unlock:async()=>{}}),
   createEmployeeAuthComposition:options=>{
    compositionOptions=options;
    return {start:async()=>{
