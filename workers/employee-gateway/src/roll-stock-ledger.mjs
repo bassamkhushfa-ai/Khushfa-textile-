@@ -126,8 +126,9 @@ export function planLegacyRollBalanceMigration(snapshot, existingBalances = {}) 
     if (!material || material.external) continue;
     const materialId = String(material.id ?? "");
     if (!materialId || materialId.includes("|") || materialsById.has(materialId)) fail("duplicate_or_missing_material_identity");
+    if (!Array.isArray(material.rolls)) fail("invalid_legacy_roll_list");
     materialsById.set(materialId, material);
-    for (const roll of Array.isArray(material.rolls) ? material.rolls : []) {
+    for (const roll of material.rolls) {
       const rollId = String(roll?.id ?? "");
       if (!rollId || rollId.includes("|")) fail("missing_roll_identity");
       const key = keyOf(materialId, rollId);
@@ -161,7 +162,7 @@ export function planLegacyRollBalanceMigration(snapshot, existingBalances = {}) 
     if (!rollKeys.has(key)) fail("movement_references_missing_roll");
     const quantity = strictQuantity(movement.q);
     if (!["in", "out", "adj"].includes(movement.t)) fail("invalid_movement_type");
-    if (movement.t !== "adj" && quantity <= 0) fail("invalid_movement_quantity");
+    if (movement.t === "adj" ? quantity === 0 : quantity <= 0) fail("invalid_movement_quantity");
   }
   for (const sale of snapshot.sales) {
     if (!sale || sale.void) continue;
