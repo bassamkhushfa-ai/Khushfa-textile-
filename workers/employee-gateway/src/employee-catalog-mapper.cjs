@@ -56,7 +56,11 @@ function buildEmployeeCatalogProjection(snapshot, options = {}) {
     const materialId = String(material.id ?? "");
     const groupId = String(material.gid ?? "");
     const groupName = groups.get(groupId);
-    if (!/^[A-Za-z0-9_-]{1,80}$/.test(materialId) || !groupName) {
+    const materialName = String(material.name ?? "").trim();
+    const materialNumber = String(material.num ?? "");
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(materialId) || !groupName ||
+        materialName.length < 1 || materialName.length > 160 ||
+        groupName.length > 120 || materialNumber.length > 80) {
       fail("invalid_material_identity_or_group", { materialId, groupId });
     }
     if (!Array.isArray(material.rolls)) fail("invalid_roll_list", { materialId });
@@ -90,14 +94,17 @@ function buildEmployeeCatalogProjection(snapshot, options = {}) {
         fail("invalid_warehouse", { balanceKey, warehouse: warehouseRaw });
       }
 
+      const rollLabel = String(roll.name ?? "").trim() || "رول";
+      if (rollLabel.length > 80) fail("invalid_roll_label", { balanceKey });
+
       documents.push(Object.freeze({
         catalogId,
         materialId,
-        materialName: String(material.name ?? "").trim(),
+        materialName,
         groupName,
-        materialNumber: String(material.num ?? ""),
+        materialNumber,
         rollId,
-        rollLabel: String(roll.name ?? "").trim() || "رول",
+        rollLabel,
         availableQuantity: audit.balances[balanceKey],
         unit: "m",
         warehouseNumber,
