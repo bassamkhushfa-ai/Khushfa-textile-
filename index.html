@@ -163,6 +163,15 @@ main{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important}
 #employeeAuth button,#employeeManagerTools button{min-height:42px;padding:9px 14px;border:1px solid #d5deea;border-radius:9px;background:#f8fafc;color:#17365d;font:inherit;font-weight:700}
 #employeeAuth [data-auth-submit],#employeeManagerTools [data-invite-create]{background:#17365d;color:#fff;border-color:#17365d}
 #employeeAuth .auth-modes{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#employeeAuth .auth-advanced{margin-top:14px;border-top:1px solid #edf1f5;padding-top:12px}
+#employeeAuth .auth-advanced summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;cursor:pointer;list-style:none;color:#52637a;font-size:.88rem;font-weight:700}
+#employeeAuth .auth-advanced summary::-webkit-details-marker{display:none}
+#employeeAuth .auth-advanced summary::after{content:"＋";color:#b18b48;font-size:1.15rem}
+#employeeAuth .auth-advanced[open] summary::after{content:"−"}
+#employeeAuth .auth-advanced-content{display:grid;gap:10px;padding-top:10px}
+#employeeAuth .auth-advanced-content .auth-modes{margin:0}
+#employeeAuth .auth-advanced-content>button{width:100%}
+
 #employeeAuth [data-auth-mode][aria-pressed="true"]{background:#edf2f8;border-color:#bd9a55}
 #employeeManagerTools{margin:14px auto;padding:16px;max-width:1180px;background:#fff;border:1px solid #dce3eb;border-radius:12px}
 #employeeManagerTools h2{margin:0 0 10px;color:#17365d;font-size:1rem}
@@ -183,23 +192,28 @@ body.kh-employee-role #khushfaBottomNav [data-tab="curtains"]{display:none!impor
     <p>سجّل الدخول بحسابك الموثّق للمتابعة إلى نظام المحاسبة.</p>
     <p data-auth-status role="status" aria-live="polite">جارٍ التحقق من حالة الحساب…</p>
     <p data-auth-message aria-live="polite"></p>
-    <div class="auth-modes">
-      <button type="button" data-auth-mode="sign-in" aria-pressed="true">تسجيل الدخول</button>
-      <button type="button" data-auth-mode="create" hidden>إنشاء حساب الموظف</button>
-      <button type="button" data-auth-mode="manager-create" hidden>إنشاء حساب المدير لأول مرة</button>
-    </div>
     <form data-auth-form>
       <label>البريد الإلكتروني<input data-auth-email type="email" autocomplete="username" required></label>
       <label>كلمة المرور<input data-auth-password type="password" autocomplete="current-password" minlength="6" required></label>
       <button type="submit" data-auth-submit>تسجيل الدخول</button>
     </form>
-    <button type="button" data-auth-reset-password>نسيت كلمة المرور؟</button>
     <p data-auth-busy hidden>يرجى الانتظار…</p>
-    <div class="auth-modes">
-      <button type="button" data-auth-resend hidden>إعادة إرسال رسالة التحقق</button>
-      <button type="button" data-auth-refresh hidden>تحقق مجدداً</button>
-      <button type="button" data-auth-sign-out hidden>تسجيل الخروج</button>
-    </div>
+    <details class="auth-advanced">
+      <summary>خيارات متقدمة</summary>
+      <div class="auth-advanced-content">
+        <div class="auth-modes">
+          <button type="button" data-auth-mode="sign-in" aria-pressed="true">تسجيل الدخول</button>
+          <button type="button" data-auth-mode="create" hidden>إنشاء حساب الموظف</button>
+          <button type="button" data-auth-mode="manager-create" hidden>إنشاء حساب المدير لأول مرة</button>
+        </div>
+        <button type="button" data-auth-reset-password>نسيت كلمة المرور؟</button>
+        <div class="auth-modes">
+          <button type="button" data-auth-resend hidden>إعادة إرسال رسالة التحقق</button>
+          <button type="button" data-auth-refresh hidden>تحقق مجدداً</button>
+          <button type="button" data-auth-sign-out hidden>تسجيل الخروج</button>
+        </div>
+      </div>
+    </details>
   </div>
 </section>
 <div id="khushfaApp" hidden>
