@@ -13,6 +13,8 @@ on:
       - "workers/employee-gateway/src/roll-stock-ledger.mjs"
       - "workers/employee-gateway/test/roll-stock-ledger.test.mjs"
       - "tests/roll-stock-ledger.firestore.test.cjs"
+      - "workers/employee-gateway/src/stock-audit.cjs"
+      - "workers/employee-gateway/test/stock-audit.test.cjs"
       - ".github/workflows/employee-sale-request-rules.yml"
   pull_request:
     branches:
@@ -48,6 +50,8 @@ jobs:
         run: node --test workers/employee-gateway/test/employee-sale-request.test.mjs
       - name: Run legacy roll ledger calculation tests
         run: npm run test:roll-stock-ledger
+      - name: Run read-only stock integrity audit tests
+        run: npm run test:stock-audit
       - name: Run employee request rules tests
         run: npm run test:employee-request-rules
       - name: Run Firestore stock concurrency test
