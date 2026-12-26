@@ -24,7 +24,7 @@ const context = {
   fnum: n => Number.parseFloat(n) || 0,
   skUsdToSyp: n => (Number(n) || 0) * rate,
   fmoney: n => String(Math.round((Number(n) + Number.EPSILON) * 100) / 100),
-  localStorage: { setItem: (key, value) => { saved++; context.savedKey = key; context.savedValue = value; } },
+  appStorage: { setItem: (key, value) => { saved++; context.savedKey = key; context.savedValue = value; } },
   console: { error: () => {} },
   alert: () => {},
   SKS: "khushfa-sales"
