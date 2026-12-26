@@ -54,3 +54,29 @@ test("audit rejects an existing balance that differs from reconstructed stock", 
     sales: []
   }, { "m1|r1": { available: 3, revision: 2 } }), error => error.code === "existing_balance_mismatch");
 });
+
+
+test("migration preflight rejects legacy roll warehouses outside 1, 2, or 3", () => {
+  assert.throws(() => buildLegacyRollMigrationAuditReport({
+    materials: [{ id: "m1", rolls: [{ id: "r1", open: 4, warehouse: "4" }] }],
+    movements: [],
+    sales: []
+  }), error => error.code === "invalid_legacy_warehouse");
+});
+
+test("migration preflight rejects identities that the Firestore ledger adapter cannot accept", () => {
+  const slashMaterial = {
+    materials: [{ id: "m/1", rolls: [{ id: "r1", open: 4 }] }],
+    movements: [],
+    sales: []
+  };
+  const slashRoll = {
+    materials: [{ id: "m1", rolls: [{ id: "r/1", open: 4 }] }],
+    movements: [],
+    sales: []
+  };
+  assert.throws(() => buildLegacyRollMigrationAuditReport(slashMaterial),
+    error => error.code === "duplicate_or_missing_material_identity");
+  assert.throws(() => buildLegacyRollMigrationAuditReport(slashRoll),
+    error => error.code === "missing_roll_identity");
+});
