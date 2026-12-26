@@ -108,11 +108,11 @@ export function planLegacyRollBalanceMigration(snapshot, existingBalances = {}) 
   for (const material of snapshot.materials) {
     if (!material || material.external) continue;
     const materialId = String(material.id ?? "");
-    if (!materialId || materialsById.has(materialId)) fail("duplicate_or_missing_material_identity");
+    if (!materialId || materialId.includes("|") || materialsById.has(materialId)) fail("duplicate_or_missing_material_identity");
     materialsById.set(materialId, material);
     for (const roll of Array.isArray(material.rolls) ? material.rolls : []) {
       const rollId = String(roll?.id ?? "");
-      if (!rollId) fail("missing_roll_identity");
+      if (!rollId || rollId.includes("|")) fail("missing_roll_identity");
       const key = keyOf(materialId, rollId);
       if (rollKeys.has(key)) fail("duplicate_roll_identity");
       rollKeys.add(key);
@@ -132,11 +132,19 @@ export function planLegacyRollBalanceMigration(snapshot, existingBalances = {}) 
     return quantity;
   };
 
+  for (const material of materialsById.values()) {
+    for (const roll of Array.isArray(material.rolls) ? material.rolls : []) {
+      if (strictQuantity(roll.open) < 0) fail("negative_opening_roll_balance");
+    }
+  }
+
   for (const movement of snapshot.movements) {
     if (!movement) continue;
     const key = keyOf(movement.mid, movement.rid);
     if (!rollKeys.has(key)) fail("movement_references_missing_roll");
-    strictQuantity(movement.q);
+    const quantity = strictQuantity(movement.q);
+    if (!["in", "out", "adj"].includes(movement.t)) fail("invalid_movement_type");
+    if (movement.t !== "adj" && quantity <= 0) fail("invalid_movement_quantity");
   }
   for (const sale of snapshot.sales) {
     if (!sale || sale.void) continue;
@@ -144,7 +152,7 @@ export function planLegacyRollBalanceMigration(snapshot, existingBalances = {}) 
       if (!line || line.external) continue;
       const key = keyOf(line.mid, line.rid);
       if (!rollKeys.has(key)) fail("sale_references_missing_roll");
-      strictQuantity(line.q);
+      if (strictQuantity(line.q) <= 0) fail("invalid_sale_quantity");
     }
   }
 
