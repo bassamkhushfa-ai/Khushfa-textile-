@@ -252,6 +252,7 @@
     window.KHUSHFA_WORKSPACE_SESSION = session;
     window.KHUSHFA_FIREBASE = Object.freeze({ firestoreApi: firestoreApi, db: db, session: session });
     await loadScript("js/employee-app.js");
+    await loadScript("js/employee-request-history.js");
     if (disposed) return;
     started = true;
     appRoot.hidden = false;
