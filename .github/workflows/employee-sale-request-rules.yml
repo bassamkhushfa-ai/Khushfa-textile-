@@ -36,6 +36,7 @@ on:
       - "js/employee-catalog-publisher.js"
       - "workers/employee-gateway/test/employee-catalog-publisher.test.cjs"
       - "workers/employee-gateway/test/employee-catalog-diff.test.cjs"
+      - "workers/employee-gateway/test/employee-catalog-publisher.test.cjs"
       - "js/employee-catalog-publisher.js"
       - "workers/employee-gateway/test/employee-catalog-publisher.test.cjs"
       - "firebase.employee-requests.test.json"
@@ -69,6 +70,7 @@ on:
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
       - "js/employee-app.js"
+      - "js/employee-catalog-publisher.js"
       - "js/manager-sale-requests.js"
       - "workers/employee-gateway/test/manager-sale-requests.test.cjs"
       - "js/measurement-app.js"
@@ -150,6 +152,8 @@ jobs:
         run: npm run test:employee-catalog-rules
       - name: Run read-only employee catalog diff planner tests
         run: npm run test:employee-catalog-diff
+      - name: Run atomic employee catalog publisher tests
+        run: npm run test:employee-catalog-publisher
       - name: Run catalog generation compare-and-swap tests
         run: npm run test:catalog-generation-guard
       - name: Run Firestore stock concurrency test
