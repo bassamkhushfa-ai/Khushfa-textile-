@@ -9,6 +9,7 @@ on:
       - "tests/employee-sale-request.rules.test.cjs"
       - "firebase.employee-requests.test.json"
       - "package.json"
+      - "docs/employee-spark-sale-request-design.md"
       - "workers/employee-gateway/src/roll-stock-ledger.mjs"
       - "workers/employee-gateway/test/roll-stock-ledger.test.mjs"
       - ".github/workflows/employee-sale-request-rules.yml"
