@@ -53,7 +53,15 @@
     var original = window.localStorage;
     var prefix = "khushfa:workspace-storage:v1:" + encodeURIComponent(uid) + ":";
     var marker = prefix + "__legacy_owner_migration_v1__";
-    if (original.getItem(marker) !== "done") {
+    var legacyOwnerMarker = "__khushfa_legacy_owner_uid_v1__";
+    var legacyOwnerUid = original.getItem(legacyOwnerMarker);
+    if (!legacyOwnerUid) {
+      // Claim the shared legacy data once, so a second workspace cannot inherit it.
+      original.setItem(legacyOwnerMarker, uid);
+      legacyOwnerUid = uid;
+    }
+    window.KHUSHFA_LEGACY_OWNER_UID = legacyOwnerUid;
+    if (legacyOwnerUid === uid && original.getItem(marker) !== "done") {
       LEGACY_KEYS.forEach(function (key) {
         var target = prefix + key;
         if (original.getItem(target) === null) {
@@ -193,8 +201,11 @@
     var marker = "__khushfa_idb_migration_v1__";
     window.KHUSHFA_DB_PREFIX = prefix;
     if (window.localStorage.getItem(marker) === "done") return;
-    await migrateLegacyStore(uid, "khushfa-measure", "photos", null);
-    await migrateLegacyStore(uid, "khushfa-sofa", "scenes", "id");
+    // Legacy IndexedDB is shared and may be copied into only its claimed owner workspace.
+    if (window.KHUSHFA_LEGACY_OWNER_UID === uid) {
+      await migrateLegacyStore(uid, "khushfa-measure", "photos", null);
+      await migrateLegacyStore(uid, "khushfa-sofa", "scenes", "id");
+    }
     window.localStorage.setItem(marker, "done");
   }
 
