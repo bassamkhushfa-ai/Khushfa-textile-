@@ -343,6 +343,23 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /workspaces/{workspaceId}/stockSales/{saleId} {
+      allow get, list: if activeOwner(workspaceId);
+      allow create: if activeOwner(workspaceId)
+        && request.resource.data.keys().hasAll(['saleId', 'lines', 'movementIds', 'actorUid', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['saleId', 'lines', 'movementIds', 'actorUid', 'createdAt'])
+        && request.resource.data.saleId == saleId
+        && request.resource.data.lines is list
+        && request.resource.data.lines.size() > 0
+        && request.resource.data.lines.size() <= 100
+        && request.resource.data.movementIds is list
+        && request.resource.data.movementIds.size() > 0
+        && request.resource.data.movementIds.size() <= 100
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.createdAt is timestamp;
+      allow update, delete: if false;
+    }
+
     // Preserve each user's private legacy namespace; this does not share it.
     match /users/{userId}/{document=**} {
       allow read, write: if signedIn() && request.auth.uid == userId;
