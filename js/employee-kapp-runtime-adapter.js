@@ -139,4 +139,4 @@ function createEmployeeKappRuntimeAdapter(options) {
   });
 }
 
-module.exports = { REQUIRED_MAPS, validateEmployeePayload, createEmployeeKappRuntimeAdapter };
+module.exports = { REQUIRED_MAPS, validateEmployeePayload, buildManagerKappRemotePatch, createEmployeeKappRuntimeAdapter };
