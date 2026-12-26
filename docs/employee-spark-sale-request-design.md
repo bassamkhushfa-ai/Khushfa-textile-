@@ -354,3 +354,23 @@ The missing employee-to-owner lookup is now specified in the isolated rules cand
 Added an adapter-driven discovery module and tests at `workers/employee-gateway/src/firestore-workspace-discovery.cjs`. Added isolated Firestore Rules Emulator tests at `tests/workspace-links.rules.test.cjs` and CI commands for both suites.
 
 **Important limitation:** these are candidate rules and pure/tested adapters in the development branch only. The live app still does not call this resolver, does not gate its initial localStorage load/render on the resolved role, and still has the legacy generic sync path. The mapping is not yet created for any employee in production. No production rules, data, app code, or Hosting deployment have been changed.
+## Startup isolation implementation audit (2026-12-26)
+
+A line-level follow-up of the actual browser boot path confirms that simply moving the Firebase script earlier or adding a promise around the final dashboard render would still be insufficient:
+
+- The measurement-app.js IIFE reads the primary job store (KEY2, with a legacy KEY fallback) inside load(), normalizes records, and creates a new local job if the store is empty. Its final boot sequence then calls load(), fill(), render(), status/tool updates, and showHome() synchronously.
+- The same IIFE also reads additional device-global stores at module evaluation time: the sofa/fabric store (khushfa-fab-v1) and the accounting arrays for catalogues, warehouses, warehouse files, invoices, and invoice groups (CKEY, WKEY, WFKEY, IKEY, and IGKEY). The stock module has its own persistence path and must be audited as part of the same boundary.
+- firebase-sync.js has its own device-global sync metadata and conflict keys. More importantly, its Auth callback currently sets uid and immediately calls listen(). listen() subscribes to the legacy canonical collections for that UID without first invoking trusted workspace discovery or checking an active role.
+- The window.KAPP bridge is installed only after the main application IIFE has initialized. This means the current script order cannot be made safe by inserting a role check only at the end of the existing sync module.
+
+### Required implementation sequence (do not bypass)
+
+1. Refactor the application bootstrap so its data-bearing initialization is an explicit callable start operation rather than an immediate IIFE side effect. Until authorization succeeds, render only a neutral loading/blocked shell and do not call any data-store loaders, renderers, or mutation handlers.
+2. Initialize Firebase Auth and Firestore, resolve the UID through the trusted workspace-discovery adapter, and validate the exact active owner/employee membership. A rejected promise, missing document, malformed field, inactive link, or inactive membership must leave the application stopped and all cloud listeners/writers disabled.
+3. Pass a small immutable session object (uid, workspaceId, role) into the app start operation. Do not let the app infer a role from email, localStorage, UI state, or a user-editable field.
+4. Replace device-global business-data persistence with account/workspace-scoped stores. Keep the existing manager data under a deliberately controlled owner-only migration path; employee startup must not even read the old unscoped keys. Audit import/export, backups, print requests, conflict resolution, and every secondary module for alternate paths around the boundary.
+5. Make firebase-sync.js accept only the validated session and enforce a role-specific collection allowlist before creating any listener or writer. For employees, the legacy canonical sales, purchase, inventory, warehouse, movement, and account collections remain inaccessible; only explicitly authorized catalog projections and the employee's own sale-request path may be used.
+6. Add browser-level startup tests for owner, employee, signed-out, disabled membership, missing link, Firestore permission error, and account switching on the same device. Assert not only that protected UI is hidden, but also that the legacy localStorage keys were never read and no privileged Firestore listener/write was attempted before authorization.
+7. Only after these tests pass should a reviewable app-integration commit be considered. Production Firestore rules/data and Hosting remain untouched until separately approved.
+
+**Current implementation status:** this audit adds no application integration. It intentionally records why a superficial guard would leak already-loaded manager data. The next code change must restructure startup and storage as one boundary; do not enable employee sign-in or claim employee permissions are active until that integration and its tests are complete.
