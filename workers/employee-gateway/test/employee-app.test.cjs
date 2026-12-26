@@ -51,6 +51,6 @@ test("employee request history queries only the signed-in employee's own request
   assert.ok(history.includes('api.orderBy("createdAt", "desc")'));
   assert.ok(history.includes('api.limit(30)'));
   assert.ok(history.includes('data.createdBy !== session.uid'));
-  assert.ok(!/collection\(context\.db,\\s*["'](?:stk|mov|sal|pur|cats|whs|whf|inv|invg|stkg)["']/.test(history));
+  assert.ok(!/collection\(context\.db,\s*["'](?:stk|mov|sal|pur|cats|whs|whf|inv|invg|stkg)["']/.test(history));
   assert.ok(!history.includes("localStorage"));
 });
