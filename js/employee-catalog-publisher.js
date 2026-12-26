@@ -73,6 +73,7 @@
       });
       transaction.set(metaRef, {
         activeGeneration: next,
+        activeGenerationId: String(next),
         rowCount: documents.length,
         updatedAt: api.serverTimestamp(),
         updatedBy: session.uid
