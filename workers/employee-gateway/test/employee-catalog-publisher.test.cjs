@@ -46,7 +46,7 @@ function fixture(currentGeneration = 0) {
       });
     }
   };
-  const session = Object.freeze({ uid: "owner1", workspaceId: "ws1", role: "owner" });
+  const session = Object.freeze({ uid: "ws1", workspaceId: "ws1", role: "owner" });
   return {
     writes,
     get transactionCalls() { return transactionCalls; },
