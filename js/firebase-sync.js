@@ -266,7 +266,7 @@
 
   /* ---------- start ---------- */
   Promise.all([import(B+"firebase-app.js"),import(B+"firebase-auth.js"),import(B+"firebase-firestore.js")]).then(function(m){
-    var app=m[0].initializeApp(CFG),A=m[1],F=m[2];
+    var app=m[0].getApps().length?m[0].getApp():m[0].initializeApp(CFG),A=m[1],F=m[2];
     var auth=A.getAuth(app),db;
     try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});}
     catch(e){db=F.getFirestore(app);}
