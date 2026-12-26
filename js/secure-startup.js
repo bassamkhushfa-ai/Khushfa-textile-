@@ -19,6 +19,7 @@
   var passwordInput = document.getElementById("khGatePassword");
   var submit = document.getElementById("khGateSubmit");
   var errorBox = document.getElementById("khGateError");
+  var logoutButton = document.getElementById("khGateLogout");
   var authApi, firestoreApi, auth, db, firebaseApp;
   var started = false;
   var disposed = false;
@@ -35,10 +36,11 @@
     "khushfa_warehouses_v1", "khushfa_fx_new_syp_v1"
   ];
 
-  function showState(heading, detail, allowLogin) {
+  function showState(heading, detail, allowLogin, allowLogout) {
     title.textContent = heading;
     message.textContent = detail;
     form.hidden = !allowLogin;
+    logoutButton.hidden = !allowLogout;
     if (allowLogin) passwordInput.value = "";
   }
 
@@ -142,7 +144,12 @@
       "js/service-worker-register.js",
       "js/emoji-compat.js"
     ];
-    for (var i = 0; i < scripts.length; i++) await loadScript(scripts[i]);
+    for (var i = 0; i < scripts.length; i++) {
+      await loadScript(scripts[i]);
+      if (scripts[i].indexOf("measurement-app.js") === 0 && typeof window.khushfaOpenSection !== "function") {
+        throw new Error("تم تحميل ملف التطبيق لكن لم تكتمل تهيئة الواجهة.");
+      }
+    }
     started = true;
     appRoot.hidden = false;
     gate.hidden = true;
@@ -172,9 +179,9 @@
         await startOwnerApp(user.uid);
         return;
       }
-      showState("واجهة الموظف غير جاهزة بعد", "تم التحقق من أن هذا الحساب موظف، لكن واجهة الموظف الآمنة وطلبات البيع لم تكتمل بعد. لم يتم تحميل بيانات المدير أو وحدات المخزون.", false);
+      showState("واجهة الموظف غير جاهزة بعد", "تم التحقق من أن هذا الحساب موظف، لكن واجهة الموظف الآمنة وطلبات البيع لم تكتمل بعد. لم يتم تحميل بيانات المدير أو وحدات المخزون.", false, true);
     } catch (error) {
-      showState("تعذر السماح بالدخول", error && error.message ? error.message : "فشل التحقق من عضوية الحساب.", false);
+      showState("تعذر السماح بالدخول", error && error.message ? error.message : "فشل التحقق من عضوية الحساب.", false, true);
     }
   }
 
@@ -204,6 +211,14 @@
       showState("تعذر الاتصال بخدمة الدخول", "تحقق من الاتصال بالإنترنت ثم أعد تحميل الصفحة. " + (error && error.message ? error.message : ""), false);
     }
   }
+
+  logoutButton.addEventListener("click", function () {
+    logoutButton.disabled = true;
+    authApi.signOut(auth).catch(function () {
+      logoutButton.disabled = false;
+      errorBox.textContent = "تعذر تسجيل الخروج. أعد تحميل الصفحة وحاول مجدداً.";
+    });
+  });
 
   form.addEventListener("submit", function (event) {
     event.preventDefault();
