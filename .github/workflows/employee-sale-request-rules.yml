@@ -59,7 +59,9 @@ on:
       - "workers/employee-gateway/test/stock-action-binding.test.cjs"
       - "roll-cut-test.html"
       - "roll-cut-test.js"
+      - "roll-cut-preview/**"
       - "workers/employee-gateway/test/roll-cut-preview-isolation.test.cjs"
+      - "workers/employee-gateway/test/roll-cut-app-preview-isolation.test.cjs"
       - "workers/employee-gateway/src/roll-stock-firestore.mjs"
       - "workers/employee-gateway/test/roll-stock-firestore.test.mjs"
       - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
@@ -162,6 +164,8 @@ jobs:
         run: npm run test:stock-action-binding
       - name: Run isolated roll-cut preview safety tests
         run: npm run test:roll-cut-preview-isolation
+      - name: Run original app preview isolation tests
+        run: npm run test:roll-cut-app-preview-isolation
       - name: Run manager sale request inbox tests
         run: npm run test:manager-sale-requests
       - name: Run employee sale request contract tests
