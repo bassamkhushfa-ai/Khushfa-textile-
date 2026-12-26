@@ -95,7 +95,7 @@ export function createRollStockFirestore(api, db, session) {
       const movementIds = [];
       for (const entry of entries) {
         const line = entry.line;
-        transaction.create(entry.balanceRef, {
+        transaction.set(entry.balanceRef, {
           materialId: line.materialId,
           rollId: line.rollId,
           available: line.nextAvailable,
@@ -104,7 +104,7 @@ export function createRollStockFirestore(api, db, session) {
           updatedBy: session.uid,
           lastMovementId: line.movementId
         });
-        transaction.create(entry.movementRef, {
+        transaction.set(entry.movementRef, {
           movementId: line.movementId,
           operationId: purchaseId,
           balanceDocumentId: entry.balanceId,
@@ -121,7 +121,7 @@ export function createRollStockFirestore(api, db, session) {
         });
         movementIds.push(line.movementId);
       }
-      transaction.create(purchaseRef, {
+      transaction.set(purchaseRef, {
         purchaseId,
         lines: plan.lines.map(line => ({
           materialId: line.materialId,
