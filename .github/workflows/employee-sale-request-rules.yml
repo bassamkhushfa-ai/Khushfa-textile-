@@ -9,6 +9,10 @@ on:
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
       - "js/employee-app.js"
+      - "js/employee-request-history.js"
+      - "workers/employee-gateway/test/employee-app.test.cjs"
+      - "js/employee-request-history.js"
+      - "workers/employee-gateway/test/employee-app.test.cjs"
       - "js/employee-catalog-publisher.js"
       - "js/employee-catalog-stock-audit.js"
       - "js/employee-catalog-mapper.js"
@@ -127,7 +131,7 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Run employee app syntax check
-        run: node --check js/employee-app.js && node --check js/manager-sale-requests.js
+        run: node --check js/employee-app.js && node --check js/employee-request-history.js && node --check js/manager-sale-requests.js && node --test workers/employee-gateway/test/employee-app.test.cjs
       - name: Run manager sale request inbox tests
         run: npm run test:manager-sale-requests
       - name: Run employee sale request contract tests
