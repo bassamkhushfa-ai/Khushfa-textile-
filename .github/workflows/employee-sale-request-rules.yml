@@ -63,6 +63,7 @@ on:
       - "index.html"
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
+      - "js/employee-app.js"
       - "js/manager-sale-requests.js"
       - "workers/employee-gateway/test/manager-sale-requests.test.cjs"
       - "js/measurement-app.js"
