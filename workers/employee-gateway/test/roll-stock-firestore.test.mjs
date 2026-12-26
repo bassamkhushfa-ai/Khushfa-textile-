@@ -193,6 +193,53 @@ test("rules reject a balance-only write or a movement-only write", async () => {
   }));
 });
 
+test("purchase invoice creates new roll balances, inbound movements and header atomically", async () => {
+  const result = await service().postPurchase({
+    purchaseId: "purchase-atomic-001",
+    lines: [
+      { materialId: "mat-new", rollId: "roll-new-1", quantity: 12.5, unitCost: 3.25, warehouse: "2" },
+      { materialId: "mat-new", rollId: "roll-new-2", quantity: 8, unitCost: 3.5, warehouse: "1" }
+    ]
+  });
+  assert.equal(result.rollCount, 2);
+  assert.equal(result.movementIds.length, 2);
+  const [firstBalance, secondBalance, purchase] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-new", "roll-new-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-new", "roll-new-2"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockPurchases", "purchase-atomic-001"))
+  ]);
+  assert.equal(firstBalance.data().available, 12.5);
+  assert.equal(firstBalance.data().revision, 1);
+  assert.equal(firstBalance.data().lastMovementId, result.movementIds[0]);
+  assert.equal(secondBalance.data().available, 8);
+  assert.equal(purchase.data().lines.length, 2);
+  assert.equal(purchase.data().lines[0].unitCost, 3.25);
+  for (const movementId of result.movementIds) {
+    const movement = await getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", movementId));
+    assert.equal(movement.data().type, "in");
+    assert.equal(movement.data().previousAvailable, 0);
+    assert.equal(movement.data().revision, 1);
+    assert.equal(movement.data().operationId, "purchase-atomic-001");
+  }
+});
+
+test("duplicate purchase id or existing roll identity cannot create a second receipt", async () => {
+  const svc = service();
+  const args = {
+    purchaseId: "purchase-idempotency-001",
+    lines: [{ materialId: "mat-new", rollId: "roll-new", quantity: 6, unitCost: 2, warehouse: "3" }]
+  };
+  await svc.postPurchase(args);
+  await assert.rejects(svc.postPurchase(args), error => error.code === "stock_purchase_already_exists");
+  await assert.rejects(svc.postPurchase({
+    purchaseId: "purchase-different-id",
+    lines: args.lines
+  }), error => error.code === "purchase_roll_already_exists");
+  const balance = await getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-new", "roll-new")));
+  assert.equal(balance.data().available, 6);
+  assert.equal(balance.data().revision, 1);
+});
+
 test("employee cannot read or mutate canonical roll ledger", async () => {
   const balanceRef = doc(employeeDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"));
   const movementRef = doc(employeeDb, "workspaces", WORKSPACE, "stockMovements", "employee-forged");
