@@ -126,6 +126,11 @@ function createEmployeeBrowserRuntime(options) {
   return Object.freeze({
     start,stop,
     signIn:(email,password)=>authCall('signIn',[email,password]),
+    unlockPersistedSession:()=>{
+      const user=firebase&&firebase.auth&&firebase.auth.currentUser;
+      if(!user||!user.uid)throw new Error('PERSISTED_FIREBASE_SESSION_REQUIRED');
+      return authCall('authorize',[user]);
+    },
     createEmployeeAccount:(email,password)=>authCall('createEmployeeAccount',[email,password]),
     createManagerAccount:(email,password)=>authCall('createManagerAccount',[email,password]),
     resetPassword:(email)=>authCall('resetPassword',[email]),
