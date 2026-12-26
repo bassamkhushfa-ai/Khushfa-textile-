@@ -146,6 +146,18 @@ assert.deepEqual(JSON.stringify(identicalDuplicateSnapshot), identicalDuplicateO
 assert.equal(identicalDuplicateResult.managerFinance.purchases[0].lines[0].mid, 'mat-1');
 assert.equal(identicalDuplicateResult.managerFinance.saleCosts[0].lines[0].mid, 'mat-1');
 
+const identicalGroup = { id: 'grp-1', name: 'بالمن' };
+const duplicateGroupResult = adaptLegacySnapshot({
+  ...snapshot,
+  stkg: [identicalGroup, JSON.parse(JSON.stringify(identicalGroup))]
+});
+assert.deepEqual(duplicateGroupResult.employee.collections.stkg, [{ id: 'grp-1', name: 'بالمن' }]);
+assert.equal(duplicateGroupResult.sourceManifest.stkg.count, 1);
+assert.throws(() => adaptLegacySnapshot({
+  ...snapshot,
+  stkg: [identicalGroup, { id: 'grp-1', name: 'مجموعة مختلفة' }]
+}), /DUPLICATE_RECORD_ID:stkg:grp-1:0:1/);
+
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, jobs: { 'job-key': { id: 'different-id' } } }), /JOB_KEY_ID_MISMATCH/);
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, mov: [{ id: 'bad-mov', mid: 'missing', rid: 'x', t: 'in', q: 1 }] }), /MOVEMENT_ROLL_NOT_FOUND/);
 assert.throws(() => adaptLegacySnapshot({ ...snapshot, sal: [{ id: 'bad-sale', lines: [{ q: 1, p: 2 }] }] }), /INVALID_HISTORICAL_LINE_COST/);
