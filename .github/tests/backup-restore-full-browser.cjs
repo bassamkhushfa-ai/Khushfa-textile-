@@ -7,7 +7,7 @@ const keys = ["cats","whs","whf","inv","invg","stk","stkg","mov","sal","pur"];
   const source = fs.readFileSync("js/measurement-app.js", "utf8");
   const helperStart = source.indexOf("function restorePhotosSafe(photos){");
   const restoreStart = source.indexOf("  function doRestore(file){", helperStart);
-  const restoreEnd = source.indexOf("  document.getElementById(\"bkBtn\")", restoreStart);
+  const restoreEnd = source.indexOf("  var backupButton=document.getElementById(\"bkBtn\")", restoreStart);
   if ([helperStart, restoreStart, restoreEnd].some(x => x < 0)) throw new Error("Could not isolate production restore functions");
   const helper = source.slice(helperStart, restoreStart).trim();
   const restore = source.slice(restoreStart, restoreEnd).trim();
