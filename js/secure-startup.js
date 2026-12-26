@@ -128,11 +128,70 @@
     });
   }
 
+
+  function openWorkspaceDb(name, storeName, keyPath) {
+    return new Promise(function (resolve, reject) {
+      var request = indexedDB.open(name, 1);
+      request.onupgradeneeded = function () {
+        if (!request.result.objectStoreNames.contains(storeName)) {
+          request.result.createObjectStore(storeName, keyPath ? { keyPath: keyPath } : undefined);
+        }
+      };
+      request.onsuccess = function () { resolve(request.result); };
+      request.onerror = function () { reject(request.error || new Error("تعذر فتح قاعدة بيانات مساحة العمل.")); };
+    });
+  }
+
+  async function migrateLegacyStore(uid, baseName, storeName, keyPath) {
+    var prefix = "khushfa:workspace-db:v1:" + encodeURIComponent(uid) + ":";
+    var targetName = prefix + baseName;
+    var source = await openWorkspaceDb(baseName, storeName, keyPath);
+    var target = await openWorkspaceDb(targetName, storeName, keyPath);
+    try {
+      if (!source.objectStoreNames.contains(storeName) || !target.objectStoreNames.contains(storeName)) return;
+      var sourceTx = source.transaction(storeName, "readonly");
+      var sourceStore = sourceTx.objectStore(storeName);
+      var values = await new Promise(function (resolve, reject) {
+        var get = sourceStore.getAll();
+        var keys = sourceStore.getAllKeys();
+        var data, ids, done = 0;
+        function finish() { if (++done === 2) resolve({ values: data, keys: ids }); }
+        get.onsuccess = function () { data = get.result || []; finish(); };
+        keys.onsuccess = function () { ids = keys.result || []; finish(); };
+        get.onerror = keys.onerror = function () { reject(get.error || keys.error || new Error("تعذر قراءة البيانات القديمة.")); };
+      });
+      if (values.values.length) {
+        await new Promise(function (resolve, reject) {
+          var tx = target.transaction(storeName, "readwrite");
+          var store = tx.objectStore(storeName);
+          values.values.forEach(function (value, index) {
+            if (keyPath) store.put(value);
+            else store.put(value, values.keys[index]);
+          });
+          tx.oncomplete = resolve;
+          tx.onerror = tx.onabort = function () { reject(tx.error || new Error("تعذر نقل بيانات قاعدة مساحة العمل.")); };
+        });
+      }
+    } finally {
+      source.close();
+      target.close();
+    }
+    return targetName;
+  }
+
+  async function prepareWorkspaceDatabases(uid) {
+    var prefix = "khushfa:workspace-db:v1:" + encodeURIComponent(uid) + ":";
+    window.KHUSHFA_DB_PREFIX = prefix;
+    await migrateLegacyStore(uid, "khushfa-measure", "photos", null);
+    await migrateLegacyStore(uid, "khushfa-sofa", "scenes", "id");
+  }
+
   async function startOwnerApp(uid) {
     if (started || disposed) return;
     if (!safeSegment(uid)) throw new Error("تعذر التحقق من هوية المدير.");
     installOwnerStorage(uid);
     ownerUid = uid;
+    await prepareWorkspaceDatabases(uid);
     var scripts = mode === "warehouse" ? ["khushfa-wh-sales.js"] : [
       "js/photo-store.js",
       "js/measurement-utils.js",
