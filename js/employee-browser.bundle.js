@@ -3668,6 +3668,7 @@
           "createEmployeeAuthComposition",
           "createEmployeeLoginView",
           "createEmployeeFirebaseAuthController",
+          "createEmployeeDeviceUnlock",
           "createEmployeeKappStoreRuntime",
           "createManagerInvitationAdapter",
           "createEmployeeKappSaveHook"
@@ -3698,6 +3699,11 @@
         let activeSession = null;
         let composition = null;
         let started = false;
+        const deviceUnlock = modules.createEmployeeDeviceUnlock({ root });
+        let deviceUnlockPanel = null;
+        let deviceUnlockButton = null;
+        let deviceUnlockStatus = null;
+        let deviceEnrollButton = null;
         function setStatus(message) {
           if (inviteResult) inviteResult.textContent = String(message || "");
         }
@@ -3716,6 +3722,79 @@
           const bytes = new Uint8Array(16);
           root.crypto.getRandomValues(bytes);
           return Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
+        }
+        function ensureDeviceUnlockPanel() {
+          if (deviceUnlockPanel) return;
+          const card = authRoot.querySelector(".auth-card") || authRoot;
+          const form = authRoot.querySelector("[data-auth-form]");
+          deviceUnlockPanel = document.createElement("div");
+          deviceUnlockPanel.className = "kh-device-unlock-panel";
+          deviceUnlockPanel.hidden = true;
+          deviceUnlockStatus = document.createElement("p");
+          deviceUnlockStatus.setAttribute("role", "status");
+          deviceUnlockStatus.textContent = "\u064A\u0645\u0643\u0646\u0643 \u0641\u062A\u062D \u062D\u0633\u0627\u0628\u0643 \u0628\u0627\u0644\u0628\u0635\u0645\u0629 \u0639\u0644\u0649 \u0647\u0630\u0627 \u0627\u0644\u062C\u0647\u0627\u0632.";
+          deviceUnlockButton = document.createElement("button");
+          deviceUnlockButton.type = "button";
+          deviceUnlockButton.textContent = "\u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u0627\u0644\u0628\u0635\u0645\u0629";
+          deviceUnlockButton.addEventListener("click", async () => {
+            const user = firebase && firebase.auth && firebase.auth.currentUser;
+            if (!user || !user.uid) {
+              deviceUnlockStatus.textContent = "\u0627\u0646\u062A\u0647\u062A \u062C\u0644\u0633\u0629 Firebase. \u0633\u062C\u0651\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u0627\u0644\u0628\u0631\u064A\u062F \u0648\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631.";
+              return;
+            }
+            deviceUnlockButton.disabled = true;
+            deviceUnlockStatus.textContent = "\u064A\u0631\u062C\u0649 \u062A\u0623\u0643\u064A\u062F \u0647\u0648\u064A\u062A\u0643 \u0639\u0644\u0649 \u0627\u0644\u0647\u0627\u062A\u0641\u2026";
+            try {
+              await deviceUnlock.unlock(user.uid);
+              await composition.runtime.unlockPersistedSession();
+            } catch (error) {
+              deviceUnlockStatus.textContent = "\u062A\u0639\u0630\u0631 \u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u0627\u0644\u0628\u0635\u0645\u0629. \u064A\u0645\u0643\u0646\u0643 \u0627\u0633\u062A\u062E\u062F\u0627\u0645 \u0627\u0644\u0628\u0631\u064A\u062F \u0648\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631. " + String(error && (error.code || error.message) || error);
+            } finally {
+              deviceUnlockButton.disabled = false;
+            }
+          });
+          deviceUnlockPanel.appendChild(deviceUnlockStatus);
+          deviceUnlockPanel.appendChild(deviceUnlockButton);
+          if (form && form.parentNode === card) card.insertBefore(deviceUnlockPanel, form);
+          else card.insertBefore(deviceUnlockPanel, card.firstChild);
+        }
+        function offerDeviceEnrollment(session) {
+          if (!deviceUnlock.supported()) return;
+          const brand = document.querySelector("main .brand");
+          if (!brand) return;
+          deviceUnlock.hasCredential(session.uid).then((hasCredential) => {
+            if (hasCredential || !activeSession || activeSession.uid !== session.uid || deviceEnrollButton) return;
+            deviceEnrollButton = document.createElement("button");
+            deviceEnrollButton.type = "button";
+            deviceEnrollButton.className = "kh-device-enroll-button";
+            deviceEnrollButton.textContent = "\u062A\u0641\u0639\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u0627\u0644\u0628\u0635\u0645\u0629 \u0639\u0644\u0649 \u0647\u0630\u0627 \u0627\u0644\u062C\u0647\u0627\u0632";
+            deviceEnrollButton.addEventListener("click", async () => {
+              deviceEnrollButton.disabled = true;
+              try {
+                await deviceUnlock.enroll(session.uid);
+                deviceEnrollButton.textContent = "\u062A\u0645 \u062A\u0641\u0639\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u0627\u0644\u0628\u0635\u0645\u0629";
+                deviceEnrollButton.disabled = true;
+              } catch (error) {
+                deviceEnrollButton.disabled = false;
+                if (typeof root.alert === "function") root.alert("\u062A\u0639\u0630\u0631 \u062A\u0641\u0639\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u0627\u0644\u0628\u0635\u0645\u0629: " + String(error && (error.code || error.message) || error));
+              }
+            });
+            brand.appendChild(deviceEnrollButton);
+          }).catch(() => {
+          });
+        }
+        function refreshDeviceUnlockAvailability() {
+          const user = firebase && firebase.auth && firebase.auth.currentUser;
+          if (!user || !user.uid || !deviceUnlock.supported()) {
+            if (deviceUnlockPanel) deviceUnlockPanel.hidden = true;
+            return;
+          }
+          ensureDeviceUnlockPanel();
+          deviceUnlock.hasCredential(user.uid).then((hasCredential) => {
+            if (deviceUnlockPanel) deviceUnlockPanel.hidden = !hasCredential;
+          }).catch(() => {
+            if (deviceUnlockPanel) deviceUnlockPanel.hidden = true;
+          });
         }
         function loadScript(path) {
           return new Promise((resolve, reject) => {
@@ -3757,7 +3836,10 @@
             if (employeeSyncButton) employeeSyncButton.hidden = state.session.role !== "employee";
             if (managerSyncButton) managerSyncButton.hidden = state.session.role !== "manager";
             activeSession = state.session;
+            offerDeviceEnrollment(state.session);
           } else {
+            if (status === "idle") refreshDeviceUnlockAvailability();
+            if (status === "signed-out" && deviceUnlockPanel) deviceUnlockPanel.hidden = true;
             appRoot.hidden = true;
             authRoot.hidden = false;
             if (inviteRoot) inviteRoot.hidden = true;
@@ -4244,6 +4326,161 @@
     }
   });
 
+  // js/employee-device-unlock.js
+  var require_employee_device_unlock = __commonJS({
+    "js/employee-device-unlock.js"(exports, module) {
+      "use strict";
+      function createEmployeeDeviceUnlock2(options) {
+        options = options || {};
+        const root = options.root || (typeof window !== "undefined" ? window : globalThis);
+        const indexedDB = options.indexedDB || root.indexedDB;
+        const credentials = options.credentials || root.navigator && root.navigator.credentials;
+        const crypto = options.crypto || root.crypto;
+        const databaseName = options.databaseName || "khushfa-device-unlock-v1";
+        const storeName = "credentials";
+        function supported() {
+          return !!(root.isSecureContext && credentials && typeof credentials.create === "function" && typeof credentials.get === "function" && indexedDB && crypto && crypto.getRandomValues && root.PublicKeyCredential);
+        }
+        function bytes(length) {
+          const value = new Uint8Array(length);
+          crypto.getRandomValues(value);
+          return value;
+        }
+        function base64url(value) {
+          let binary = "";
+          new Uint8Array(value).forEach((byte) => {
+            binary += String.fromCharCode(byte);
+          });
+          return root.btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+        }
+        function fromBase64url(value) {
+          const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+          const binary = root.atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+          return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+        }
+        function openDb() {
+          return new Promise((resolve, reject) => {
+            const request = indexedDB.open(databaseName, 1);
+            request.onupgradeneeded = () => {
+              const db = request.result;
+              if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName);
+            };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error || new Error("DEVICE_UNLOCK_DB_OPEN_FAILED"));
+          });
+        }
+        async function transact(mode, operation) {
+          const db = await openDb();
+          try {
+            return await new Promise((resolve, reject) => {
+              const tx = db.transaction(storeName, mode);
+              const store = tx.objectStore(storeName);
+              let result;
+              try {
+                result = operation(store);
+              } catch (error) {
+                reject(error);
+                return;
+              }
+              tx.oncomplete = () => resolve(result && result.result);
+              tx.onerror = () => reject(tx.error || new Error("DEVICE_UNLOCK_DB_TRANSACTION_FAILED"));
+              tx.onabort = () => reject(tx.error || new Error("DEVICE_UNLOCK_DB_TRANSACTION_ABORTED"));
+            });
+          } finally {
+            db.close();
+          }
+        }
+        async function get(uid) {
+          if (typeof uid !== "string" || !uid.trim()) throw new Error("AUTH_UID_REQUIRED");
+          return transact("readonly", (store) => store.get(uid));
+        }
+        async function save(uid, credentialId) {
+          return transact("readwrite", (store) => store.put({ credentialId }, uid));
+        }
+        async function remove(uid) {
+          return transact("readwrite", (store) => store.delete(uid));
+        }
+        function parseClientData(buffer, expectedChallenge, expectedType) {
+          let data;
+          try {
+            data = JSON.parse(new TextDecoder().decode(buffer));
+          } catch (_) {
+            throw new Error("DEVICE_UNLOCK_CLIENT_DATA_INVALID");
+          }
+          if (data.type !== expectedType || data.challenge !== expectedChallenge || data.origin !== root.location.origin) throw new Error("DEVICE_UNLOCK_ORIGIN_OR_CHALLENGE_MISMATCH");
+          return data;
+        }
+        async function enroll(uid) {
+          if (!supported()) throw new Error("DEVICE_BIOMETRIC_NOT_SUPPORTED");
+          if (typeof uid !== "string" || !uid.trim()) throw new Error("AUTH_UID_REQUIRED");
+          const challenge = bytes(32);
+          const userId = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(uid));
+          const credential = await credentials.create({ publicKey: {
+            challenge,
+            rp: { name: "KHUSHFA TEXTILE", id: root.location.hostname },
+            user: { id: userId, name: "khushfa-user", displayName: "KHUSHFA account" },
+            pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+            authenticatorSelection: {
+              authenticatorAttachment: "platform",
+              residentKey: "discouraged",
+              requireResidentKey: false,
+              userVerification: "required"
+            },
+            timeout: 6e4,
+            attestation: "none"
+          } });
+          if (!credential || !credential.rawId) throw new Error("DEVICE_BIOMETRIC_REGISTRATION_CANCELLED");
+          const response = credential.response;
+          if (!response || !response.clientDataJSON) throw new Error("DEVICE_UNLOCK_REGISTRATION_INVALID");
+          parseClientData(response.clientDataJSON, base64url(challenge), "webauthn.create");
+          await save(uid, base64url(credential.rawId));
+          return Object.freeze({ enrolled: true });
+        }
+        async function unlock(uid) {
+          if (!supported()) throw new Error("DEVICE_BIOMETRIC_NOT_SUPPORTED");
+          const record = await get(uid);
+          if (!record || !record.credentialId) throw new Error("DEVICE_BIOMETRIC_NOT_ENROLLED");
+          const challenge = bytes(32);
+          const credential = await credentials.get({ publicKey: {
+            challenge,
+            rpId: root.location.hostname,
+            allowCredentials: [{ type: "public-key", id: fromBase64url(record.credentialId) }],
+            userVerification: "required",
+            timeout: 6e4
+          } });
+          if (!credential || !credential.rawId || base64url(credential.rawId) !== record.credentialId) {
+            throw new Error("DEVICE_UNLOCK_CREDENTIAL_MISMATCH");
+          }
+          const response = credential.response;
+          if (!response || !response.clientDataJSON || !response.authenticatorData) {
+            throw new Error("DEVICE_UNLOCK_ASSERTION_INVALID");
+          }
+          parseClientData(response.clientDataJSON, base64url(challenge), "webauthn.get");
+          const authData = new Uint8Array(response.authenticatorData);
+          if (authData.length < 37 || (authData[32] & 4) === 0) {
+            throw new Error("DEVICE_USER_VERIFICATION_REQUIRED");
+          }
+          const expectedRpIdHash = new Uint8Array(await crypto.subtle.digest(
+            "SHA-256",
+            new TextEncoder().encode(root.location.hostname)
+          ));
+          for (let i = 0; i < 32; i++) {
+            if (authData[i] !== expectedRpIdHash[i]) throw new Error("DEVICE_UNLOCK_RP_ID_MISMATCH");
+          }
+          return Object.freeze({ unlocked: true });
+        }
+        return Object.freeze({
+          supported,
+          hasCredential: async (uid) => !!await get(uid),
+          enroll,
+          unlock,
+          remove
+        });
+      }
+      if (typeof module !== "undefined" && module.exports) module.exports = { createEmployeeDeviceUnlock: createEmployeeDeviceUnlock2 };
+    }
+  });
+
   // js/employee-kapp-runtime-compatibility.js
   var require_employee_kapp_runtime_compatibility = __commonJS({
     "js/employee-kapp-runtime-compatibility.js"(exports, module) {
@@ -4333,6 +4570,7 @@
   var { createEmployeeAuthShell } = require_employee_auth_shell();
   var { createEmployeeAuthComposition } = require_employee_auth_composition();
   var { createEmployeeLoginView } = require_employee_login_view();
+  var { createEmployeeDeviceUnlock } = require_employee_device_unlock();
   var { createEmployeeKappRemotePayload } = require_employee_kapp_remote_payload();
   var {
     inspectKappSnapshot,
@@ -4353,6 +4591,7 @@
       createEmployeeAuthShell,
       createEmployeeAuthComposition,
       createEmployeeLoginView,
+      createEmployeeDeviceUnlock,
       createEmployeeKappRemotePayload,
       inspectKappSnapshot,
       assertCompleteEmployeeRuntimeCoverage
