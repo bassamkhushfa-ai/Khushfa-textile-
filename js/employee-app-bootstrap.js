@@ -252,22 +252,23 @@ function createEmployeeAppBootstrap(options) {
         const label = document.createElement('span');
         label.textContent = employee.email + (employee.active ? ' — نشط' : ' — معطّل');
         row.appendChild(label);
-        if (employee.active) {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.textContent = 'تعطيل';
-          button.addEventListener('click', async () => {
-            button.disabled = true;
-            try {
-              await managerInvitationAdapter.setEmployeeActive(employee.uid, false);
-              await refreshEmployees();
-            } catch (error) {
-              setStatus('تعذر تعطيل الموظف: ' + String(error && (error.code || error.message) || error));
-              button.disabled = false;
-            }
-          });
-          row.appendChild(button);
-        }
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = employee.active ? 'تعطيل' : 'إعادة تفعيل';
+        button.addEventListener('click', async () => {
+          button.disabled = true;
+          const nextActive = !employee.active;
+          try {
+            await managerInvitationAdapter.setEmployeeActive(employee.uid, nextActive);
+            setStatus(nextActive ? 'تمت إعادة تفعيل حساب الموظف.' : 'تم تعطيل حساب الموظف.');
+            await refreshEmployees();
+          } catch (error) {
+            setStatus((nextActive ? 'تعذرت إعادة تفعيل الموظف: ' : 'تعذر تعطيل الموظف: ') +
+              String(error && (error.code || error.message) || error));
+            button.disabled = false;
+          }
+        });
+        row.appendChild(button);
         employeeList.appendChild(row);
       });
     }
