@@ -19,10 +19,12 @@ const positive = value => {
 };
 
 export function validateEmployeeSaleRequest(input) {
-  ownKeysOnly(input, new Set(["requestId", "kind", "createdAt", "customerName", "lines"]), "invalid_sale_request");
+  ownKeysOnly(input, new Set(["requestId", "kind", "createdAt", "customerName", "createdBy", "lines"]), "invalid_sale_request");
   const requestId = String(input.requestId || "");
   if (!KEY.test(requestId)) fail("invalid_sale_request_id");
   if (!["retail", "wholesale"].includes(input.kind)) fail("invalid_sale_kind");
+  const createdBy = String(input.createdBy || "");
+  if (!ID.test(createdBy)) fail("invalid_sale_request_actor");
   if (!Number.isSafeInteger(input.createdAt) || input.createdAt < 0) fail("invalid_sale_request_date");
   const customerName = input.customerName == null ? "" : String(input.customerName).trim();
   if (customerName.length > 120) fail("invalid_customer_name");
@@ -46,6 +48,8 @@ export function validateEmployeeSaleRequest(input) {
     kind: input.kind,
     createdAt: input.createdAt,
     customerName,
+    createdBy,
+    status: "pending",
     lines: Object.freeze(lines)
   });
 }
