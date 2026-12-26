@@ -128,6 +128,7 @@ function collapseExactDuplicateStockRecords(records) {
     }
     // Same logical JSON record, even if object properties arrived in a
     // different order, is one legacy record. Arrays retain their order.
+    // This normalization is intentionally read-only and limited to stk/stkg.
     // Conflicting values remain visible and fail safely; nothing is written back.
     if (stableRecordJson(firstById.get(id)) !== stableRecordJson(record)) unique.push(record);
   }
