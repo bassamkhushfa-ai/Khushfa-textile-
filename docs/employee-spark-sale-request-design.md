@@ -311,3 +311,30 @@ Added `workers/employee-gateway/src/catalog-generation-guard.cjs`. A publisher m
 The helper is pure and does not access Firestore. The unit tests prove matching-generation success, stale-generation rejection, malformed input rejection, and safe-integer exhaustion. CI runs it as `npm run test:catalog-generation-guard`.
 
 **Important limitation:** this is a compare-and-swap contract, not a publisher or Firestore transaction implementation. The current branch still has no manager-only publisher, no authoritative membership adapter in the app, no transaction that batches catalog rows plus generation metadata, and no atomic integration with stock-affecting legacy writes. Generation checks alone do not make stale stock safe. Do not connect employee sales or enable approvals until every stock writer uses the same authoritative balance/revision transaction protocol and the catalog is only an employee display projection.
+
+
+## Auth bootstrap and workspace discovery audit (2026-12-26)
+
+A further review of the actual script execution order found that the current app cannot safely enable role-aware sync by adding a role check only inside `firebase-sync.js`:
+
+- `index.html` loads `measurement-app.js` before `firebase-sync.js`.
+- `measurement-app.js` executes its initialization immediately, reads the shared legacy `localStorage` keys, calls `load()`, and renders the application before the Firebase Auth observer in `firebase-sync.js` has completed.
+- The current local data keys are device-global, not namespaced by authenticated UID or workspace. A user switching accounts on the same device can therefore encounter data already loaded into the page before the account check.
+- The sync module currently starts listening and writing to `users/{auth.uid}/{collection}` as soon as Firebase Auth reports a signed-in user. It does not resolve an owner/employee role first.
+
+### Workspace discovery gap
+
+The current membership reader requires both `workspaceId` and `uid` and reads exactly `workspaces/{workspaceId}/members/{uid}`. This is sufficient only when the caller already has a trusted workspace ID. The owner can use their own UID as the initial workspace ID, but an employee cannot derive the manager UID from their own Firebase Auth UID. Asking the employee to type or choose an owner UID is not an authorization mechanism.
+
+### Required safe bootstrap design
+
+1. Add an owner-controlled, employee-UID keyed workspace lookup record. Only an already authenticated active owner may create or change it; an employee may read only their own lookup record. The lookup must not be writable by the employee and must be cross-checked against the corresponding active membership document.
+2. Resolve the signed-in user in this order: authenticated UID -> trusted workspace lookup (or owner self-workspace) -> exact membership document -> active role. Any missing, inactive, malformed, or unreadable step must fail closed and leave cloud sync disabled.
+3. Refactor app startup so no private business data is loaded or rendered until the authenticated identity and role gate has completed. A role gate added after the current `load()` call is too late.
+4. Namespace local persistence by the resolved account/workspace, and define a safe transition for existing manager-only device data. Never copy manager localStorage into an employee namespace or automatically migrate it.
+5. Gate the generic legacy sync writer and every privileged UI route using the resolved session. Employee sessions must never subscribe to or write the manager's canonical `cats`, `whs`, `whf`, `inv`, `invg`, `stk`, `stkg`, `mov`, `sal`, or `pur` collections.
+6. Only after the owner-side employee creation/disable flow, workspace lookup rules, auth bootstrap tests, and local-data isolation tests exist should the app integration be attempted.
+
+### Current status
+
+This is an additional source audit and implementation plan only. No production files, Firestore rules, user data, or deployed app were changed. The membership reader remains a low-level reader that requires a trusted workspace ID; it is not yet an employee workspace discovery mechanism. The legacy app still loads data before role resolution, so employee sign-in must not be treated as safe or enabled yet.
