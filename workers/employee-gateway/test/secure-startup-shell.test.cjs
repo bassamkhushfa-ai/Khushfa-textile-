@@ -61,7 +61,7 @@ test("owner local storage is namespaced before legacy application modules load",
 
 test("photo and sofa IndexedDB stores are isolated and migrated before app modules load", () => {
   const prepare = startup.indexOf("await prepareWorkspaceDatabases(uid)");
-  const scripts = startup.indexOf("var scripts = mode === \\"warehouse\\"");
+  const scripts = startup.indexOf("var scripts = mode");
   assert.ok(prepare >= 0 && scripts > prepare);
   assert.ok(startup.includes("khushfa:workspace-db:v1:"));
   assert.ok(startup.includes("__khushfa_idb_migration_v1__"));
