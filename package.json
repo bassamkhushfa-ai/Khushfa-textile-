@@ -16,7 +16,7 @@
     "test:firestore-workspace-discovery": "node --test workers/employee-gateway/test/firestore-workspace-discovery.test.cjs",
     "test:auth-bootstrap": "node --test workers/employee-gateway/test/auth-bootstrap.test.cjs",
     "test:workspace-storage": "node --test workers/employee-gateway/test/workspace-storage.test.cjs",
-    "test:secure-startup-shell": "node --test workers/employee-gateway/test/secure-startup-shell.test.cjs"
+    "test:secure-startup-shell": "node --check js/secure-startup.js && node --check js/firebase-sync.js && node --check khushfa-wh-sales.js && node --test workers/employee-gateway/test/secure-startup-shell.test.cjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
