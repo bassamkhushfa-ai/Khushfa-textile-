@@ -214,6 +214,7 @@
     if (started || disposed) return;
     if (!safeSegment(uid)) throw new Error("تعذر التحقق من هوية المدير.");
     installOwnerStorage(uid);
+    window.KHUSHFA_FIREBASE = Object.freeze({ firestoreApi: firestoreApi, db: db, session: window.KHUSHFA_WORKSPACE_SESSION });
     ownerUid = uid;
     await prepareWorkspaceDatabases(uid);
     var scripts = mode === "warehouse" ? ["khushfa-wh-sales.js"] : [
@@ -227,7 +228,8 @@
       "js/measurement-app.js?v=107",
       "js/firebase-sync.js",
       "js/service-worker-register.js",
-      "js/emoji-compat.js"
+      "js/emoji-compat.js",
+      "js/manager-sale-requests.js"
     ];
     for (var i = 0; i < scripts.length; i++) {
       await loadScript(scripts[i]);
