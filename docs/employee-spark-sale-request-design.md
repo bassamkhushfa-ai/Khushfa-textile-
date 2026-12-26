@@ -58,3 +58,16 @@ Do not add an employee request write under `users/{managerUid}` yet. The current
 5. Refactor or gate the current generic sync writer; otherwise the legacy sync path may continue attempting direct canonical writes from an employee session.
 
 This audit is a blocker report, not a claim that employee approval is implemented. No production rules or data were changed.
+
+
+## Isolated Firestore request-rule candidate (not production rules)
+
+A separate candidate has now been added at `security/firestore.employee-requests.rules`. It is deliberately not named `firestore.rules` and is not referenced by the production Firebase configuration.
+
+- Membership uses `workspaces/{workspaceId}/members/{uid}`; the first owner membership is a manual Firebase Console bootstrap and cannot be self-created by a client.
+- An active employee can create a pending request only with an exact allowlist. Each line is checked for material ID, roll ID, positive quantity, and positive sale price. The request is limited to 20 lines.
+- An employee can read only their own request and must constrain list queries by `createdBy`.
+- Employees cannot edit/delete submitted requests, manage membership, write canonical workspace sales/stock, or read another user's legacy namespace.
+- The owner can review requests and reject them. **Approval is intentionally denied** in this candidate until the manager-side transaction proves invoice creation and stock changes atomically.
+
+The candidate has a separate Emulator config and test suite. A GitHub Actions workflow is being added so the rule parser and authorization cases are exercised without touching production Firebase.
