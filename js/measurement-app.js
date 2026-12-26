@@ -1948,7 +1948,7 @@
   }
   function skBindActions(root){
     if(!root)return;
-    root.querySelectorAll("#stkView [data-act]").forEach(function(btn){
+    root.querySelectorAll("[data-act]").forEach(function(btn){
       if(btn.__skActionBound)return;
       btn.__skActionBound=true;
       btn.addEventListener("click",function(e){
