@@ -35,6 +35,19 @@ test.before(async () => {
   ownerApi = await import("firebase/firestore");
 });
 
+test.beforeEach(async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1")), {
+      materialId: "mat-1", rollId: "roll-1", available: 20, revision: 3,
+      updatedAt: new Date(), updatedBy: WORKSPACE
+    });
+    await setDoc(doc(db, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-2")), {
+      materialId: "mat-1", rollId: "roll-2", available: 5, revision: 8,
+      updatedAt: new Date(), updatedBy: WORKSPACE
+    });
+  });
+});
 test.after(async () => { if (env) await env.cleanup(); });
 
 function service() {
