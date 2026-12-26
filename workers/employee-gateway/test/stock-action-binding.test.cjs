@@ -82,6 +82,14 @@ test("sale line quantity field closes before price and keeps roll allocation ins
   assert.ok(quantity >= 0 && price > quantity, "quantity field must precede price field");
   assert.ok(line.slice(quantity, price).includes("+'></div>'"), "quantity wrapper must close before the price wrapper");
   assert.match(line, /data-i=/);
-  assert.ok(line.includes("skAllocPanel(i)"), "allocation panel must be rendered inside the material row");
-  assert.ok(line.includes("+'</div>';"), "material row must close after the allocation panel");
+  const priceEnd = line.indexOf("ل.س جديدة</small>");
+  const liveTotal = line.indexOf('data-lt', priceEnd);
+  const allocateButton = line.indexOf('data-act="alloc"', priceEnd);
+  const allocationPanel = line.indexOf("skAllocPanel(i)", priceEnd);
+  const rowClose = line.indexOf("+'</div>';", allocationPanel);
+  assert.ok(priceEnd > price && liveTotal > priceEnd, "price wrapper must close before the live line total");
+  assert.ok(line.slice(priceEnd, liveTotal).includes("</small></div>'"), "price wrapper must close without closing the material row");
+  assert.ok(!line.slice(priceEnd, liveTotal).includes("</small></div></div>"), "material row must remain open for allocation controls");
+  assert.ok(allocateButton > liveTotal && allocationPanel > allocateButton, "roll allocation button and panel must be inside the material row");
+  assert.ok(rowClose > allocationPanel, "material row must close after the allocation panel");
 });
