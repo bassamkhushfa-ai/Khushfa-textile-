@@ -108,6 +108,24 @@ function countMaterialReferences(source, materialId) {
   return { movements, saleLines, purchaseLines };
 }
 
+function collapseExactDuplicateStockRecords(records) {
+  const firstById = new Map();
+  const unique = [];
+  for (const record of records) {
+    const id = record && record.id != null ? String(record.id) : null;
+    if (id == null || !firstById.has(id)) {
+      if (id != null) firstById.set(id, record);
+      unique.push(record);
+      continue;
+    }
+    // A byte-for-byte-equivalent duplicate is one logical legacy record.
+    // Keep one cloned instance in this read-only projection; never mutate or
+    // write back to the original snapshot. Conflicting duplicates still fail.
+    if (JSON.stringify(firstById.get(id)) !== JSON.stringify(record)) unique.push(record);
+  }
+  return unique;
+}
+
 function assertUniqueIds(records, collection, source) {
   const firstIndexById = new Map();
   for (let index = 0; index < records.length; index++) {
@@ -145,6 +163,9 @@ function adaptLegacySnapshot(snapshot) {
   for (const name of LEGACY_COLLECTIONS) {
     source[name] = normalizeLegacyCollection(snapshot[name], name);
   }
+  // Identical duplicate stock snapshots can be safely represented once in
+  // memory because all movements and invoice lines reference the shared ID.
+  source.stk = collapseExactDuplicateStockRecords(source.stk);
   for (const name of LEGACY_COLLECTIONS) {
     assertUniqueIds(source[name], name, source);
   }
