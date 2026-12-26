@@ -12,8 +12,6 @@ on:
       - "workers/employee-gateway/test/employee-catalog-mapper.test.cjs"
       - "workers/employee-gateway/src/employee-catalog-diff.cjs"
       - "workers/employee-gateway/test/employee-catalog-diff.test.cjs"
-      - "workers/employee-gateway/src/employee-catalog-diff.cjs"
-      - "workers/employee-gateway/test/employee-catalog-diff.test.cjs"
       - "firebase.employee-requests.test.json"
       - "package.json"
       - "docs/employee-spark-sale-request-design.md"
@@ -29,6 +27,8 @@ on:
     branches:
       - main
     paths:
+      - "workers/employee-gateway/src/employee-catalog-diff.cjs"
+      - "workers/employee-gateway/test/employee-catalog-diff.test.cjs"
       - "security/firestore.employee-requests.rules"
       - "tests/employee-sale-request.rules.test.cjs"
       - "tests/employee-catalog.rules.test.cjs"
