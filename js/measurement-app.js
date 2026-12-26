@@ -1947,17 +1947,15 @@
     skBindActions(stkView);
   }
   function skBindActions(root){
-    if(!root)return;
-    root.querySelectorAll("[data-act]").forEach(function(btn){
-      if(btn.__skActionBound)return;
-      btn.__skActionBound=true;
-      btn.addEventListener("click",function(e){
-        e.preventDefault();
-        e.stopPropagation();
-        if(btn.disabled)return;
-        try{skAct(btn.getAttribute("data-act"),btn);}
-        catch(err){console.error("Khushfa stock/sales action failed:",err);alert("تعذر تنفيذ هذا الزر: "+(err&&err.message?err.message:"خطأ غير معروف"));}
-      });
+    if(!root||root.__skDelegatedActionsBound)return;
+    root.__skDelegatedActionsBound=true;
+    root.addEventListener("click",function(e){
+      var target=e.target&&e.target.closest?e.target.closest("[data-act]"):null;
+      if(!target||!root.contains(target)||target.disabled)return;
+      e.preventDefault();
+      e.stopPropagation();
+      try{skAct(target.getAttribute("data-act"),target);}
+      catch(err){console.error("Khushfa stock/sales action failed:",err);alert("تعذر تنفيذ هذا الزر: "+(err&&err.message?err.message:"خطأ غير معروف"));}
     });
   }
   window.__skRefresh=function(){
@@ -2322,9 +2320,10 @@
     if(requested<=0){alert("أدخل عدد الأمتار أولاً، مثل 12.5، ثم اضغط اختيار الرول.");return;}
     skAlloc={index:index,remaining:requested,allocated:[]};skRender();
   }
-  function skAllocateStep(){
+  function skAllocateStep(button){
     if(!skAlloc||!skDraft)return;
-    var index=skAlloc.index,l=skDraft.lines[index],panel=stkView.querySelector('.fitem[data-i="'+index+'"]');
+    var index=skAlloc.index,l=skDraft.lines[index],panel=button&&button.closest?button.closest('.fitem[data-i]'):null;
+    if(!panel)panel=stkView.querySelector('.fitem[data-i="'+index+'"]');
     if(!l||!panel){skAlloc=null;return;}
     var sel=panel.querySelector("[data-alloc-rid]"),qtyEl=panel.querySelector("[data-alloc-q]");
     var rid=sel&&sel.value,qty=r2(skNum(qtyEl&&qtyEl.value));
@@ -2738,7 +2737,7 @@
     else if(a==="settings"){stkGo("settings");}
     else if(a==="lndel"){var it=b.closest(".fitem[data-i]");if(it&&skDraft){skDraft.lines.splice(+it.getAttribute("data-i"),1);skRender();}}
     else if(a==="alloc"){var al=b.closest(".fitem[data-i]");if(al&&skDraft){var ai=+al.getAttribute("data-i"),aq=al.querySelector('[data-ln="q"]'),aline=skDraft.lines[ai];if(aline&&aq)aline.q=aq.value;skAllocateDraftLine(ai);}}
-    else if(a==="allocstep"){skAllocateStep();}
+    else if(a==="allocstep"){skAllocateStep(b);}
     else if(a==="alloccancel"){skAlloc=null;skRender();}
     else if(a==="salesave"){skSaleSave();}
     else if(a==="salevoid"){skSaleVoid();}
