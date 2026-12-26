@@ -185,6 +185,7 @@ main{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important}
 #employeeSyncButton[hidden]{display:none!important}
 body.kh-employee-role #khushfaBottomNav [data-tab="curtains"]{display:none!important}
 </style>
+<style id="kh-app-signout-brand-style">main .brand{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;flex-wrap:wrap!important}main .brand .kh-app-account-actions{display:flex!important;align-items:center!important;margin-inline-start:auto!important;padding:0!important}main .brand .kh-app-account-actions button{color:#0F2A4F!important;background:#fff!important;border:1px solid #0F2A4F!important;white-space:nowrap!important}main .brand .kh-app-account-actions span{color:#0F2A4F!important}</style>
 </head>
 <body>
 <section id="employeeAuth" dir="rtl" aria-labelledby="employeeAuthTitle">
@@ -448,6 +449,9 @@ body.kh-employee-role #khushfaBottomNav [data-tab="curtains"]{display:none!impor
       window.khushfaEmployeeApp=app;
       var signOutButton=document.getElementById("khAppSignOut");
       var signOutStatus=document.getElementById("khAppSignOutStatus");
+      var signOutActions=signOutButton&&signOutButton.closest(".kh-app-account-actions");
+      var khushfaBrand=document.querySelector("main .brand");
+      if(signOutActions&&khushfaBrand)khushfaBrand.appendChild(signOutActions);
       if(signOutButton)signOutButton.addEventListener("click",function(){
         if(!window.confirm("هل تريد تسجيل الخروج؟"))return;
         signOutButton.disabled=true;
