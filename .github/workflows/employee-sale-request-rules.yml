@@ -12,6 +12,7 @@ on:
       - "docs/employee-spark-sale-request-design.md"
       - "workers/employee-gateway/src/roll-stock-ledger.mjs"
       - "workers/employee-gateway/test/roll-stock-ledger.test.mjs"
+      - "tests/roll-stock-ledger.firestore.test.cjs"
       - ".github/workflows/employee-sale-request-rules.yml"
   pull_request:
     branches:
@@ -49,3 +50,5 @@ jobs:
         run: npm run test:roll-stock-ledger
       - name: Run employee request rules tests
         run: npm run test:employee-request-rules
+      - name: Run Firestore stock concurrency test
+        run: npm run test:firestore-stock-concurrency
