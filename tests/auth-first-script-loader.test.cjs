@@ -12,6 +12,7 @@ const rawStorage={
 const sandbox={localStorage:rawStorage};
 vm.runInNewContext(fs.readFileSync("js/auth-first-script-loader.js","utf8"),sandbox);
 const api=sandbox.KHRuntimeScriptLoader;
+const normalizedManifest=Array.from(api.manifest,path=>path.split("?")[0]);
 (async function(){
   const calls=[];
   let scopedStorage;
@@ -49,7 +50,7 @@ const api=sandbox.KHRuntimeScriptLoader;
   assert.equal(sandbox.__khEmployeeSessionScope.uid,session.uid);
   assert.equal(sandbox.__khEmployeeSessionScope.role,session.role);
   assert.ok(!api.manifest.includes("js/firebase-sync.js"),"legacy UID sync must never be loaded by auth-first boot");
-  assert.ok(api.manifest.indexOf("js/stock-group-normalizer.js")<api.manifest.indexOf("js/measurement-app.js"),"stock group normalizer must load before the inventory app");
+  assert.ok(normalizedManifest.indexOf("js/stock-group-normalizer.js")<normalizedManifest.indexOf("js/measurement-app.js"),"stock group normalizer must load before the inventory app");
   assert.ok(calls.every(x=>x.session.uid==="employee-uid"&&x.session.email==="staff@example.com"&&x.session.role==="employee"&&x.session.emailVerified===true&&x.session.membershipActive===true));
   assert.equal(loader.loaded().length,api.manifest.length+1);
   assert.equal(calls.find(x=>x.path==="[store-sync]").session.legacyManager,false,
