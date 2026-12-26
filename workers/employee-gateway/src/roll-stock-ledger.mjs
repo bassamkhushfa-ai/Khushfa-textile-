@@ -125,12 +125,14 @@ export function planLegacyRollBalanceMigration(snapshot, existingBalances = {}) 
   for (const material of snapshot.materials) {
     if (!material || material.external) continue;
     const materialId = String(material.id ?? "");
-    if (!materialId || materialId.includes("|") || materialsById.has(materialId)) fail("duplicate_or_missing_material_identity");
+    if (!materialId || materialId.includes("|") || materialId.includes("/") || materialsById.has(materialId)) fail("duplicate_or_missing_material_identity");
     if (!Array.isArray(material.rolls)) fail("invalid_legacy_roll_list");
     materialsById.set(materialId, material);
     for (const roll of material.rolls) {
       const rollId = String(roll?.id ?? "");
-      if (!rollId || rollId.includes("|")) fail("missing_roll_identity");
+      if (!rollId || rollId.includes("|") || rollId.includes("/")) fail("missing_roll_identity");
+      if (roll.warehouse !== undefined && roll.warehouse !== null &&
+          !["1", "2", "3"].includes(String(roll.warehouse))) fail("invalid_legacy_warehouse");
       const key = keyOf(materialId, rollId);
       if (rollKeys.has(key)) fail("duplicate_roll_identity");
       rollKeys.add(key);
