@@ -2232,6 +2232,13 @@
         }
         return { movements, saleLines, purchaseLines };
       }
+      function stableRecordJson(value) {
+        if (Array.isArray(value)) return "[" + value.map(stableRecordJson).join(",") + "]";
+        if (value && typeof value === "object") {
+          return "{" + Object.keys(value).sort().map((key) => JSON.stringify(key) + ":" + stableRecordJson(value[key])).join(",") + "}";
+        }
+        return JSON.stringify(value);
+      }
       function collapseExactDuplicateStockRecords(records) {
         const firstById = /* @__PURE__ */ new Map();
         const unique = [];
@@ -2242,7 +2249,7 @@
             unique.push(record);
             continue;
           }
-          if (JSON.stringify(firstById.get(id)) !== JSON.stringify(record)) unique.push(record);
+          if (stableRecordJson(firstById.get(id)) !== stableRecordJson(record)) unique.push(record);
         }
         return unique;
       }
@@ -2257,18 +2264,20 @@
           if (firstIndexById.has(id)) {
             const firstIndex = firstIndexById.get(id);
             const error = ["DUPLICATE_RECORD_ID", collection, id, firstIndex, index];
-            if (collection === "stk") {
+            if (collection === "stk" || collection === "stkg") {
               const first = records[firstIndex];
               const firstShape = duplicateShape(first);
               const nextShape = duplicateShape(record);
-              const refs = countMaterialReferences(source, id);
-              const same = JSON.stringify(first) === JSON.stringify(record) ? "1" : "0";
+              const same = stableRecordJson(first) === stableRecordJson(record) ? "1" : "0";
               error.push("same=" + same);
               error.push("keys0=" + firstShape.keys);
               error.push("keys1=" + nextShape.keys);
-              error.push("rolls0=" + firstShape.rollIds);
-              error.push("rolls1=" + nextShape.rollIds);
-              error.push("refs=" + refs.movements + "," + refs.saleLines + "," + refs.purchaseLines);
+              if (collection === "stk") {
+                const refs = countMaterialReferences(source, id);
+                error.push("rolls0=" + firstShape.rollIds);
+                error.push("rolls1=" + nextShape.rollIds);
+                error.push("refs=" + refs.movements + "," + refs.saleLines + "," + refs.purchaseLines);
+              }
             }
             throw new Error(error.join(":"));
           }
