@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseStockQuantity, reconstructLegacyRollBalances, planRollSale, extractLegacyStockSnapshotFromBackup, planLegacyRollBalanceMigration } from "../src/roll-stock-ledger.mjs";
+import { parseStockQuantity, reconstructLegacyRollBalances, planRollSale, planRollSaleStateChange, extractLegacyStockSnapshotFromBackup, planLegacyRollBalanceMigration } from "../src/roll-stock-ledger.mjs";
 
 test("reconstructs roll balances from opening stock, signed movements and active sales", () => {
   const balances = reconstructLegacyRollBalances({
@@ -238,4 +238,44 @@ test("rejects zero-quantity stocktake adjustments consistently with the stock au
     movements: [{ mid: "m1", rid: "r1", t: "adj", q: 0 }],
     sales: []
   }), { code: "invalid_movement_quantity" });
+});
+
+
+test("voiding a saved sale returns quantities to their original rolls with revision checks", () => {
+  const updates = planRollSaleStateChange(
+    { "m1|r1": { available: 4, revision: 7 }, "m1|r2": { available: 2, revision: 3 } },
+    [
+      { materialId: "m1", rollId: "r1", quantity: 2 },
+      { materialId: "m1", rollId: "r1", quantity: 1.5 },
+      { materialId: "m1", rollId: "r2", quantity: 1 }
+    ],
+    "void"
+  );
+  assert.deepEqual(updates, [
+    { key: "m1|r1", action: "void", type: "in", quantity: 3.5, expectedRevision: 7, nextRevision: 8, previousAvailable: 4, nextAvailable: 7.5 },
+    { key: "m1|r2", action: "void", type: "in", quantity: 1, expectedRevision: 3, nextRevision: 4, previousAvailable: 2, nextAvailable: 3 }
+  ]);
+  assert.equal(Object.isFrozen(updates), true);
+});
+
+test("restoring a voided sale deducts the original quantities and rejects insufficient stock", () => {
+  const updates = planRollSaleStateChange(
+    { "m1|r1": { available: 8, revision: 9 } },
+    [{ materialId: "m1", rollId: "r1", quantity: 5 }],
+    "restore"
+  );
+  assert.deepEqual(updates, [
+    { key: "m1|r1", action: "restore", type: "out", quantity: 5, expectedRevision: 9, nextRevision: 10, previousAvailable: 8, nextAvailable: 3 }
+  ]);
+  assert.throws(() => planRollSaleStateChange(
+    { "m1|r1": { available: 4, revision: 9 } },
+    [{ materialId: "m1", rollId: "r1", quantity: 5 }],
+    "restore"
+  ), { code: "insufficient_roll_stock" });
+});
+
+test("sale state planner rejects invalid action, empty and malformed lines", () => {
+  assert.throws(() => planRollSaleStateChange({}, [], "void"), { code: "invalid_roll_sale_state_change" });
+  assert.throws(() => planRollSaleStateChange({}, [{ materialId: "m1", rollId: "r1", quantity: 1 }], "delete"), { code: "invalid_roll_sale_state_change" });
+  assert.throws(() => planRollSaleStateChange({}, [{ materialId: "m1", rollId: "r1", quantity: 0 }], "void"), { code: "invalid_roll_sale_state_change_line" });
 });
