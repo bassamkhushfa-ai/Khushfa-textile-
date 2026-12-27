@@ -279,6 +279,34 @@ export function createRollStockFirestore(api, db, session) {
     };
   }
 
+  function assertLegacySaleMatchesStockLines(record, stockLines, expectedVoid) {
+    if (!record || !Array.isArray(record.lines)) fail("invalid_legacy_sale_lines");
+    if (expectedVoid !== undefined && Boolean(record.void) !== expectedVoid) {
+      fail("legacy_sale_state_mismatch");
+    }
+    function aggregate(lines, legacy) {
+      const totals = new Map();
+      for (const line of lines) {
+        if (legacy && line && line.external === true) continue;
+        const materialId = safeId(legacy ? line?.mid : line?.materialId, "invalid_legacy_sale_material_id");
+        const rollId = safeId(legacy ? line?.rid : line?.rollId, "invalid_legacy_sale_roll_id");
+        const quantity = Number(legacy ? line?.q : line?.quantity);
+        if (!Number.isFinite(quantity) || quantity <= 0) fail("invalid_legacy_sale_stock_quantity");
+        const key = materialId + "|" + rollId;
+        totals.set(key, Math.round(((totals.get(key) || 0) + quantity) * 100) / 100);
+      }
+      return totals;
+    }
+    const legacyTotals = aggregate(record.lines, true);
+    const canonicalTotals = aggregate(stockLines, false);
+    if (legacyTotals.size !== canonicalTotals.size) fail("legacy_sale_stock_lines_mismatch");
+    for (const [key, quantity] of canonicalTotals) {
+      if (Math.abs((legacyTotals.get(key) ?? -1) - quantity) > 0.0001) {
+        fail("legacy_sale_stock_lines_mismatch");
+      }
+    }
+  }
+
   function assertLegacySaleBaseline(entry, snap) {
     const remote = snap && snap.exists() ? snap.data() : null;
     if (remote) {
@@ -322,6 +350,7 @@ export function createRollStockFirestore(api, db, session) {
     const plannedLines = lines.map(line => ({
       materialId: line.materialId, rollId: line.rollId, quantity: line.quantity
     }));
+    if (legacy) assertLegacySaleMatchesStockLines(legacy.record, plannedLines, false);
     return api.runTransaction(db, async transaction => {
       const unique = new Map();
       for (const line of plannedLines) {
@@ -426,6 +455,7 @@ export function createRollStockFirestore(api, db, session) {
       if (legacy) assertLegacySaleBaseline(legacy, legacySnap);
       const sale = saleSnap.data();
       const state = stateSnap.data();
+      if (legacy) assertLegacySaleMatchesStockLines(legacy.record, sale.lines, action === "void");
       const expectedState = action === "void" ? "active" : "void";
       const nextState = action === "void" ? "void" : "active";
       if (state.state !== expectedState) fail("invalid_stock_sale_state_transition");
