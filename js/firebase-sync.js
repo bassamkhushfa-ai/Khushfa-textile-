@@ -7,7 +7,7 @@
   }
   var initialSession=window.KHUSHFA_WORKSPACE_SESSION;
   if(!initialSession||!validOwnerSession(initialSession.uid))return;
-  var MK="khushfa-sync-meta",meta=null,fb=null,uid=null,email="",timer=null,unsubs=[],state="loading",lastErr="",syncReady=false,syncInit={},atomicPurchasePending=false,atomicPurchaseModule=null;
+  var MK="khushfa-sync-meta",meta=null,fb=null,uid=null,email="",timer=null,unsubs=[],state="loading",lastErr="",syncReady=false,syncInit={},atomicPurchasePending=false,atomicPurchaseModule=null,atomicMovementPending=false,atomicMovementModule=null;
   window.KHUSHFA_SYNC_STATUS=function(){return Object.freeze({ready:syncReady,uid:uid});};
   try{meta=JSON.parse(localStorage.getItem(MK)||"null");}catch(e){}
   if(!meta||!meta.jobs||!meta.fabs)meta={jobs:{},fabs:{},uid:null};
@@ -110,7 +110,7 @@
   /* ---------- push (local -> cloud) ---------- */
   var syncRunning=false,syncQueued=false,syncTask=null;
   function push(){
-    if(!validOwnerSession(uid)||!fb||!uid||!window.KAPP||!syncReady||atomicPurchasePending)return Promise.resolve();
+    if(!validOwnerSession(uid)||!fb||!uid||!window.KAPP||!syncReady||(atomicPurchasePending||atomicMovementPending))return Promise.resolve();
     if(syncRunning){syncQueued=true;return syncTask||Promise.resolve();}
     syncRunning=true;syncQueued=false;lastErr="";
     var sn=window.KAPP.snap(),tasks=[],changed=false,u;
@@ -200,6 +200,26 @@
     });
     return syncTask;
   }
+  window.__ksMovementAtomic=function(movement){
+    if(!validOwnerSession(uid)||!fb||!syncReady||!navigator.onLine)return Promise.reject(new Error("movement_sync_not_ready"));
+    if(atomicPurchasePending||atomicMovementPending)return Promise.reject(new Error("stock_save_in_progress"));
+    if(!movement||!movement.record||!movement.materialId||!movement.rollId)return Promise.reject(new Error("invalid_movement_payload"));
+    atomicMovementPending=true;clearTimeout(timer);
+    var prior=syncTask||Promise.resolve();
+    return Promise.resolve(prior).then(function(){
+      if(!atomicMovementModule)atomicMovementModule=import("../workers/employee-gateway/src/roll-stock-firestore.mjs");
+      return atomicMovementModule;
+    }).then(function(mod){
+      var id=String(movement.record.id),base=meta.mov&&meta.mov[id];
+      var legacyWrite={collection:"mov",id:id,record:movement.record,expectedU:base&&typeof base.u==="number"?base.u:null};
+      var api={doc:fb.doc,runTransaction:fb.runTransaction,serverTimestamp:fb.serverTimestamp};
+      var adapter=mod.createRollStockFirestore(api,fb.db,{role:"owner",uid:uid,workspaceId:uid});
+      return adapter.postMovement({materialId:String(movement.materialId),rollId:String(movement.rollId),movementId:id,type:String(movement.record.t),quantity:Number(movement.record.q),reason:String(movement.record.note||""),legacyWrite:legacyWrite}).then(function(result){
+        meta.mov[id]={h:recordHash("mov",movement.record),u:result.legacyStamp};saveMeta();return result;
+      });
+    }).then(function(result){atomicMovementPending=false;badge();return result;})
+      .catch(function(error){atomicMovementPending=false;badge();throw error;});
+  };
   window.__ksPurchaseAtomic=function(invoice){
     if(!validOwnerSession(uid)||!fb||!syncReady||!navigator.onLine)return Promise.reject(new Error("purchase_sync_not_ready"));
     if(atomicPurchasePending)return Promise.reject(new Error("purchase_save_in_progress"));

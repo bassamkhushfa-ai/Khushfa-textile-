@@ -2243,8 +2243,12 @@
     }).finally(function(){skPurchaseSave.busy=false;});
   }
   function skAddMov(mid,t,q,note,rid){
-    skMov.push({id:ledNewId(),mid:mid,rid:rid||"",t:t,q:String(q),ts:Date.now(),d:ftoday(),note:note||""});
-    ledSave(LED.mov);
+    var movement={id:ledNewId(),mid:mid,rid:rid||"",t:t,q:String(q),ts:Date.now(),d:ftoday(),note:note||""};
+    if((t==="out"||t==="adj")&&typeof window.__ksMovementAtomic==="function"){
+      window.__ksMovementAtomic({materialId:mid,rollId:rid,record:movement}).then(function(){skMov.push(movement);ledSave(LED.mov);skRender();}).catch(function(e){alert("لم يتم حفظ حركة المخزون؛ لم يتغير الرصيد. "+String((e&&e.message)||e));});
+      return;
+    }
+    skMov.push(movement);ledSave(LED.mov);
   }
   function skIn(m){
     var a=prompt("كم متراً في الرول الجديد من «"+m.name+"»؟","");if(a===null)return;
