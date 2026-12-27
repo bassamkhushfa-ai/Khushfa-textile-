@@ -41,5 +41,12 @@ export function planLegacyPurchaseLedgerCommand(purchase) {
     if (!["1", "2", "3"].includes(warehouse)) fail("invalid_legacy_purchase_warehouse");
     return Object.freeze({ materialId, rollId, quantity, unitCost, warehouse });
   });
-  return Object.freeze({ purchaseId, lines: Object.freeze(lines) });
+  const invoiceMetadata = Object.freeze({
+    invoiceNumber: String(purchase?.no ?? "").trim().slice(0, 120),
+    supplier: String(purchase?.supplier ?? "").trim().slice(0, 200),
+    invoiceDate: String(purchase?.d ?? "").trim().slice(0, 40),
+    notes: String(purchase?.notes ?? "").trim().slice(0, 1000),
+    totalCost: Math.round(lines.reduce((sum, line) => sum + line.quantity * line.unitCost, 0) * 100) / 100
+  });
+  return Object.freeze({ purchaseId, lines: Object.freeze(lines), invoiceMetadata });
 }
