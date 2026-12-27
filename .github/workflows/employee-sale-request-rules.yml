@@ -140,6 +140,7 @@ on:
       - "docs/employee-spark-sale-request-design.md"
       - ".github/workflows/employee-sale-request-rules.yml"
 
+# Read-only stock audit identity validation is included in the test suite.
 permissions:
   contents: read
 
