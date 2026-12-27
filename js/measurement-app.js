@@ -2244,8 +2244,9 @@
   }
   function skAddMov(mid,t,q,note,rid){
     var movement={id:ledNewId(),mid:mid,rid:rid||"",t:t,q:String(q),ts:Date.now(),d:ftoday(),note:note||""};
-    if((t==="out"||t==="adj")&&typeof window.__ksMovementAtomic==="function"){
-      window.__ksMovementAtomic({materialId:mid,rollId:rid,record:movement}).then(function(){skMov.push(movement);ledSave(LED.mov);skRender();}).catch(function(e){alert("لم يتم حفظ حركة المخزون؛ لم يتغير الرصيد. "+String((e&&e.message)||e));});
+    if(t==="out"||t==="adj"){
+      if(typeof window.__ksMovementAtomic!=="function"){alert("الحفظ الذري للمخزون غير جاهز؛ لم يتم تسجيل الحركة ولم يتغير الرصيد.");return;}
+      window.__ksMovementAtomic({materialId:mid,rollId:rid,record:movement}).then(function(){skMov.push(movement);ledSave(LED.mov);skRender();if(typeof window.__ks==="function")window.__ks();}).catch(function(e){alert("لم يتم حفظ حركة المخزون؛ لم يتغير الرصيد. "+String((e&&e.message)||e));});
       return;
     }
     skMov.push(movement);ledSave(LED.mov);
