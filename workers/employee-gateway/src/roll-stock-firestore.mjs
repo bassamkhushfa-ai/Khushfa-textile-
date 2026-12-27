@@ -6,6 +6,7 @@ import {
   planRollSaleStateChange,
   assertRollSalePlanCurrent
 } from "./roll-stock-ledger.mjs";
+import { planLegacyPurchaseLedgerCommand } from "./legacy-purchase-command.mjs";
 
 function fail(code) { throw Object.assign(new Error(code), { code }); }
 function safeId(value, code) {
@@ -144,6 +145,11 @@ export function createRollStockFirestore(api, db, session) {
       });
       return { purchaseId, movementIds, rollCount: entries.length };
     });
+  }
+
+  async function postLegacyPurchaseInvoice(invoice) {
+    const command = planLegacyPurchaseLedgerCommand(invoice);
+    return postPurchase(command);
   }
 
   async function postSale(args) {
@@ -380,7 +386,7 @@ export function createRollStockFirestore(api, db, session) {
     });
   }
 
-  return Object.freeze({ postMovement, postPurchase, postSale, changeSaleState, transfer });
+  return Object.freeze({ postMovement, postPurchase, postLegacyPurchaseInvoice, postSale, changeSaleState, transfer });
 }
 
 if (typeof window !== "undefined") {
