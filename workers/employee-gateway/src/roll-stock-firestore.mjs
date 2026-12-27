@@ -57,7 +57,11 @@ export function createRollStockFirestore(api, db, session) {
       }
       const expectedU = legacy.expectedU == null ? null : Number(legacy.expectedU);
       if (expectedU !== null && (!Number.isFinite(expectedU) || expectedU < 0)) fail("invalid_legacy_movement_baseline");
-      legacyEntry = { expectedU, record: legacy.record, ref: api.doc(db, "users", session.uid, "mov", movementId) };
+      const legacyRecord = legacy.record;
+      if (String(legacyRecord.mid) !== materialId || String(legacyRecord.rid) !== rollId ||
+          String(legacyRecord.t) !== type || !Number.isFinite(Number(legacyRecord.q)) ||
+          Number(legacyRecord.q) !== quantity) fail("legacy_movement_payload_mismatch");
+      legacyEntry = { expectedU, record: legacyRecord, ref: api.doc(db, "users", session.uid, "mov", movementId) };
     }
     return api.runTransaction(db, async transaction => {
       const [balanceSnap, movementSnap, legacySnap] = await Promise.all([
