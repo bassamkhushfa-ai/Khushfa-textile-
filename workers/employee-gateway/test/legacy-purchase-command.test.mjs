@@ -19,7 +19,14 @@ test("maps the current legacy purchase invoice shape to the Firestore ledger com
     lines: [
       { materialId: "mat-1", rollId: "roll-1", quantity: 15.25, unitCost: 2.5, warehouse: "1" },
       { materialId: "mat-2", rollId: "roll-2", quantity: 8, unitCost: 0, warehouse: "3" }
-    ]
+    ],
+    invoiceMetadata: {
+      invoiceNumber: "PUR-100",
+      supplier: "مورد الأقمشة",
+      invoiceDate: "",
+      notes: "",
+      totalCost: 38.13
+    }
   });
   assert.ok(Object.isFrozen(command));
   assert.ok(Object.isFrozen(command.lines));
