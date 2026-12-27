@@ -69,21 +69,35 @@ export function createRollStockFirestore(api, db, session) {
         ...(legacyEntry ? [transaction.get(legacyEntry.ref)] : [])
       ]).then(values => legacyEntry ? values : [...values, null]);
       if (movementSnap.exists()) fail("stock_movement_already_exists");
-      if (!balanceSnap.exists()) fail("roll_balance_not_migrated");
-      const current = balanceSnap.data();
-      const key = materialId + "|" + rollId;
-      const plan = planRollMovement(
-        { [key]: { available: current.available, revision: current.revision } },
-        { materialId, rollId, type, quantity }
-      );
-      const update = plan[0];
-      transaction.update(balRef, {
-        available: update.nextAvailable,
-        revision: update.nextRevision,
-        updatedAt: api.serverTimestamp(),
-        updatedBy: session.uid,
-        lastMovementId: movementId
-      });
+      let update;
+      if (!balanceSnap.exists()) {
+        if (type !== "in") fail("roll_balance_not_migrated");
+        update = {
+          previousAvailable: 0, nextAvailable: Math.round(quantity * 100) / 100,
+          nextRevision: 1
+        };
+        if (update.nextAvailable <= 0) fail("invalid_roll_movement_quantity");
+        transaction.set(balRef, {
+          materialId, rollId, available: update.nextAvailable, revision: 1,
+          updatedAt: api.serverTimestamp(), updatedBy: session.uid,
+          lastMovementId: movementId
+        });
+      } else {
+        const current = balanceSnap.data();
+        const key = materialId + "|" + rollId;
+        const plan = planRollMovement(
+          { [key]: { available: current.available, revision: current.revision } },
+          { materialId, rollId, type, quantity }
+        );
+        update = plan[0];
+        transaction.update(balRef, {
+          available: update.nextAvailable,
+          revision: update.nextRevision,
+          updatedAt: api.serverTimestamp(),
+          updatedBy: session.uid,
+          lastMovementId: movementId
+        });
+      }
       if (legacyEntry) {
         const remote = legacySnap && legacySnap.exists() ? legacySnap.data() : null;
         if (remote) {
