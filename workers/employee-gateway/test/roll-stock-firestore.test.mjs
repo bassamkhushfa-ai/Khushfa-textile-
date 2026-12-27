@@ -75,13 +75,19 @@ test("manual inbound movement creates a new roll balance and movement atomically
   assert.equal(movement.data().type, "in");
 });
 
-test("manual inbound movement cannot overwrite an existing roll balance", async () => {
-  await assert.rejects(service().postMovement({
-    movementId: "manual-in-existing-roll", materialId: "mat-1", rollId: "roll-1",
-    type: "in", quantity: 4, reason: "duplicate new roll"
-  }), error => error.code === "stock_movement_already_exists" || error.code === "invalid_roll_movement");
-  const balance = await getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1")));
-  assert.equal(balance.data().available, 20);
+test("manual inbound movement cannot duplicate its operation identifier", async () => {
+  const svc = service();
+  await svc.postMovement({
+    movementId: "manual-in-duplicate-id", materialId: "mat-new-in", rollId: "roll-new-in",
+    type: "in", quantity: 5, reason: "first receipt"
+  });
+  await assert.rejects(svc.postMovement({
+    movementId: "manual-in-duplicate-id", materialId: "mat-new-in", rollId: "roll-new-in",
+    type: "in", quantity: 5, reason: "duplicate receipt"
+  }), error => error.code === "stock_movement_already_exists");
+  const balance = await getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-new-in", "roll-new-in")));
+  assert.equal(balance.data().available, 5);
+  assert.equal(balance.data().revision, 1);
 });
 
 test("owner movement atomically updates balance and appends immutable movement", async () => {
