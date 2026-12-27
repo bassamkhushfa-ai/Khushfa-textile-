@@ -90,6 +90,68 @@ test("manual inbound movement cannot duplicate its operation identifier", async 
   assert.equal(balance.data().revision, 1);
 });
 
+test("manual inbound atomically mirrors stock material and movement legacy records", async () => {
+  const material = {
+    id: "mat-atomic-in", name: "بالمن", buy: "3.5",
+    rolls: [{ id: "roll-atomic-in", name: "رول 1", open: "0", warehouse: "2", buy: "3.5" }]
+  };
+  await setDoc(doc(ownerDb, "users", WORKSPACE, "stk", material.id), {
+    u: 10, del: false, d: JSON.stringify({ id: material.id, name: "بالمن", rolls: [] })
+  });
+  const movement = {
+    id: "manual-in-atomic-mirror", mid: material.id, rid: "roll-atomic-in",
+    t: "in", q: "9.5", ts: 100, d: "2026-12-27", note: "وارد — رول جديد"
+  };
+  const result = await service().postMovement({
+    movementId: movement.id, materialId: material.id, rollId: "roll-atomic-in",
+    type: "in", quantity: 9.5, reason: movement.note,
+    legacyWrite: { collection: "mov", id: movement.id, record: movement, expectedU: null },
+    legacyStockWrite: { collection: "stk", id: material.id, record: material, expectedU: 10 }
+  });
+  const [balance, ledgerMovement, stockDoc, movementDoc] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(material.id, "roll-atomic-in"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", movement.id)),
+    getDoc(doc(ownerDb, "users", WORKSPACE, "stk", material.id)),
+    getDoc(doc(ownerDb, "users", WORKSPACE, "mov", movement.id))
+  ]);
+  assert.equal(balance.data().available, 9.5);
+  assert.equal(ledgerMovement.data().nextAvailable, 9.5);
+  assert.equal(JSON.parse(stockDoc.data().d).rolls[0].id, "roll-atomic-in");
+  assert.equal(JSON.parse(movementDoc.data().d).id, movement.id);
+  assert.equal(stockDoc.data().u, result.legacyStamp);
+  assert.equal(movementDoc.data().u, result.legacyStamp);
+});
+
+test("legacy stock version conflict blocks inbound balance and both legacy mirrors", async () => {
+  const material = {
+    id: "mat-in-conflict", name: "بالمن",
+    rolls: [{ id: "roll-in-conflict", name: "رول 1", open: "0", warehouse: "1", buy: "2" }]
+  };
+  await setDoc(doc(ownerDb, "users", WORKSPACE, "stk", material.id), {
+    u: 22, del: false, d: JSON.stringify({ id: material.id, rolls: [] })
+  });
+  const movement = {
+    id: "manual-in-conflict", mid: material.id, rid: "roll-in-conflict",
+    t: "in", q: "4", ts: 101, d: "2026-12-27", note: "inbound"
+  };
+  await assert.rejects(service().postMovement({
+    movementId: movement.id, materialId: material.id, rollId: "roll-in-conflict",
+    type: "in", quantity: 4, reason: "inbound",
+    legacyWrite: { collection: "mov", id: movement.id, record: movement, expectedU: null },
+    legacyStockWrite: { collection: "stk", id: material.id, record: material, expectedU: 21 }
+  }), error => error.code === "legacy_movement_sync_conflict");
+  const [balance, ledgerMovement, stockDoc, movementDoc] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(material.id, "roll-in-conflict"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", movement.id)),
+    getDoc(doc(ownerDb, "users", WORKSPACE, "stk", material.id)),
+    getDoc(doc(ownerDb, "users", WORKSPACE, "mov", movement.id))
+  ]);
+  assert.equal(balance.exists(), false);
+  assert.equal(ledgerMovement.exists(), false);
+  assert.equal(stockDoc.data().u, 22);
+  assert.equal(movementDoc.exists(), false);
+});
+
 test("owner movement atomically updates balance and appends immutable movement", async () => {
   const result = await service().postMovement({
     movementId: "movement-in-001", materialId: "mat-1", rollId: "roll-1",
