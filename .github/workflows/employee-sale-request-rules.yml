@@ -143,6 +143,7 @@ on:
 # Read-only stock audit identity validation is included in the test suite.
 # Run the complete regression suite for duplicate stock identity fail-closed checks.
 # Re-run after refining duplicate-record audit handling.
+# Re-run after updating oversell audit fixtures with valid identities.
 permissions:
   contents: read
 
