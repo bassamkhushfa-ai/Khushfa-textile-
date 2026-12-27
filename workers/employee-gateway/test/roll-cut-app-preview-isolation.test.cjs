@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const root = path.join(__dirname, '../../../roll-cut-preview');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'js/measurement-app.js'), 'utf8');
@@ -51,6 +52,11 @@ test('manual inbound roll is not added locally until the atomic inbound movement
   assert.ok(body.indexOf('window.__ksMovementAtomic(') < body.indexOf('m.rolls=staged.rolls'));
   assert.match(body, /catch\(function\(e\)\{alert\("لم يتم إنشاء الرول أو حفظ الوارد؛ بقي المخزون كما هو/);
   assert.match(body, /if\(typeof window\.__ksMovementAtomic!=="function"\)/);
+});
+
+test('original sales UI and Firebase sync scripts pass JavaScript syntax validation', () => {
+  execFileSync(process.execPath, ['--check', path.join(__dirname, '../../../js/measurement-app.js')]);
+  execFileSync(process.execPath, ['--check', path.join(__dirname, '../../../js/firebase-sync.js')]);
 });
 
 test('sales are saved only after the owner-only atomic cloud bridge succeeds', () => {
