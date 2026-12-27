@@ -547,3 +547,28 @@ test("concurrent duplicate sale submissions deduct a roll only once", async () =
   assert.equal(movement.exists(), true);
   assert.equal(movement.data().quantity, 7);
 });
+
+test("concurrent different sales cannot oversell the same roll", async () => {
+  const svc = service();
+  const submit = saleId => svc.postSale({
+    saleId,
+    lines: [{ materialId: "mat-1", rollId: "roll-1", quantity: 12 }]
+  });
+  const results = await Promise.allSettled([
+    submit("sale-competing-a"),
+    submit("sale-competing-b")
+  ]);
+  assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
+  assert.equal(results.filter(result => result.status === "rejected").length, 1);
+  const [balance, saleA, saleB, movementA, movementB] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSales", "sale-competing-a")),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSales", "sale-competing-b")),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "sale_sale-competing-a_mat-1_roll-1")),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "sale_sale-competing-b_mat-1_roll-1"))
+  ]);
+  assert.equal(balance.data().available, 8);
+  assert.equal(balance.data().revision, 4);
+  assert.equal(Number(saleA.exists()) + Number(saleB.exists()), 1);
+  assert.equal(Number(movementA.exists()) + Number(movementB.exists()), 1);
+});
