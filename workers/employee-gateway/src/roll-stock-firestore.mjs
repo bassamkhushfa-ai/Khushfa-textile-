@@ -140,6 +140,7 @@ export function createRollStockFirestore(api, db, session) {
         purchaseId,
         linesByMovementId,
         movementIds,
+        ...(args.invoiceMetadata ? { invoiceMetadata: args.invoiceMetadata } : {}),
         actorUid: session.uid,
         createdAt: api.serverTimestamp()
       });
