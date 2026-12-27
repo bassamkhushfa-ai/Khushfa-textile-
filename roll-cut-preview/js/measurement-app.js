@@ -2477,38 +2477,44 @@
       if(!edits.length){alert("لم يتم تغيير أي سعر في الفاتورة.");return;}
       rec.priceEdits=(Array.isArray(ex.priceEdits)?ex.priceEdits:[]).concat(edits);
     }
-    var savedInvoiceSnapshot=ex?JSON.stringify(ex):null;
-    if(ex){for(var k in rec)ex[k]=rec[k];}
-    else{rec.id=ledNewId();rec.no=skNextNo();rec.ts=Date.now();skSal.push(rec);ex=rec;}
-    ledSave(LED.sal);
-    if(savedInvoiceSnapshot){
+    if(!ex){rec.id=ledNewId();rec.no=skNextNo();rec.ts=Date.now();}
+    var invoiceId=String(ex?ex.id:rec.id),action=ex?"edit":"create";
+    if(typeof window.__ksSaleAtomic!=="function"){alert("الحفظ السحابي الذري للبيع غير جاهز؛ لم تُحفظ الفاتورة ولم تتغير الكميات.");return;}
+    window.__ksSaleAtomic({action:action,invoice:rec}).then(function(){
+      var target=ex||rec;
+      if(ex){for(var k in rec)ex[k]=rec[k];}
+      else{skSal.push(rec);ex=rec;}
+      ledSave(LED.sal);
       var localWriteOk=false;
-      try{var storedSales=JSON.parse(localStorage.getItem(SKS)||"[]"),storedInvoice=storedSales.filter(function(x){return x&&String(x.id)===String(ex.id);})[0];localWriteOk=!!storedInvoice&&JSON.stringify(storedInvoice)===JSON.stringify(ex);}catch(storageError){localWriteOk=false;}
+      try{var storedSales=JSON.parse(localStorage.getItem(SKS)||"[]"),storedInvoice=storedSales.filter(function(x){return x&&String(x.id)===invoiceId;})[0];localWriteOk=!!storedInvoice&&JSON.stringify(storedInvoice)===JSON.stringify(target);}catch(storageError){localWriteOk=false;}
       if(!localWriteOk){
-        var originalInvoice=JSON.parse(savedInvoiceSnapshot);
-        Object.keys(ex).forEach(function(key){delete ex[key];});
-        Object.keys(originalInvoice).forEach(function(key){ex[key]=originalInvoice[key];});
-        skDraft=JSON.parse(JSON.stringify(ex));skPriceEditMode=false;skRender();
-        alert("تعذّر تأكيد حفظ التعديل على هذا الجهاز. أعد المحاولة بعد التأكد من وجود مساحة تخزين كافية؛ لم يتم اعتماد التعديل.");
+        alert("تم حفظ الفاتورة في السحابة، لكن تعذّر تأكيد حفظها محلياً. لا تكرر عملية البيع؛ أعد تحميل التطبيق وتحقق من الفاتورة.");
         return;
       }
-    }
-    skPriceEditMode=false;
-    skDraft=JSON.parse(JSON.stringify(ex));
-    skRender();
-    alert("تم حفظ الفاتورة رقم "+ex.no+" وخُصمت الكميات من المستودع.");
+      skPriceEditMode=false;skDraft=JSON.parse(JSON.stringify(ex));skRender();
+      alert("تم حفظ الفاتورة رقم "+ex.no+" وتأكيدها في السحابة.");
+      if(typeof window.__ks==="function")window.__ks();
+    }).catch(function(error){
+      alert("لم يتم اعتماد الفاتورة؛ لم تتغير كميات المخزون. السبب: "+String((error&&error.message)||error));
+    });
   }
   function skSaleVoid(){
     var s=skDraft,ex=s&&s.id?skSalBy(s.id):null;if(!ex)return;
     if(ex.type==="rollerJob"){alert("إلغاء فاتورة الرول يتم من سجل القياسات المرتبط بها.");return;}
     if(skPriceEditMode){alert("احفظ تعديل السعر أو ألغِ وضع التعديل أولاً.");return;}
-    if(ex.void){
+    var restoring=!!ex.void;
+    if(restoring){
       var bad=skShort({id:ex.id,lines:ex.lines});
-      if(bad.length){alert("لا يمكن استعادة الفاتورة، الكمية غير كافية:\n"+bad.join("\n"));return;}
-      ex.void=false;ledSave(LED.sal);skDraft=JSON.parse(JSON.stringify(ex));skRender();return;
-    }
-    if(!confirm("هل تريد إلغاء الفاتورة؟\nستعود الأمتار إلى المستودع وتُستثنى الفاتورة من المبيعات والتقارير. يمكنك استعادتها لاحقاً."))return;
-    ex.void=true;ledSave(LED.sal);skDraft=JSON.parse(JSON.stringify(ex));skRender();
+      if(bad.length){alert("لا يمكن استعادة الفاتورة، الكمية غير كافية:\\n"+bad.join("\\n"));return;}
+    }else if(!confirm("هل تريد إلغاء الفاتورة؟\\nستعود الأمتار إلى المستودع بعد تأكيد العملية السحابية."))return;
+    if(typeof window.__ksSaleAtomic!=="function"){alert("الحفظ السحابي الذري غير جاهز؛ لم تتغير الفاتورة أو الكميات.");return;}
+    var next=JSON.parse(JSON.stringify(ex));next.void=!restoring;
+    window.__ksSaleAtomic({action:"state",invoice:next}).then(function(){
+      ex.void=next.void;ledSave(LED.sal);skDraft=JSON.parse(JSON.stringify(ex));skRender();
+      if(typeof window.__ks==="function")window.__ks();
+    }).catch(function(error){
+      alert("لم يتم تغيير حالة الفاتورة أو المخزون. السبب: "+String((error&&error.message)||error));
+    });
   }
   function skSaleSlip(s){
     var t=skSaleTotals(s);
