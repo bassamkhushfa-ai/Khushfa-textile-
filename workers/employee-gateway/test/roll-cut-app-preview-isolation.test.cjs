@@ -42,3 +42,13 @@ test('preview app copy stays identical to the current original invoice UI and re
   assert.match(app, /else if\(a==="allocstep"\)\{skAllocateStep\(b\);\}/);
   assert.match(app, /root\.addEventListener\("click"/);
 });
+
+test('manual inbound roll is not added locally until the atomic inbound movement succeeds', () => {
+  const match = originalApp.match(/function skIn\\(m\\)\\{([\\s\\S]*?)\\n  \\}\\n  function skOut/);
+  assert.ok(match, 'manual inbound handler should exist');
+  const body = match[1];
+  assert.match(body, /window\\.__ksMovementAtomic\\(\\{materialId:m\\.id,rollId:rid,record:movement\\}\\)/);
+  assert.ok(body.indexOf('window.__ksMovementAtomic(') < body.indexOf('m.rolls=staged.rolls'));
+  assert.match(body, /catch\\(function\\(e\\)\\{alert\\("لم يتم إنشاء الرول أو حفظ الوارد؛ بقي المخزون كما هو/);
+  assert.match(body, /if\\(typeof window\\.__ksMovementAtomic!=="function"\\)/);
+});
