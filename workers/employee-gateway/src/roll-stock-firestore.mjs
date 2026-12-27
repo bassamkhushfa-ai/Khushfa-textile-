@@ -48,10 +48,22 @@ export function createRollStockFirestore(api, db, session) {
         (type === "adj" ? quantity === 0 : quantity <= 0)) fail("invalid_roll_movement");
     const ref = movementRef(movementId);
     const balRef = balanceRef(materialId, rollId);
+    const legacy = args.legacyWrite || null;
+    let legacyEntry = null;
+    if (legacy) {
+      if (String(legacy.collection || "") !== "mov" || String(legacy.id || "") !== movementId ||
+          !legacy.record || typeof legacy.record !== "object" || String(legacy.record.id) !== movementId) {
+        fail("invalid_legacy_movement_write");
+      }
+      const expectedU = legacy.expectedU == null ? null : Number(legacy.expectedU);
+      if (expectedU !== null && (!Number.isFinite(expectedU) || expectedU < 0)) fail("invalid_legacy_movement_baseline");
+      legacyEntry = { expectedU, record: legacy.record, ref: api.doc(db, "users", session.uid, "mov", movementId) };
+    }
     return api.runTransaction(db, async transaction => {
-      const [balanceSnap, movementSnap] = await Promise.all([
-        transaction.get(balRef), transaction.get(ref)
-      ]);
+      const [balanceSnap, movementSnap, legacySnap] = await Promise.all([
+        transaction.get(balRef), transaction.get(ref),
+        ...(legacyEntry ? [transaction.get(legacyEntry.ref)] : [])
+      ]).then(values => legacyEntry ? values : [...values, null]);
       if (movementSnap.exists()) fail("stock_movement_already_exists");
       if (!balanceSnap.exists()) fail("roll_balance_not_migrated");
       const current = balanceSnap.data();
@@ -68,12 +80,23 @@ export function createRollStockFirestore(api, db, session) {
         updatedBy: session.uid,
         lastMovementId: movementId
       });
+      if (legacyEntry) {
+        const remote = legacySnap && legacySnap.exists() ? legacySnap.data() : null;
+        if (remote) {
+          if (legacyEntry.expectedU === null || typeof remote.u !== "number" || remote.u > legacyEntry.expectedU) fail("legacy_movement_sync_conflict");
+        } else if (legacyEntry.expectedU !== null) fail("legacy_movement_sync_conflict");
+      }
       transaction.set(ref, {
         movementId, operationId: movementId, balanceDocumentId: rollBalanceDocumentId(materialId, rollId), materialId, rollId, type, quantity,
         previousAvailable: update.previousAvailable, nextAvailable: update.nextAvailable,
         revision: update.nextRevision, reason: String(args.reason || "").slice(0, 240),
         actorUid: session.uid, createdAt: api.serverTimestamp()
       });
+      if (legacyEntry) {
+        const stamp = Math.max(Date.now(), (legacyEntry.expectedU ?? 0) + 1);
+        transaction.set(legacyEntry.ref, { u: stamp, del: false, d: JSON.stringify(legacyEntry.record) });
+        return { movementId, available: update.nextAvailable, revision: update.nextRevision, legacyStamp: stamp };
+      }
       return { movementId, available: update.nextAvailable, revision: update.nextRevision };
     });
   }
