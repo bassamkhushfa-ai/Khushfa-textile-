@@ -210,7 +210,5 @@ jobs:
         run: npm run test:catalog-generation-guard
       - name: Run Firestore stock concurrency test
         run: npm run test:firestore-stock-concurrency
-      - name: Run owner-only Firestore roll ledger adapter tests
-        run: npm run test:firestore-roll-adapter
-      - name: Run legacy purchase invoice Firestore bridge tests
+      - name: Run owner-only Firestore roll ledger and legacy purchase bridge tests
         run: npm run test:firestore-roll-adapter
