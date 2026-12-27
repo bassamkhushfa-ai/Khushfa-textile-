@@ -382,7 +382,7 @@ service cloud.firestore {
       allow get, list: if activeOwner(workspaceId);
       allow create: if activeOwner(workspaceId)
         && request.resource.data.keys().hasAll(['purchaseId', 'linesByMovementId', 'movementIds', 'actorUid', 'createdAt'])
-        && request.resource.data.keys().hasOnly(['purchaseId', 'linesByMovementId', 'movementIds', 'actorUid', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['purchaseId', 'linesByMovementId', 'movementIds', 'invoiceMetadata', 'actorUid', 'createdAt'])
         && request.resource.data.purchaseId == purchaseId
         && request.resource.data.linesByMovementId is map
         && request.resource.data.linesByMovementId.keys().size() > 0
@@ -390,6 +390,20 @@ service cloud.firestore {
         && request.resource.data.movementIds is list
         && request.resource.data.movementIds.size() == request.resource.data.linesByMovementId.keys().size()
         && request.resource.data.linesByMovementId.keys().hasOnly(request.resource.data.movementIds)
+        && (!('invoiceMetadata' in request.resource.data)
+          || (request.resource.data.invoiceMetadata is map
+            && request.resource.data.invoiceMetadata.keys().hasAll(['invoiceNumber', 'supplier', 'invoiceDate', 'notes', 'totalCost'])
+            && request.resource.data.invoiceMetadata.keys().hasOnly(['invoiceNumber', 'supplier', 'invoiceDate', 'notes', 'totalCost'])
+            && request.resource.data.invoiceMetadata.invoiceNumber is string
+            && request.resource.data.invoiceMetadata.invoiceNumber.size() <= 120
+            && request.resource.data.invoiceMetadata.supplier is string
+            && request.resource.data.invoiceMetadata.supplier.size() <= 200
+            && request.resource.data.invoiceMetadata.invoiceDate is string
+            && request.resource.data.invoiceMetadata.invoiceDate.size() <= 40
+            && request.resource.data.invoiceMetadata.notes is string
+            && request.resource.data.invoiceMetadata.notes.size() <= 1000
+            && request.resource.data.invoiceMetadata.totalCost is number
+            && request.resource.data.invoiceMetadata.totalCost >= 0))
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.createdAt is timestamp;
       allow update, delete: if false;
