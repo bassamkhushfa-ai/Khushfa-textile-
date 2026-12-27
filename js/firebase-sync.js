@@ -229,7 +229,7 @@
   };
   window.__ksPurchaseAtomic=function(invoice){
     if(!validOwnerSession(uid)||!fb||!syncReady||!navigator.onLine)return Promise.reject(new Error("purchase_sync_not_ready"));
-    if(atomicPurchasePending)return Promise.reject(new Error("purchase_save_in_progress"));
+    if(atomicPurchasePending||atomicMovementPending||atomicSalePending)return Promise.reject(new Error("stock_save_in_progress"));
     if(!invoice||!Array.isArray(invoice.legacyWrites))return Promise.reject(new Error("invalid_purchase_payload"));
     atomicPurchasePending=true;clearTimeout(timer);
     var prior=syncTask||Promise.resolve();
