@@ -7,7 +7,7 @@
   }
   var initialSession=window.KHUSHFA_WORKSPACE_SESSION;
   if(!initialSession||!validOwnerSession(initialSession.uid))return;
-  var MK="khushfa-sync-meta",meta=null,fb=null,uid=null,email="",timer=null,unsubs=[],state="loading",lastErr="",syncReady=false,syncInit={};
+  var MK="khushfa-sync-meta",meta=null,fb=null,uid=null,email="",timer=null,unsubs=[],state="loading",lastErr="",syncReady=false,syncInit={},atomicPurchasePending=false,atomicPurchaseModule=null;
   window.KHUSHFA_SYNC_STATUS=function(){return Object.freeze({ready:syncReady,uid:uid});};
   try{meta=JSON.parse(localStorage.getItem(MK)||"null");}catch(e){}
   if(!meta||!meta.jobs||!meta.fabs)meta={jobs:{},fabs:{},uid:null};
@@ -110,7 +110,7 @@
   /* ---------- push (local -> cloud) ---------- */
   var syncRunning=false,syncQueued=false,syncTask=null;
   function push(){
-    if(!validOwnerSession(uid)||!fb||!uid||!window.KAPP||!syncReady)return Promise.resolve();
+    if(!validOwnerSession(uid)||!fb||!uid||!window.KAPP||!syncReady||atomicPurchasePending)return Promise.resolve();
     if(syncRunning){syncQueued=true;return syncTask||Promise.resolve();}
     syncRunning=true;syncQueued=false;lastErr="";
     var sn=window.KAPP.snap(),tasks=[],changed=false,u;
@@ -200,6 +200,35 @@
     });
     return syncTask;
   }
+  window.__ksPurchaseAtomic=function(invoice){
+    if(!validOwnerSession(uid)||!fb||!syncReady||!navigator.onLine)return Promise.reject(new Error("purchase_sync_not_ready"));
+    if(atomicPurchasePending)return Promise.reject(new Error("purchase_save_in_progress"));
+    if(!invoice||!Array.isArray(invoice.legacyWrites))return Promise.reject(new Error("invalid_purchase_payload"));
+    atomicPurchasePending=true;clearTimeout(timer);
+    var prior=syncTask||Promise.resolve();
+    return Promise.resolve(prior).then(function(){
+      if(!atomicPurchaseModule)atomicPurchaseModule=import("../workers/employee-gateway/src/roll-stock-firestore.mjs");
+      return atomicPurchaseModule;
+    }).then(function(mod){
+      var writes=invoice.legacyWrites.map(function(item){
+        var base=meta[item.collection]&&meta[item.collection][String(item.id)];
+        return Object.assign({},item,{expectedU:base&&typeof base.u==="number"?base.u:null});
+      });
+      var api={doc:fb.doc,runTransaction:fb.runTransaction,serverTimestamp:fb.serverTimestamp};
+      var adapter=mod.createRollStockFirestore(api,fb.db,{role:"owner",uid:uid,workspaceId:uid});
+      return adapter.postLegacyPurchaseInvoice(Object.assign({},invoice,{legacyWrites:writes})).then(function(result){
+        writes.forEach(function(item){
+          meta[item.collection][String(item.id)]={h:recordHash(item.collection,item.record),u:result.legacyStamp};
+        });
+        saveMeta();
+        return result;
+      });
+    }).then(function(result){
+      atomicPurchasePending=false;badge();return result;
+    }).catch(function(error){
+      atomicPurchasePending=false;badge();throw error;
+    });
+  };
   window.__ks=function(){if(!validOwnerSession(uid)||window.__ksApplying)return;clearTimeout(timer);timer=setTimeout(push,1200);};
   document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){clearTimeout(timer);push();}});
 
@@ -279,7 +308,7 @@
     var app=m[0].getApps().length?m[0].getApp():m[0].initializeApp(CFG),A=m[1],F=m[2];
     var auth=A.getAuth(app),db;
     db=F.getFirestore(app);
-    fb={auth:auth,db:db,signIn:A.signInWithEmailAndPassword,signOut:A.signOut,doc:F.doc,setDoc:F.setDoc,runTransaction:F.runTransaction,getDoc:F.getDoc,delDoc:F.deleteDoc,collection:F.collection,onSnapshot:F.onSnapshot};
+    fb={auth:auth,db:db,signIn:A.signInWithEmailAndPassword,signOut:A.signOut,doc:F.doc,setDoc:F.setDoc,runTransaction:F.runTransaction,getDoc:F.getDoc,delDoc:F.deleteDoc,collection:F.collection,onSnapshot:F.onSnapshot,serverTimestamp:F.serverTimestamp};
     state="ready";
     A.onAuthStateChanged(auth,function(u){
       if(u&&validOwnerSession(u.uid)){
