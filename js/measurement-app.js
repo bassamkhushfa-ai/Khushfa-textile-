@@ -2211,6 +2211,7 @@
       skPur.splice.apply(skPur,[0,skPur.length].concat(nextPur));
       try{localStorage.setItem(LED.stk.key,JSON.stringify(skMat));localStorage.setItem(LED.mov.key,JSON.stringify(skMov));localStorage.setItem(LED.pur.key,JSON.stringify(skPur));}
       catch(e){alert("تم حفظ الفاتورة سحابياً، لكن تعذّر تحديث التخزين المحلي. أعد تحميل التطبيق بعد التأكد من اكتمال المزامنة.");}
+      if(window.__ks)window.__ks();
       skPurchaseDraft=skNewPurchaseDraft();stkGo("purchaseview",{id:p.id});alert("تم حفظ فاتورة الشراء ذرياً وإضافة "+savedLines.length+" رول.");
     }).catch(function(e){
       var code=e&&e.code||e&&e.message||"unknown";
