@@ -105,7 +105,6 @@
           return;
         }
         if (line.external) return;
-        if (sale.void) return;
         if (!line.mid || !line.rid) {
           issue("invalid_sale_line_identity", "error", lineRef, "بند بيع المخزون لا يحتوي معرف المادة والرول");
           return;
@@ -120,7 +119,7 @@
           issue("invalid_sale_quantity", "error", ref, "كمية البيع غير موجبة أو غير رقمية");
           return;
         }
-        balances[ref] -= q;
+        if (!sale.void) balances[ref] -= q;
       });
     });
     Object.keys(balances).forEach(function (key) {
