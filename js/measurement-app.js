@@ -2242,6 +2242,7 @@
       alert("لم تُحفظ فاتورة الشراء ولم يتغير المخزون. سبب الرفض: "+code);
     }).finally(function(){skPurchaseSave.busy=false;});
   }
+  // Stock out and adjustments must fail closed unless the atomic ledger bridge is ready.
   function skAddMov(mid,t,q,note,rid){
     var movement={id:ledNewId(),mid:mid,rid:rid||"",t:t,q:String(q),ts:Date.now(),d:ftoday(),note:note||""};
     if(t==="out"||t==="adj"){
