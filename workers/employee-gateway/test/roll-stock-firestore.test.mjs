@@ -353,7 +353,9 @@ test("legacy purchase invoice bridge validates the current UI shape before atomi
     id: "legacy-purchase-bridge-001",
     no: "PUR-2026-01",
     supplier: "مورد الأقمشة",
+    no: "PUR-2026-01",
     d: "2026-12-27",
+    notes: "فاتورة تجريبية",
     lines: [
       { mid: "mat-bridge", rid: "roll-bridge-1", q: "15.5", buy: "2.25", warehouse: "2", name: "بالمن 1" },
       { mid: "mat-bridge", rid: "roll-bridge-2", q: "8", buy: "0", warehouse: "3", name: "بالمن 1" }
@@ -370,6 +372,13 @@ test("legacy purchase invoice bridge validates the current UI shape before atomi
   assert.equal(second.data().available, 8);
   assert.equal(header.data().linesByMovementId[result.movementIds[0]].unitCost, 2.25);
   assert.equal(header.data().linesByMovementId[result.movementIds[1]].unitCost, 0);
+  assert.deepEqual(header.data().invoiceMetadata, {
+    invoiceNumber: "PUR-2026-01",
+    supplier: "مورد الأقمشة",
+    invoiceDate: "2026-12-27",
+    notes: "فاتورة تجريبية",
+    totalCost: 34.88
+  });
 });
 
 test("invalid legacy purchase invoice is rejected before any ledger document is written", async () => {
