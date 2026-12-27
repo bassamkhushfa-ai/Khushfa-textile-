@@ -21,7 +21,7 @@
     var materials = Array.isArray(snapshot.materials) ? snapshot.materials : [];
     var movements = Array.isArray(snapshot.movements) ? snapshot.movements : [];
     var sales = Array.isArray(snapshot.sales) ? snapshot.sales : [];
-    var issues = [], balances = {}, materialIds = Object.create(null), rollIds = Object.create(null);
+    var issues = [], balances = {}, materialIds = Object.create(null), rollIds = Object.create(null), movementIds = Object.create(null), saleIds = Object.create(null);
     function issue(code, severity, ref, detail) {
       issues.push({ code: code, severity: severity, ref: ref || "", detail: detail || "" });
     }
@@ -57,6 +57,12 @@
       });
     });
     movements.forEach(function (v, i) {
+      if (!v || !v.id) issue("invalid_movement_id", "error", String(i), "حركة بلا معرّف صالح");
+      else {
+        var movementId = String(v.id);
+        if (movementIds[movementId]) issue("duplicate_movement_id", "error", movementId, "معرّف حركة المخزون مكرر");
+        movementIds[movementId] = true;
+      }
       var ref = v && (String(v.mid || "") + "|" + String(v.rid || ""));
       if (!v || !v.mid || !v.rid || !Object.prototype.hasOwnProperty.call(balances, ref)) {
         issue("orphan_movement", "error", ref || String(i), "حركة تشير إلى مادة أو رول غير موجود");
@@ -74,8 +80,22 @@
       balances[ref] += v.t === "out" ? -q : q;
     });
     sales.forEach(function (sale, si) {
-      if (!sale || sale.void) return;
-      (Array.isArray(sale.lines) ? sale.lines : []).forEach(function (line, li) {
+      if (!sale || typeof sale !== "object") {
+        issue("invalid_sale", "error", String(si), "سجل فاتورة بيع غير صالح");
+        return;
+      }
+      if (!sale.id) issue("invalid_sale_id", "error", String(si), "فاتورة بيع بلا معرّف صالح");
+      else {
+        var saleId = String(sale.id);
+        if (saleIds[saleId]) issue("duplicate_sale_id", "error", saleId, "معرّف فاتورة البيع مكرر");
+        saleIds[saleId] = true;
+      }
+      if (sale.void) return;
+      if (!Array.isArray(sale.lines)) {
+        issue("invalid_sale_lines", "error", String(sale.id || si), "قائمة بنود الفاتورة غير صالحة");
+        return;
+      }
+      sale.lines.forEach(function (line, li) {
         if (!line || line.external || line.awaitingAllocation) return;
         var ref = String(line.mid || "") + "|" + String(line.rid || "");
         if (!Object.prototype.hasOwnProperty.call(balances, ref)) {
