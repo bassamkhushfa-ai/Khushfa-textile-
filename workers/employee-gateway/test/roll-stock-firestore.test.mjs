@@ -347,6 +347,44 @@ test("purchase invoice creates new roll balances, inbound movements and header a
   }
 });
 
+test("legacy purchase invoice bridge validates the current UI shape before atomic ledger posting", async () => {
+  const svc = service();
+  const result = await svc.postLegacyPurchaseInvoice({
+    id: "legacy-purchase-bridge-001",
+    no: "PUR-2026-01",
+    supplier: "مورد الأقمشة",
+    d: "2026-12-27",
+    lines: [
+      { mid: "mat-bridge", rid: "roll-bridge-1", q: "15.5", buy: "2.25", warehouse: "2", name: "بالمن 1" },
+      { mid: "mat-bridge", rid: "roll-bridge-2", q: "8", buy: "0", warehouse: "3", name: "بالمن 1" }
+    ]
+  });
+  assert.equal(result.purchaseId, "legacy-purchase-bridge-001");
+  assert.equal(result.rollCount, 2);
+  const [first, second, header] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-bridge", "roll-bridge-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-bridge", "roll-bridge-2"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockPurchases", "legacy-purchase-bridge-001"))
+  ]);
+  assert.equal(first.data().available, 15.5);
+  assert.equal(second.data().available, 8);
+  assert.equal(header.data().linesByMovementId[result.movementIds[0]].unitCost, 2.25);
+  assert.equal(header.data().linesByMovementId[result.movementIds[1]].unitCost, 0);
+});
+
+test("invalid legacy purchase invoice is rejected before any ledger document is written", async () => {
+  await assert.rejects(service().postLegacyPurchaseInvoice({
+    id: "legacy-purchase-invalid-001",
+    lines: [{ mid: "mat-invalid", rid: "roll-invalid", q: "not-a-number", buy: "1", warehouse: "1" }]
+  }), error => error.code === "invalid_legacy_purchase_quantity");
+  const [balance, header] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-invalid", "roll-invalid"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockPurchases", "legacy-purchase-invalid-001"))
+  ]);
+  assert.equal(balance.exists(), false);
+  assert.equal(header.exists(), false);
+});
+
 test("duplicate purchase id or existing roll identity cannot create a second receipt", async () => {
   const svc = service();
   const args = {
