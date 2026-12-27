@@ -90,16 +90,29 @@
         if (saleIds[saleId]) issue("duplicate_sale_id", "error", saleId, "معرّف فاتورة البيع مكرر");
         saleIds[saleId] = true;
       }
-      if (sale.void) return;
       if (!Array.isArray(sale.lines)) {
         issue("invalid_sale_lines", "error", String(sale.id || si), "قائمة بنود الفاتورة غير صالحة");
         return;
       }
       sale.lines.forEach(function (line, li) {
-        if (!line || line.external || line.awaitingAllocation) return;
-        var ref = String(line.mid || "") + "|" + String(line.rid || "");
+        var lineRef = String(sale.id || si) + ":" + li;
+        if (!line || typeof line !== "object") {
+          issue("invalid_sale_line", "error", lineRef, "بند بيع غير صالح");
+          return;
+        }
+        if (line.awaitingAllocation) {
+          issue("incomplete_sale_allocation", "error", lineRef, "بند بيع لم يكتمل ربطه برول محدد");
+          return;
+        }
+        if (line.external) return;
+        if (sale.void) return;
+        if (!line.mid || !line.rid) {
+          issue("invalid_sale_line_identity", "error", lineRef, "بند بيع المخزون لا يحتوي معرف المادة والرول");
+          return;
+        }
+        var ref = String(line.mid) + "|" + String(line.rid);
         if (!Object.prototype.hasOwnProperty.call(balances, ref)) {
-          issue("orphan_sale_line", "error", ref || String(si) + ":" + li, "سطر بيع يشير إلى مادة أو رول غير موجود");
+          issue("orphan_sale_line", "error", ref, "سطر بيع يشير إلى مادة أو رول غير موجود");
           return;
         }
         var q = num(line.q);
