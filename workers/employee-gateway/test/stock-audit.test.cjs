@@ -104,3 +104,22 @@ test("flags duplicate or missing movement and sale identities", () => {
   assert.ok(codes.includes("invalid_sale_lines"));
   assert.equal(report.readOnly, true);
 });
+
+
+test("blocks migration preflight for incomplete or malformed sale lines", () => {
+  const report = auditStock({
+    materials: [{ id: "m", rolls: [{ id: "r", open: "20" }] }],
+    sales: [
+      { id: "s-incomplete", lines: [{ awaitingAllocation: true, q: "2" }] },
+      { id: "s-no-roll", lines: [{ mid: "m", q: "2" }] },
+      { id: "s-bad-line", lines: [null] },
+      { id: "s-void-bad", void: true, lines: [{ mid: "m", q: "2" }] }
+    ]
+  });
+  const codes = report.issues.map(x => x.code);
+  assert.ok(codes.includes("incomplete_sale_allocation"));
+  assert.ok(codes.includes("invalid_sale_line_identity"));
+  assert.ok(codes.includes("invalid_sale_line"));
+  assert.equal(report.balances["m|r"], 20);
+  assert.equal(report.readOnly, true);
+});
