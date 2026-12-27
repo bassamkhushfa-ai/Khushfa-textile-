@@ -460,7 +460,13 @@ service cloud.firestore {
         && request.resource.data.linesByMovementId.keys().size() == request.resource.data.movementIds.size()
         && request.resource.data.linesByMovementId.keys().hasOnly(request.resource.data.movementIds)
         && request.resource.data.actorUid == request.auth.uid
-        && request.resource.data.createdAt is timestamp;
+        && request.resource.data.createdAt is timestamp
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStates/$(request.resource.data.saleId))
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStates/$(request.resource.data.saleId)).data.state == request.resource.data.fromState
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStates/$(request.resource.data.saleId)).data.revision + 1 == request.resource.data.revision
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStates/$(request.resource.data.saleId)).data.state == request.resource.data.toState
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStates/$(request.resource.data.saleId)).data.revision == request.resource.data.revision
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStates/$(request.resource.data.saleId)).data.lastChangeId == changeId;
       allow update, delete: if false;
     }
 
