@@ -54,20 +54,20 @@ test('manual inbound roll is not added locally until the atomic inbound movement
 });
 
 test('sales are saved only after the owner-only atomic cloud bridge succeeds', () => {
-  const match = originalApp.match(/function skSaleSave\\(\\)\\{([\\s\\S]*?)\\n  \\}\\n  function skSaleVoid/);
+  const match = originalApp.match(/function skSaleSave\(\)\{([\s\S]*?)\n  \}\n  function skSaleVoid/);
   assert.ok(match, 'sale save handler should exist');
   const body = match[1];
-  assert.match(body, /window\\.__ksSaleAtomic\\(\\{action:action,invoice:rec\\}\\)/);
+  assert.match(body, /window\.__ksSaleAtomic\(\{action:action,invoice:rec\}\)/);
   assert.ok(body.indexOf('window.__ksSaleAtomic(') < body.indexOf('skSal.push(rec)'), 'new invoice must not be added locally before cloud success');
-  assert.match(body, /catch\\(function\\(error\\)\\{[\\s\\S]*لم يتم اعتماد الفاتورة/);
-  assert.match(body, /if\\(typeof window\\.__ksSaleAtomic!=="function"\\)/);
+  assert.match(body, /catch\(function\(error\)\{[\s\S]*لم يتم اعتماد الفاتورة/);
+  assert.match(body, /if\(typeof window\.__ksSaleAtomic!=="function"\)/);
 });
 
 test('sale void and restore update local invoice state only after the atomic cloud operation', () => {
-  const match = originalApp.match(/function skSaleVoid\\(\\)\\{([\\s\\S]*?)\\n  \\}\\n  function skSaleSlip/);
+  const match = originalApp.match(/function skSaleVoid\(\)\{([\s\S]*?)\n  \}\n  function skSaleSlip/);
   assert.ok(match, 'sale state handler should exist');
   const body = match[1];
-  assert.match(body, /window\\.__ksSaleAtomic\\(\\{action:"state",invoice:next\\}\\)/);
+  assert.match(body, /window\.__ksSaleAtomic\(\{action:"state",invoice:next\}\)/);
   assert.ok(body.indexOf('window.__ksSaleAtomic(') < body.indexOf('ex.void=next.void'), 'invoice state must not change before cloud success');
   assert.match(body, /لم يتم تغيير حالة الفاتورة أو المخزون/);
 });
