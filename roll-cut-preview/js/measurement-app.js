@@ -2179,7 +2179,31 @@
     var total=0,rows=(p.lines||[]).map(function(l){var v=fnum(l.q)*fnum(l.buy),gr=skGrpBy(l.gid);total+=v;return '<div class="kv"><span>'+esc(l.name)+' — '+esc(l.groupName||(gr&&gr.name)||"مواد خارجية")+' · '+fmoney(l.q)+' م × '+skInvoiceCash(l.buy)+'</span><b>'+skInvoiceCash(v)+'</b></div>';}).join("");
     return skTop("فاتورة شراء #"+esc(p.no||"—"))+'<section class="job"><div class="kv"><span>المورد</span><b>'+esc(p.supplier||"—")+'</b></div><div class="kv"><span>التاريخ</span><b>'+esc(p.d||"—")+'</b></div>'+rows+'<div class="tot">الإجمالي: '+skInvoiceCash(total)+'</div><p>'+esc(p.notes||"")+'</p><button type="button" class="primary" data-act="purchaseprint">🖨 طباعة الفاتورة</button></section>';
   }
+  function skPurchaseSaveLegacy(){
+    var d=skPurchaseDraft||skNewPurchaseDraft(),g=function(id){return document.getElementById(id);};
+    d.supplier=(g("pSupplier").value||"").trim();d.no=(g("pNo").value||"").trim();d.d=g("pDate").value||ftoday();d.notes=(g("pNotes").value||"").trim();
+    var lines=d.lines.map(function(l){return {name:String(l.name||"").trim(),gid:String(l.gid||""),q:skN(l.q),buy:skN(l.buy),warehouse:String(l.warehouse||"1")};}).filter(function(l){return l.name||l.q||l.buy||l.gid;});
+    if(!lines.length){alert("أضف مادة واحدة على الأقل إلى الفاتورة.");return;}
+    for(var i=0;i<lines.length;i++){if(!lines[i].name||!skGrpBy(lines[i].gid)||!(lines[i].q>0)||lines[i].buy<0||["1","2","3"].indexOf(lines[i].warehouse)<0){alert("تحقق من اختيار المجموعة واسم المادة والكمية وسعر الشراء ورقم المستودع في جميع الأسطر.");return;}}
+    var invNo=d.no||("PUR-"+Date.now()),savedLines=[],now=Date.now();
+    lines.forEach(function(l){
+      var group=skGrpBy(l.gid);
+      var m=skMat.filter(function(x){return !x.external&&String(x.gid)===String(group.id)&&invNorm(x.name)===invNorm(l.name);})[0];
+      if(!m){m={id:ledNewId(),gid:String(group.id),name:l.name,num:"",warehouse:l.warehouse,open:"0",buy:String(l.buy),ws:"",rt:"",min:"",rolls:[]};skMat.push(m);}
+      else m.buy=String(l.buy);
+      m.rolls=Array.isArray(m.rolls)?m.rolls:[];
+      var rid="r"+ledNewId();m.rolls.push({id:rid,name:"رول "+(m.rolls.length+1),open:"0",warehouse:l.warehouse,buy:String(l.buy)});
+      skMov.push({id:ledNewId(),mid:m.id,rid:rid,t:"in",q:String(l.q),ts:now,d:d.d,note:"فاتورة شراء #"+invNo+(d.supplier?" — "+d.supplier:"")});
+      savedLines.push({mid:m.id,rid:rid,gid:String(group.id),groupName:group.name,name:l.name,q:String(l.q),buy:String(l.buy),warehouse:l.warehouse});
+    });
+    var p={id:ledNewId(),no:invNo,supplier:d.supplier,d:d.d,notes:d.notes,ts:now,lines:savedLines};
+    skPur.push(p);
+    try{ledSave(LED.stk);ledSave(LED.mov);ledSave(LED.pur);}
+    catch(e){alert("حدث خطأ أثناء حفظ الفاتورة. تحقق من التخزين قبل إعادة المحاولة.");return;}
+    skPurchaseDraft=skNewPurchaseDraft();stkGo("purchaseview",{id:p.id});alert("تم حفظ فاتورة الشراء وإضافة "+savedLines.length+" رول إلى المجموعات التي اخترتها.");
+  }
   function skPurchaseSave(){
+    if(window.KHUSHFA_STOCK_LEDGER_CUTOVER!==true){skPurchaseSaveLegacy();return;}
     if(skPurchaseSave.busy)return;
     var d=skPurchaseDraft||skNewPurchaseDraft(),g=function(id){return document.getElementById(id);};
     d.supplier=(g("pSupplier").value||"").trim();d.no=(g("pNo").value||"").trim();d.d=g("pDate").value||ftoday();d.notes=(g("pNotes").value||"").trim();
