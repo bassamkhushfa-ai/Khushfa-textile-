@@ -108,7 +108,7 @@ export function createRollStockFirestore(api, db, session) {
     });
     const legacyKeys = legacyEntries.map(item => item.col + "|" + item.id);
     if (new Set(legacyKeys).size !== legacyKeys.length) fail("duplicate_legacy_purchase_document");
-    const legacyStamp = Date.now();
+    const legacyStamp = legacyEntries.reduce((stamp, entry) => Math.max(stamp, (entry.expectedU ?? 0) + 1), Date.now());
     return api.runTransaction(db, async transaction => {
       const [purchaseSnap, balanceSnaps, movementSnaps, legacySnaps] = await Promise.all([
         transaction.get(purchaseRef),
