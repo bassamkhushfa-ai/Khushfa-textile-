@@ -57,12 +57,16 @@
       });
     });
     movements.forEach(function (v, i) {
-      if (!v || !v.id) issue("invalid_movement_id", "error", String(i), "حركة بلا معرّف صالح");
+      var validMovementIdentity = !!(v && v.id);
+      if (!validMovementIdentity) issue("invalid_movement_id", "error", String(i), "حركة بلا معرّف صالح");
       else {
         var movementId = String(v.id);
-        if (movementIds[movementId]) issue("duplicate_movement_id", "error", movementId, "معرّف حركة المخزون مكرر");
-        movementIds[movementId] = true;
+        if (movementIds[movementId]) {
+          issue("duplicate_movement_id", "error", movementId, "معرّف حركة المخزون مكرر");
+          validMovementIdentity = false;
+        } else movementIds[movementId] = true;
       }
+      if (!validMovementIdentity) return;
       var ref = v && (String(v.mid || "") + "|" + String(v.rid || ""));
       if (!v || !v.mid || !v.rid || !Object.prototype.hasOwnProperty.call(balances, ref)) {
         issue("orphan_movement", "error", ref || String(i), "حركة تشير إلى مادة أو رول غير موجود");
@@ -84,12 +88,16 @@
         issue("invalid_sale", "error", String(si), "سجل فاتورة بيع غير صالح");
         return;
       }
-      if (!sale.id) issue("invalid_sale_id", "error", String(si), "فاتورة بيع بلا معرّف صالح");
+      var validSaleIdentity = !!sale.id;
+      if (!validSaleIdentity) issue("invalid_sale_id", "error", String(si), "فاتورة بيع بلا معرّف صالح");
       else {
         var saleId = String(sale.id);
-        if (saleIds[saleId]) issue("duplicate_sale_id", "error", saleId, "معرّف فاتورة البيع مكرر");
-        saleIds[saleId] = true;
+        if (saleIds[saleId]) {
+          issue("duplicate_sale_id", "error", saleId, "معرّف فاتورة البيع مكرر");
+          validSaleIdentity = false;
+        } else saleIds[saleId] = true;
       }
+      if (!validSaleIdentity) return;
       if (!Array.isArray(sale.lines)) {
         issue("invalid_sale_lines", "error", String(sale.id || si), "قائمة بنود الفاتورة غير صالحة");
         return;
