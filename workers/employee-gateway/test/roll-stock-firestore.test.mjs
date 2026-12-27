@@ -381,6 +381,61 @@ test("legacy purchase invoice bridge validates the current UI shape before atomi
   });
 });
 
+test("legacy purchase invoice commits canonical ledger and legacy sync records in one transaction", async () => {
+  const invoiceId = "legacy-purchase-dual-write-001";
+  const material = { id: "mat-dual", gid: "group-1", name: "بالمن 1", buy: "2.25", rolls: [
+    { id: "roll-dual", name: "رول 1", open: "0", warehouse: "2", buy: "2.25" }
+  ] };
+  const movement = { id: "movement-dual", mid: "mat-dual", rid: "roll-dual", t: "in", q: "15.5", ts: 1, d: "2026-12-27", note: "فاتورة شراء #PUR-DUAL" };
+  const purchase = { id: invoiceId, no: "PUR-DUAL", supplier: "مورد", d: "2026-12-27", notes: "اختبار ذري", ts: 1,
+    lines: [{ mid: "mat-dual", rid: "roll-dual", gid: "group-1", groupName: "بالمن", name: "بالمن 1", q: "15.5", buy: "2.25", warehouse: "2" }] };
+  const result = await service().postLegacyPurchaseInvoice({
+    ...purchase,
+    lines: [{ mid: "mat-dual", rid: "roll-dual", q: "15.5", buy: "2.25", warehouse: "2" }],
+    legacyWrites: [
+      { collection: "stk", id: material.id, record: material },
+      { collection: "mov", id: movement.id, record: movement },
+      { collection: "pur", id: purchase.id, record: purchase }
+    ]
+  });
+  assert.equal(result.legacyWriteCount, 3);
+  const [balance, ledgerPurchase, legacyMaterial, legacyMovement, legacyPurchase] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-dual", "roll-dual"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockPurchases", invoiceId)),
+    getDoc(doc(ownerDb, "users", WORKSPACE, "stk", "mat-dual")),
+    getDoc(doc(ownerDb, "users", WORKSPACE, "mov", "movement-dual")),
+    getDoc(doc(ownerDb, "users", WORKSPACE, "pur", invoiceId))
+  ]);
+  assert.equal(balance.data().available, 15.5);
+  assert.equal(ledgerPurchase.exists(), true);
+  assert.deepEqual(JSON.parse(legacyMaterial.data().d), material);
+  assert.deepEqual(JSON.parse(legacyMovement.data().d), movement);
+  assert.deepEqual(JSON.parse(legacyPurchase.data().d), purchase);
+  assert.equal(legacyPurchase.data().del, false);
+});
+
+test("legacy sync version conflict blocks all purchase and stock writes", async () => {
+  await setDoc(doc(ownerDb, "users", WORKSPACE, "stk", "mat-conflict"), {
+    u: 20, del: false, d: JSON.stringify({ id: "mat-conflict", name: "نسخة سحابية" })
+  });
+  await assert.rejects(service().postLegacyPurchaseInvoice({
+    id: "legacy-purchase-conflict-001",
+    lines: [{ mid: "mat-conflict", rid: "roll-conflict", q: 5, buy: 1, warehouse: "1" }],
+    legacyWrites: [{
+      collection: "stk", id: "mat-conflict", expectedU: 10,
+      record: { id: "mat-conflict", name: "نسخة محلية" }
+    }]
+  }), error => error.code === "legacy_purchase_sync_conflict");
+  const [balance, purchase, movement] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-conflict", "roll-conflict"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockPurchases", "legacy-purchase-conflict-001")),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "purchase_legacy-purchase-conflict-001_mat-conflict_roll-conflict"))
+  ]);
+  assert.equal(balance.exists(), false);
+  assert.equal(purchase.exists(), false);
+  assert.equal(movement.exists(), false);
+});
+
 test("invalid legacy purchase invoice is rejected before any ledger document is written", async () => {
   await assert.rejects(service().postLegacyPurchaseInvoice({
     id: "legacy-purchase-invalid-001",
