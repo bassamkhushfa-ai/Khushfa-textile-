@@ -53,6 +53,7 @@ test('manual inbound roll is not added locally until the atomic inbound movement
   assert.match(body, /if\(typeof window\.__ksMovementAtomic!=="function"\)/);
 });
 
+// This regression suite is rerun after the original and preview app copies are synchronized.
 test('manual stock out and adjustment fail closed when atomic movement saving is unavailable', () => {
   const match = originalApp.match(/function skAddMov\(mid,t,q,note,rid\)\{([\s\S]*?)\n  \}\n  function skIn/);
   assert.ok(match, 'stock movement handler should exist');
