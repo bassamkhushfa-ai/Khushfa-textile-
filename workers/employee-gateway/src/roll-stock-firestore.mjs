@@ -88,15 +88,48 @@ export function createRollStockFirestore(api, db, session) {
       movementRef: movementRef(line.movementId),
       balanceId: rollBalanceDocumentId(line.materialId, line.rollId)
     }));
+    const legacyWrites = Array.isArray(args.legacyWrites) ? args.legacyWrites : [];
+    if (legacyWrites.length > 250) fail("too_many_legacy_purchase_writes");
+    const legacyEntries = legacyWrites.map(item => {
+      const col = String(item?.collection || "");
+      if (!["stk", "mov", "pur"].includes(col)) fail("invalid_legacy_purchase_collection");
+      const id = safeId(item?.id, "invalid_legacy_purchase_document_id");
+      if (!item?.record || typeof item.record !== "object" || String(item.record.id) !== id) {
+        fail("invalid_legacy_purchase_record");
+      }
+      const expectedU = item.expectedU == null ? null : Number(item.expectedU);
+      if (expectedU !== null && (!Number.isFinite(expectedU) || expectedU < 0)) {
+        fail("invalid_legacy_purchase_baseline");
+      }
+      return {
+        col, id, record: item.record, expectedU,
+        ref: api.doc(db, "users", session.uid, col, id)
+      };
+    });
+    const legacyKeys = legacyEntries.map(item => item.col + "|" + item.id);
+    if (new Set(legacyKeys).size !== legacyKeys.length) fail("duplicate_legacy_purchase_document");
+    const legacyStamp = Date.now();
     return api.runTransaction(db, async transaction => {
-      const [purchaseSnap, balanceSnaps, movementSnaps] = await Promise.all([
+      const [purchaseSnap, balanceSnaps, movementSnaps, legacySnaps] = await Promise.all([
         transaction.get(purchaseRef),
         Promise.all(entries.map(entry => transaction.get(entry.balanceRef))),
-        Promise.all(entries.map(entry => transaction.get(entry.movementRef)))
+        Promise.all(entries.map(entry => transaction.get(entry.movementRef))),
+        Promise.all(legacyEntries.map(entry => transaction.get(entry.ref)))
       ]);
       if (purchaseSnap.exists()) fail("stock_purchase_already_exists");
       if (balanceSnaps.some(snap => snap.exists())) fail("purchase_roll_already_exists");
       if (movementSnaps.some(snap => snap.exists())) fail("stock_purchase_movement_already_exists");
+      legacyEntries.forEach((entry, index) => {
+        const snap = legacySnaps[index];
+        const remote = snap.exists() ? snap.data() : null;
+        if (remote) {
+          if (entry.expectedU === null || typeof remote.u !== "number" || remote.u > entry.expectedU) {
+            fail("legacy_purchase_sync_conflict");
+          }
+        } else if (entry.expectedU !== null) {
+          fail("legacy_purchase_sync_conflict");
+        }
+      });
       const movementIds = [];
       for (const entry of entries) {
         const line = entry.line;
@@ -144,13 +177,20 @@ export function createRollStockFirestore(api, db, session) {
         actorUid: session.uid,
         createdAt: api.serverTimestamp()
       });
-      return { purchaseId, movementIds, rollCount: entries.length };
+      legacyEntries.forEach(entry => {
+        transaction.set(entry.ref, {
+          u: legacyStamp,
+          del: false,
+          d: JSON.stringify(entry.record)
+        });
+      });
+      return { purchaseId, movementIds, rollCount: entries.length, legacyWriteCount: legacyEntries.length, legacyStamp };
     });
   }
 
   async function postLegacyPurchaseInvoice(invoice) {
     const command = planLegacyPurchaseLedgerCommand(invoice);
-    return postPurchase(command);
+    return postPurchase({ ...command, legacyWrites: invoice?.legacyWrites });
   }
 
   async function postSale(args) {
