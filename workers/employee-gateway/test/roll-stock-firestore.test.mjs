@@ -219,6 +219,24 @@ test("sale creation atomically mirrors the legacy invoice with roll deductions",
   assert.equal(mirror.data().u, result.legacyStamp);
 });
 
+test("sale creation rejects a legacy invoice whose stock lines differ from the atomic deduction", async () => {
+  const invoice = { id: "sale-legacy-line-mismatch", void: false,
+    lines: [{ mid: "mat-1", rid: "roll-1", q: "2" }] };
+  await assert.rejects(service().postSale({
+    saleId: invoice.id,
+    lines: [{ materialId: "mat-1", rollId: "roll-1", quantity: 3 }],
+    legacyWrite: { collection: "sal", id: invoice.id, record: invoice, expectedU: null }
+  }), error => error.code === "legacy_sale_stock_lines_mismatch");
+  const [balance, sale, mirror] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSales", invoice.id)),
+    getDoc(doc(ownerDb, "users", WORKSPACE, "sal", invoice.id))
+  ]);
+  assert.equal(balance.data().available, 20);
+  assert.equal(sale.exists(), false);
+  assert.equal(mirror.exists(), false);
+});
+
 test("sale invoice mirror conflict prevents canonical invoice and stock deduction", async () => {
   const invoice = { id: "sale-legacy-conflict", lines: [{ mid: "mat-1", rid: "roll-1", q: "2" }] };
   await setDoc(doc(ownerDb, "users", WORKSPACE, "sal", invoice.id), {
@@ -264,6 +282,31 @@ test("sale void and restore atomically update the legacy invoice mirror", async 
   ]);
   assert.equal(balance.data().available, 16);
   assert.deepEqual(JSON.parse(mirror.data().d), activeInvoice);
+});
+
+test("sale state transition rejects a legacy invoice that does not match the stored sale", async () => {
+  const invoice = { id: "sale-state-line-mismatch", void: false,
+    lines: [{ mid: "mat-1", rid: "roll-1", q: "4" }] };
+  const svc = service();
+  await svc.postSale({
+    saleId: invoice.id,
+    lines: [{ materialId: "mat-1", rollId: "roll-1", quantity: 4 }],
+    legacyWrite: { collection: "sal", id: invoice.id, record: invoice, expectedU: null }
+  });
+  const mismatchedVoid = { ...invoice, void: true, lines: [{ mid: "mat-1", rid: "roll-1", q: "3" }] };
+  const mirrorBefore = await getDoc(doc(ownerDb, "users", WORKSPACE, "sal", invoice.id));
+  await assert.rejects(svc.changeSaleState({
+    saleId: invoice.id, changeId: "sale-state-line-mismatch-void", action: "void",
+    legacyWrite: { collection: "sal", id: invoice.id, record: mismatchedVoid, expectedU: mirrorBefore.data().u }
+  }), error => error.code === "legacy_sale_stock_lines_mismatch");
+  const [balance, state, mirrorAfter] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSaleStates", invoice.id)),
+    getDoc(doc(ownerDb, "users", WORKSPACE, "sal", invoice.id))
+  ]);
+  assert.equal(balance.data().available, 16);
+  assert.equal(state.data().state, "active");
+  assert.deepEqual(mirrorAfter.data(), mirrorBefore.data());
 });
 
 test("legacy sale price edit can sync without changing canonical stock", async () => {
