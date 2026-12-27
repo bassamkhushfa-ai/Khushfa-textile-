@@ -522,3 +522,28 @@ test("duplicate transfer operation cannot move the same quantity twice", async (
   assert.equal(source.data().available, 18);
   assert.equal(target.data().available, 7);
 });
+
+test("concurrent duplicate sale submissions deduct a roll only once", async () => {
+  const svc = service();
+  const args = {
+    saleId: "sale-concurrent-post",
+    lines: [{ materialId: "mat-1", rollId: "roll-1", quantity: 7 }]
+  };
+  const results = await Promise.allSettled([
+    svc.postSale(args),
+    svc.postSale(args)
+  ]);
+  assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
+  assert.equal(results.filter(result => result.status === "rejected").length, 1);
+  const [balance, sale, movement] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSales", "sale-concurrent-post")),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "sale_sale-concurrent-post_mat-1_roll-1"))
+  ]);
+  assert.equal(balance.data().available, 13);
+  assert.equal(balance.data().revision, 4);
+  assert.equal(sale.exists(), true);
+  assert.equal(sale.data().movementIds.length, 1);
+  assert.equal(movement.exists(), true);
+  assert.equal(movement.data().quantity, 7);
+});
