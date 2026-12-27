@@ -570,6 +570,46 @@ test("adapter rejects employee and cross-workspace sessions before Firestore acc
 });
 
 
+test("manual movement and legacy movement mirror commit atomically", async () => {
+  const svc = service();
+  const record = { id: "manual-legacy-out", mid: "mat-1", rid: "roll-1", t: "out", q: "2", note: "damaged" };
+  const result = await svc.postMovement({
+    movementId: record.id, materialId: record.mid, rollId: record.rid,
+    type: "out", quantity: 2, reason: record.note,
+    legacyWrite: { collection: "mov", id: record.id, expectedU: null, record }
+  });
+  assert.equal(result.available, 18);
+  const [balance, movement, legacy] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", record.id)),
+    getDoc(doc(ownerDb, "users", WORKSPACE, "mov", record.id))
+  ]);
+  assert.equal(balance.data().available, 18);
+  assert.equal(movement.exists(), true);
+  assert.deepEqual(JSON.parse(legacy.data().d), record);
+  assert.equal(legacy.data().del, false);
+});
+
+test("legacy movement mirror conflict blocks canonical balance and movement writes", async () => {
+  await setDoc(doc(ownerDb, "users", WORKSPACE, "mov", "manual-legacy-conflict"), {
+    u: 50, del: false, d: JSON.stringify({ id: "manual-legacy-conflict", note: "remote newer" })
+  });
+  await assert.rejects(service().postMovement({
+    movementId: "manual-legacy-conflict", materialId: "mat-1", rollId: "roll-1",
+    type: "out", quantity: 2,
+    legacyWrite: {
+      collection: "mov", id: "manual-legacy-conflict", expectedU: 10,
+      record: { id: "manual-legacy-conflict", mid: "mat-1", rid: "roll-1", t: "out", q: "2" }
+    }
+  }), error => error.code === "legacy_movement_sync_conflict");
+  const [balance, movement] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "manual-legacy-conflict"))
+  ]);
+  assert.equal(balance.data().available, 20);
+  assert.equal(movement.exists(), false);
+});
+
 test("manual stock out and adjustment update balance exactly once with audit movements", async () => {
   const svc = service();
   const out = await svc.postMovement({
