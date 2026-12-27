@@ -2244,6 +2244,7 @@
   }
   // Stock out and adjustments must fail closed unless the atomic ledger bridge is ready.
   // Regression guard: never fall back to local-only stock movement writes.
+  // Keep the original and isolated preview behavior byte-for-byte aligned.
   function skAddMov(mid,t,q,note,rid){
     var movement={id:ledNewId(),mid:mid,rid:rid||"",t:t,q:String(q),ts:Date.now(),d:ftoday(),note:note||""};
     if(t==="out"||t==="adj"){
