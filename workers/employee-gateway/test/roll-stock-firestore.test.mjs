@@ -78,11 +78,11 @@ test("manual inbound movement creates a new roll balance and movement atomically
 test("manual inbound movement cannot duplicate its operation identifier", async () => {
   const svc = service();
   await svc.postMovement({
-    movementId: "manual-in-duplicate-id", materialId: "mat-new-in", rollId: "roll-new-in",
+    movementId: "manual-in-duplicate-id", materialId: "mat-duplicate-in", rollId: "roll-duplicate-in",
     type: "in", quantity: 5, reason: "first receipt"
   });
   await assert.rejects(svc.postMovement({
-    movementId: "manual-in-duplicate-id", materialId: "mat-new-in", rollId: "roll-new-in",
+    movementId: "manual-in-duplicate-id", materialId: "mat-duplicate-in", rollId: "roll-duplicate-in",
     type: "in", quantity: 5, reason: "duplicate receipt"
   }), error => error.code === "stock_movement_already_exists");
   const balance = await getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-new-in", "roll-new-in")));
