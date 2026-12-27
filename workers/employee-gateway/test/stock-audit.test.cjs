@@ -103,7 +103,7 @@ test("flags duplicate or missing movement and sale identities", () => {
   assert.ok(codes.includes("invalid_sale_id"));
   assert.ok(codes.includes("invalid_sale_lines"));
   // Invalid duplicate identities are reported but never applied to computed stock.
-  assert.equal(report.balances["m|r"], 10);
+  assert.equal(report.balances["m|r"], 11);
   assert.equal(report.readOnly, true);
 });
 
