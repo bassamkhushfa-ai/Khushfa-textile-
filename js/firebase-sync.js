@@ -212,10 +212,17 @@
     }).then(function(mod){
       var id=String(movement.record.id),base=meta.mov&&meta.mov[id];
       var legacyWrite={collection:"mov",id:id,record:movement.record,expectedU:base&&typeof base.u==="number"?base.u:null};
+      var stockWrite=null;
+      if(movement.materialRecord){
+        var stockId=String(movement.materialRecord.id),stockBase=meta.stk&&meta.stk[stockId];
+        stockWrite={collection:"stk",id:stockId,record:movement.materialRecord,expectedU:stockBase&&typeof stockBase.u==="number"?stockBase.u:null};
+      }
       var api={doc:fb.doc,runTransaction:fb.runTransaction,serverTimestamp:fb.serverTimestamp};
       var adapter=mod.createRollStockFirestore(api,fb.db,{role:"owner",uid:uid,workspaceId:uid});
-      return adapter.postMovement({materialId:String(movement.materialId),rollId:String(movement.rollId),movementId:id,type:String(movement.record.t),quantity:Number(movement.record.q),reason:String(movement.record.note||""),legacyWrite:legacyWrite}).then(function(result){
-        meta.mov[id]={h:recordHash("mov",movement.record),u:result.legacyStamp};saveMeta();return result;
+      return adapter.postMovement({materialId:String(movement.materialId),rollId:String(movement.rollId),movementId:id,type:String(movement.record.t),quantity:Number(movement.record.q),reason:String(movement.record.note||""),legacyWrite:legacyWrite,legacyStockWrite:stockWrite}).then(function(result){
+        meta.mov[id]={h:recordHash("mov",movement.record),u:result.legacyStamp};
+        if(stockWrite)meta.stk[stockWrite.id]={h:recordHash("stk",stockWrite.record),u:result.legacyStamp};
+        saveMeta();return result;
       });
     }).then(function(result){atomicMovementPending=false;badge();return result;})
       .catch(function(error){atomicMovementPending=false;badge();throw error;});
