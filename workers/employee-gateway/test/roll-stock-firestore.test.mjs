@@ -198,6 +198,91 @@ test("sale invoice and all roll deductions commit atomically", async () => {
 });
 
 
+
+test("sale creation atomically mirrors the legacy invoice with roll deductions", async () => {
+  const invoice = {
+    id: "sale-legacy-atomic", no: 41, cust: "Customer A", void: false,
+    lines: [{ mid: "mat-1", rid: "roll-1", q: "3", p: "12", c: "4" }]
+  };
+  const result = await service().postSale({
+    saleId: invoice.id,
+    lines: [{ materialId: "mat-1", rollId: "roll-1", quantity: 3 }],
+    legacyWrite: { collection: "sal", id: invoice.id, record: invoice, expectedU: null }
+  });
+  assert.equal(typeof result.legacyStamp, "number");
+  const [balance, mirror] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "users", WORKSPACE, "sal", invoice.id))
+  ]);
+  assert.equal(balance.data().available, 17);
+  assert.deepEqual(JSON.parse(mirror.data().d), invoice);
+  assert.equal(mirror.data().u, result.legacyStamp);
+});
+
+test("sale invoice mirror conflict prevents canonical invoice and stock deduction", async () => {
+  const invoice = { id: "sale-legacy-conflict", lines: [{ mid: "mat-1", rid: "roll-1", q: "2" }] };
+  await setDoc(doc(ownerDb, "users", WORKSPACE, "sal", invoice.id), {
+    u: 50, del: false, d: JSON.stringify({ id: invoice.id, lines: [] })
+  });
+  await assert.rejects(service().postSale({
+    saleId: invoice.id,
+    lines: [{ materialId: "mat-1", rollId: "roll-1", quantity: 2 }],
+    legacyWrite: { collection: "sal", id: invoice.id, record: invoice, expectedU: 40 }
+  }), error => error.code === "legacy_sale_sync_conflict");
+  const [balance, sale] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSales", invoice.id))
+  ]);
+  assert.equal(balance.data().available, 20);
+  assert.equal(sale.exists(), false);
+});
+
+test("sale void and restore atomically update the legacy invoice mirror", async () => {
+  const invoice = { id: "sale-state-legacy", no: 42, void: false,
+    lines: [{ mid: "mat-1", rid: "roll-1", q: "4" }] };
+  const svc = service();
+  await svc.postSale({
+    saleId: invoice.id,
+    lines: [{ materialId: "mat-1", rollId: "roll-1", quantity: 4 }],
+    legacyWrite: { collection: "sal", id: invoice.id, record: invoice, expectedU: null }
+  });
+  const voidInvoice = { ...invoice, void: true };
+  const voided = await svc.changeSaleState({
+    saleId: invoice.id, changeId: "sale-state-legacy-void", action: "void",
+    legacyWrite: { collection: "sal", id: invoice.id, record: voidInvoice, expectedU: voidedBaseline(await getDoc(doc(ownerDb, "users", WORKSPACE, "sal", invoice.id))) }
+  });
+  assert.equal(typeof voided.legacyStamp, "number");
+  const activeInvoice = { ...invoice, void: false };
+  const restored = await svc.changeSaleState({
+    saleId: invoice.id, changeId: "sale-state-legacy-restore", action: "restore",
+    legacyWrite: { collection: "sal", id: invoice.id, record: activeInvoice, expectedU: voided.legacyStamp }
+  });
+  assert.equal(restored.state, "active");
+  const [balance, mirror] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "users", WORKSPACE, "sal", invoice.id))
+  ]);
+  assert.equal(balance.data().available, 16);
+  assert.deepEqual(JSON.parse(mirror.data().d), activeInvoice);
+});
+
+test("legacy sale price edit can sync without changing canonical stock", async () => {
+  const invoice = { id: "sale-price-mirror", lines: [{ mid: "mat-1", rid: "roll-1", q: "2", p: "15" }] };
+  const result = await service().syncLegacySale({
+    saleId: invoice.id,
+    legacyWrite: { collection: "sal", id: invoice.id, record: invoice, expectedU: null }
+  });
+  const balance = await getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1")));
+  const mirror = await getDoc(doc(ownerDb, "users", WORKSPACE, "sal", invoice.id));
+  assert.equal(balance.data().available, 20);
+  assert.deepEqual(JSON.parse(mirror.data().d), invoice);
+  assert.equal(mirror.data().u, result.legacyStamp);
+});
+
+function voidedBaseline(snapshot) {
+  return snapshot.exists() ? snapshot.data().u : null;
+}
+
 test("saved sale void and restore atomically return and re-deduct original roll quantities", async () => {
   const svc = service();
   await svc.postSale({
