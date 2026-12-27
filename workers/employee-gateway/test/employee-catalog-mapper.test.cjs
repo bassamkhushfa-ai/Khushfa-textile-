@@ -13,7 +13,7 @@ function snapshot(overrides = {}) {
       ws: "١٢٫٥", rt: "15", buy: "4",
       rolls: [{ id: "r1", name: "رول 15", open: "٢٠", warehouse: "2" }]
     }],
-    movements: [{ mid: "m1", rid: "r1", t: "out", q: "٢" }],
+    movements: [{ id: "m1-out", mid: "m1", rid: "r1", t: "out", q: "٢" }],
     sales: [],
     ...overrides
   };
@@ -90,7 +90,7 @@ test("rejects missing sale prices, negative balances, and invalid warehouses", (
   assert.throws(() => buildEmployeeCatalogProjection(noPrice, { updatedAt }), { code: "missing_sale_price" });
 
   const negative = snapshot();
-  negative.movements = [{ mid: "m1", rid: "r1", t: "out", q: 21 }];
+  negative.movements = [{ id: "m1-overdraw", mid: "m1", rid: "r1", t: "out", q: 21 }];
   assert.throws(() => buildEmployeeCatalogProjection(negative, { updatedAt }), { code: "stock_audit_failed" });
 
   const warehouse = snapshot();
@@ -101,6 +101,6 @@ test("rejects missing sale prices, negative balances, and invalid warehouses", (
 test("requires an explicit valid timestamp and rejects malformed stock movements", () => {
   assert.throws(() => buildEmployeeCatalogProjection(snapshot()), { code: "valid_updated_at_required" });
   const malformed = snapshot();
-  malformed.movements = [{ mid: "m1", rid: "missing", t: "in", q: 1 }];
+  malformed.movements = [{ id: "m1-orphan", mid: "m1", rid: "missing", t: "in", q: 1 }];
   assert.throws(() => buildEmployeeCatalogProjection(malformed, { updatedAt }), { code: "stock_audit_failed" });
 });
