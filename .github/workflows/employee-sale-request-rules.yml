@@ -141,6 +141,7 @@ on:
       - ".github/workflows/employee-sale-request-rules.yml"
 
 # Read-only stock audit identity validation is included in the test suite.
+# Run the complete regression suite for duplicate stock identity fail-closed checks.
 permissions:
   contents: read
 
