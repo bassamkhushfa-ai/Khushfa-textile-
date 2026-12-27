@@ -20,11 +20,11 @@ test("flags orphan references, invalid quantities, unknown movement types and ov
   const report = auditStock({
     materials: [{ id: "m1", rolls: [{ id: "r1", open: "2" }] }],
     movements: [
-      { mid: "missing", rid: "r9", t: "in", q: 1 },
-      { mid: "m1", rid: "r1", t: "mystery", q: 1 },
-      { mid: "m1", rid: "r1", t: "out", q: "bad" }
+      { id: "orphan-in", mid: "missing", rid: "r9", t: "in", q: 1 },
+      { id: "unknown-type", mid: "m1", rid: "r1", t: "mystery", q: 1 },
+      { id: "bad-quantity", mid: "m1", rid: "r1", t: "out", q: "bad" }
     ],
-    sales: [{ lines: [{ mid: "m1", rid: "r1", q: 3 }] }]
+    sales: [{ id: "oversell-sale", lines: [{ mid: "m1", rid: "r1", q: 3 }] }]
   });
   const codes = report.issues.map(x => x.code);
   assert.ok(codes.includes("orphan_movement"));
