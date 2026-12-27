@@ -2262,7 +2262,7 @@
     var newRoll={id:rid,name:"رول "+(rolls.length+1),open:"0",warehouse:wh,buy:String(rollBuy)};
     var staged=Object.assign({},m,{buy:String(rollBuy),rolls:rolls.concat([newRoll])});
     var movement={id:ledNewId(),mid:m.id,rid:rid,t:"in",q:String(q),ts:Date.now(),d:ftoday(),note:"وارد — رول جديد"};
-    window.__ksMovementAtomic({materialId:m.id,rollId:rid,record:movement}).then(function(){
+    window.__ksMovementAtomic({materialId:m.id,rollId:rid,record:movement,materialRecord:staged}).then(function(){
       m.buy=staged.buy;m.rolls=staged.rolls;
       ledSave(LED.stk);skMov.push(movement);ledSave(LED.mov);skRender();
       if(typeof window.__ks==="function")window.__ks();
