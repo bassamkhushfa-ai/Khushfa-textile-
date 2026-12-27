@@ -2255,9 +2255,18 @@
     var q=skN(a);if(!(q>0)){alert("اكتب عدد أمتار أكبر من صفر");return;}
     var p=prompt("سعر الشراء الجديد للمتر — اتركه كما هو إذا لم يتغيّر",m.buy||"");
     var rollBuy=fnum(m.buy);
-    if(p!==null&&skN(p)>0){rollBuy=skN(p);if(rollBuy!==fnum(m.buy)){m.buy=String(rollBuy);ledSave(LED.stk);}}
-    var wh=prompt("في أي مستودع تريد وضع الرول الجديد؟ أدخل 1 أو 2 أو 3",String(m.warehouse||"1"));if(wh===null)return;wh=String(wh).trim();if(["1","2","3"].indexOf(wh)<0){alert("رقم المستودع يجب أن يكون 1 أو 2 أو 3");return;}var rid="r"+ledNewId();m.rolls=m.rolls||[];m.rolls.push({id:rid,name:"رول "+(m.rolls.length+1),open:"0",warehouse:wh,buy:String(rollBuy)});ledSave(LED.stk);
-    skAddMov(m.id,"in",q,"وارد — رول جديد",rid);skRender();
+    if(p!==null&&skN(p)>0)rollBuy=skN(p);
+    var wh=prompt("في أي مستودع تريد وضع الرول الجديد؟ أدخل 1 أو 2 أو 3",String(m.warehouse||"1"));if(wh===null)return;wh=String(wh).trim();if(["1","2","3"].indexOf(wh)<0){alert("رقم المستودع يجب أن يكون 1 أو 2 أو 3");return;}
+    if(typeof window.__ksMovementAtomic!=="function"){alert("الحفظ الذري للمخزون غير متاح حالياً؛ لم يتم إنشاء الرول.");return;}
+    var rid="r"+ledNewId(),rolls=Array.isArray(m.rolls)?m.rolls.slice():[];
+    var newRoll={id:rid,name:"رول "+(rolls.length+1),open:"0",warehouse:wh,buy:String(rollBuy)};
+    var staged=Object.assign({},m,{buy:String(rollBuy),rolls:rolls.concat([newRoll])});
+    var movement={id:ledNewId(),mid:m.id,rid:rid,t:"in",q:String(q),ts:Date.now(),d:ftoday(),note:"وارد — رول جديد"};
+    window.__ksMovementAtomic({materialId:m.id,rollId:rid,record:movement}).then(function(){
+      m.buy=staged.buy;m.rolls=staged.rolls;
+      ledSave(LED.stk);skMov.push(movement);ledSave(LED.mov);skRender();
+      if(typeof window.__ks==="function")window.__ks();
+    }).catch(function(e){alert("لم يتم إنشاء الرول أو حفظ الوارد؛ بقي المخزون كما هو. "+String((e&&e.message)||e));});
   }
   function skOut(m){
     var a=prompt("كم متراً تريد إخراجه من «"+m.name+"»؟ (تالف، عيّنة، استعمال داخلي…)","");if(a===null)return;
