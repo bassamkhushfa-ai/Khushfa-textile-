@@ -79,3 +79,28 @@ test("matches the live inventory-core roll calculation for valid ledger records"
   assert.equal(liveBalance, 16);
   assert.equal(auditBalance, liveBalance);
 });
+
+
+test("flags duplicate or missing movement and sale identities", () => {
+  const report = auditStock({
+    materials: [{ id: "m", rolls: [{ id: "r", open: "10" }] }],
+    movements: [
+      { id: "move-1", mid: "m", rid: "r", t: "in", q: 1 },
+      { id: "move-1", mid: "m", rid: "r", t: "in", q: 1 },
+      { mid: "m", rid: "r", t: "out", q: 1 }
+    ],
+    sales: [
+      { id: "sale-1", lines: [] },
+      { id: "sale-1", lines: [] },
+      { lines: [] },
+      { id: "sale-bad", lines: "not-an-array" }
+    ]
+  });
+  const codes = report.issues.map(x => x.code);
+  assert.ok(codes.includes("duplicate_movement_id"));
+  assert.ok(codes.includes("invalid_movement_id"));
+  assert.ok(codes.includes("duplicate_sale_id"));
+  assert.ok(codes.includes("invalid_sale_id"));
+  assert.ok(codes.includes("invalid_sale_lines"));
+  assert.equal(report.readOnly, true);
+});
