@@ -66,7 +66,6 @@
           validMovementIdentity = false;
         } else movementIds[movementId] = true;
       }
-      if (!validMovementIdentity) return;
       var ref = v && (String(v.mid || "") + "|" + String(v.rid || ""));
       if (!v || !v.mid || !v.rid || !Object.prototype.hasOwnProperty.call(balances, ref)) {
         issue("orphan_movement", "error", ref || String(i), "حركة تشير إلى مادة أو رول غير موجود");
@@ -81,7 +80,7 @@
         issue("unknown_movement_type", "error", ref, "نوع حركة غير معروف");
         return;
       }
-      balances[ref] += v.t === "out" ? -q : q;
+      if (validMovementIdentity) balances[ref] += v.t === "out" ? -q : q;
     });
     sales.forEach(function (sale, si) {
       if (!sale || typeof sale !== "object") {
@@ -97,7 +96,6 @@
           validSaleIdentity = false;
         } else saleIds[saleId] = true;
       }
-      if (!validSaleIdentity) return;
       if (!Array.isArray(sale.lines)) {
         issue("invalid_sale_lines", "error", String(sale.id || si), "قائمة بنود الفاتورة غير صالحة");
         return;
@@ -127,7 +125,7 @@
           issue("invalid_sale_quantity", "error", ref, "كمية البيع غير موجبة أو غير رقمية");
           return;
         }
-        if (!sale.void) balances[ref] -= q;
+        if (validSaleIdentity && !sale.void) balances[ref] -= q;
       });
     });
     Object.keys(balances).forEach(function (key) {
