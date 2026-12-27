@@ -590,6 +590,31 @@ test("manual movement and legacy movement mirror commit atomically", async () =>
   assert.equal(legacy.data().del, false);
 });
 
+test("legacy movement mirror rejects a record that differs from the canonical stock operation", async () => {
+  const mismatches = [
+    { mid: "mat-other", rid: "roll-1", t: "out", q: "2" },
+    { mid: "mat-1", rid: "roll-other", t: "out", q: "2" },
+    { mid: "mat-1", rid: "roll-1", t: "adj", q: "2" },
+    { mid: "mat-1", rid: "roll-1", t: "out", q: "3" }
+  ];
+  for (let index = 0; index < mismatches.length; index++) {
+    const id = "legacy-movement-mismatch-" + index;
+    await assert.rejects(service().postMovement({
+      movementId: id, materialId: "mat-1", rollId: "roll-1",
+      type: "out", quantity: 2,
+      legacyWrite: { collection: "mov", id, expectedU: null, record: { id, ...mismatches[index] } }
+    }), error => error.code === "legacy_movement_payload_mismatch");
+    const [balance, movement, legacy] = await Promise.all([
+      getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+      getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", id)),
+      getDoc(doc(ownerDb, "users", WORKSPACE, "mov", id))
+    ]);
+    assert.equal(balance.data().available, 20);
+    assert.equal(movement.exists(), false);
+    assert.equal(legacy.exists(), false);
+  }
+});
+
 test("legacy movement mirror conflict blocks canonical balance and movement writes", async () => {
   await setDoc(doc(ownerDb, "users", WORKSPACE, "mov", "manual-legacy-conflict"), {
     u: 50, del: false, d: JSON.stringify({ id: "manual-legacy-conflict", note: "remote newer" })
