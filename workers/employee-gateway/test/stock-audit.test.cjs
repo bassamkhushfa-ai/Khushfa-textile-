@@ -5,8 +5,8 @@ const { auditStock } = require("../src/stock-audit.cjs");
 test("reconstructs per-roll balances without changing source arrays", () => {
   const snapshot = {
     materials: [{ id: "m1", rolls: [{ id: "r1", open: "١٠", warehouse: "1" }] }],
-    movements: [{ mid: "m1", rid: "r1", t: "in", q: "2" }, { mid: "m1", rid: "r1", t: "out", q: "3" }],
-    sales: [{ void: false, lines: [{ mid: "m1", rid: "r1", q: "4" }] }]
+    movements: [{ id: "m1-in", mid: "m1", rid: "r1", t: "in", q: "2" }, { id: "m1-out", mid: "m1", rid: "r1", t: "out", q: "3" }],
+    sales: [{ id: "sale-1", void: false, lines: [{ mid: "m1", rid: "r1", q: "4" }] }]
   };
   const before = JSON.stringify(snapshot);
   const report = auditStock(snapshot);
@@ -47,7 +47,7 @@ test("detects duplicate IDs and invalid opening balances", () => {
 });
 
 test("supports signed stocktake adjustments", () => {
-  const report = auditStock({ materials: [{ id: "m", rolls: [{ id: "r", open: "5" }] }], movements: [{ mid: "m", rid: "r", t: "adj", q: "-2" }] });
+  const report = auditStock({ materials: [{ id: "m", rolls: [{ id: "r", open: "5" }] }], movements: [{ id: "adjust-1", mid: "m", rid: "r", t: "adj", q: "-2" }] });
   assert.equal(report.balances["m|r"], 3);
   assert.equal(report.counts.errors, 0);
 });
