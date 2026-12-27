@@ -104,8 +104,10 @@ test("saved sale invoice edits are limited to price fields and require an explic
   assert.match(save, /if\(ex&&!skPriceEditMode\)/);
   assert.match(save, /if\(ex&&skPriceEditMode\)/);
   assert.match(save, /if\(!edits\.length\)/);
-  assert.match(save, /savedInvoiceSnapshot/);
-  assert.match(save, /تعذّر تأكيد حفظ التعديل/);
+  assert.match(save, /window\\.__ksSaleAtomic\\(\\{action:action,invoice:rec\\}\\)/);
+  assert.ok(save.indexOf("window.__ksSaleAtomic(") < save.indexOf("skSal.push(rec)"), "new invoice must wait for atomic cloud confirmation before local mutation");
+  assert.match(save, /لم يتم اعتماد الفاتورة؛ لم تتغير كميات المخزون/);
+  assert.match(save, /if\\(typeof window\\.__ksSaleAtomic!=="function"\\)/);
 });
 
 test("voiding a saved invoice restores its stock once; restoring it checks availability first", () => {
@@ -125,8 +127,9 @@ test("voiding a saved invoice restores its stock once; restoring it checks avail
   sales[0].void = false;
   assert.equal(factory.rollStockMap()["m1|r1"], 6);
   const voidHandler = sectionBetween("function skSaleVoid()", "function skSaleSlip(s)");
-  assert.match(voidHandler, /if\(ex\.void\)[\s\S]*?var bad=skShort/);
-  assert.match(voidHandler, /ex\.void=false;ledSave\(LED\.sal\)/);
-  assert.match(voidHandler, /ex\.void=true;ledSave\(LED\.sal\)/);
+  assert.match(voidHandler, /if\(restoring\)[\s\S]*?var bad=skShort/);
+  assert.match(voidHandler, /window\.__ksSaleAtomic\(\{action:"state",invoice:next\}\)/);
+  assert.ok(voidHandler.indexOf("window.__ksSaleAtomic(") < voidHandler.indexOf("ex.void=next.void"), "void or restore must wait for atomic cloud confirmation");
+  assert.match(voidHandler, /لم يتم تغيير حالة الفاتورة أو المخزون/);
   assert.match(voidHandler, /if\(skPriceEditMode\)/);
 });
