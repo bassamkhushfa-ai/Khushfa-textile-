@@ -171,6 +171,31 @@ test("saved sale state transitions are idempotent and restore rejects insufficie
   assert.equal(restoreEvent.exists(), false);
 });
 
+test("concurrent duplicate void requests return stock only once", async () => {
+  const svc = service();
+  await svc.postSale({
+    saleId: "sale-state-concurrent",
+    lines: [{ materialId: "mat-1", rollId: "roll-1", quantity: 6 }]
+  });
+  const results = await Promise.allSettled([
+    svc.changeSaleState({ saleId: "sale-state-concurrent", changeId: "sale-state-concurrent-void-a", action: "void" }),
+    svc.changeSaleState({ saleId: "sale-state-concurrent", changeId: "sale-state-concurrent-void-b", action: "void" })
+  ]);
+  assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
+  assert.equal(results.filter(result => result.status === "rejected").length, 1);
+  const [balance, state, changes] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSaleStates", "sale-state-concurrent")),
+    Promise.all(["sale-state-concurrent-void-a", "sale-state-concurrent-void-b"].map(id =>
+      getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSaleStateChanges", id))
+    ))
+  ]);
+  assert.equal(balance.data().available, 20);
+  assert.equal(state.data().state, "void");
+  assert.equal(state.data().revision, 2);
+  assert.equal(changes.filter(snapshot => snapshot.exists()).length, 1);
+});
+
 test("sale state change event cannot be created without the matching atomic state transition", async () => {
   const svc = service();
   await svc.postSale({
