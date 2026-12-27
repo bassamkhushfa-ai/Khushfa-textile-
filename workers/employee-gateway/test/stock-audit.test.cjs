@@ -123,3 +123,20 @@ test("blocks migration preflight for incomplete or malformed sale lines", () => 
   assert.equal(report.balances["m|r"], 20);
   assert.equal(report.readOnly, true);
 });
+
+
+test("validates void sale line integrity without applying its stock impact", () => {
+  const report = auditStock({
+    materials: [{ id: "m", rolls: [{ id: "r", open: "20" }] }],
+    sales: [
+      { id: "void-orphan", void: true, lines: [{ mid: "missing", rid: "roll-x", q: "3" }] },
+      { id: "void-bad-qty", void: true, lines: [{ mid: "m", rid: "r", q: "0" }] },
+      { id: "void-valid", void: true, lines: [{ mid: "m", rid: "r", q: "4" }] }
+    ]
+  });
+  const codes = report.issues.map(x => x.code);
+  assert.ok(codes.includes("orphan_sale_line"));
+  assert.ok(codes.includes("invalid_sale_quantity"));
+  assert.equal(report.balances["m|r"], 20);
+  assert.equal(report.readOnly, true);
+});
