@@ -52,3 +52,13 @@ test('manual inbound roll is not added locally until the atomic inbound movement
   assert.match(body, /catch\(function\(e\)\{alert\("لم يتم إنشاء الرول أو حفظ الوارد؛ بقي المخزون كما هو/);
   assert.match(body, /if\(typeof window\.__ksMovementAtomic!=="function"\)/);
 });
+
+test('manual stock out and adjustment fail closed when atomic movement saving is unavailable', () => {
+  const match = originalApp.match(/function skAddMov\(mid,t,q,note,rid\)\{([\s\S]*?)\n  \}\n  function skIn/);
+  assert.ok(match, 'stock movement handler should exist');
+  const body = match[1];
+  assert.match(body, /if\(t==="out"\|\|t==="adj"\)/);
+  assert.match(body, /if\(typeof window\.__ksMovementAtomic!=="function"\)/);
+  assert.ok(body.indexOf('return;') < body.indexOf('skMov.push(movement)'), 'missing atomic helper must return before any local write');
+  assert.match(body, /window\.__ksMovementAtomic\(\{materialId:mid,rollId:rid,record:movement\}\)/);
+});
