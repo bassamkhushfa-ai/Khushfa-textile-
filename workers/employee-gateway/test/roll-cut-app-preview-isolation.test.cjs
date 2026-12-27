@@ -35,6 +35,8 @@ test('preview loads only local app scripts and blocks network connections', () =
 
 test('preview app copy stays identical to the current original invoice UI and retains roll allocation handling', () => {
   assert.equal(app, originalApp);
+  assert.match(originalApp, /window\.KHUSHFA_STOCK_LEDGER_CUTOVER!==true/ , "canonical purchase ledger must remain gated until every stock write path is migrated");
+  assert.match(originalApp, /function skPurchaseSaveLegacy\(\)/, "legacy purchase flow must remain available before cutover");
   assert.match(app, /function skAllocateStep\(button\)/);
   assert.match(app, /button\.closest\('\.fitem\[data-i\]'\)/);
   assert.match(app, /else if\(a==="allocstep"\)\{skAllocateStep\(b\);\}/);
