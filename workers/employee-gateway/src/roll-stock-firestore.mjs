@@ -48,26 +48,48 @@ export function createRollStockFirestore(api, db, session) {
         (type === "adj" ? quantity === 0 : quantity <= 0)) fail("invalid_roll_movement");
     const ref = movementRef(movementId);
     const balRef = balanceRef(materialId, rollId);
-    const legacy = args.legacyWrite || null;
-    let legacyEntry = null;
-    if (legacy) {
-      if (String(legacy.collection || "") !== "mov" || String(legacy.id || "") !== movementId ||
-          !legacy.record || typeof legacy.record !== "object" || String(legacy.record.id) !== movementId) {
+    const legacyEntries = [];
+    const movementLegacy = args.legacyWrite || null;
+    const stockLegacy = args.legacyStockWrite || null;
+    if (movementLegacy) {
+      if (String(movementLegacy.collection || "") !== "mov" || String(movementLegacy.id || "") !== movementId ||
+          !movementLegacy.record || typeof movementLegacy.record !== "object" || String(movementLegacy.record.id) !== movementId) {
         fail("invalid_legacy_movement_write");
       }
-      const expectedU = legacy.expectedU == null ? null : Number(legacy.expectedU);
-      if (expectedU !== null && (!Number.isFinite(expectedU) || expectedU < 0)) fail("invalid_legacy_movement_baseline");
-      const legacyRecord = legacy.record;
-      if (String(legacyRecord.mid) !== materialId || String(legacyRecord.rid) !== rollId ||
-          String(legacyRecord.t) !== type || !Number.isFinite(Number(legacyRecord.q)) ||
-          Number(legacyRecord.q) !== quantity) fail("legacy_movement_payload_mismatch");
-      legacyEntry = { expectedU, record: legacyRecord, ref: api.doc(db, "users", session.uid, "mov", movementId) };
+      const record = movementLegacy.record;
+      if (String(record.mid) !== materialId || String(record.rid) !== rollId ||
+          String(record.t) !== type || !Number.isFinite(Number(record.q)) ||
+          Number(record.q) !== quantity) fail("legacy_movement_payload_mismatch");
+      legacyEntries.push({ collection: "mov", id: movementId, record });
     }
+    if (stockLegacy) {
+      const id = safeId(stockLegacy.id, "invalid_legacy_stock_document");
+      if (String(stockLegacy.collection || "") !== "stk" || !stockLegacy.record ||
+          typeof stockLegacy.record !== "object" || String(stockLegacy.record.id) !== id) {
+        fail("invalid_legacy_stock_write");
+      }
+      const material = stockLegacy.record;
+      const containsRoll = Array.isArray(material.rolls) && material.rolls.some(roll =>
+        roll && String(roll.id) === rollId && String(material.id) === materialId
+      );
+      if (!containsRoll) fail("legacy_stock_roll_mismatch");
+      legacyEntries.push({ collection: "stk", id, record: material });
+    }
+    const legacyKeys = legacyEntries.map(entry => entry.collection + "|" + entry.id);
+    if (new Set(legacyKeys).size !== legacyKeys.length) fail("duplicate_legacy_movement_document");
+    legacyEntries.forEach(entry => {
+      const expected = entry.collection === "mov" ? movementLegacy.expectedU : stockLegacy.expectedU;
+      entry.expectedU = expected == null ? null : Number(expected);
+      if (entry.expectedU !== null && (!Number.isFinite(entry.expectedU) || entry.expectedU < 0)) {
+        fail("invalid_legacy_movement_baseline");
+      }
+      entry.ref = api.doc(db, "users", session.uid, entry.collection, entry.id);
+    });
     return api.runTransaction(db, async transaction => {
-      const [balanceSnap, movementSnap, legacySnap] = await Promise.all([
+      const [balanceSnap, movementSnap, legacySnaps] = await Promise.all([
         transaction.get(balRef), transaction.get(ref),
-        ...(legacyEntry ? [transaction.get(legacyEntry.ref)] : [])
-      ]).then(values => legacyEntry ? values : [...values, null]);
+        Promise.all(legacyEntries.map(entry => transaction.get(entry.ref)))
+      ]);
       if (movementSnap.exists()) fail("stock_movement_already_exists");
       let update;
       if (!balanceSnap.exists()) {
@@ -98,24 +120,31 @@ export function createRollStockFirestore(api, db, session) {
           lastMovementId: movementId
         });
       }
-      if (legacyEntry) {
-        const remote = legacySnap && legacySnap.exists() ? legacySnap.data() : null;
+      legacyEntries.forEach((entry, index) => {
+        const snap = legacySnaps[index];
+        const remote = snap && snap.exists() ? snap.data() : null;
         if (remote) {
-          if (legacyEntry.expectedU === null || typeof remote.u !== "number" || remote.u > legacyEntry.expectedU) fail("legacy_movement_sync_conflict");
-        } else if (legacyEntry.expectedU !== null) fail("legacy_movement_sync_conflict");
-      }
+          if (entry.expectedU === null || typeof remote.u !== "number" || remote.u > entry.expectedU) fail("legacy_movement_sync_conflict");
+        } else if (entry.expectedU !== null) fail("legacy_movement_sync_conflict");
+      });
       transaction.set(ref, {
         movementId, operationId: movementId, balanceDocumentId: rollBalanceDocumentId(materialId, rollId), materialId, rollId, type, quantity,
         previousAvailable: update.previousAvailable, nextAvailable: update.nextAvailable,
         revision: update.nextRevision, reason: String(args.reason || "").slice(0, 240),
         actorUid: session.uid, createdAt: api.serverTimestamp()
       });
-      if (legacyEntry) {
-        const stamp = Math.max(Date.now(), (legacyEntry.expectedU ?? 0) + 1);
-        transaction.set(legacyEntry.ref, { u: stamp, del: false, d: JSON.stringify(legacyEntry.record) });
-        return { movementId, available: update.nextAvailable, revision: update.nextRevision, legacyStamp: stamp };
+      let legacyStamp = null;
+      if (legacyEntries.length) {
+        legacyStamp = legacyEntries.reduce((stamp, entry) =>
+          Math.max(stamp, (entry.expectedU ?? 0) + 1), Date.now());
+        legacyEntries.forEach(entry => transaction.set(entry.ref, {
+          u: legacyStamp, del: false, d: JSON.stringify(entry.record)
+        }));
       }
-      return { movementId, available: update.nextAvailable, revision: update.nextRevision };
+      return {
+        movementId, available: update.nextAvailable, revision: update.nextRevision,
+        ...(legacyStamp === null ? {} : { legacyStamp })
+      };
     });
   }
 
