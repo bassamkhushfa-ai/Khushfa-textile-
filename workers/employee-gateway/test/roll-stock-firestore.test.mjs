@@ -171,6 +171,35 @@ test("saved sale state transitions are idempotent and restore rejects insufficie
   assert.equal(restoreEvent.exists(), false);
 });
 
+test("sale state change event cannot be created without the matching atomic state transition", async () => {
+  const svc = service();
+  await svc.postSale({
+    saleId: "sale-state-event-guard",
+    lines: [{ materialId: "mat-1", rollId: "roll-1", quantity: 2 }]
+  });
+  const movementId = "forged-state-change-movement";
+  await assertFails(setDoc(
+    doc(ownerDb, "workspaces", WORKSPACE, "stockSaleStateChanges", "forged-state-change"),
+    {
+      changeId: "forged-state-change",
+      saleId: "sale-state-event-guard",
+      action: "void",
+      fromState: "active",
+      toState: "void",
+      revision: 2,
+      movementIds: [movementId],
+      linesByMovementId: {
+        [movementId]: { materialId: "mat-1", rollId: "roll-1", quantity: 2 }
+      },
+      actorUid: WORKSPACE,
+      createdAt: new Date()
+    }
+  ));
+  const state = await getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSaleStates", "sale-state-event-guard"));
+  assert.equal(state.data().state, "active");
+  assert.equal(state.data().revision, 1);
+});
+
 test("insufficient sale does not create invoice or deduct any roll", async () => {
   await assert.rejects(service().postSale({
     saleId: "sale-insufficient-001",
