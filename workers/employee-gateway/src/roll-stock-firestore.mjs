@@ -263,6 +263,51 @@ export function createRollStockFirestore(api, db, session) {
     return postPurchase({ ...command, legacyWrites: invoice?.legacyWrites });
   }
 
+  function prepareLegacySaleWrite(input, saleId) {
+    if (!input) return null;
+    const id = safeId(input.id, "invalid_legacy_sale_document_id");
+    if (String(input.collection || "") !== "sal" || id !== saleId ||
+        !input.record || typeof input.record !== "object" ||
+        String(input.record.id) !== saleId) fail("invalid_legacy_sale_write");
+    const expectedU = input.expectedU == null ? null : Number(input.expectedU);
+    if (expectedU !== null && (!Number.isFinite(expectedU) || expectedU < 0)) {
+      fail("invalid_legacy_sale_baseline");
+    }
+    return {
+      id, record: input.record, expectedU,
+      ref: api.doc(db, "users", session.uid, "sal", id)
+    };
+  }
+
+  function assertLegacySaleBaseline(entry, snap) {
+    const remote = snap && snap.exists() ? snap.data() : null;
+    if (remote) {
+      if (entry.expectedU === null || typeof remote.u !== "number" || remote.u > entry.expectedU) {
+        fail("legacy_sale_sync_conflict");
+      }
+    } else if (entry.expectedU !== null) {
+      fail("legacy_sale_sync_conflict");
+    }
+  }
+
+  function writeLegacySale(transaction, entry) {
+    const stamp = Math.max(Date.now(), (entry.expectedU ?? 0) + 1);
+    transaction.set(entry.ref, { u: stamp, del: false, d: JSON.stringify(entry.record) });
+    return stamp;
+  }
+
+  async function syncLegacySale(args) {
+    const saleId = safeId(args.saleId, "invalid_stock_sale_id");
+    const legacy = prepareLegacySaleWrite(args.legacyWrite, saleId);
+    if (!legacy) fail("invalid_legacy_sale_write");
+    return api.runTransaction(db, async transaction => {
+      const snap = await transaction.get(legacy.ref);
+      assertLegacySaleBaseline(legacy, snap);
+      const legacyStamp = writeLegacySale(transaction, legacy);
+      return { saleId, legacyStamp };
+    });
+  }
+
   async function postSale(args) {
     const saleId = safeId(args.saleId, "invalid_stock_sale_id");
     if (!Array.isArray(args.lines) || !args.lines.length) fail("invalid_stock_sale_lines");
@@ -273,6 +318,7 @@ export function createRollStockFirestore(api, db, session) {
     }));
     const saleDocumentRef = saleRef(saleId);
     const stateDocumentRef = saleStateRef(saleId);
+    const legacy = prepareLegacySaleWrite(args.legacyWrite, saleId);
     const plannedLines = lines.map(line => ({
       materialId: line.materialId, rollId: line.rollId, quantity: line.quantity
     }));
@@ -284,13 +330,15 @@ export function createRollStockFirestore(api, db, session) {
         unique.set(key, { ...line, key, ref: balanceRef(line.materialId, line.rollId) });
       }
       const entries = [...unique.entries()].sort(([a], [b]) => a.localeCompare(b));
-      const [saleSnap, stateSnap, balanceSnaps] = await Promise.all([
+      const [saleSnap, stateSnap, balanceSnaps, legacySnap] = await Promise.all([
         transaction.get(saleDocumentRef),
         transaction.get(stateDocumentRef),
-        Promise.all(entries.map(([, entry]) => transaction.get(entry.ref)))
+        Promise.all(entries.map(([, entry]) => transaction.get(entry.ref))),
+        legacy ? transaction.get(legacy.ref) : Promise.resolve(null)
       ]);
       if (saleSnap.exists()) fail("stock_sale_already_exists");
       if (stateSnap.exists()) fail("stock_sale_state_already_exists");
+      if (legacy) assertLegacySaleBaseline(legacy, legacySnap);
       const balances = {};
       entries.forEach(([key], index) => {
         const snap = balanceSnaps[index];
@@ -344,9 +392,11 @@ export function createRollStockFirestore(api, db, session) {
         saleId, state: "active", revision: 1,
         updatedAt: api.serverTimestamp(), updatedBy: session.uid, lastChangeId: ""
       });
+      const legacyStamp = legacy ? writeLegacySale(transaction, legacy) : null;
       return {
         saleId,
         movementIds,
+        ...(legacyStamp === null ? {} : { legacyStamp }),
         balances: plan.map(update => ({
           key: update.key, available: update.nextAvailable, revision: update.nextRevision
         }))
@@ -363,14 +413,17 @@ export function createRollStockFirestore(api, db, session) {
     const saleDocumentRef = saleRef(saleId);
     const stateDocumentRef = saleStateRef(saleId);
     const changeDocumentRef = saleStateChangeRef(changeId);
+    const legacy = prepareLegacySaleWrite(args.legacyWrite, saleId);
     return api.runTransaction(db, async transaction => {
-      const [saleSnap, stateSnap, changeSnap] = await Promise.all([
+      const [saleSnap, stateSnap, changeSnap, legacySnap] = await Promise.all([
         transaction.get(saleDocumentRef), transaction.get(stateDocumentRef),
-        transaction.get(changeDocumentRef)
+        transaction.get(changeDocumentRef),
+        legacy ? transaction.get(legacy.ref) : Promise.resolve(null)
       ]);
       if (!saleSnap.exists()) fail("stock_sale_not_found");
       if (!stateSnap.exists()) fail("stock_sale_state_not_found");
       if (changeSnap.exists()) fail("stock_sale_state_change_already_exists");
+      if (legacy) assertLegacySaleBaseline(legacy, legacySnap);
       const sale = saleSnap.data();
       const state = stateSnap.data();
       const expectedState = action === "void" ? "active" : "void";
@@ -438,7 +491,8 @@ export function createRollStockFirestore(api, db, session) {
         linesByMovementId: Object.fromEntries(movementEntries.map(entry => [entry.movementId, { materialId: entry.materialId, rollId: entry.rollId, quantity: entry.update.quantity }])),
         actorUid: session.uid, createdAt: api.serverTimestamp()
       });
-      return { saleId, changeId, state: nextState, revision: nextRevision, movementIds };
+      const legacyStamp = legacy ? writeLegacySale(transaction, legacy) : null;
+      return { saleId, changeId, state: nextState, revision: nextRevision, movementIds, ...(legacyStamp === null ? {} : { legacyStamp }) };
     });
   }
 
@@ -497,7 +551,7 @@ export function createRollStockFirestore(api, db, session) {
     });
   }
 
-  return Object.freeze({ postMovement, postPurchase, postLegacyPurchaseInvoice, postSale, changeSaleState, transfer });
+  return Object.freeze({ postMovement, postPurchase, postLegacyPurchaseInvoice, postSale, changeSaleState, syncLegacySale, transfer });
 }
 
 if (typeof window !== "undefined") {
