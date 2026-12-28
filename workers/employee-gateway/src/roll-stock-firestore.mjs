@@ -399,17 +399,14 @@ export function createRollStockFirestore(api, db, session) {
     }
     const activeRolls = input.rolls.filter(roll => roll && roll.archived !== true);
     const balanceRefs = activeRolls.map(roll => balanceRef(materialId, safeId(roll.id, "invalid_legacy_roll_id")));
-    const rollArchiveRefs = activeRolls.map(roll => archiveRef(materialId, safeId(roll.id, "invalid_legacy_roll_id")));
     const archiveDocumentRef = materialArchiveRef(materialId);
     const legacyRef = api.doc(db, "users", session.uid, "stk", materialId);
     return api.runTransaction(db, async transaction => {
-      const [materialArchiveSnap, legacySnap, balanceSnaps, rollArchiveSnaps] = await Promise.all([
+      const [materialArchiveSnap, legacySnap, balanceSnaps] = await Promise.all([
         transaction.get(archiveDocumentRef), transaction.get(legacyRef),
-        Promise.all(balanceRefs.map(ref => transaction.get(ref))),
-        Promise.all(rollArchiveRefs.map(ref => transaction.get(ref)))
+        Promise.all(balanceRefs.map(ref => transaction.get(ref)))
       ]);
       if (materialArchiveSnap.exists()) fail("material_already_archived");
-      if (rollArchiveSnaps.some(snap => snap.exists())) fail("material_archive_roll_already_archived");
       const balances = {};
       activeRolls.forEach((roll, index) => {
         if (!balanceSnaps[index].exists()) fail("material_archive_roll_balance_missing");
@@ -442,9 +439,7 @@ export function createRollStockFirestore(api, db, session) {
         materialId, rollIds: [...plan.rollIds],
         archivedAt: api.serverTimestamp(), archivedBy: session.uid
       });
-      plan.rollIds.forEach((rollId, index) => transaction.set(rollArchiveRefs[index], {
-        materialId, rollId, archivedAt: api.serverTimestamp(), archivedBy: session.uid
-      }));
+      // The material-level tombstone protects every roll; no per-roll tombstone fan-out is needed.
       transaction.set(legacyRef, { u: legacyStamp, del: false, d: JSON.stringify(record) });
       return {
         materialId, rollIds: [...plan.rollIds], archived: true,
