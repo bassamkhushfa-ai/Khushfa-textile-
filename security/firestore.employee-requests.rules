@@ -340,7 +340,9 @@ service cloud.firestore {
         && request.resource.data.archivedAt is timestamp
         && request.resource.data.archivedBy == request.auth.uid
         && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(archiveId))
-        && get(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(archiveId)).data.available == 0;
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(archiveId)).data.available is number
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(archiveId)).data.available >= -0.0001
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(archiveId)).data.available <= 0.0001;
       allow update, delete: if false;
     }
 
