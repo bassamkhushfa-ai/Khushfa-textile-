@@ -541,6 +541,35 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+
+    // Manager-only immutable snapshots for new curtain/roller measurement calculations.
+    match /workspaces/{workspaceId}/measurementRecords/{recordId} {
+      allow get, list: if activeOwner(workspaceId);
+      allow create: if activeOwner(workspaceId)
+        && request.resource.data.keys().hasAll([
+          'recordId', 'ownerUid', 'type', 'title', 'payload', 'result',
+          'schemaVersion', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'recordId', 'ownerUid', 'type', 'title', 'payload', 'result',
+          'schemaVersion', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.recordId == recordId
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.type in ['curtain', 'roller']
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.payload is map
+        && request.resource.data.payload.keys().size() <= 40
+        && request.resource.data.result is map
+        && request.resource.data.result.keys().size() <= 30
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+      allow update, delete: if false;
+    }
+
     // Preserve each user's private legacy namespace; this does not share it.
     match /users/{userId}/{document=**} {
       allow read, write: if signedIn() && request.auth.uid == userId;

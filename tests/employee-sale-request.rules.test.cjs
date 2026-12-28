@@ -245,3 +245,40 @@ test("owner retains access to their own legacy data and all workspace requests",
   await assertSucceeds(getDoc(doc(db, "users/owner1/sal/private-sale")));
   await assertSucceeds(getDocs(collection(db, "workspaces/ws1/saleRequests")));
 });
+
+
+test("measurement snapshots are owner-only, append-only, and isolated by workspace", async () => {
+  const ownerDb = env.authenticatedContext("owner1").firestore();
+  const employeeDb = env.authenticatedContext("employee1").firestore();
+  const unrelatedDb = env.authenticatedContext("stranger").firestore();
+  const record = {
+    recordId: "curtain-record-01",
+    ownerUid: "owner1",
+    type: "curtain",
+    title: "حساب غرفة الجلوس",
+    payload: { rooms: [{ name: "الجلوس", wins: [{ w: "200", h: "250" }] }] },
+    result: { total: 116.5, windowCount: 1 },
+    schemaVersion: 1,
+    createdAt: new Date(),
+    updatedAt: new Date()
+  };
+  const ref = doc(ownerDb, "workspaces/ws1/measurementRecords", record.recordId);
+  await assertSucceeds(setDoc(ref, record));
+  await assertSucceeds(getDoc(ref));
+  await assertSucceeds(getDocs(collection(ownerDb, "workspaces/ws1/measurementRecords")));
+  await assertFails(getDoc(doc(employeeDb, "workspaces/ws1/measurementRecords", record.recordId)));
+  await assertFails(getDocs(collection(employeeDb, "workspaces/ws1/measurementRecords")));
+  await assertFails(getDoc(doc(unrelatedDb, "workspaces/ws1/measurementRecords", record.recordId)));
+  await assertFails(setDoc(doc(employeeDb, "workspaces/ws1/measurementRecords/forged-record"), {
+    ...record, recordId: "forged-record", ownerUid: "employee1"
+  }));
+  await assertFails(updateDoc(ref, { title: "تغيير غير مسموح" }));
+  await assertFails(deleteDoc(ref));
+  await assertFails(setDoc(doc(ownerDb, "workspaces/ws1/measurementRecords/bad-type"), {
+    ...record, recordId: "bad-type", type: "inventory"
+  }));
+  await assertFails(setDoc(doc(ownerDb, "workspaces/ws1/measurementRecords/bad-owner"), {
+    ...record, recordId: "bad-owner", ownerUid: "employee1"
+  }));
+});
+
