@@ -1274,8 +1274,8 @@ test("material archive requires every active roll at zero and atomically tombsto
   ]);
   assert.equal(materialArchive.exists(), true);
   assert.equal(materialArchive.data().rollIds.length, 2);
-  assert.equal(rollA.exists(), true);
-  assert.equal(rollB.exists(), true);
+  assert.equal(rollA.exists(), false);
+  assert.equal(rollB.exists(), false);
   assert.equal(JSON.parse(stock.data().d).archived, true);
   assert.equal(JSON.parse(stock.data().d).rolls.every(roll => roll.archived === true), true);
   assert.equal(history.exists(), true);
