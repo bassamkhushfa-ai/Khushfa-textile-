@@ -1010,6 +1010,49 @@ test("roll archive is atomic, requires a migrated zero balance, and preserves mo
   assert.equal(tombstone.data().rollId, "roll-archive");
 });
 
+test("a zero-balance roll with linked invoices can be archived, but those invoices cannot be voided or restored afterwards", async () => {
+  const materialId = "mat-archive-linked-sale";
+  const rollId = "roll-archive-linked-sale";
+  const saleId = "sale-archive-linked-sale";
+  const material = {
+    id: materialId, name: "بالمن",
+    rolls: [{ id: rollId, name: "رول مرتبط بفاتورة", open: "4", warehouse: "1" }]
+  };
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", WORKSPACE, "stk", materialId), {
+      u: 10, del: false, d: JSON.stringify(material)
+    });
+    await setDoc(doc(db, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(materialId, rollId)), {
+      materialId, rollId, available: 4, revision: 1,
+      updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: "seed-linked-sale"
+    });
+  });
+  const svc = service();
+  await svc.postSale({ saleId, lines: [{ materialId, rollId, quantity: 4 }] });
+  const archived = await svc.archiveLegacyRoll({
+    materialId, rollId, record: material, expectedU: 10
+  });
+  assert.equal(archived.archived, true);
+  assert.equal(archived.available, 0);
+  await assert.rejects(svc.changeSaleState({
+    saleId, changeId: "void-after-roll-archive", action: "void"
+  }), error => error.code === "roll_archived");
+  await assert.rejects(svc.changeSaleState({
+    saleId, changeId: "restore-after-roll-archive", action: "restore"
+  }), error => error.code === "roll_archived");
+  const [balance, sale, tombstone, voidMovement] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(materialId, rollId))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSales", saleId)),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockRollArchives", rollBalanceDocumentId(materialId, rollId))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "void-after-roll-archive_" + encodeURIComponent(materialId) + "_" + encodeURIComponent(rollId)))
+  ]);
+  assert.equal(balance.data().available, 0);
+  assert.equal(sale.exists(), true);
+  assert.equal(tombstone.exists(), true);
+  assert.equal(voidMovement.exists(), false);
+});
+
 test("an archived roll cannot be restored by voiding a historical sale", async () => {
   const materialId = "mat-archive-sale-restore";
   const rollId = "roll-archive-sale-restore";
