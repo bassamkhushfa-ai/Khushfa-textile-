@@ -338,7 +338,9 @@ service cloud.firestore {
         && request.resource.data.rollId.size() > 0
         && request.resource.data.rollId.size() <= 120
         && request.resource.data.archivedAt is timestamp
-        && request.resource.data.archivedBy == request.auth.uid;
+        && request.resource.data.archivedBy == request.auth.uid
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(archiveId))
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)/rollBalances/$(archiveId)).data.available == 0;
       allow update, delete: if false;
     }
 
