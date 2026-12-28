@@ -4,7 +4,7 @@
   var U = root.KhushfaMeasureUtils;
   var mount = document.getElementById("khushfaApp");
   if (!U || !mount) throw new Error("تعذر تهيئة واجهة المدير أو وحدة الحسابات.");
-  var page = "home", pieces = [{ width: "", height: "" }];
+  var page = "home", pieces = [{ width: "", height: "" }], toolsContainer = null;
   var css = "#khManager{direction:rtl;max-width:1180px;margin:auto;padding:16px 12px 90px;font-family:'IBM Plex Sans Arabic',sans-serif;color:#172b4d}#khManager *{box-sizing:border-box}#khManager .top{background:#17365d;color:#fff;border-radius:13px;padding:17px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center}#khManager .sub{font-size:.78rem;color:#dce6f1;margin-top:4px}#khManager .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#khManager .card,#khManager .panel{background:#fff;border:1px solid #dce3eb;border-radius:12px;padding:16px}#khManager .card{text-align:right;min-height:120px;color:#17365d;cursor:pointer}#khManager .card b{display:block;margin:8px 0}#khManager .card small,#khManager .muted{color:#64748b;line-height:1.7}#khManager h2{font-size:1.05rem;margin:0 0 12px}#khManager .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#khManager label{display:block;font-size:.82rem;margin-bottom:5px;color:#52637a}#khManager input,#khManager select{width:100%;min-height:44px;padding:8px;border:1px solid #cfd8e3;border-radius:8px;background:#f8fafc;font:inherit}#khManager .btn{border:0;border-radius:8px;padding:10px 14px;background:#17365d;color:white;font:inherit;cursor:pointer}#khManager .alt{background:#edf2f7;color:#17365d}#khManager .result{background:#eef4fa;padding:13px;border-radius:9px;margin-top:12px;line-height:1.9}#khManager .result strong{font-size:1.15rem}#khManager .piece{border:1px solid #e1e7ee;padding:10px;border-radius:9px;margin:10px 0}#khManager .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}#khManager .back{background:transparent;color:#fff;border:1px solid #ffffff88;border-radius:8px;padding:7px 10px;font:inherit}@media(max-width:520px){#khManager .cards,#khManager .grid{grid-template-columns:1fr}}";
   function esc(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
   function n(v){return parseFloat(v)||0;}
@@ -17,6 +17,8 @@
     top.innerHTML='<div><b>KHUSHFA TEXTILE</b><div class="sub">نظام المدير الجديد — مساحة عمل فارغة</div></div>';
     if(page!=="home"){var back=document.createElement("button");back.className="back";back.type="button";back.textContent="الرئيسية";back.onclick=function(){page="home";render();};top.appendChild(back);}
     app.appendChild(top);
+    if (!toolsContainer) { toolsContainer = document.createElement("section"); toolsContainer.id = "khManagerTools"; }
+    app.appendChild(toolsContainer);
     var body=document.createElement("div");body.innerHTML=content;app.appendChild(body);mount.appendChild(app);return app;
   }
   function home(){

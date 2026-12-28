@@ -254,7 +254,8 @@
     window.KHUSHFA_FIREBASE = Object.freeze({ firestoreApi: firestoreApi, db: db, session: window.KHUSHFA_WORKSPACE_SESSION });
     var scripts = mode === "warehouse" ? ["khushfa-wh-sales.js"] : [
       "js/measurement-utils.js",
-      "js/manager-app.js"
+      "js/manager-app.js",
+      "js/manager-sale-requests.js"
     ];
     for (var i = 0; i < scripts.length; i++) {
       await loadScript(scripts[i]);

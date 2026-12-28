@@ -2,12 +2,14 @@
   "use strict";
   var session = window.KHUSHFA_WORKSPACE_SESSION;
   var context = window.KHUSHFA_FIREBASE;
-  var appRoot = document.getElementById("khushfaApp");
+  var appRoot = document.getElementById("khManagerTools") || document.getElementById("khushfaApp");
   if (!session || session.role !== "owner" || session.uid !== session.workspaceId ||
       !context || context.session !== session || !context.db || !context.firestoreApi || !appRoot) return;
 
   var api = context.firestoreApi;
 
+  // Catalog publishing is enabled only when the manager inventory/sync modules are present.
+  if (window.KAPP && window.KhushfaEmployeeCatalogMapper && window.KHUSHFA_EMPLOYEE_CATALOG_PUBLISHER) {
   // Owner-only publication of a read-only employee catalog projection.
   // The legacy stock arrays are snapshotted only after the owner sync confirms
   // all canonical collections have completed their server-backed initial load.
@@ -88,6 +90,7 @@
       catalogButton.disabled = false;
     }
   });
+  }
   var panel = document.createElement("section");
   panel.id = "khManagerSaleRequests";
   panel.dir = "rtl";
