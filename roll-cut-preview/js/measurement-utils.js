@@ -30,6 +30,13 @@
   function rollerValue(area, pricePerMeter) {
     return Math.round((Number(area) || 0) * (parseFloat(pricePerMeter) || 0) * 100) / 100;
   }
+  function roomFabricTotal(values) {
+    var total = 0;
+    (Array.isArray(values) ? values : []).forEach(function(value) {
+      total += Number(value) || 0;
+    });
+    return Math.round(total * 10) / 10;
+  }
   function rollerTotal(area, pricePerMeter, installation) {
     return rollerValue(area, pricePerMeter) + (parseFloat(installation) || 0);
   }
@@ -138,7 +145,7 @@
   }
   return Object.freeze({
     pieceArea: pieceArea, finalH: finalH, curtainFabric: curtainFabric,
-    rollerFabric: rollerFabric, rollerValue: rollerValue, rollerTotal: rollerTotal,
+    rollerFabric: rollerFabric, rollerValue: rollerValue, roomFabricTotal: roomFabricTotal, rollerTotal: rollerTotal,
     rollerCost: rollerCost, ringCount: ringCount, rodLength: rodLength,
     rollerPieceCount: rollerPieceCount, curtainLiningDefault: curtainLiningDefault,
     curtainWindowCost: curtainWindowCost, curtainWindowBreakdown: curtainWindowBreakdown,

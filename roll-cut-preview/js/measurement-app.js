@@ -231,7 +231,7 @@
   function printPriceCalc(r,ri){var d=pcalcData(r,ri);if(d)printPcalcData(d);}
   function sendPriceCalc(r,ri){var d=pcalcData(r,ri);if(d)sendToLaptop(d);}
 
-  function roomFabric(r){var t=0;r.wins.forEach(function(w){t+=fabricOf(w);});return Math.round(t*10)/10;}
+  function roomFabric(r){return measureUtils.roomFabricTotal(r.wins.map(function(w){return fabricOf(w);}));}
 
   /* ---------- render ---------- */
   function photosHtml(w){

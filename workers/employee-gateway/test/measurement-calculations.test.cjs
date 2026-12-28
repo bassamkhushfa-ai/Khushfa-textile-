@@ -44,6 +44,7 @@ test("main and isolated preview load the same pure calculation module", () => {
   assert.match(mainApp, /measureUtils\.rollerFabric\(pieces\)/);
   assert.match(mainApp, /measureUtils\.rollerTotal\(fabricOf\(w\),w\.pm,w\.ins\)/);
   assert.match(mainApp, /measureUtils\.rollerValue\(area,price\)/);
+  assert.match(mainApp, /measureUtils\.roomFabricTotal\(r\.wins\.map\(function\(w\)\{return fabricOf\(w\);\}\)\)/);
 });
 
 test("roller piece count and curtain default lining preserve UI boundary behavior", () => {
@@ -98,4 +99,12 @@ test("curtain receipt allocates bases across windows and preserves exact room to
   assert.deepEqual(values, [75, 61.5]);
   assert.equal(values.reduce((sum, value) => sum + value, 0), room.total);
   assert.deepEqual(calculations.curtainWindowBreakdown(prices, [], [], 0), []);
+});
+
+
+test("room fabric total preserves one-decimal aggregation for curtain and roller rooms", () => {
+  assert.equal(calculations.roomFabricTotal([4.1, 3.8]), 7.9);
+  assert.equal(calculations.roomFabricTotal([2.345, 1.234]), 3.6);
+  assert.equal(calculations.roomFabricTotal([]), 0);
+  assert.equal(calculations.roomFabricTotal(null), 0);
 });
