@@ -1812,7 +1812,7 @@
   function skEnsureRolls(){
     var groups={};
     skMat.forEach(function(m,i){
-      if(!m||typeof m!=="object")return;
+      if(!m||typeof m!=="object"||m.archived===true)return;
       if(String(m.name||"")==="بالمن1"&&m.name!=="بالمن 1")m.name="بالمن 1";
       if(m.external){m.rolls=[];return;}
       m.rolls=(Array.isArray(m.rolls)?m.rolls:[]).filter(function(r){return r&&typeof r==="object";});
@@ -1837,7 +1837,7 @@
       }
     });
     skMat.forEach(function(m){
-      if(!m||typeof m!=="object"||m.external||!Array.isArray(m.rolls)||!m.rolls.length)return;
+      if(!m||typeof m!=="object"||m.archived===true||m.external||!Array.isArray(m.rolls)||!m.rolls.length)return;
       var first=m.rolls.filter(function(r){return r&&typeof r==="object"&&r.id;})[0];if(!first)return;
       skMov.forEach(function(v){if(v&&typeof v==="object"&&v.mid===m.id&&!v.rid)v.rid=first.id;});
       skSal.forEach(function(s){if(!s||typeof s!=="object")return;(Array.isArray(s.lines)?s.lines:[]).forEach(function(l){if(l&&typeof l==="object"&&l.mid===m.id&&!l.rid)l.rid=first.id;});});
@@ -1853,11 +1853,12 @@
     skPur.forEach(function(p){
       (p.lines||[]).forEach(function(l){
         if(!l||!l.mid||!l.rid||l.buy==null||l.buy==="")return;
-        var m=skMatBy(l.mid),r=m&&(m.rolls||[]).filter(function(x){return String(x.id)===String(l.rid);})[0];
+        var m=skMatBy(l.mid),r=m&&m.archived!==true&&(m.rolls||[]).filter(function(x){return String(x.id)===String(l.rid);})[0];
         if(r&&(r.buy==null||r.buy==="")){r.buy=String(l.buy);changedStock=true;}
       });
     });
     skMat.forEach(function(m){
+      if(!m||m.archived===true)return;
       (m.rolls||[]).forEach(function(r){
         if(r.buy==null||r.buy===""){r.buy=String(m.buy==null?"0":m.buy);changedStock=true;}
       });
@@ -1865,8 +1866,8 @@
     skSal.forEach(function(s){
       (s.lines||[]).forEach(function(l){
         if(!l||l.external||l.c!=null&&l.c!=="")return;
-        var m=skMatBy(l.mid),r=m&&(m.rolls||[]).filter(function(x){return String(x.id)===String(l.rid);})[0];
-        if(m){l.c=String(r&&r.buy!=null&&r.buy!==""?r.buy:(m.buy||"0"));changedSales=true;}
+        var m=skMatBy(l.mid),r=m&&m.archived!==true&&(m.rolls||[]).filter(function(x){return String(x.id)===String(l.rid);})[0];
+        if(m&&m.archived!==true){l.c=String(r&&r.buy!=null&&r.buy!==""?r.buy:(m.buy||"0"));changedSales=true;}
       });
     });
     if(changedStock)ledSave(LED.stk);
