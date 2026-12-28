@@ -35,6 +35,22 @@ test("fresh calculator examples match the established algorithms",()=>{
  assert.ok(app.includes('id="rpProduct"'));
  assert.ok(app.includes("rollerProductId=this.value"));
 });
+test("manager curtain calculator preserves layered velvet, lining, rings, rods and bases pricing",()=>{
+ const window={w:"200",velvet:true,chm:"2",vlm:"1",lining:true,lm:"",rl1:"2.5",rp1:"3",rl2:"2",rp2:"4"};
+ const metrics={fabric:U.curtainFabric(200,2.5),hasRings:true,rings:U.ringCount(5,U.RINGS_PER_M),layers:2,liningDefault:U.curtainLiningDefault(window,5)};
+ assert.equal(metrics.fabric,5);
+ assert.equal(metrics.rings,30);
+ assert.equal(metrics.liningDefault,2);
+ const prices={fab:10,chf:12,vel:20,tail:2,lin:5,ltail:1,inst:7,ring:.5,bases:2,basev:3};
+ const result=U.curtainRoomPrice(prices,[window],[metrics]);
+ assert.equal(result.total,116.5);
+ assert.equal(result.rodMeters,4.5);
+ assert.equal(result.rodCost,15.5);
+ const perWindow=U.curtainWindowBreakdown(prices,[window],[metrics],result.total);
+ assert.deepEqual(perWindow,[116.5]);
+ assert.equal(U.rodLength(2.2),2.5);
+ assert.equal(U.rodLength(2.6),3);
+});
 test("manager curtain calculator supports multiple rooms and multiple windows without legacy storage",()=>{
  assert.ok(app.includes("var rooms = [newRoom()]") );
  assert.ok(app.includes("rooms.map(curtainRoomHtml)"));
