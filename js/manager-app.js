@@ -101,7 +101,8 @@
     body.addEventListener("click",function(e){
       var b=e.target.closest("button");if(!b)return;
       var roomEl=b.closest("[data-room]"),ri=roomEl?+roomEl.getAttribute("data-room"):-1;
-      if(b.id==="add-room"){rooms.push(newRoom());render();return;}\n      if(b.id==="save-curtain"){saveCurtain();return;}
+      if(b.id==="add-room"){rooms.push(newRoom());render();return;}
+      if(b.id==="save-curtain"){saveCurtain();return;}
       if(ri<0)return;
       if(b.hasAttribute("data-add-window")){rooms[ri].wins.push(newWindow());render();return;}
       if(b.hasAttribute("data-del-window")){if(rooms[ri].wins.length>1){rooms[ri].wins.splice(+b.getAttribute("data-del-window"),1);render();}return;}
