@@ -201,13 +201,28 @@ test('Firebase archive bridge serializes with stock writes and updates the legac
 });
 
 
-test('material deletion remains fail-closed until a history-preserving archive is implemented', () => {
+test('material archive UI waits for owner-only atomic archive and preserves local history', () => {
   const start = originalApp.indexOf('function skMatDel(m){');
   const end = originalApp.indexOf('  function skHtmlLog', start);
-  assert.ok(start >= 0 && end > start, 'material delete handler should exist');
+  assert.ok(start >= 0 && end > start, 'material archive handler should exist');
   const body = originalApp.slice(start, end);
-  assert.match(body, /أرشفة المادة بأمان لم تكتمل بعد/);
-  assert.doesNotMatch(body, /skMat\.splice|skMov\.splice|skSal\.splice|ledSave\(LED\.stk\)/);
+  assert.match(body, /window\.__ksArchiveMaterialAtomic\(staged\)/);
+  assert.match(body, /Object\.assign\(m,result\.record\)/);
+  assert.match(body, /ledSave\(LED\.stk\)/);
+  assert.doesNotMatch(body, /skMat\.splice|skMov\.splice|skSal\.splice/);
+});
+
+test('Firebase material archive bridge serializes stock writes and updates metadata only after atomic success', () => {
+  const sync = fs.readFileSync(path.join(__dirname, '../../../js/firebase-sync.js'), 'utf8');
+  const start = sync.indexOf('window.__ksArchiveMaterialAtomic=function(record){');
+  const end = sync.indexOf('window.__ksWarehouseTransferAtomic=', start);
+  assert.ok(start >= 0 && end > start, 'atomic material archive bridge should exist');
+  const body = sync.slice(start, end);
+  assert.ok(body.includes('validOwnerSession(uid)'));
+  assert.ok(body.includes('atomicPurchasePending||atomicMovementPending||atomicSalePending'));
+  assert.ok(body.includes('adapter.archiveLegacyMaterial({materialId:id,record:record,expectedU:'));
+  assert.ok(body.includes('meta.stk[id]={h:recordHash("stk",result.record),u:result.legacyStamp}'));
+  assert.ok(body.includes('catch(function(error){atomicMovementPending=false;badge();throw error;}'));
 });
 
 test('warehouse transfer Firebase bridge is owner-only, serialized, and updates metadata only after atomic success', () => {
