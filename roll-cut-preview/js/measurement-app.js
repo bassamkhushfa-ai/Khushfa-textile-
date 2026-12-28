@@ -17,7 +17,7 @@
   var HB=["من السقف إلى الأرض","من مكان تثبيت السكة إلى الأرض","فوق الأرض بفراغ (ستارة مرفوعة)","حالة خاصة"];
   var FULL=["1.5","2","2.5","3"];
   var MODELS=["زم عادي","حلق","ستارة ويفي","فنارات"],MFULL={"زم عادي":"2","حلق":"2.5","ستارة ويفي":"3","فنارات":"2.5"},RINGS_PER_M=6;
-  function ringsOf(w){var n=Math.ceil(fabricOf(w)*RINGS_PER_M);return n%2?n+1:n;}
+  function ringsOf(w){return measureUtils.ringCount(fabricOf(w),RINGS_PER_M);}
   var ROLL=["رول عادي","دبل رول","زيبرا (ليل ونهار)","بلاك أوت","سن سكرين"];
   var CTRL=["سلسلة","موتور","زنبرك"];
   var ROLLER_PRODUCTS=[{id:"zeniz",name:"رول زينيز",cost:9},{id:"anc",name:"رول ANC",cost:8.5},{id:"wam",name:"رول WAM",cost:10},{id:"zeniz-heavy",name:"دبل رول زينيز تقيل",cost:13},{id:"zeniz-double",name:"دبل رول زينيز",cost:12},{id:"mixed-double",name:"دبل رول مشكل",cost:14}];
@@ -126,17 +126,16 @@
   function fabricOf(w){
     if(state.kind==="sofa")return Math.round((parseFloat(w.meters)||0)*10)/10;
     if(state.kind==="roller"){
-      var t=0,cn=pcN(w);for(var i=1;i<=cn;i++){var xx=i===1?"":String(i);t+=pieceArea(w["w"+xx],w["h"+xx]);}
-      return Math.round(t*100)/100;
+      var pieces=[],cn=pcN(w);
+      for(var i=1;i<=cn;i++){var xx=i===1?"":String(i);pieces.push({width:w["w"+xx],height:w["h"+xx]});}
+      return measureUtils.rollerFabric(pieces);
     }
-    var a=parseFloat(w.w),f=parseFloat(w.full);
-    if(!a||!f)return 0;
-    return Math.ceil((a*f/100)*10)/10;
+    return measureUtils.curtainFabric(w.w,w.full);
   }
-  function rollVal(w){var pm=parseFloat(w.pm)||0;return Math.round(fabricOf(w)*pm*100)/100;}
-  function rollTot(w){return rollVal(w)+(parseFloat(w.ins)||0);}
+  function rollVal(w){return measureUtils.rollerValue(fabricOf(w),w.pm);}
+  function rollTot(w){return measureUtils.rollerTotal(fabricOf(w),w.pm,w.ins);}
   function rollerProduct(w){return ROLLER_PRODUCTS.filter(function(p){return p.id===w.rollerProduct;})[0]||null;}
-  function rollerCost(w){var p=rollerProduct(w);return p?Math.round(fabricOf(w)*p.cost*100)/100:0;}
+  function rollerCost(w){var p=rollerProduct(w);return p?measureUtils.rollerCost(fabricOf(w),p.cost):0;}
   function liningDef(w,f){var c=parseFloat(w.chm)||0;return(w.velvet&&c>0)?c:f;}
   function velvetText(w){return "شيفون: "+(w.chm||"-")+" م — مخمل: "+(w.vlm||"-")+" م";}
   function openVelvet(w,wEl,fresh){
@@ -163,7 +162,7 @@
   function curSym(){return curOf()==="syp"?"ل.س":"";}
   function moneyC(x,c){x=+x||0;if(c==="syp")return Math.round(x).toLocaleString("en-US")+" ل.س";return (Math.round(x*100)/100).toLocaleString("en-US");}
   function money(x){return moneyC(x,curOf());}
-  function roundRod(m){if(!(m>0))return 0;if(m>2&&m<=2.5)return 2.5;return Math.ceil(m-1e-9);}
+  function roundRod(m){return measureUtils.rodLength(m);}
   function rodRows(m){
     var ks=Object.keys(m),out=[];
     ks.forEach(function(k){var len=Math.round(m[k]*100)/100,pr=parseFloat(k)||0;out.push(["ثمن سياخ",len,pr,"م",Math.round(len*pr*100)/100]);});

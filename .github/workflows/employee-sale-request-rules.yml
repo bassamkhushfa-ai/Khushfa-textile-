@@ -23,6 +23,8 @@ on:
       - "workers/employee-gateway/test/employee-catalog-browser-integration.test.cjs"
       - "workers/employee-gateway/test/manager-sale-requests.test.cjs"
       - "js/measurement-app.js"
+      - "js/measurement-utils.js"
+      - "workers/employee-gateway/test/measurement-calculations.test.cjs"
       - "js/photo-store.js"
       - "js/firebase-sync.js"
       - "workers/employee-gateway/test/firebase-sync-owner-guard.test.cjs"
@@ -109,6 +111,8 @@ on:
       - "js/manager-sale-requests.js"
       - "workers/employee-gateway/test/manager-sale-requests.test.cjs"
       - "js/measurement-app.js"
+      - "js/measurement-utils.js"
+      - "workers/employee-gateway/test/measurement-calculations.test.cjs"
       - "js/photo-store.js"
       - "js/firebase-sync.js"
       - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
@@ -170,6 +174,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run employee app syntax check
         run: node --check js/employee-app.js && node --check js/employee-request-history.js && node --check js/manager-sale-requests.js && node --test workers/employee-gateway/test/employee-app.test.cjs
+      - name: Run curtain and roller calculation regression tests
+        run: npm run test:measurement-calculations
       - name: Run stock action binding regression tests
         run: npm run test:stock-action-binding
       - name: Run isolated roll-cut preview safety tests
