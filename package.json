@@ -27,7 +27,8 @@
     "test:legacy-purchase-command": "node --test workers/employee-gateway/test/legacy-purchase-command.test.mjs",
     "test:stock-action-binding": "node --test workers/employee-gateway/test/stock-action-binding.test.cjs",
     "test:roll-cut-preview-isolation": "node --check roll-cut-test.js && node --test workers/employee-gateway/test/roll-cut-preview-isolation.test.cjs",
-    "test:roll-cut-app-preview-isolation": "node --check roll-cut-preview/js/measurement-app.js && node --check roll-cut-preview/js/customer-accounts-ui.js && node --test workers/employee-gateway/test/roll-cut-app-preview-isolation.test.cjs"
+    "test:roll-cut-app-preview-isolation": "node --check roll-cut-preview/js/measurement-app.js && node --check roll-cut-preview/js/customer-accounts-ui.js && node --test workers/employee-gateway/test/roll-cut-app-preview-isolation.test.cjs",
+    "test:material-archive-plan": "node --test workers/employee-gateway/test/material-archive-plan.test.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
