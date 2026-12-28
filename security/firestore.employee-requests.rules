@@ -332,27 +332,38 @@ service cloud.firestore {
           'type', 'quantity', 'previousAvailable', 'nextAvailable',
           'revision', 'reason', 'actorUid', 'createdAt'
         ])
-        && request.resource.data.keys().hasOnly([
-          'movementId', 'operationId', 'balanceDocumentId', 'materialId', 'rollId',
-          'type', 'quantity', 'previousAvailable', 'nextAvailable',
-          'revision', 'reason', 'actorUid', 'createdAt'
-        ])
+        && (request.resource.data.type == 'warehouse'
+          ? request.resource.data.keys().hasAll(['fromWarehouse', 'toWarehouse'])
+            && request.resource.data.keys().hasOnly([
+              'movementId', 'operationId', 'balanceDocumentId', 'materialId', 'rollId',
+              'type', 'quantity', 'previousAvailable', 'nextAvailable',
+              'revision', 'reason', 'fromWarehouse', 'toWarehouse', 'actorUid', 'createdAt'
+            ])
+          : request.resource.data.keys().hasOnly([
+              'movementId', 'operationId', 'balanceDocumentId', 'materialId', 'rollId',
+              'type', 'quantity', 'previousAvailable', 'nextAvailable',
+              'revision', 'reason', 'actorUid', 'createdAt'
+            ]))
         && request.resource.data.movementId == movementId
         && request.resource.data.operationId is string
         && request.resource.data.balanceDocumentId is string
         && request.resource.data.materialId is string
         && request.resource.data.rollId is string
-        && request.resource.data.type in ['in', 'out', 'adj']
+        && request.resource.data.type in ['in', 'out', 'adj', 'warehouse']
         && request.resource.data.quantity is number
-        && (request.resource.data.type == 'adj'
-          ? request.resource.data.quantity != 0
-          : request.resource.data.quantity > 0)
+        && (request.resource.data.type == 'warehouse'
+          ? request.resource.data.quantity == 0
+          : (request.resource.data.type == 'adj'
+            ? request.resource.data.quantity != 0
+            : request.resource.data.quantity > 0))
         && request.resource.data.previousAvailable is number
         && request.resource.data.nextAvailable is number
         && request.resource.data.nextAvailable >= 0
-        && (request.resource.data.type == 'out'
-          ? request.resource.data.nextAvailable == request.resource.data.previousAvailable - request.resource.data.quantity
-          : request.resource.data.nextAvailable == request.resource.data.previousAvailable + request.resource.data.quantity)
+        && (request.resource.data.type == 'warehouse'
+          ? request.resource.data.nextAvailable == request.resource.data.previousAvailable
+          : (request.resource.data.type == 'out'
+            ? request.resource.data.nextAvailable == request.resource.data.previousAvailable - request.resource.data.quantity
+            : request.resource.data.nextAvailable == request.resource.data.previousAvailable + request.resource.data.quantity))
         && request.resource.data.revision is int
         && request.resource.data.reason is string
         && request.resource.data.reason.size() <= 240
@@ -370,7 +381,14 @@ service cloud.firestore {
           : request.resource.data.type == 'in'
             && request.resource.data.previousAvailable == 0
             && request.resource.data.revision == 1)
-        && (request.resource.data.reason == 'purchase-invoice'
+        && (request.resource.data.reason == 'warehouse-transfer'
+          ? request.resource.data.type == 'warehouse'
+            && request.resource.data.fromWarehouse in ['1', '2', '3']
+            && request.resource.data.toWarehouse in ['1', '2', '3']
+            && request.resource.data.fromWarehouse != request.resource.data.toWarehouse
+            && request.resource.data.quantity == 0
+            && request.resource.data.previousAvailable == request.resource.data.nextAvailable
+          : (request.resource.data.reason == 'purchase-invoice'
           ? request.resource.data.type == 'in'
             && request.resource.data.previousAvailable == 0
             && request.resource.data.revision == 1
@@ -391,7 +409,7 @@ service cloud.firestore {
               && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].materialId == request.resource.data.materialId
               && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].rollId == request.resource.data.rollId
               && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/stockSaleStateChanges/$(request.resource.data.operationId)).data.linesByMovementId[request.resource.data.movementId].quantity == request.resource.data.quantity
-            : true));
+            : true)));
       allow update, delete: if false;
     }
 
