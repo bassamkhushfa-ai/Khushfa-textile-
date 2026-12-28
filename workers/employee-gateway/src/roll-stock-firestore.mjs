@@ -324,6 +324,51 @@ export function createRollStockFirestore(api, db, session) {
     return stamp;
   }
 
+  async function archiveLegacyRoll(args) {
+    const materialId = safeId(args.materialId, "invalid_legacy_stock_document_id");
+    const rollId = safeId(args.rollId, "invalid_legacy_roll_id");
+    const input = args.record;
+    if (!input || typeof input !== "object" || String(input.id) !== materialId ||
+        !Array.isArray(input.rolls)) fail("invalid_legacy_stock_record");
+    const expectedU = args.expectedU == null ? null : Number(args.expectedU);
+    if (expectedU !== null && (!Number.isFinite(expectedU) || expectedU < 0)) {
+      fail("invalid_legacy_stock_baseline");
+    }
+    const roll = input.rolls.find(item => item && String(item.id) === rollId);
+    if (!roll) fail("legacy_roll_not_found");
+    if (roll.archived === true) fail("legacy_roll_already_archived");
+    const balRef = balanceRef(materialId, rollId);
+    const legacyRef = api.doc(db, "users", session.uid, "stk", materialId);
+    return api.runTransaction(db, async transaction => {
+      const [balanceSnap, legacySnap] = await Promise.all([
+        transaction.get(balRef), transaction.get(legacyRef)
+      ]);
+      if (!balanceSnap.exists()) fail("roll_balance_not_migrated");
+      const balance = balanceSnap.data();
+      if (!Number.isFinite(Number(balance.available)) || Number(balance.available) < -0.0001) {
+        fail("invalid_roll_balance");
+      }
+      if (Math.abs(Number(balance.available)) > 0.0001) fail("roll_stock_not_zero");
+      const remote = legacySnap.exists() ? legacySnap.data() : null;
+      if (remote) {
+        if (expectedU === null || typeof remote.u !== "number" || remote.u > expectedU) {
+          fail("legacy_stock_sync_conflict");
+        }
+      } else if (expectedU !== null) {
+        fail("legacy_stock_sync_conflict");
+      }
+      const record = JSON.parse(JSON.stringify(input));
+      const target = record.rolls.find(item => item && String(item.id) === rollId);
+      if (!target || target.archived === true) fail("legacy_roll_already_archived");
+      target.archived = true;
+      target.archivedAt = new Date().toISOString();
+      target.archivedBy = session.uid;
+      const legacyStamp = Math.max(Date.now(), (expectedU ?? 0) + 1);
+      transaction.set(legacyRef, { u: legacyStamp, del: false, d: JSON.stringify(record) });
+      return { materialId, rollId, available: Number(balance.available), legacyStamp, archived: true };
+    });
+  }
+
   async function syncLegacyStock(args) {
     const id = safeId(args.id, "invalid_legacy_stock_document_id");
     const record = args.record;
@@ -607,7 +652,7 @@ export function createRollStockFirestore(api, db, session) {
     });
   }
 
-  return Object.freeze({ postMovement, postPurchase, postLegacyPurchaseInvoice, postSale, changeSaleState, syncLegacySale, syncLegacyStock, transfer });
+  return Object.freeze({ postMovement, postPurchase, postLegacyPurchaseInvoice, postSale, changeSaleState, syncLegacySale, syncLegacyStock, archiveLegacyRoll, transfer });
 }
 
 if (typeof window !== "undefined") {
