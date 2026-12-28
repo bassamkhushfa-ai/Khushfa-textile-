@@ -93,13 +93,16 @@ test('existing material edits wait for owner-only atomic stock metadata sync', (
   assert.match(body, /لم يتم حفظ تعديل المادة؛ بقيت البيانات كما هي/);
 });
 
-test('roll warehouse changes wait for atomic stock metadata sync', () => {
+test('whole-roll warehouse transfer waits for the atomic ledger transfer and preserves the roll identity', () => {
   const match = originalApp.match(/else if\(a==="rollwh"&&cur\)\{([\s\S]*?)\n    else if\(a==="in"/);
   assert.ok(match, 'roll warehouse action should exist');
   const body = match[1];
-  assert.match(body, /window\.__ksStockMetadataAtomic\(staged\)/);
-  assert.ok(body.indexOf('window.__ksStockMetadataAtomic(') < body.indexOf('cur.rolls=staged.rolls'), 'local warehouse assignment must wait for cloud success');
-  assert.match(body, /لم يتم تغيير مستودع الرول؛ بقيت البيانات كما هي/);
+  assert.match(body, /window\.__ksWarehouseTransferAtomic\(staged,rid,oldWh,nw,ledNewId\(\)\)/);
+  assert.match(body, /var oldWh=String\(rr\.warehouse\|\|staged\.warehouse\|\|"1"\)/);
+  assert.match(body, /if\(nw===oldWh\)/);
+  assert.ok(body.indexOf('window.__ksWarehouseTransferAtomic(') < body.indexOf('cur.rolls=staged.rolls'), 'local warehouse assignment must wait for the atomic ledger transfer');
+  assert.match(body, /لم يتم نقل الرول؛ بقي المستودع والكمية كما هما/);
+  assert.match(body, /مع الحفاظ على رقم الرول والكمية وسجل الحركات/);
 });
 
 test('original sales UI and Firebase sync scripts pass JavaScript syntax validation', () => {
