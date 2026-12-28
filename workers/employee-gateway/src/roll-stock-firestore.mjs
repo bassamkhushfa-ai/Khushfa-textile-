@@ -324,6 +324,32 @@ export function createRollStockFirestore(api, db, session) {
     return stamp;
   }
 
+  async function syncLegacyStock(args) {
+    const id = safeId(args.id, "invalid_legacy_stock_document_id");
+    const record = args.record;
+    if (!record || typeof record !== "object" || String(record.id) !== id ||
+        !Array.isArray(record.rolls)) fail("invalid_legacy_stock_record");
+    const expectedU = args.expectedU == null ? null : Number(args.expectedU);
+    if (expectedU !== null && (!Number.isFinite(expectedU) || expectedU < 0)) {
+      fail("invalid_legacy_stock_baseline");
+    }
+    const ref = api.doc(db, "users", session.uid, "stk", id);
+    return api.runTransaction(db, async transaction => {
+      const snap = await transaction.get(ref);
+      const remote = snap.exists() ? snap.data() : null;
+      if (remote) {
+        if (expectedU === null || typeof remote.u !== "number" || remote.u > expectedU) {
+          fail("legacy_stock_sync_conflict");
+        }
+      } else if (expectedU !== null) {
+        fail("legacy_stock_sync_conflict");
+      }
+      const legacyStamp = Math.max(Date.now(), (expectedU ?? 0) + 1);
+      transaction.set(ref, { u: legacyStamp, del: false, d: JSON.stringify(record) });
+      return { id, legacyStamp };
+    });
+  }
+
   async function syncLegacySale(args) {
     const saleId = safeId(args.saleId, "invalid_stock_sale_id");
     const legacy = prepareLegacySaleWrite(args.legacyWrite, saleId);
