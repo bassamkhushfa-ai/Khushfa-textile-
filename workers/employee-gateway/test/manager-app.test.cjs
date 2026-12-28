@@ -28,3 +28,25 @@ test("fresh calculator examples match the established algorithms",()=>{
  assert.equal(U.rollerFabric([{width:100,height:100},{width:80,height:120}]),4);
  assert.equal(U.rollerTotal(4,8,3),35);
 });
+
+test("manager curtain calculator supports multiple rooms and multiple windows without legacy storage",()=>{
+ assert.match(app,/var rooms = \[newRoom\(\)\]/);
+ assert.match(app,/rooms\.map\(curtainRoomHtml\)/);
+ assert.match(app,/data-add-window/);
+ assert.match(app,/data-add-room|id=\"add-room\"/);
+ assert.match(app,/function refreshRoom\(ri\)/);
+ assert.match(app,/data-window-summary/);
+ assert.match(app,/data-room-cost/);
+ assert.match(app,/curtainSummary\(\)/);
+ assert.doesNotMatch(app,/localStorage|indexedDB|khushfa-jobs-v1/);
+});
+test("manager curtain adapter preserves original fullness, velvet, lining, layers and ring rules",()=>{
+ assert.match(app,/"زم عادي":"2","حلق":"2.5","ستارة ويفي":"3","فنارات":"2.5"/);
+ assert.match(app,/curtainLiningDefault\(w,f\)/);
+ assert.match(app,/U\.ringCount\(f,6\)/);
+ assert.match(app,/layers:layers\(w\)/);
+ assert.match(app,/data-k=\"chm\"/);
+ assert.match(app,/data-k=\"vlm\"/);
+ assert.match(app,/data-k=\"lm\"/);
+ assert.match(app,/data-k=\"rl/);
+});
