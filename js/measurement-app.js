@@ -2389,9 +2389,9 @@
     var mp=skRollStockMap(s.id),used={};
     s.lines.forEach(function(x,i){if(i!==index&&x.mid===l.mid&&x.rid)used[x.rid]=(used[x.rid]||0)+skNum(x.q);});
     (skAlloc.allocated||[]).forEach(function(x){used[x.rid]=(used[x.rid]||0)+skNum(x.q);});
-    var opts=(m.rolls||[]).map(function(r){var av=Math.max(0,r2(skNum(mp[m.id+"|"+r.id])-skNum(used[r.id])));return av>0?'<option value="'+esc(r.id)+'">'+esc(r.name||"رول")+' — مستودع '+esc(String(r.warehouse||m.warehouse||"1"))+' — المتوفر '+fmoney(av)+' م</option>':"";}).join("");
+    var opts=(m.rolls||[]).filter(function(r){return r&&!r.archived;}).map(function(r){var av=Math.max(0,r2(skNum(mp[m.id+"|"+r.id])-skNum(used[r.id])));return av>0?'<option value="'+esc(r.id)+'">'+esc(r.name||"رول")+' — مستودع '+esc(String(r.warehouse||m.warehouse||"1"))+' — المتوفر '+fmoney(av)+' م</option>':"";}).join("");
     if(!opts)return '<div class="job" style="margin-top:8px"><b>لا توجد كمية متاحة في أي رول.</b><button type="button" data-act="alloccancel">إلغاء</button></div>';
-    var first=(m.rolls||[]).map(function(r){return {r:r,av:Math.max(0,r2(skNum(mp[m.id+"|"+r.id])-skNum(used[r.id])))};}).filter(function(x){return x.av>0;})[0];
+    var first=(m.rolls||[]).filter(function(r){return r&&!r.archived;}).map(function(r){return {r:r,av:Math.max(0,r2(skNum(mp[m.id+"|"+r.id])-skNum(used[r.id])))};}).filter(function(x){return x.av>0;})[0];
     var defaultQty=first?Math.min(skAlloc.remaining,first.av):0;
     return '<div class="job" style="margin-top:8px"><b>المتبقي من الطلب: '+fmoney(skAlloc.remaining)+' م</b><label style="display:block;margin-top:8px">اختر الرول</label><select data-alloc-rid style="width:100%;min-height:44px">'+opts+'</select><label style="display:block;margin-top:8px">عدد الأمتار من هذا الرول</label><input data-alloc-q type="text" inputmode="decimal" value="'+esc(String(defaultQty))+'" placeholder="مثال: 5.5" style="width:100%;min-height:44px"><div class="bar" style="margin-top:8px"><button type="button" class="primary" data-act="allocstep">تأكيد هذه الكمية</button><button type="button" data-act="alloccancel">إلغاء</button></div></div>';
   }
@@ -2410,7 +2410,7 @@
     var rid=sel&&sel.value,qty=r2(skNum(qtyEl&&qtyEl.value));
     if(!rid||qty<=0){alert("اختر رولاً وأدخل كمية أكبر من صفر.");return;}
     var mp=skRollStockMap(skDraft.id),m=skMatBy(l.mid),r=m&&(m.rolls||[]).filter(function(x){return x.id===rid;})[0];
-    if(!r){alert("تعذر العثور على الرول المحدد.");return;}
+    if(!r||r.archived){alert("هذا الرول مؤرشف أو غير متاح للبيع.");return;}
     var used=0;skDraft.lines.forEach(function(x,i){if(i!==index&&x.mid===l.mid&&x.rid===rid)used+=skNum(x.q);});
     skAlloc.allocated.forEach(function(x){if(x.rid===rid)used+=skNum(x.q);});
     var available=Math.max(0,r2(skNum(mp[m.id+"|"+rid])-used));
