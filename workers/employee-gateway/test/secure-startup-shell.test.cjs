@@ -66,7 +66,7 @@ test("fresh manager storage does not copy legacy localStorage or IndexedDB", () 
   assert.ok(!freshBranch.includes("installOwnerStorage(uid)"));
   assert.ok(startup.includes("khushfa:workspace-storage:v2:"));
   assert.ok(startup.includes("khushfa:workspace-db:v2:"));
-  assert.ok(startup.includes("Legacy localStorage and IndexedDB remain untouched."));
+  assert.match(startup, /legacy localStorage and IndexedDB remain untouched\./i);
   assert.ok(startup.includes("khushfa:workspace-storage:v1:"));
 });
 
