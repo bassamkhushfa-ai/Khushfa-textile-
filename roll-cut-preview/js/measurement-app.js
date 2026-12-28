@@ -2318,8 +2318,14 @@
     if(!m||!rid)return;
     var rolls=Array.isArray(m.rolls)?m.rolls:[],roll=rolls.filter(function(r){return r&&!r.archived&&String(r.id)===String(rid);})[0];
     if(!roll){alert("لم يتم العثور على رول نشط.");return;}
-    var hasSaleHistory=skSal.some(function(s){return (s.lines||[]).some(function(l){return String(l.mid)===String(m.id)&&String(l.rid)===String(rid);});});
-    if(hasSaleHistory){alert("لا يمكن أرشفة هذا الرول لأنه مرتبط بفاتورة بيع أو سجل إلغاء/استعادة. حفاظاً على إمكانية مراجعة الفواتير، اتركه كما هو.");return;}
+    var saleHistory=skSal.filter(function(s){return (s.lines||[]).some(function(l){return String(l.mid)===String(m.id)&&String(l.rid)===String(rid);});});
+    if(saleHistory.length){
+      var active=saleHistory.filter(function(s){return !s.void;}),voided=saleHistory.filter(function(s){return !!s.void;});
+      var invoiceNames=saleHistory.slice(0,6).map(function(s){return "#"+String(s.no||s.id||"؟")+(s.void?" (ملغاة)":" (فعالة)");}).join("، ");
+      var more=saleHistory.length>6?"، وفواتير أخرى ("+(saleHistory.length-6)+")":"";
+      alert("تعذرت أرشفة الرول لوجود سجل فواتير مرتبط به. الفواتير الفعالة: "+active.length+"، الملغاة: "+voided.length+".\n"+invoiceNames+more+"\nتبقى الفواتير قابلة للمراجعة؛ لذلك لا نحذف ارتباطها بالرول ولا نغلقها تلقائياً.");
+      return;
+    }
     var balance=skRollStockMap()[m.id+"|"+rid]||0;
     if(Math.abs(fnum(balance))>0.0001){alert("لا يمكن أرشفة رول يحتوي على رصيد ("+fmoney(balance)+" م). صفّر رصيده بالجرد أولاً.");return;}
     twoStep("أرشفة "+(roll.name||"هذا الرول")+"؟","سيتم التحقق من رصيده سحابياً ثم إخفاؤه من الرولات النشطة، حتى لو كان آخر رول في المادة. تبقى المادة نفسها نشطة ويمكن إضافة رول جديد لاحقاً. لن تُحذف الفواتير أو حركات المخزون التاريخية.",function(){
