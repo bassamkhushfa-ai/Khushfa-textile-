@@ -34,6 +34,14 @@ test('preview loads only local app scripts and blocks network connections', () =
   assert.doesNotMatch(html, /https:\/\//);
 });
 
+test('isolated preview uses a local-only sale bridge and never connects to Firebase', () => {
+  assert.match(html, /id="khushfa-preview-sale-bridge"/);
+  assert.match(html, /window\.__ksSaleAtomic=function\(request\)/);
+  assert.match(html, /previewOnly:true/);
+  assert.match(html, /khushfa-preview-sale-operations/);
+  assert.doesNotMatch(html, /firebase-sync|firebaseio\.com|KHUSHFA_FIREBASE/i);
+});
+
 test('preview app copy stays identical to the current original invoice UI and retains roll allocation handling', () => {
   assert.equal(app, originalApp);
   assert.match(originalApp, /window\.KHUSHFA_STOCK_LEDGER_CUTOVER!==true/ , "canonical purchase ledger must remain gated until every stock write path is migrated");
