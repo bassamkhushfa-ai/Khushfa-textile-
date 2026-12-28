@@ -17,7 +17,7 @@ test("owner manager starts in a new namespace and skips all legacy data migratio
 });
 test("manager interface invokes the shared curtain and roller algorithms",()=>{
  ["curtainFabric","curtainWindowCost","curtainRoomPrice","rollerFabric","rollerValue","rollerTotal"].forEach(x=>assert.ok(app.includes("U."+x)));
- assert.ok(app.includes("ستائر قماشية")&&app.includes("ستائر الرول"));
+ assert.ok(app.includes("الستائر القماشية")&&app.includes("ستائر الرول"));
 });
 test("fresh calculator examples match the established algorithms",()=>{
  const f=U.curtainFabric(200,2);assert.equal(f,4);
