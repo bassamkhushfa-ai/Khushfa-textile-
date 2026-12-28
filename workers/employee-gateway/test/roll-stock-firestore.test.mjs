@@ -1224,7 +1224,7 @@ test("concurrent different sales cannot oversell the same roll", async () => {
 });
 
 
-test("material archive requires every active roll at zero and atomically tombstones the material and its rolls", async () => {
+test("material archive requires every active roll at zero and preserves all roll history under one material tombstone", async () => {
   const materialId = "mat-archive-atomic";
   const record = {
     id: materialId, name: "Archive test material",
