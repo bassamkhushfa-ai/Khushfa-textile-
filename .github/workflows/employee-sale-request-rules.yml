@@ -216,3 +216,5 @@ jobs:
         run: npm run test:firestore-stock-concurrency
       - name: Run owner-only Firestore roll ledger and legacy purchase bridge tests
         run: npm run test:firestore-roll-adapter
+
+# Re-run regression suite after aligning preview persistence assertions with the current demo seed.
