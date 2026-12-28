@@ -156,7 +156,9 @@ test("roll archival waits for cloud confirmation and keeps the material roll rec
 test("the final zero-balance roll can be archived without archiving its material", () => {
   const remove = sectionBetween("function skRollDel(m,rid)", "function skMatDel(m)");
   assert.doesNotMatch(remove, /activeRolls\.length\s*<=\s*1/);
-  assert.match(remove, /حتى لو كان آخر رول في المادة/);
+  assert.match(remove, /saleHistory=skSal\.filter/);
+  assert.match(remove, /لن يمكن إلغاء الفواتير الفعالة المرتبطة به أو استعادة الفواتير الملغاة/);
+  assert.match(remove, /تأكيدك يعني قبول منع إلغاء\/استعادة الفواتير المرتبطة بهذا الرول/);
   assert.match(remove, /تبقى المادة نفسها نشطة ويمكن إضافة رول جديد لاحقاً/);
 });
 
