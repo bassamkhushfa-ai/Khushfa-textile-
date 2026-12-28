@@ -2105,7 +2105,7 @@
       +skF("mNum","رقم المادة",m.num)
       +'<div><label for="mWarehouse">رقم المستودع</label><select id="mWarehouse"><option value="1"'+(String(m.warehouse||"1")==="1"?" selected":"")+'>1</option><option value="2"'+(String(m.warehouse||"1")==="2"?" selected":"")+'>2</option><option value="3"'+(String(m.warehouse||"1")==="3"?" selected":"")+'>3</option></select></div>'
       +'<div><label for="mGrp">المجموعة</label><select id="mGrp">'+skGrp.slice().sort(skByName).map(function(g){return '<option value="'+esc(g.id)+'"'+(String(g.id)===String(m.gid)?' selected':'')+'>'+esc(g.name)+'</option>';}).join("")+'</select></div>'
-      +(isNew?skF("mOpen","الكمية الموجودة الآن (م)",m.open,{t:"number",im:"decimal"}):'<div class="full"><label>الرولات</label>'+(m.rolls||[]).filter(function(r){return r&&!r.archived;}).map(function(r){return '<div class="kv"><span>'+esc(r.name||"رول")+' — مستودع '+esc(String(r.warehouse||m.warehouse||"1"))+' <button type="button" data-act="rollwh" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">تغيير</button> <button type="button" class="del" data-act="rolldel" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">حذف الرول</button></span><b>'+fmoney(skRollStockMap()[m.id+"|"+r.id]||0)+' م</b></div>';}).join("")+'</div>')
+      +(isNew?skF("mOpen","الكمية الموجودة الآن (م)",m.open,{t:"number",im:"decimal"}):'<div class="full"><label>الرولات</label>'+(m.rolls||[]).filter(function(r){return r&&!r.archived;}).map(function(r){return '<div class="kv"><span>'+esc(r.name||"رول")+' — مستودع '+esc(String(r.warehouse||m.warehouse||"1"))+' <button type="button" data-act="rollwh" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">تغيير</button> <button type="button" class="del" data-act="rolldel" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">أرشفة الرول</button></span><b>'+fmoney(skRollStockMap()[m.id+"|"+r.id]||0)+' م</b></div>';}).join("")+'</div>')
       +skPriceF("mBuy","سعر الشراء / متر",m.buy)
       +skPriceF("mWs","سعر البيع جملة / متر",m.ws)
       +skPriceF("mRt","سعر البيع مفرق / متر",m.rt)
@@ -2318,13 +2318,11 @@
     if(!m||!rid)return;
     var rolls=Array.isArray(m.rolls)?m.rolls:[],roll=rolls.filter(function(r){return r&&!r.archived&&String(r.id)===String(rid);})[0];
     if(!roll){alert("لم يتم العثور على رول نشط.");return;}
-    var activeRolls=rolls.filter(function(r){return r&&!r.archived;});
-    if(activeRolls.length<=1){alert("لا يمكن أرشفة آخر رول نشط في المادة.");return;}
     var hasSaleHistory=skSal.some(function(s){return (s.lines||[]).some(function(l){return String(l.mid)===String(m.id)&&String(l.rid)===String(rid);});});
     if(hasSaleHistory){alert("لا يمكن أرشفة هذا الرول لأنه مرتبط بفاتورة بيع أو سجل إلغاء/استعادة. حفاظاً على إمكانية مراجعة الفواتير، اتركه كما هو.");return;}
     var balance=skRollStockMap()[m.id+"|"+rid]||0;
     if(Math.abs(fnum(balance))>0.0001){alert("لا يمكن أرشفة رول يحتوي على رصيد ("+fmoney(balance)+" م). صفّر رصيده بالجرد أولاً.");return;}
-    twoStep("أرشفة "+(roll.name||"هذا الرول")+"؟","سيتم التحقق من رصيده سحابياً ثم إخفاؤه من الرولات النشطة. لن تُحذف الفواتير أو حركات المخزون التاريخية.",function(){
+    twoStep("أرشفة "+(roll.name||"هذا الرول")+"؟","سيتم التحقق من رصيده سحابياً ثم إخفاؤه من الرولات النشطة، حتى لو كان آخر رول في المادة. تبقى المادة نفسها نشطة ويمكن إضافة رول جديد لاحقاً. لن تُحذف الفواتير أو حركات المخزون التاريخية.",function(){
       if(typeof window.__ksArchiveRollAtomic!=="function"){alert("الأرشفة السحابية الآمنة غير جاهزة؛ لم يتم تغيير الرول.");return;}
       var staged=Object.assign({},m,{rolls:rolls.map(function(item){return Object.assign({},item);})});
       window.__ksArchiveRollAtomic(staged,rid).then(function(result){
