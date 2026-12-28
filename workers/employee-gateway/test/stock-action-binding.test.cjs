@@ -145,9 +145,10 @@ test("roll archival waits for cloud confirmation and keeps the material roll rec
   assert.match(remove, /saleHistory=skSal\.filter/);
   assert.match(remove, /active=saleHistory\.filter/);
   assert.match(remove, /voided=saleHistory\.filter/);
-  assert.match(remove, /الفواتير الفعالة/);
-  assert.match(remove, /الملغاة/);
-  assert.match(remove, /لا نغلقها تلقائياً/);
+  assert.match(remove, /لن يمكن إلغاء الفواتير الفعالة المرتبطة به أو استعادة الفواتير الملغاة/);
+  assert.match(remove, /تأكيدك يعني قبول منع إلغاء\/استعادة الفواتير المرتبطة بهذا الرول/);
+  assert.match(remove, /تأكيد أرشفة الرول/);
+  assert.doesNotMatch(remove, /if\(saleHistory\.length\)\{[^]*?return;/);
   assert.match(materialDelete, /أرشفة المادة بأمان لم تكتمل بعد/);
   assert.doesNotMatch(materialDelete, /skMov\.splice/);
 });
