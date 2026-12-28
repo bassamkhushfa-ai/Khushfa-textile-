@@ -282,3 +282,92 @@ test("measurement snapshots are owner-only, append-only, and isolated by workspa
   }));
 });
 
+
+
+// Exercise the actual browser persistence module with an isolated Firestore API mock.
+// The rules emulator test above separately verifies server-side owner/employee isolation.
+test("measurement record client persistence enforces owner context and saves/restores snapshots", async () => {
+  const vm = require("node:vm");
+  const source = fs.readFileSync(path.join(__dirname, "..", "js", "measurement-records.js"), "utf8");
+
+  function harness(session) {
+    const writes = [];
+    let requestedQuery;
+    const api = {
+      collection: (_db, ...parts) => ({ path: parts.join("/") }),
+      doc: (ref) => ({ id: "generated-measurement-01", path: ref.path + "/generated-measurement-01" }),
+      setDoc: async (ref, data) => writes.push({ ref, data }),
+      serverTimestamp: () => "SERVER_TIMESTAMP",
+      query: (...args) => ({ args }),
+      orderBy: (...args) => ({ kind: "orderBy", args }),
+      limit: (...args) => ({ kind: "limit", args }),
+      getDocs: async (q) => {
+        requestedQuery = q;
+        return { docs: [{
+          id: "saved-01",
+          data: () => ({
+            type: "roller", title: "Roller office", payload: { height: 250 },
+            result: { area: 5 }, createdAt: "created", updatedAt: "updated"
+          })
+        }] };
+      }
+    };
+    const window = { KHUSHFA_FIREBASE: { db: {}, firestoreApi: api, session } };
+    vm.runInNewContext(source, { window });
+    return { records: window.KhushfaMeasurementRecords, writes, getQuery: () => requestedQuery };
+  }
+
+  const owner = harness({ role: "owner", uid: "owner-1", workspaceId: "owner-1" });
+  const recordId = await owner.records.save({
+    type: "curtain", title: "  Living room  ",
+    payload: { width: 200 }, result: { total: 95 }
+  });
+  assert.equal(recordId, "generated-measurement-01");
+  assert.equal(owner.writes.length, 1);
+  assert.equal(owner.writes[0].ref.path, "workspaces/owner-1/measurementRecords/generated-measurement-01");
+  assert.deepEqual(JSON.parse(JSON.stringify(owner.writes[0].data)), {
+    recordId: "generated-measurement-01", ownerUid: "owner-1",
+    type: "curtain", title: "Living room", payload: { width: 200 },
+    result: { total: 95 }, schemaVersion: 1,
+    createdAt: "SERVER_TIMESTAMP", updatedAt: "SERVER_TIMESTAMP"
+  });
+
+  const restored = await owner.records.list();
+  assert.equal(restored.length, 1);
+  assert.equal(restored[0].id, "saved-01");
+  assert.equal(restored[0].payload.height, 250);
+  assert.equal(restored[0].result.area, 5);
+  assert.equal(restored[0].createdAt, "created");
+  const queryArgs = owner.getQuery().args;
+  assert.equal(queryArgs[0].path, "workspaces/owner-1/measurementRecords");
+  assert.deepEqual(queryArgs[1], { kind: "orderBy", args: ["updatedAt", "desc"] });
+  assert.deepEqual(queryArgs[2], { kind: "limit", args: [50] });
+
+  const employee = harness({ role: "employee", uid: "employee-1", workspaceId: "owner-1" });
+  await assert.rejects(() => employee.records.list(), /manager_measurement_workspace_required/);
+  await assert.rejects(() => employee.records.save({
+    type: "curtain", title: "No access", payload: {}, result: {}
+  }), /manager_measurement_workspace_required/);
+  for (const invalidSession of [
+    { role: "owner", uid: "", workspaceId: "owner-1" },
+    { role: "owner", uid: "owner-1", workspaceId: "another-workspace" },
+    null
+  ]) {
+    const denied = harness(invalidSession);
+    await assert.rejects(() => denied.records.list(), /manager_measurement_workspace_required/);
+  }
+
+  for (const invalidRecord of [
+    null,
+    { type: "inventory", title: "Bad type", payload: {}, result: {} },
+    { type: "curtain", title: "Bad payload", payload: [], result: {} },
+    { type: "curtain", title: "Bad result", payload: {}, result: [] },
+    { type: "curtain", title: "   ", payload: {}, result: {} }
+  ]) {
+    await assert.rejects(() => owner.records.save(invalidRecord));
+  }
+  await assert.rejects(() => owner.records.save({
+    type: "curtain", title: "Oversized", payload: { text: "x".repeat(700001) }, result: {}
+  }), /measurement_record_too_large/);
+  assert.equal(employee.writes.length, 0);
+});
