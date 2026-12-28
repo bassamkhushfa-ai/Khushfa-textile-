@@ -81,6 +81,15 @@ test('existing material edits wait for owner-only atomic stock metadata sync', (
   assert.match(body, /لم يتم حفظ تعديل المادة؛ بقيت البيانات كما هي/);
 });
 
+test('roll warehouse changes wait for atomic stock metadata sync', () => {
+  const match = originalApp.match(/else if\(a==="rollwh"&&cur\)\{([\s\S]*?)\n    else if\(a==="in"/);
+  assert.ok(match, 'roll warehouse action should exist');
+  const body = match[1];
+  assert.match(body, /window\.__ksStockMetadataAtomic\(staged\)/);
+  assert.ok(body.indexOf('window.__ksStockMetadataAtomic(') < body.indexOf('cur.rolls=staged.rolls'), 'local warehouse assignment must wait for cloud success');
+  assert.match(body, /لم يتم تغيير مستودع الرول؛ بقيت البيانات كما هي/);
+});
+
 test('original sales UI and Firebase sync scripts pass JavaScript syntax validation', () => {
   execFileSync(process.execPath, ['--check', path.join(__dirname, '../../../js/measurement-app.js')]);
   execFileSync(process.execPath, ['--check', path.join(__dirname, '../../../js/firebase-sync.js')]);
