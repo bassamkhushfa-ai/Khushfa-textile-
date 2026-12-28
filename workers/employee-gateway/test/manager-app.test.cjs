@@ -30,6 +30,10 @@ test("fresh calculator examples match the established algorithms",()=>{
  assert.equal(U.rollerFabric([{width:100,height:100},{width:80,height:120}]),4);
  assert.equal(U.rollerTotal(4,8,3),35);
  assert.equal(U.rollerCost(4,8.5),34);
+ const productCosts={"zeniz":9,"anc":8.5,"wam":10,"zeniz-heavy":13,"zeniz-double":12,"mixed-double":14};
+ Object.entries(productCosts).forEach(([id,cost])=>assert.ok(app.includes('id:"'+id+'"')&&app.includes("cost:"+cost)));
+ assert.ok(app.includes('id="rpProduct"'));
+ assert.ok(app.includes("rollerProductId=this.value"));
 });
 test("manager curtain calculator supports multiple rooms and multiple windows without legacy storage",()=>{
  assert.ok(app.includes("var rooms = [newRoom()]") );
