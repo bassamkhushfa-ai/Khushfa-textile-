@@ -104,10 +104,10 @@ test("saved sale invoice edits are limited to price fields and require an explic
   assert.match(save, /if\(ex&&!skPriceEditMode\)/);
   assert.match(save, /if\(ex&&skPriceEditMode\)/);
   assert.match(save, /if\(!edits\.length\)/);
-  assert.match(save, /window\\.__ksSaleAtomic\\(\\{action:action,invoice:rec\\}\\)/);
+  assert.match(save, /window\.__ksSaleAtomic\(\{action:action,invoice:rec\}\)/);
   assert.ok(save.indexOf("window.__ksSaleAtomic(") < save.indexOf("skSal.push(rec)"), "new invoice must wait for atomic cloud confirmation before local mutation");
   assert.match(save, /لم يتم اعتماد الفاتورة؛ لم تتغير كميات المخزون/);
-  assert.match(save, /if\\(typeof window\\.__ksSaleAtomic!=="function"\\)/);
+  assert.match(save, /if\(typeof window\.__ksSaleAtomic!=="function"\)/);
 });
 
 test("voiding a saved invoice restores its stock once; restoring it checks availability first", () => {
