@@ -163,7 +163,7 @@ test('Firebase sync exposes the owner-only atomic sale bridge used by the sales 
 
 
 test('roll archive waits for the atomic zero-balance archive and preserves invoice and movement history', () => {
-  const match = originalApp.match(/function skRollDel\(m,rid\)\{([\\s\\S]*?)\n  \}\n  function skMatDel/);
+  const match = originalApp.match(/function skRollDel\(m,rid\)\{([\s\\S]*?)\n  \}\n  function skMatDel/);
   assert.ok(match, 'roll archive handler should exist');
   const body = match[1];
   assert.match(body, /Math\.abs\(fnum\(balance\)\)>0\.0001/, 'nonzero roll balances must block archive');
@@ -176,15 +176,15 @@ test('roll archive waits for the atomic zero-balance archive and preserves invoi
 
 test('archived rolls are excluded from stock editing, manual movement, sale allocation and new invoice selectors', () => {
   assert.match(originalApp, /\(m\.rolls\|\|\[\]\)\.filter\(function\(r\)\{return r&&!r\.archived;\}\)/, 'roll editor should hide archived rolls');
-  assert.match(originalApp, /function skOut\(m\)[\\s\\S]*?filter\(function\(r\)\{return r&&!r\.archived;\}\)/, 'manual stock-out selector should hide archived rolls');
-  assert.match(originalApp, /function skAdj\(m\)[\\s\\S]*?filter\(function\(r\)\{return r&&!r\.archived;\}\)/, 'stocktake selector should hide archived rolls');
+  assert.match(originalApp, /function skOut\(m\)[\s\\S]*?filter\(function\(r\)\{return r&&!r\.archived;\}\)/, 'manual stock-out selector should hide archived rolls');
+  assert.match(originalApp, /function skAdj\(m\)[\s\\S]*?filter\(function\(r\)\{return r&&!r\.archived;\}\)/, 'stocktake selector should hide archived rolls');
   assert.match(originalApp, /\(m\.rolls\|\|\[\]\)\.filter\(function\(r\)\{return r&&!r\.archived;\}\)\.map/, 'invoice allocation selector should hide archived rolls');
   assert.match(originalApp, /if\(!r\|\|r\.archived\)/, 'stale invoice roll references must fail closed');
 });
 
 test('Firebase archive bridge serializes with stock writes and updates the legacy mirror only after the owner transaction', () => {
   const sync = fs.readFileSync(path.join(__dirname, '../../../js/firebase-sync.js'), 'utf8');
-  const match = sync.match(/window\.__ksArchiveRollAtomic=function\(record,rollId\)\{([\\s\\S]*?)\n  \};/);
+  const match = sync.match(/window\.__ksArchiveRollAtomic=function\(record,rollId\)\{([\s\\S]*?)\n  \};/);
   assert.ok(match, 'atomic archive bridge should exist');
   const body = match[1];
   assert.match(body, /validOwnerSession\(uid\)/);
