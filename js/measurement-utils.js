@@ -5,6 +5,7 @@
   if (root) root.KhushfaMeasureUtils = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function() {
   var MIN_AREA = 2, HEIGHT_ALLOWANCE_CM = 25;
+  function num(value) { return parseFloat(value) || 0; }
   function pieceArea(width, height) {
     var a = parseFloat(width), b = parseFloat(height);
     if (!a || !b) return 0;
@@ -45,11 +46,6 @@
     if (value > 2 && value <= 2.5) return 2.5;
     return Math.ceil(value - 1e-9);
   }
-  return Object.freeze({
-    pieceArea: pieceArea, finalH: finalH, curtainFabric: curtainFabric,
-    rollerFabric: rollerFabric, rollerValue: rollerValue, rollerTotal: rollerTotal,
-
-  function num(value) { return parseFloat(value) || 0; }
   function curtainWindowCost(prices, window, metrics) {
     var p = prices || {}, w = window || {}, m = metrics || {}, total = 0;
     var fabric = Number(m.fabric) || 0, fabricBase = 0, chiffon = 0, velvet = 0, lining = 0;
@@ -114,7 +110,9 @@
     });
     return { rows: rows, total: total, rodMeters: rm, rodCost: rt };
   }
-
+  return Object.freeze({
+    pieceArea: pieceArea, finalH: finalH, curtainFabric: curtainFabric,
+    rollerFabric: rollerFabric, rollerValue: rollerValue, rollerTotal: rollerTotal,
     rollerCost: rollerCost, ringCount: ringCount, rodLength: rodLength,
     curtainWindowCost: curtainWindowCost, curtainRoomPrice: curtainRoomPrice
   });
