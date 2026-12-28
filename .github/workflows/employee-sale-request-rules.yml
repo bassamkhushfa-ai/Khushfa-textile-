@@ -31,6 +31,7 @@ on:
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
       - "js/firebase-sync.js"
+      - "workers/employee-gateway/test/firebase-sync-owner-guard.test.cjs"
       - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
       - "workers/employee-gateway/src/workspace-storage.cjs"
       - "workers/employee-gateway/test/workspace-storage.test.cjs"
