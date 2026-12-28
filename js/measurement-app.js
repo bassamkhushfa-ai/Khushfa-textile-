@@ -2002,7 +2002,7 @@
     return skTop("مركز إدارة خشفة")
       +'<div class="sk-overview">'
       +'<div class="sk-stat"><small>الأقسام الرئيسية</small><b>2</b><span>المخزون والمبيعات</span></div>'
-      +'<div class="sk-stat"><small>المواد المسجلة</small><b>'+skNum(skMat.length)+'</b><span>مادة في قاعدة البيانات</span></div>'
+      +'<div class="sk-stat"><small>المواد المسجلة</small><b>'+skNum(skMat.filter(function(m){return m&&!m.archived;}).length)+'</b><span>مادة في قاعدة البيانات</span></div>'
       +'<div class="sk-stat"><small>الفواتير المسجلة</small><b>'+skNum(skSal.filter(function(s){return s.type!=="customerPayment"&&s.type!=="customerAccount"&&s.type!=="customerOpeningBalance"&&!s.void;}).length)+'</b><span>فاتورة غير ملغاة</span></div>'
       +'</div>'
       +'<section class="sk-module-group"><h3>اختر القسم</h3><div class="sk-module-grid">'
@@ -2012,7 +2012,7 @@
   }
   function skHtmlInventoryHome(){
     var mp=skStockMap(),low=0,total=0;
-    skMat.forEach(function(m){if(skIsLow(m,mp))low++;if(!m.external)total+=mp[m.id]||0;});
+    skMat.forEach(function(m){if(!m||m.archived)return;if(skIsLow(m,mp))low++;if(!m.external)total+=mp[m.id]||0;});
     return skTop("المخزون")
       +'<div class="sk-home-hero inventory"><span class="hero-icon">📦</span><div><h3>إدارة المخزون</h3><p>المواد والرولات وتوزيعها على المستودعات الثلاثة ومتابعة حركتها.</p></div></div>'
       +'<div class="sk-overview">'
@@ -2066,7 +2066,7 @@
     h+='<div id="skRes"></div><div id="skGL">';
     if(!gs.length)h+='<p style="color:var(--mute)">لا توجد مجموعات بعد. اضغط «+ مجموعة جديدة» ثم أضف موادها.</p>';
     gs.forEach(function(g){
-      var n=0,t=0;skMat.forEach(function(m){if(m.gid===g.id){n++;t+=mp[m.id];}});
+      var n=0,t=0;skMat.forEach(function(m){if(m&&!m.archived&&m.gid===g.id){n++;t+=mp[m.id];}});
       h+='<div class="ledfold" data-id="'+esc(g.id)+'"><button type="button" class="fopen" data-act="grp">📁 '+esc(g.name)+' <small>('+n+' مادة — '+fmoney(t)+' م)</small></button><button type="button" class="fren" data-act="grpren" aria-label="تعديل الاسم">✎</button><button type="button" class="ledx" data-act="grpdel" aria-label="حذف المجموعة">✕</button></div>';
     });
     return h+'</div>';
@@ -2350,7 +2350,7 @@
       "لن تتم الأرشفة إلا إذا تحققت الخدمة السحابية من أن رصيد كل رول نشط يساوي صفراً. ستبقى المادة والرولات والفواتير والحركات التاريخية محفوظة، وستُمنع أي إضافة أو حركة أو عملية بيع أو شراء لاحقة عليها. كما لن يمكن إلغاء أو استعادة الفواتير المرتبطة بعد الأرشفة.",
       function(){
         if(typeof window.__ksArchiveMaterialAtomic!=="function"){alert("أرشفة المادة السحابية غير جاهزة؛ لم تتغير البيانات.");return;}
-        var staged=Object.assign({},m,{rolls:rolls.map(function(r){return Object.assign({},r);}).concat((m.rolls||[]).filter(function(r){return r&&r.archived===true;}).map(function(r){return Object.assign({},r);} ))});
+        var staged=Object.assign({},m,{rolls:(m.rolls||[]).map(function(r){return Object.assign({},r);})});
         window.__ksArchiveMaterialAtomic(staged).then(function(result){
           Object.assign(m,result.record);
           ledSave(LED.stk);skRender();
@@ -2607,7 +2607,7 @@
     }
     function draw(){
       var q=skSearchNorm(inp.value),html="";
-      materials=skMat.slice().sort(function(a,b){
+      materials=skMat.filter(function(m){return m&&!m.archived;}).sort(function(a,b){
         var c=String(a.name||"").localeCompare(String(b.name||""),"ar");
         return c||serialCmp(a,b);
       });
@@ -2751,8 +2751,8 @@
     });
     var top=Object.keys(by).map(function(k){return by[k];}).sort(function(a,b){return b.q-a.q;}).slice(0,8);
     var dl=skAccountRows().filter(function(a){return a.balance>0;}).map(function(a){return {n:a.name,p:a.phone,v:a.balance};});
-    var low=skMat.filter(function(m){return skIsLow(m,mp);}).sort(skByName),sv=0,sr=0;
-    skMat.forEach(function(m){
+    var low=skMat.filter(function(m){return m&&!m.archived&&skIsLow(m,mp);}).sort(skByName),sv=0,sr=0;
+    skMat.forEach(function(m){if(!m||m.archived)return;
       var q=Math.max(0,mp[m.id]);sr+=q*skPriceUsd(m,"rt");
       (m.rolls||[]).forEach(function(r){
         var rq=Math.max(0,fnum(rollBalances[m.id+"|"+r.id]));
