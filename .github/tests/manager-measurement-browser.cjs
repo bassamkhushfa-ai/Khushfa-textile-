@@ -6,6 +6,7 @@ const { chromium } = require("playwright");
 (async () => {
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
+  try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.setContent('<!doctype html><html lang="ar"><meta charset="utf-8"><body><main id="khushfaApp"></main></body></html>');
@@ -23,7 +24,7 @@ const { chromium } = require("playwright");
   });
   await page.addScriptTag({ path: path.resolve("js/measurement-utils.js") });
   await page.addScriptTag({ path: path.resolve("js/manager-app.js") });
-  await page.getByText("ستائر الرول", { exact: true }).click();
+  await page.locator('button[data-page="roller"]').click();
   await page.locator('#rparts [data-w="0"]').fill("100");
   await page.locator('#rparts [data-h="0"]').fill("100");
   await page.locator("#rp").fill("20");
@@ -52,7 +53,7 @@ const { chromium } = require("playwright");
   assert.equal(await page.locator('#rparts [data-h="0"]').inputValue(), "100");
 
   await page.getByRole("button", { name: "الرئيسية" }).click();
-  await page.getByText("الستائر القماشية", { exact: true }).click();
+  await page.locator('button[data-page="curtain"]').click();
   await page.locator('[data-room-name]').fill("غرفة الاختبار");
   await page.locator('[data-w="0"][data-k="w"]').fill("200");
   await page.locator('[data-w="0"][data-k="h"]').fill("250");
@@ -80,7 +81,9 @@ const { chromium } = require("playwright");
   assert.deepEqual(errors, [], "browser page should not emit uncaught errors");
   console.log("PASS: roller save-without-calculate, saved snapshot, and restore");
   console.log("PASS: curtain calculation, saved snapshot, and restore");
-  await browser.close();
+  } finally {
+    await browser.close();
+  }
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
