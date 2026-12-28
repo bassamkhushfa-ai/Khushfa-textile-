@@ -117,6 +117,15 @@ test('manual stock out and adjustment fail closed when atomic movement saving is
   assert.match(body, /window\.__ksMovementAtomic\(\{materialId:mid,rollId:rid,record:movement\}\)/);
 });
 
+test('Firebase sync exposes an owner-only atomic stock metadata bridge with version tracking', () => {
+  const sync = fs.readFileSync(path.join(__dirname, '../../../js/firebase-sync.js'), 'utf8');
+  assert.match(sync, /window\.__ksStockMetadataAtomic=function\(record\)/);
+  assert.match(sync, /adapter\.syncLegacyStock\(\{id:id,record:record,expectedU:base&&typeof base\.u==="number"\?base\.u:null\}\)/);
+  assert.match(sync, /meta\.stk\[id\]=\{h:recordHash\("stk",record\),u:result\.legacyStamp\}/);
+  assert.match(sync, /atomicPurchasePending\|\|atomicMovementPending\|\|atomicSalePending/);
+  assert.match(sync, /if\(validOwnerSession\(uid\)[\s\S]*?atomicPurchasePending\|\|atomicMovementPending\|\|atomicSalePending/);
+});
+
 test('Firebase sync exposes the owner-only atomic sale bridge used by the sales UI', () => {
   const sync = fs.readFileSync(path.join(__dirname, '../../../js/firebase-sync.js'), 'utf8');
   assert.match(sync, /atomicSalePending=false,atomicSaleModule=null/);
