@@ -1,3 +1,4 @@
+// Regression guard: curtain ring density is exported by the shared measurement utility.
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
