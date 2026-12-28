@@ -2477,7 +2477,7 @@
       if(!edits.length){alert("لم يتم تغيير أي سعر في الفاتورة.");return;}
       rec.priceEdits=(Array.isArray(ex.priceEdits)?ex.priceEdits:[]).concat(edits);
     }
-    if(!ex){rec.id=ledNewId();rec.no=skNextNo();rec.ts=Date.now();}
+    if(ex){rec.id=String(ex.id);rec.no=ex.no;rec.ts=ex.ts;}else{rec.id=ledNewId();rec.no=skNextNo();rec.ts=Date.now();}
     var invoiceId=String(ex?ex.id:rec.id),action=ex?"edit":"create";
     if(typeof window.__ksSaleAtomic!=="function"){alert("الحفظ السحابي الذري للبيع غير جاهز؛ لم تُحفظ الفاتورة ولم تتغير الكميات.");return;}
     window.__ksSaleAtomic({action:action,invoice:rec}).then(function(){
