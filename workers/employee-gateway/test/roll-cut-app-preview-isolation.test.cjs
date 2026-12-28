@@ -199,3 +199,28 @@ test('Firebase archive bridge serializes with stock writes and updates the legac
   assert.ok(body.includes('meta.stk[id]={h:recordHash("stk",result.record),u:result.legacyStamp}'));
   assert.ok(body.includes('catch(function(error){atomicMovementPending=false;badge();throw error;}'));
 });
+
+
+test('material deletion remains fail-closed until a history-preserving archive is implemented', () => {
+  const start = originalApp.indexOf('function skMatDel(m){');
+  const end = originalApp.indexOf('  function skHtmlLog', start);
+  assert.ok(start >= 0 && end > start, 'material delete handler should exist');
+  const body = originalApp.slice(start, end);
+  assert.match(body, /أرشفة المادة بأمان لم تكتمل بعد/);
+  assert.doesNotMatch(body, /skMat\.splice|skMov\.splice|skSal\.splice|ledSave\(LED\.stk\)/);
+});
+
+test('warehouse transfer Firebase bridge is owner-only, serialized, and updates metadata only after atomic success', () => {
+  const sync = fs.readFileSync(path.join(__dirname, '../../../js/firebase-sync.js'), 'utf8');
+  const start = sync.indexOf('window.__ksWarehouseTransferAtomic=function(record,rollId,fromWarehouse,toWarehouse,operationId){');
+  const end = sync.indexOf('window.__ksMovementAtomic=', start);
+  assert.ok(start >= 0 && end > start, 'atomic warehouse transfer bridge should exist');
+  const body = sync.slice(start, end);
+  assert.ok(body.includes('validOwnerSession(uid)'));
+  assert.ok(body.includes('atomicPurchasePending||atomicMovementPending||atomicSalePending'));
+  assert.ok(body.includes('adapter.moveRollWarehouse({'));
+  assert.ok(body.includes('fromWarehouse:String(fromWarehouse)'));
+  assert.ok(body.includes('toWarehouse:String(toWarehouse)'));
+  assert.ok(body.indexOf('adapter.moveRollWarehouse(') < body.indexOf('meta.stk[id]={h:recordHash("stk",result.record),u:result.legacyStamp}'));
+  assert.ok(body.includes('catch(function(error){atomicMovementPending=false;badge();throw error;}'));
+});
