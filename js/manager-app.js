@@ -4,7 +4,7 @@
   var U = root.KhushfaMeasureUtils;
   var mount = document.getElementById("khushfaApp");
   if (!U || !mount) throw new Error("تعذر تهيئة واجهة المدير أو وحدة الحسابات.");
-  var page = "home", pieces = [{ width: "", height: "" }], toolsContainer = null;
+  var page = "home", pieces = [{ width: "", height: "" }], toolsContainer = null, savedRecords = [];
   var rooms = [newRoom()], rollerPrice = "", rollerInstall = "", rollerUnitCost = "", rollerProductId = "";
   var ROLLER_PRODUCTS = [{id:"zeniz",name:"رول زينيز",cost:9},{id:"anc",name:"رول ANC",cost:8.5},{id:"wam",name:"رول WAM",cost:10},{id:"zeniz-heavy",name:"دبل رول زينيز تقيل",cost:13},{id:"zeniz-double",name:"دبل رول زينيز",cost:12},{id:"mixed-double",name:"دبل رول مشكل",cost:14}];
   var MODELS = ["زم عادي", "حلق", "ستارة ويفي", "فنارات"];
@@ -37,9 +37,29 @@
     var body=document.createElement("div");body.innerHTML=content;app.appendChild(body);mount.appendChild(app);
     return {app:app,body:body};
   }
+  function loadSavedRecord(record){
+    if(record.type==="curtain"){
+      rooms=Array.isArray(record.payload.rooms)&&record.payload.rooms.length?record.payload.rooms:[newRoom()];
+      page="curtain";
+    }else{
+      pieces=Array.isArray(record.payload.pieces)&&record.payload.pieces.length?record.payload.pieces:[{width:"",height:""}];
+      rollerPrice=record.payload.rollerPrice||"";rollerInstall=record.payload.rollerInstall||"";
+      rollerUnitCost=record.payload.rollerUnitCost||"";rollerProductId=record.payload.rollerProductId||"";
+      page="roller";
+    }
+    render();
+  }
   function home(){
-    var v=build('<div class="panel"><h2>مرحباً بك</h2><p class="muted">بداية جديدة دون استيراد فواتير أو أرصدة أو حركات مخزون قديمة.</p></div><div class="cards" style="margin-top:12px"><button class="card" data-page="curtain"><span>🪟</span><b>الستائر القماشية</b><small>حساب متعدد الغرف والنوافذ مع تفاصيل القماش والبطانة والمخمل والسيخ والتكلفة.</small></button><button class="card" data-page="roller"><span>▤</span><b>ستائر الرول</b><small>حساب مساحة القطع والحد الأدنى للمساحة والتكلفة.</small></button></div><div class="panel" style="margin-top:12px"><b>ملاحظة</b><p class="muted">هذه شاشة حسابات مستقلة؛ لا تحفظ بيانات في المخزون أو الفواتير ولا تستورد بيانات قديمة.</p></div>');
+    var v=build('<div class="panel"><h2>مرحباً بك</h2><p class="muted">بداية جديدة دون استيراد فواتير أو أرصدة أو حركات مخزون قديمة.</p></div><div class="cards" style="margin-top:12px"><button class="card" data-page="curtain"><span>🪟</span><b>الستائر القماشية</b><small>حساب متعدد الغرف والنوافذ مع تفاصيل القماش والبطانة والمخمل والسيخ والتكلفة.</small></button><button class="card" data-page="roller"><span>▤</span><b>ستائر الرول</b><small>حساب مساحة القطع والحد الأدنى للمساحة والتكلفة.</small></button></div><div class="panel" style="margin-top:12px"><h3>الحسابات المحفوظة</h3><div id="saved-records" class="muted">جارٍ تحميل الحسابات...</div></div><div class="panel" style="margin-top:12px"><b>ملاحظة</b><p class="muted">الحسابات تحفظ في مساحة المدير فقط، ولا ترتبط بالمخزون أو الفواتير.</p></div>');
     v.body.querySelectorAll("[data-page]").forEach(function(b){b.onclick=function(){page=b.getAttribute("data-page");render();};});
+    var listEl=v.body.querySelector("#saved-records");
+    v.body.addEventListener("click",function(e){var b=e.target.closest("[data-record]");if(!b)return;var item=savedRecords.filter(function(x){return x.id===b.getAttribute("data-record");})[0];if(item)loadSavedRecord(item);});
+    savedRecords=[];
+    root.KhushfaMeasurementRecords.list().then(function(items){
+      savedRecords=items;
+      if(page!=="home"||!listEl.isConnected)return;
+      listEl.innerHTML=items.length?items.map(function(x){return '<button class="card" style="width:100%;margin:6px 0;min-height:auto" data-record="'+esc(x.id)+'"><b>'+esc(x.title)+'</b><small>'+(x.type==="curtain"?"ستائر قماشية":"ستائر رول")+' — '+esc(x.result.total==null?x.result.area||"":x.result.total)+'</small></button>';}).join(""):"لا توجد حسابات محفوظة بعد.";
+    }).catch(function(){if(listEl.isConnected)listEl.textContent="تعذر تحميل الحسابات المحفوظة. تحقق من الاتصال ثم أعد المحاولة.";});
   }
   function curtainWindowHtml(w,ri,wi,count,windowCost){
     var L=layers(w),rod="";
@@ -74,14 +94,14 @@
   function curtain(){
     var html='<div class="panel"><h2>حساب الستائر القماشية</h2><p class="muted">يمكنك إضافة عدة غرف، وداخل كل غرفة عدة نوافذ. الحساب يستعمل نفس دوال القياس والتكلفة الأصلية.</p></div>'+
       rooms.map(curtainRoomHtml).join("")+
-      '<div class="actions"><button class="btn" id="add-room">+ إضافة غرفة</button></div><div class="result" id="curtain-summary">'+curtainSummary()+'</div>';
+      '<div class="actions"><button class="btn" id="add-room">+ إضافة غرفة</button></div><div class="panel" style="margin-top:12px"><label>اسم الحساب للحفظ</label><input id="curtain-title" maxlength="120" placeholder="مثال: منزل أحمد — الصالون وغرف النوم"><div class="actions"><button class="btn" id="save-curtain">حفظ الحساب</button></div><div id="curtain-save-status" class="muted" role="status"></div></div><div class="result" id="curtain-summary">'+curtainSummary()+'</div>';
     var v=build(html),body=v.body;
     body.addEventListener("input",function(e){updateCurtainField(e.target,false);});
     body.addEventListener("change",function(e){updateCurtainField(e.target,true);});
     body.addEventListener("click",function(e){
       var b=e.target.closest("button");if(!b)return;
       var roomEl=b.closest("[data-room]"),ri=roomEl?+roomEl.getAttribute("data-room"):-1;
-      if(b.id==="add-room"){rooms.push(newRoom());render();return;}
+      if(b.id==="add-room"){rooms.push(newRoom());render();return;}\n      if(b.id==="save-curtain"){saveCurtain();return;}
       if(ri<0)return;
       if(b.hasAttribute("data-add-window")){rooms[ri].wins.push(newWindow());render();return;}
       if(b.hasAttribute("data-del-window")){if(rooms[ri].wins.length>1){rooms[ri].wins.splice(+b.getAttribute("data-del-window"),1);render();}return;}
@@ -113,19 +133,41 @@
     var rc=el.querySelector("[data-room-cost]");if(rc){var total=rc.querySelector("strong");if(total)total.textContent=fmt(c.total);}
     var summary=mount.querySelector("#curtain-summary");if(summary)summary.innerHTML=curtainSummary();
   }
+  async function saveCurtain(){
+    var titleEl=mount.querySelector("#curtain-title"),status=mount.querySelector("#curtain-save-status");
+    var title=titleEl&&titleEl.value.trim();
+    if(!title){if(status)status.textContent="اكتب اسماً للحساب قبل الحفظ.";return;}
+    if(status)status.textContent="جارٍ حفظ الحساب...";
+    var fabricTotal=0,costTotal=0,windowCount=0;
+    rooms.forEach(function(r){fabricTotal+=U.roomFabricTotal(r.wins.map(fabric));costTotal+=roomCalc(r).total;windowCount+=r.wins.length;});
+    try{
+      await root.KhushfaMeasurementRecords.save({type:"curtain",title:title,payload:{rooms:rooms},result:{total:Math.round(costTotal*100)/100,fabricMeters:Math.round(fabricTotal*10)/10,roomCount:rooms.length,windowCount:windowCount}});
+      if(status)status.textContent="تم حفظ الحساب بنجاح في مساحة المدير.";
+    }catch(error){if(status)status.textContent="لم يتم الحفظ: "+(error&&error.message?error.message:"تحقق من الاتصال والصلاحية.");}
+  }
   function curtainSummary(){
     var fabricTotal=0,costTotal=0,windowCount=0;
     rooms.forEach(function(r){fabricTotal+=U.roomFabricTotal(r.wins.map(fabric));costTotal+=roomCalc(r).total;windowCount+=r.wins.length;});
     return 'عدد الغرف: <b>'+rooms.length+'</b> — عدد النوافذ: <b>'+windowCount+'</b><br>إجمالي القماش: <b>'+fmt(fabricTotal)+' متر</b><br>إجمالي قيمة الستائر: <strong>'+fmt(costTotal)+'</strong>';
   }
   function roller(){
-    var app=build('<div class="panel"><h2>حساب ستائر الرول</h2><p class="muted">تضاف 25 سم إلى الارتفاع ويطبق الحد الأدنى لمساحة القطعة.</p><div id="rparts"></div><div class="actions"><button class="btn alt" id="radd">+ إضافة قطعة</button></div><div class="grid" style="margin-top:12px"><div><label>سعر المتر المربع</label><input id="rp" type="number" min="0" step=".01" value="'+esc(rollerPrice)+'"></div><div><label>أجور التركيب</label><input id="ri" type="number" min="0" step=".01" value="'+esc(rollerInstall)+'"></div><div><label>نوع الرول</label><select id="rpProduct"><option value="">اختر نوع الرول</option>'+ROLLER_PRODUCTS.map(function(p){return '<option value="'+p.id+'"'+(p.id===rollerProductId?" selected":"")+' >'+esc(p.name)+' — '+fmt(p.cost)+' /م²</option>';}).join("")+'</select></div><div><label>تكلفة المتر المربع (تلقائية حسب النوع ويمكن تعديلها)</label><input id="rcost" type="number" min="0" step=".01" value="'+esc(rollerUnitCost)+'"></div></div><div class="actions"><button class="btn" id="rcalc">احسب</button></div><div class="result" id="rres">أدخل قياسات القطع ثم اضغط احسب.</div></div>');
+    var app=build('<div class="panel"><h2>حساب ستائر الرول</h2><p class="muted">تضاف 25 سم إلى الارتفاع ويطبق الحد الأدنى لمساحة القطعة.</p><div id="rparts"></div><div class="actions"><button class="btn alt" id="radd">+ إضافة قطعة</button></div><div class="grid" style="margin-top:12px"><div><label>سعر المتر المربع</label><input id="rp" type="number" min="0" step=".01" value="'+esc(rollerPrice)+'"></div><div><label>أجور التركيب</label><input id="ri" type="number" min="0" step=".01" value="'+esc(rollerInstall)+'"></div><div><label>نوع الرول</label><select id="rpProduct"><option value="">اختر نوع الرول</option>'+ROLLER_PRODUCTS.map(function(p){return '<option value="'+p.id+'"'+(p.id===rollerProductId?" selected":"")+' >'+esc(p.name)+' — '+fmt(p.cost)+' /م²</option>';}).join("")+'</select></div><div><label>تكلفة المتر المربع (تلقائية حسب النوع ويمكن تعديلها)</label><input id="rcost" type="number" min="0" step=".01" value="'+esc(rollerUnitCost)+'"></div></div><div class="actions"><button class="btn" id="rcalc">احسب</button></div><div class="panel" style="margin-top:12px"><label>اسم الحساب للحفظ</label><input id="roller-title" maxlength="120" placeholder="مثال: رول زينيز — منزل أحمد"><div class="actions"><button class="btn" id="save-roller">حفظ الحساب</button></div><div id="roller-save-status" class="muted" role="status"></div></div><div class="result" id="rres">أدخل قياسات القطع ثم اضغط احسب.</div></div>');
     function draw(){var list=app.app.querySelector("#rparts");list.innerHTML="";pieces.forEach(function(p,i){var box=document.createElement("div");box.className="piece";box.innerHTML='<b>القطعة '+(i+1)+'</b>'+(pieces.length>1?' <button class="btn danger" data-del="'+i+'">حذف</button>':'')+'<div class="grid"><div><label>العرض (سم)</label><input type="number" min="0" step=".1" data-w="'+i+'" value="'+esc(p.width)+'"></div><div><label>الارتفاع (سم)</label><input type="number" min="0" step=".1" data-h="'+i+'" value="'+esc(p.height)+'"></div></div>';list.appendChild(box);});}
     draw();
     app.app.querySelector("#rparts").addEventListener("input",function(e){if(e.target.hasAttribute("data-w"))pieces[+e.target.getAttribute("data-w")].width=e.target.value;if(e.target.hasAttribute("data-h"))pieces[+e.target.getAttribute("data-h")].height=e.target.value;});
     app.app.querySelector("#rparts").addEventListener("click",function(e){var b=e.target.closest("[data-del]");if(b){pieces.splice(+b.getAttribute("data-del"),1);draw();}});
     app.app.querySelector("#radd").onclick=function(){if(pieces.length<100){pieces.push({width:"",height:""});draw();}};
     app.app.querySelector("#rpProduct").onchange=function(){rollerProductId=this.value;var selected=ROLLER_PRODUCTS.filter(function(p){return p.id===rollerProductId;})[0];if(selected){rollerUnitCost=String(selected.cost);app.app.querySelector("#rcost").value=rollerUnitCost;}};
+    app.app.querySelector("#save-roller").onclick=async function(){
+      var title=app.app.querySelector("#roller-title").value.trim(),status=app.app.querySelector("#roller-save-status");
+      if(!title){status.textContent="اكتب اسماً للحساب قبل الحفظ.";return;}
+      status.textContent="جارٍ حفظ الحساب...";
+      var area=U.rollerFabric(pieces),value=U.rollerValue(area,rollerPrice),cost=U.rollerCost(area,rollerUnitCost),total=U.rollerTotal(area,rollerPrice,rollerInstall);
+      try{
+        await root.KhushfaMeasurementRecords.save({type:"roller",title:title,payload:{pieces:pieces,rollerPrice:rollerPrice,rollerInstall:rollerInstall,rollerUnitCost:rollerUnitCost,rollerProductId:rollerProductId},result:{area:area,value:value,cost:cost,total:total,pieceCount:pieces.length}});
+        status.textContent="تم حفظ الحساب بنجاح في مساحة المدير.";
+      }catch(error){status.textContent="لم يتم الحفظ: "+(error&&error.message?error.message:"تحقق من الاتصال والصلاحية.");}
+    };
     app.app.querySelector("#rcalc").onclick=function(){rollerPrice=app.app.querySelector("#rp").value;rollerInstall=app.app.querySelector("#ri").value;rollerUnitCost=app.app.querySelector("#rcost").value;var area=U.rollerFabric(pieces);app.app.querySelector("#rres").innerHTML='المساحة المحسوبة: <strong>'+fmt(area)+' م²</strong><br>قيمة الرول: <strong>'+fmt(U.rollerValue(area,rollerPrice))+'</strong><br>التكلفة التقديرية: <strong>'+fmt(U.rollerCost(area,rollerUnitCost))+'</strong><br>الإجمالي مع التركيب: <strong>'+fmt(U.rollerTotal(area,rollerPrice,rollerInstall))+'</strong>';};
   }
   function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else home();}

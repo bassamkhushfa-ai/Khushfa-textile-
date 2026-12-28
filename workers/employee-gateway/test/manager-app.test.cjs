@@ -72,3 +72,14 @@ test("manager curtain adapter preserves original fullness, velvet, lining, layer
  assert.ok(app.includes('data-k="lm"'));
  assert.ok(app.includes('data-k="rl'));
 });
+
+test("manager saves and reloads curtain/roller snapshots through owner-only records",()=>{
+ assert.ok(startup.includes('"js/measurement-records.js"'));
+ assert.ok(app.includes('id="save-curtain"')&&app.includes('id="save-roller"'));
+ assert.ok(app.includes("KhushfaMeasurementRecords.save"));
+ assert.ok(app.includes("KhushfaMeasurementRecords.list"));
+ assert.ok(app.includes("loadSavedRecord(record)"));
+ assert.ok(app.includes("payload:{rooms:rooms}"));
+ assert.ok(app.includes("payload:{pieces:pieces"));
+ assert.doesNotMatch(app,/localStorage|indexedDB|khushfa-jobs-v1/);
+});
