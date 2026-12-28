@@ -123,6 +123,7 @@
     pieceArea: pieceArea, finalH: finalH, curtainFabric: curtainFabric,
     rollerFabric: rollerFabric, rollerValue: rollerValue, rollerTotal: rollerTotal,
     rollerCost: rollerCost, ringCount: ringCount, rodLength: rodLength,
+    rollerPieceCount: rollerPieceCount, curtainLiningDefault: curtainLiningDefault,
     curtainWindowCost: curtainWindowCost, curtainRoomPrice: curtainRoomPrice
   });
 });
