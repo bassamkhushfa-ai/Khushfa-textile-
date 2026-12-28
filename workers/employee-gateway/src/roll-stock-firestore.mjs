@@ -710,7 +710,7 @@ export function createRollStockFirestore(api, db, session) {
           balanceDocumentId: rollBalanceDocumentId(materialId, rollId),
           materialId, rollId, type: update.type, quantity,
           previousAvailable: update.previousAvailable, nextAvailable: update.nextAvailable,
-          revision: update.nextRevision, reason: "warehouse-transfer",
+          revision: update.nextRevision, reason: "roll-transfer",
           actorUid: session.uid, createdAt: api.serverTimestamp()
         });
       }
