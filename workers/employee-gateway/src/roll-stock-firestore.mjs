@@ -39,7 +39,7 @@ export function createRollStockFirestore(api, db, session) {
   const saleStateRef = saleId => api.doc(db, ...root, "stockSaleStates", saleId);
   const saleStateChangeRef = changeId => api.doc(db, ...root, "stockSaleStateChanges", changeId);
   const archiveRef = (materialId, rollId) => api.doc(db, ...root, "stockRollArchives", rollBalanceDocumentId(materialId, rollId));
-  const materialArchiveRef = materialId => api.doc(db, ...root, "stockMaterialArchives", encodeURIComponent(materialId));
+  const materialArchiveRef = materialId => api.doc(db, ...root, "stockMaterialArchives", materialId);
 
   async function postMovement(args) {
     const materialId = safeId(args.materialId);
