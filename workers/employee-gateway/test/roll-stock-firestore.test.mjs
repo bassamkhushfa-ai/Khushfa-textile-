@@ -1004,6 +1004,40 @@ test("roll archive is atomic, requires a migrated zero balance, and preserves mo
   assert.equal(saved.rolls[0].id, "roll-archive");
   assert.equal(balance.data().available, 0);
   assert.equal(history.exists(), true);
+  const tombstone = await getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockRollArchives", rollBalanceDocumentId(material.id, "roll-archive")));
+  assert.equal(tombstone.exists(), true);
+  assert.equal(tombstone.data().materialId, material.id);
+  assert.equal(tombstone.data().rollId, "roll-archive");
+});
+
+test("archived roll tombstones block later inbound, sale, and warehouse transfer operations", async () => {
+  const materialId = "mat-archived-guard";
+  const rollId = "roll-archived-guard";
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "workspaces", WORKSPACE, "stockRollArchives", rollBalanceDocumentId(materialId, rollId)), {
+      materialId, rollId, archivedAt: new Date(), archivedBy: WORKSPACE
+    });
+  });
+  const svc = service();
+  await assert.rejects(svc.postMovement({
+    movementId: "archived-in-attempt", materialId, rollId, type: "in", quantity: 3
+  }), error => error.code === "roll_archived");
+  await assert.rejects(svc.postSale({
+    saleId: "archived-sale-attempt",
+    lines: [{ materialId, rollId, quantity: 1 }]
+  }), error => error.code === "roll_archived");
+  await assert.rejects(svc.transfer({
+    operationId: "archived-transfer-attempt", materialId, fromRollId: rollId,
+    toRollId: "roll-2", quantity: 1
+  }), error => error.code === "roll_archived");
+  const [balance, movement, sale] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(materialId, rollId))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "archived-in-attempt")),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSales", "archived-sale-attempt"))
+  ]);
+  assert.equal(balance.exists(), false);
+  assert.equal(movement.exists(), false);
+  assert.equal(sale.exists(), false);
 });
 
 test("roll archive rejects nonzero or unmigrated balance without changing stock metadata", async () => {
