@@ -10,6 +10,7 @@ on:
       - "js/secure-startup.js"
       - "js/manager-app.js"
       - "workers/employee-gateway/test/manager-app.test.cjs"
+      - ".github/tests/manager-measurement-browser.cjs"
       - "js/employee-app.js"
       - "js/employee-request-history.js"
       - "workers/employee-gateway/test/employee-app.test.cjs"
@@ -36,6 +37,7 @@ on:
       - "js/secure-startup.js"
       - "js/manager-app.js"
       - "workers/employee-gateway/test/manager-app.test.cjs"
+      - ".github/tests/manager-measurement-browser.cjs"
       - "js/firebase-sync.js"
       - "workers/employee-gateway/test/firebase-sync-owner-guard.test.cjs"
       - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
@@ -112,6 +114,7 @@ on:
       - "js/secure-startup.js"
       - "js/manager-app.js"
       - "workers/employee-gateway/test/manager-app.test.cjs"
+      - ".github/tests/manager-measurement-browser.cjs"
       - "js/employee-app.js"
       - "js/employee-catalog-publisher.js"
       - "js/manager-sale-requests.js"
@@ -210,6 +213,10 @@ jobs:
         run: npm run test:auth-bootstrap
       - name: Run fresh manager interface tests
         run: npm run test:manager-app
+      - name: Install Chromium for manager measurement browser test
+        run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Test manager curtain and roller screens in Chromium with in-memory records
+        run: node .github/tests/manager-measurement-browser.cjs
       - name: Run secure startup shell regression tests
         run: npm run test:secure-startup-shell
       - name: Run per-user local storage isolation tests
