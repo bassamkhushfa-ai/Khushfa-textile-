@@ -5,7 +5,7 @@
   var mount = document.getElementById("khushfaApp");
   if (!U || !mount) throw new Error("تعذر تهيئة واجهة المدير أو وحدة الحسابات.");
   var page = "home", pieces = [{ width: "", height: "" }], toolsContainer = null;
-  var rooms = [newRoom()], rollerPrice = "", rollerInstall = "";
+  var rooms = [newRoom()], rollerPrice = "", rollerInstall = "", rollerUnitCost = "";
   var MODELS = ["زم عادي", "حلق", "ستارة ويفي", "فنارات"];
   var MODEL_FULL = {"زم عادي":"2","حلق":"2.5","ستارة ويفي":"3","فنارات":"2.5"};
   var LAYERS = ["طبقة واحدة", "طبقتان", "3 طبقات"];
@@ -118,13 +118,13 @@
     return 'عدد الغرف: <b>'+rooms.length+'</b> — عدد النوافذ: <b>'+windowCount+'</b><br>إجمالي القماش: <b>'+fmt(fabricTotal)+' متر</b><br>إجمالي قيمة الستائر: <strong>'+fmt(costTotal)+'</strong>';
   }
   function roller(){
-    var app=build('<div class="panel"><h2>حساب ستائر الرول</h2><p class="muted">تضاف 25 سم إلى الارتفاع ويطبق الحد الأدنى لمساحة القطعة.</p><div id="rparts"></div><div class="actions"><button class="btn alt" id="radd">+ إضافة قطعة</button></div><div class="grid" style="margin-top:12px"><div><label>سعر المتر المربع</label><input id="rp" type="number" min="0" step=".01" value="'+esc(rollerPrice)+'"></div><div><label>أجور التركيب</label><input id="ri" type="number" min="0" step=".01" value="'+esc(rollerInstall)+'"></div></div><div class="actions"><button class="btn" id="rcalc">احسب</button></div><div class="result" id="rres">أدخل قياسات القطع ثم اضغط احسب.</div></div>');
+    var app=build('<div class="panel"><h2>حساب ستائر الرول</h2><p class="muted">تضاف 25 سم إلى الارتفاع ويطبق الحد الأدنى لمساحة القطعة.</p><div id="rparts"></div><div class="actions"><button class="btn alt" id="radd">+ إضافة قطعة</button></div><div class="grid" style="margin-top:12px"><div><label>سعر المتر المربع</label><input id="rp" type="number" min="0" step=".01" value="'+esc(rollerPrice)+'"></div><div><label>أجور التركيب</label><input id="ri" type="number" min="0" step=".01" value="'+esc(rollerInstall)+'"></div><div><label>تكلفة المتر المربع (اختياري)</label><input id="rcost" type="number" min="0" step=".01" value="'+esc(rollerUnitCost)+'"></div></div><div class="actions"><button class="btn" id="rcalc">احسب</button></div><div class="result" id="rres">أدخل قياسات القطع ثم اضغط احسب.</div></div>');
     function draw(){var list=app.app.querySelector("#rparts");list.innerHTML="";pieces.forEach(function(p,i){var box=document.createElement("div");box.className="piece";box.innerHTML='<b>القطعة '+(i+1)+'</b>'+(pieces.length>1?' <button class="btn danger" data-del="'+i+'">حذف</button>':'')+'<div class="grid"><div><label>العرض (سم)</label><input type="number" min="0" step=".1" data-w="'+i+'" value="'+esc(p.width)+'"></div><div><label>الارتفاع (سم)</label><input type="number" min="0" step=".1" data-h="'+i+'" value="'+esc(p.height)+'"></div></div>';list.appendChild(box);});}
     draw();
     app.app.querySelector("#rparts").addEventListener("input",function(e){if(e.target.hasAttribute("data-w"))pieces[+e.target.getAttribute("data-w")].width=e.target.value;if(e.target.hasAttribute("data-h"))pieces[+e.target.getAttribute("data-h")].height=e.target.value;});
     app.app.querySelector("#rparts").addEventListener("click",function(e){var b=e.target.closest("[data-del]");if(b){pieces.splice(+b.getAttribute("data-del"),1);draw();}});
     app.app.querySelector("#radd").onclick=function(){if(pieces.length<100){pieces.push({width:"",height:""});draw();}};
-    app.app.querySelector("#rcalc").onclick=function(){rollerPrice=app.app.querySelector("#rp").value;rollerInstall=app.app.querySelector("#ri").value;var area=U.rollerFabric(pieces);app.app.querySelector("#rres").innerHTML='المساحة المحسوبة: <strong>'+fmt(area)+' م²</strong><br>قيمة الرول: <strong>'+fmt(U.rollerValue(area,rollerPrice))+'</strong><br>الإجمالي مع التركيب: <strong>'+fmt(U.rollerTotal(area,rollerPrice,rollerInstall))+'</strong>';};
+    app.app.querySelector("#rcalc").onclick=function(){rollerPrice=app.app.querySelector("#rp").value;rollerInstall=app.app.querySelector("#ri").value;rollerUnitCost=app.app.querySelector("#rcost").value;var area=U.rollerFabric(pieces);app.app.querySelector("#rres").innerHTML='المساحة المحسوبة: <strong>'+fmt(area)+' م²</strong><br>قيمة الرول: <strong>'+fmt(U.rollerValue(area,rollerPrice))+'</strong><br>التكلفة التقديرية: <strong>'+fmt(U.rollerCost(area,rollerUnitCost))+'</strong><br>الإجمالي مع التركيب: <strong>'+fmt(U.rollerTotal(area,rollerPrice,rollerInstall))+'</strong>';};
   }
   function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else home();}
   root.KhushfaManagerApp=Object.freeze({render:render,calculations:U});

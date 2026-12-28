@@ -16,7 +16,7 @@ test("owner manager starts in a new namespace and skips all legacy data migratio
  assert.ok(startup.includes("khushfa:workspace-storage:v2:"));
 });
 test("manager interface invokes the shared curtain and roller algorithms",()=>{
- ["curtainFabric","curtainRoomPrice","rollerFabric","rollerValue","rollerTotal"].forEach(x=>assert.ok(app.includes("U."+x)));
+ ["curtainFabric","curtainRoomPrice","rollerFabric","rollerValue","rollerTotal","rollerCost"].forEach(x=>assert.ok(app.includes("U."+x)));
  const utils=fs.readFileSync(path.join(root,"js/measurement-utils.js"),"utf8");
  assert.ok(utils.includes("curtainWindowCost"));
  assert.ok(app.includes("الستائر القماشية")&&app.includes("ستائر الرول"));
@@ -29,6 +29,7 @@ test("fresh calculator examples match the established algorithms",()=>{
  assert.equal(c.total,60.5);
  assert.equal(U.rollerFabric([{width:100,height:100},{width:80,height:120}]),4);
  assert.equal(U.rollerTotal(4,8,3),35);
+ assert.equal(U.rollerCost(4,8.5),34);
 });
 test("manager curtain calculator supports multiple rooms and multiple windows without legacy storage",()=>{
  assert.ok(app.includes("var rooms = [newRoom()]") );
