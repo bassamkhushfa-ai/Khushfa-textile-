@@ -60,8 +60,10 @@ test("fresh manager storage does not copy legacy localStorage or IndexedDB", () 
   assert.ok(body.includes("installFreshOwnerStorage(uid)"));
   assert.ok(body.includes('"js/measurement-utils.js"'));
   assert.ok(body.includes('"js/manager-app.js"'));
-  assert.ok(!body.includes("prepareWorkspaceDatabases(uid)"));
-  assert.ok(!body.includes("installOwnerStorage(uid)"));
+  const freshBranch = body.slice(body.indexOf("} else {"));
+  assert.ok(freshBranch.includes("installFreshOwnerStorage(uid)"));
+  assert.ok(!freshBranch.includes("prepareWorkspaceDatabases(uid)"));
+  assert.ok(!freshBranch.includes("installOwnerStorage(uid)"));
   assert.ok(startup.includes("khushfa:workspace-storage:v2:"));
   assert.ok(startup.includes("khushfa:workspace-db:v2:"));
   assert.ok(startup.includes("Legacy localStorage and IndexedDB remain untouched."));

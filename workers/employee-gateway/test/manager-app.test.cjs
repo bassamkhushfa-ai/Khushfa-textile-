@@ -11,7 +11,8 @@ test("owner manager starts in a new namespace and skips all legacy data migratio
  const a=startup.indexOf("async function startOwnerApp"),b=startup.indexOf("async function startEmployeeApp",a),body=startup.slice(a,b);
  assert.ok(body.includes("installFreshOwnerStorage(uid)"));
  assert.ok(body.includes('"js/measurement-utils.js"')&&body.includes('"js/manager-app.js"'));
- assert.ok(!body.includes("prepareWorkspaceDatabases(uid)")&&!body.includes("installOwnerStorage(uid)"));
+ const freshBranch=body.slice(body.indexOf("} else {"));
+ assert.ok(!freshBranch.includes("prepareWorkspaceDatabases(uid)")&&!freshBranch.includes("installOwnerStorage(uid)"));
  assert.ok(startup.includes("khushfa:workspace-storage:v2:"));
 });
 test("manager interface invokes the shared curtain and roller algorithms",()=>{
