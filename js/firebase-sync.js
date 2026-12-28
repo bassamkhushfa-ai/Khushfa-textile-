@@ -119,7 +119,12 @@
       var baseline=bm?{u:bm.u,del:!!bm.del}:null;
       try{
         p=fb.runTransaction(fb.db,function(tx){
-          return tx.get(ref).then(function(s){
+          var materialArchiveRef=col==="stk"?fb.doc(fb.db,"workspaces",uid,"stockMaterialArchives",id):null;
+          return Promise.all([tx.get(ref),materialArchiveRef?tx.get(materialArchiveRef):Promise.resolve(null)]).then(function(snaps){
+            var s=snaps[0],materialArchive=snaps[1];
+            if(col==="stk"&&materialArchive&&materialArchive.exists()){
+              var archivedError=new Error("material_archived");archivedError.code="material_archived";throw archivedError;
+            }
             var remote=s.exists()?s.data():null;
             if(remote){
               if(!baseline||typeof baseline.u!=="number"||typeof remote.u!=="number"||remote.u>baseline.u){
