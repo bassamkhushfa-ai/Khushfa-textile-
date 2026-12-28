@@ -207,5 +207,5 @@ test("purchase cloud bridge serializes writes and mirrors canonical and legacy p
   assert.match(bridge, /expectedU/);
   assert.match(bridge, /adapter\.postLegacyPurchaseInvoice/);
   assert.match(bridge, /atomicPurchasePending=false/);
-  assert.match(bridge, /\.catch\(function\(error\)\)/);
+  assert.ok(bridge.includes(".catch(function(error)"));
 });
