@@ -45,7 +45,17 @@ test("main and isolated preview load the same pure calculation module", () => {
   assert.match(mainApp, /measureUtils\.rollerTotal\(fabricOf\(w\),w\.pm,w\.ins\)/);
 });
 
-test("roller piece count and curtain default lining preserve UI boundary behavior", () => {\n  assert.equal(calculations.rollerPieceCount(""), 0);\n  assert.equal(calculations.rollerPieceCount("0"), 0);\n  assert.equal(calculations.rollerPieceCount("3"), 3);\n  assert.equal(calculations.rollerPieceCount("125"), 100);\n  assert.equal(calculations.curtainLiningDefault({velvet:false,chm:"2"}, 4.5), 4.5);\n  assert.equal(calculations.curtainLiningDefault({velvet:true,chm:"2"}, 4.5), 2);\n  assert.equal(calculations.curtainLiningDefault({velvet:true,chm:""}, 4.5), 4.5);\n});\n\ntest("curtain window cost preserves velvet, lining, installation, rods and rings", () => {
+test("roller piece count and curtain default lining preserve UI boundary behavior", () => {
+  assert.equal(calculations.rollerPieceCount(""), 0);
+  assert.equal(calculations.rollerPieceCount("0"), 0);
+  assert.equal(calculations.rollerPieceCount("3"), 3);
+  assert.equal(calculations.rollerPieceCount("125"), 100);
+  assert.equal(calculations.curtainLiningDefault({velvet:false,chm:"2"}, 4.5), 4.5);
+  assert.equal(calculations.curtainLiningDefault({velvet:true,chm:"2"}, 4.5), 2);
+  assert.equal(calculations.curtainLiningDefault({velvet:true,chm:""}, 4.5), 4.5);
+});
+
+test("curtain window cost preserves velvet, lining, installation, rods and rings", () => {
   const prices = {fab:10,chf:4,vel:7,tail:2,lin:3,ltail:1,inst:5,ring:0.5};
   const window = {w:"200",velvet:false,chm:"",vlm:"",lining:false,lm:"",rl1:"2",rp1:"3"};
   const metrics = {fabric:4,hasRings:true,rings:24,layers:1,liningDefault:4};
