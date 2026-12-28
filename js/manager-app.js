@@ -169,7 +169,7 @@
       }
     });
     app.app.querySelector("#rparts").addEventListener("input",function(e){var index=e.target.hasAttribute("data-w")?+e.target.getAttribute("data-w"):e.target.hasAttribute("data-h")?+e.target.getAttribute("data-h"):-1;if(index<0)return;if(e.target.hasAttribute("data-w"))pieces[index].width=e.target.value;if(e.target.hasAttribute("data-h"))pieces[index].height=e.target.value;var box=e.target.closest(".piece"),summary=box&&box.querySelector("[data-piece-summary]");if(summary)summary.innerHTML=pieceSummary(pieces[index]);});
-    app.app.querySelector("#rparts").addEventListener("click",function(e){var b=e.target.closest("[data-del]");if(b){pieces.splice(+b.getAttribute("data-del"),1);draw();}});
+    app.app.querySelector("#rparts").addEventListener("click",function(e){var b=e.target.closest("[data-del]");if(b){rollerSavedResult=null;pieces.splice(+b.getAttribute("data-del"),1);draw();app.app.querySelector("#rres").textContent="تم تعديل القطع. اضغط احسب لتحديث النتائج.";}});
     app.app.querySelector("#radd").onclick=function(){if(pieces.length<100){rollerSavedResult=null;pieces.push({width:"",height:""});draw();app.app.querySelector("#rres").textContent="أدخل القياسات ثم اضغط احسب.";}};
     app.app.querySelector("#rpProduct").onchange=function(){rollerSavedResult=null;rollerProductId=this.value;var selected=ROLLER_PRODUCTS.filter(function(p){return p.id===rollerProductId;})[0];if(selected){rollerUnitCost=String(selected.cost);app.app.querySelector("#rcost").value=rollerUnitCost;}};
     app.app.querySelector("#save-roller").onclick=async function(){
@@ -180,6 +180,8 @@
       var area=U.rollerFabric(pieces),value=U.rollerValue(area,rollerPrice),cost=U.rollerCost(area,rollerUnitCost),total=U.rollerTotal(area,rollerPrice,rollerInstall);
       try{
         await root.KhushfaMeasurementRecords.save({type:"roller",title:title,payload:{pieces:pieces,rollerPrice:rollerPrice,rollerInstall:rollerInstall,rollerUnitCost:rollerUnitCost,rollerProductId:rollerProductId},result:{area:area,value:value,cost:cost,total:total,pieceCount:pieces.length}});
+        rollerSavedResult={area:area,value:value,cost:cost,total:total,pieceCount:pieces.length};
+        showRollerResult(rollerSavedResult);
         status.textContent="تم حفظ الحساب بنجاح في مساحة المدير.";
       }catch(error){status.textContent="لم يتم الحفظ: "+(error&&error.message?error.message:"تحقق من الاتصال والصلاحية.");}
     };
