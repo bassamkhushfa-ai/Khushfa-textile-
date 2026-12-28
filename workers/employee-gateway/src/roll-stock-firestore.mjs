@@ -607,7 +607,7 @@ export function createRollStockFirestore(api, db, session) {
     });
   }
 
-  return Object.freeze({ postMovement, postPurchase, postLegacyPurchaseInvoice, postSale, changeSaleState, syncLegacySale, transfer });
+  return Object.freeze({ postMovement, postPurchase, postLegacyPurchaseInvoice, postSale, changeSaleState, syncLegacySale, syncLegacyStock, transfer });
 }
 
 if (typeof window !== "undefined") {
