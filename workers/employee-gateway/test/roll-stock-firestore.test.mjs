@@ -1252,6 +1252,15 @@ test("material archive requires every active roll at zero and atomically tombsto
     await setDoc(doc(db, "users", WORKSPACE, "stk", materialId), {
       u: 10, del: false, d: JSON.stringify(record)
     });
+    await setDoc(doc(db, "workspaces", WORKSPACE, "stockSales", "archive-historical-sale"), {
+      saleId: "archive-historical-sale",
+      lines: [{ materialId, rollId: "archive-roll-a", quantity: 1 }],
+      movementIds: ["archive-historical-sale-movement"], actorUid: WORKSPACE, createdAt: new Date()
+    });
+    await setDoc(doc(db, "workspaces", WORKSPACE, "stockSaleStates", "archive-historical-sale"), {
+      saleId: "archive-historical-sale", state: "active", revision: 1,
+      updatedAt: new Date(), updatedBy: WORKSPACE, lastChangeId: ""
+    });
   });
   const result = await service().archiveLegacyMaterial({ materialId, record, expectedU: 10 });
   assert.equal(result.archived, true);
@@ -1297,6 +1306,12 @@ test("material archive requires every active roll at zero and atomically tombsto
   await assert.rejects(service().syncLegacyStock({
     id: materialId, record: result.record, expectedU: result.legacyStamp
   }), error => error.code === "material_archived");
+  await assert.rejects(service().changeSaleState({
+    saleId: "archive-historical-sale", changeId: "archive-blocked-void", action: "void"
+  }), error => error.code === "material_archived");
+  await assert.rejects(service().archiveLegacyMaterial({
+    materialId, record: result.record, expectedU: result.legacyStamp
+  }), error => error.code === "material_already_archived");
 });
 
 test("material archive rejects nonzero stock without creating tombstones or changing legacy metadata", async () => {
