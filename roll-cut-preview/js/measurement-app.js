@@ -16,8 +16,8 @@
   var MOUNT=["على السقف","على الجدار","داخل فتحة النافذة"];
   var HB=["من السقف إلى الأرض","من مكان تثبيت السكة إلى الأرض","فوق الأرض بفراغ (ستارة مرفوعة)","حالة خاصة"];
   var FULL=["1.5","2","2.5","3"];
-  var MODELS=["زم عادي","حلق","ستارة ويفي","فنارات"],MFULL={"زم عادي":"2","حلق":"2.5","ستارة ويفي":"3","فنارات":"2.5"},RINGS_PER_M=6;
-  function ringsOf(w){return measureUtils.ringCount(fabricOf(w),RINGS_PER_M);}
+  var MODELS=["زم عادي","حلق","ستارة ويفي","فنارات"],MFULL={"زم عادي":"2","حلق":"2.5","ستارة ويفي":"3","فنارات":"2.5"};
+  function ringsOf(w){return measureUtils.ringCount(fabricOf(w),measureUtils.RINGS_PER_M);}
   var ROLL=["رول عادي","دبل رول","زيبرا (ليل ونهار)","بلاك أوت","سن سكرين"];
   var CTRL=["سلسلة","موتور","زنبرك"];
   var ROLLER_PRODUCTS=[{id:"zeniz",name:"رول زينيز",cost:9},{id:"anc",name:"رول ANC",cost:8.5},{id:"wam",name:"رول WAM",cost:10},{id:"zeniz-heavy",name:"دبل رول زينيز تقيل",cost:13},{id:"zeniz-double",name:"دبل رول زينيز",cost:12},{id:"mixed-double",name:"دبل رول مشكل",cost:14}];
@@ -190,7 +190,7 @@
     r.wins.forEach(function(w,wi){
       var L=Math.max(1,LAY.indexOf(w.lay)+1),x='';
       for(var i=1;i<=L;i++){x+=(L>1?'<div class="full"><b>السيخ '+i+'</b></div>':'')+'<div class="unit"><label>طول السيخ'+(L>1?' '+i:'')+'</label><input data-pw="'+wi+'" data-pk="rl'+i+'" data-pr inputmode="decimal" value="'+esc(w["rl"+i])+'"><span>م</span></div><div class="unit"><label>سعر المتر</label><input data-pw="'+wi+'" data-pk="rp'+i+'" data-pr inputmode="decimal" value="'+esc(w["rp"+i])+'"><span>'+curSym()+'</span></div>';}
-      if(w.model===MODELS[1])x+='<div class="unit"><label>عدد الحلقات ('+RINGS_PER_M+' لكل متر قماش)</label><input data-prg="'+wi+'" data-pr readonly value="'+ringsOf(w)+'"></div>';
+      if(w.model===MODELS[1])x+='<div class="unit"><label>عدد الحلقات ('+measureUtils.RINGS_PER_M+' لكل متر قماش)</label><input data-prg="'+wi+'" data-pr readonly value="'+ringsOf(w)+'"></div>';
       h+='<div class="grid" style="margin-top:10px"><div class="full"><b>النافذة '+(wi+1)+'</b></div>'+x+'</div>';
     });
     return h;
