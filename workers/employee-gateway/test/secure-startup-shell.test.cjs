@@ -159,8 +159,10 @@ test("shared curtain and roller algorithms load before the clean manager interfa
   const end = startup.indexOf("];", start);
   const scripts = startup.slice(start, end);
   assert.ok(scripts.indexOf('"js/measurement-utils.js"') < scripts.indexOf('"js/manager-app.js"'));
-  assert.ok(managerApp.includes("U.curtainWindowCost"));
+  const measurementUtils = fs.readFileSync(path.join(root, "js/measurement-utils.js"), "utf8");
+  assert.ok(measurementUtils.includes("function curtainWindowCost("));
   assert.ok(managerApp.includes("U.curtainRoomPrice"));
+  assert.ok(managerApp.includes("U.curtainWindowBreakdown"));
 });
 
 test("isolated roll-cut preview loads the same calculation utility before its app", () => {
