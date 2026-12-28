@@ -36,7 +36,7 @@
   var photoStore=window.KhushfaPhotoStore;
   var db=photoStore.db,tx=photoStore.tx,putPhoto=photoStore.putPhoto,getPhoto=photoStore.getPhoto;
   var delPhoto=photoStore.delPhoto,clearPhotos=photoStore.clearPhotos,dropPhotos=photoStore.dropPhotos;
-  function twoStep(a,b,ok){
+  function twoStep(a,b,ok,title){
     var ov=document.createElement("div");
     ov.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;direction:rtl";
     var bx=document.createElement("div");
@@ -48,7 +48,7 @@
       bx.querySelector("#tsNo").onclick=close;
       bx.querySelector("#tsYes").onclick=next;
     }
-    step("❓","تأكيد الحذف",a,"متابعة","background:var(--accent,#0F5C63);color:#fff",function(){
+    step("❓",title||"تأكيد الحذف",a,"متابعة","background:var(--accent,#0F5C63);color:#fff",function(){
       step("⚠️","تحذير أخير",b,"نعم، احذف نهائياً","background:#C0392B;color:#fff",function(){close();ok();});
     });
   }
@@ -2318,27 +2318,26 @@
     if(!m||!rid)return;
     var rolls=Array.isArray(m.rolls)?m.rolls:[],roll=rolls.filter(function(r){return r&&!r.archived&&String(r.id)===String(rid);})[0];
     if(!roll){alert("لم يتم العثور على رول نشط.");return;}
-    var saleHistory=skSal.filter(function(s){return (s.lines||[]).some(function(l){return String(l.mid)===String(m.id)&&String(l.rid)===String(rid);});});
-    if(saleHistory.length){
-      var active=saleHistory.filter(function(s){return !s.void;}),voided=saleHistory.filter(function(s){return !!s.void;});
-      var invoiceNames=saleHistory.slice(0,6).map(function(s){return "#"+String(s.no||s.id||"؟")+(s.void?" (ملغاة)":" (فعالة)");}).join("، ");
-      var more=saleHistory.length>6?"، وفواتير أخرى ("+(saleHistory.length-6)+")":"";
-      alert("تعذرت أرشفة الرول لوجود سجل فواتير مرتبط به. الفواتير الفعالة: "+active.length+"، الملغاة: "+voided.length+".\n"+invoiceNames+more+"\nتبقى الفواتير قابلة للمراجعة؛ لذلك لا نحذف ارتباطها بالرول ولا نغلقها تلقائياً.");
-      return;
-    }
     var balance=skRollStockMap()[m.id+"|"+rid]||0;
     if(Math.abs(fnum(balance))>0.0001){alert("لا يمكن أرشفة رول يحتوي على رصيد ("+fmoney(balance)+" م). صفّر رصيده بالجرد أولاً.");return;}
-    twoStep("أرشفة "+(roll.name||"هذا الرول")+"؟","سيتم التحقق من رصيده سحابياً ثم إخفاؤه من الرولات النشطة، حتى لو كان آخر رول في المادة. تبقى المادة نفسها نشطة ويمكن إضافة رول جديد لاحقاً. لن تُحذف الفواتير أو حركات المخزون التاريخية.",function(){
-      if(typeof window.__ksArchiveRollAtomic!=="function"){alert("الأرشفة السحابية الآمنة غير جاهزة؛ لم يتم تغيير الرول.");return;}
-      var staged=Object.assign({},m,{rolls:rolls.map(function(item){return Object.assign({},item);})});
-      window.__ksArchiveRollAtomic(staged,rid).then(function(result){
-        var saved=(result.record.rolls||[]).filter(function(item){return String(item.id)===String(rid);})[0];
-        if(!saved)throw new Error("تعذر استعادة بيانات الرول المؤرشف");
-        Object.assign(roll,saved);
-        ledSave(LED.stk);skRender();
-        alert("تمت أرشفة الرول سحابياً مع الاحتفاظ بسجل حركاته وفواتيره.");
-      }).catch(function(error){alert("لم تتم أرشفة الرول؛ بقيت البيانات كما هي. "+String((error&&error.message)||error));});
-    });
+    var saleHistory=skSal.filter(function(s){return (s.lines||[]).some(function(l){return String(l.mid)===String(m.id)&&String(l.rid)===String(rid);});});
+    var active=saleHistory.filter(function(s){return !s.void;}),voided=saleHistory.filter(function(s){return !!s.void;});
+    var historyWarning=saleHistory.length
+      ?"تنبيه مهم: توجد "+saleHistory.length+" فاتورة مرتبطة بهذا الرول (فعالة: "+active.length+"، ملغاة: "+voided.length+"). ستبقى الفواتير محفوظة وقابلة للمراجعة، لكن بعد الأرشفة لن يمكن إلغاء الفواتير الفعالة المرتبطة به أو استعادة الفواتير الملغاة؛ لأن ذلك يتطلب إعادة حركة مخزون إلى رول مؤرشف."
+      :"لا توجد فواتير بيع مرتبطة بهذا الرول.";
+    twoStep("أرشفة "+(roll.name||"هذا الرول")+"؟\n"+historyWarning,
+      "سيتم التحقق من رصيد الرول سحابياً ثم إخفاؤه من الرولات النشطة. لن تُحذف الفواتير أو حركات المخزون التاريخية. "+(saleHistory.length?"تأكيدك يعني قبول منع إلغاء/استعادة الفواتير المرتبطة بهذا الرول بعد الأرشفة. ":"")+"تبقى المادة نفسها نشطة ويمكن إضافة رول جديد لاحقاً.",
+      function(){
+        if(typeof window.__ksArchiveRollAtomic!=="function"){alert("الأرشفة السحابية الآمنة غير جاهزة؛ لم يتم تغيير الرول.");return;}
+        var staged=Object.assign({},m,{rolls:rolls.map(function(item){return Object.assign({},item);})});
+        window.__ksArchiveRollAtomic(staged,rid).then(function(result){
+          var saved=(result.record.rolls||[]).filter(function(item){return String(item.id)===String(rid);})[0];
+          if(!saved)throw new Error("تعذر استعادة بيانات الرول المؤرشف");
+          Object.assign(roll,saved);
+          ledSave(LED.stk);skRender();
+          alert("تمت أرشفة الرول سحابياً مع الاحتفاظ بسجل حركاته وفواتيره.");
+        }).catch(function(error){alert("لم تتم أرشفة الرول؛ بقيت البيانات كما هي. "+String((error&&error.message)||error));});
+      },"تأكيد أرشفة الرول");
   }
   function skMatDel(m){
     alert("أرشفة المادة بأمان لم تكتمل بعد. أبقينا الحذف معطلاً حتى نتحقق من أرصدة جميع رولات المادة ونحفظ سجلها التاريخي دون فقدان بيانات.");
