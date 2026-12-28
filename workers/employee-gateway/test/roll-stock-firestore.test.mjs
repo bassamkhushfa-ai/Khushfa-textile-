@@ -1015,7 +1015,12 @@ test("an archived roll cannot be restored by voiding a historical sale", async (
   const rollId = "roll-archive-sale-restore";
   const saleId = "sale-archive-sale-restore";
   const svc = service();
-  await seedRoll(materialId, rollId, 10);
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(materialId, rollId)), {
+      materialId, rollId, available: 10, revision: 1,
+      updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: "seed-archive-sale-restore"
+    });
+  });
   await svc.postSale({ saleId, lines: [{ materialId, rollId, quantity: 4 }] });
   await svc.changeSaleState({ saleId, changeId: "void-archive-sale-restore", action: "void" });
   await env.withSecurityRulesDisabled(async context => {
