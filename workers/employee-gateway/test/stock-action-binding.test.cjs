@@ -181,3 +181,31 @@ test("archived rolls cannot be selected for new sale allocations", () => {
   assert.match(panel, /\(m\.rolls\|\|\[\]\)\.filter\(function\(r\)\{return r&&!r\.archived;\}\)\.map/);
   assert.match(step, /if\(!r\|\|r\.archived\)/);
 });
+
+test("purchase UI remains fail-closed until the complete stock-ledger cutover", () => {
+  const purchase = sectionBetween("function skPurchaseSave()", "// Stock out and adjustments");
+  assert.match(purchase, /if\(window\.KHUSHFA_STOCK_LEDGER_CUTOVER!==true\)\{skPurchaseSaveLegacy\(\);return;\}/);
+  assert.match(purchase, /if\(typeof window\.__ksPurchaseAtomic!==\"function\"\)/);
+  assert.ok(purchase.indexOf("window.__ksPurchaseAtomic(invoice)") < purchase.indexOf("skMat.splice"), "purchase UI must wait for the atomic cloud transaction before changing local materials");
+  assert.ok(purchase.indexOf("window.__ksPurchaseAtomic(invoice)") < purchase.indexOf("skMov.splice"), "purchase UI must wait for the atomic cloud transaction before changing local movements");
+  const catchBlock = purchase.slice(purchase.indexOf("}).catch(function(e){"), purchase.indexOf("}).finally(function(){"));
+  assert.match(catchBlock, /لم تُحفظ فاتورة الشراء ولم يتغير المخزون/);
+  assert.doesNotMatch(catchBlock, /skMat\.splice|skMov\.splice|skPur\.splice|ledSave\(/);
+  assert.doesNotMatch(source, /(?:window\.)?KHUSHFA_STOCK_LEDGER_CUTOVER\s*=\s*true/);
+});
+
+test("purchase cloud bridge serializes writes and mirrors canonical and legacy purchase records atomically", () => {
+  const sync = fs.readFileSync(path.join(__dirname, "..", "..", "..", "js", "firebase-sync.js"), "utf8");
+  const bridgeStart = sync.indexOf("window.__ksPurchaseAtomic=function(invoice)");
+  const bridgeEnd = sync.indexOf("window.__ksSaleAtomic=function(request)", bridgeStart);
+  assert.ok(bridgeStart >= 0 && bridgeEnd > bridgeStart, "purchase atomic bridge must exist");
+  const bridge = sync.slice(bridgeStart, bridgeEnd);
+  assert.match(bridge, /validOwnerSession\(uid\)/);
+  assert.match(bridge, /!syncReady\|\|!navigator\.onLine/);
+  assert.match(bridge, /atomicPurchasePending\|\|atomicMovementPending\|\|atomicSalePending/);
+  assert.match(bridge, /atomicPurchasePending=true/);
+  assert.match(bridge, /expectedU/);
+  assert.match(bridge, /adapter\.postLegacyPurchaseInvoice/);
+  assert.match(bridge, /atomicPurchasePending=false/);
+  assert.match(bridge, /\.catch\(function\(error\)\)/);
+});
