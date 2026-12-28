@@ -326,6 +326,37 @@ function voidedBaseline(snapshot) {
   return snapshot.exists() ? snapshot.data().u : null;
 }
 
+test("owner metadata edit atomically mirrors a stock material without changing roll balances", async () => {
+  const before = await getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1")));
+  const record = {
+    id: "mat-metadata-edit", name: "بالمن 1", buy: "4.25",
+    rolls: [{ id: "roll-metadata-edit", name: "رول 1", open: "0", warehouse: "2", buy: "4.25" }]
+  };
+  const result = await service().syncLegacyStock({ id: record.id, record, expectedU: null });
+  const mirror = await getDoc(doc(ownerDb, "users", WORKSPACE, "stk", record.id));
+  const after = await getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1")));
+  assert.deepEqual(JSON.parse(mirror.data().d), record);
+  assert.equal(mirror.data().u, result.legacyStamp);
+  assert.equal(after.data().available, before.data().available);
+  assert.equal(after.data().revision, before.data().revision);
+});
+
+test("stock metadata version conflict prevents overwriting a newer material record", async () => {
+  const record = {
+    id: "mat-metadata-conflict", name: "بالمن 2",
+    rolls: [{ id: "roll-metadata-conflict", name: "رول 1", open: "0", warehouse: "1" }]
+  };
+  await setDoc(doc(ownerDb, "users", WORKSPACE, "stk", record.id), {
+    u: 12, del: false, d: JSON.stringify({ id: record.id, rolls: [] })
+  });
+  await assert.rejects(service().syncLegacyStock({
+    id: record.id, record, expectedU: 11
+  }), error => error.code === "legacy_stock_sync_conflict");
+  const mirror = await getDoc(doc(ownerDb, "users", WORKSPACE, "stk", record.id));
+  assert.equal(mirror.data().u, 12);
+  assert.deepEqual(JSON.parse(mirror.data().d).rolls, []);
+});
+
 test("saved sale void and restore atomically return and re-deduct original roll quantities", async () => {
   const svc = service();
   await svc.postSale({
