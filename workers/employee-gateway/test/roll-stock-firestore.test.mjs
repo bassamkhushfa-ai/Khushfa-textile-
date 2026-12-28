@@ -1010,6 +1010,32 @@ test("roll archive is atomic, requires a migrated zero balance, and preserves mo
   assert.equal(tombstone.data().rollId, "roll-archive");
 });
 
+test("an archived roll cannot be restored by voiding a historical sale", async () => {
+  const materialId = "mat-archive-sale-restore";
+  const rollId = "roll-archive-sale-restore";
+  const saleId = "sale-archive-sale-restore";
+  const svc = service();
+  await seedRoll(materialId, rollId, 10);
+  await svc.postSale({ saleId, lines: [{ materialId, rollId, quantity: 4 }] });
+  await svc.changeSaleState({ saleId, changeId: "void-archive-sale-restore", action: "void" });
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "workspaces", WORKSPACE, "stockRollArchives", rollBalanceDocumentId(materialId, rollId)), {
+      materialId, rollId, archivedAt: new Date(), archivedBy: WORKSPACE
+    });
+  });
+  await assert.rejects(svc.changeSaleState({
+    saleId, changeId: "restore-archived-sale-restore", action: "restore"
+  }), error => error.code === "roll_archived");
+  const [balance, state, movement] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(materialId, rollId))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockSaleStates", saleId)),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "restore-archived-sale-restore_" + encodeURIComponent(materialId) + "_" + encodeURIComponent(rollId)))
+  ]);
+  assert.equal(balance.data().available, 10);
+  assert.equal(state.data().state, "void");
+  assert.equal(movement.exists(), false);
+});
+
 test("archived roll tombstones block later inbound, sale, and warehouse transfer operations", async () => {
   const materialId = "mat-archived-guard";
   const rollId = "roll-archived-guard";
