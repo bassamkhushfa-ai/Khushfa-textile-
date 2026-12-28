@@ -1612,9 +1612,8 @@
         var c=priceCalc(r);
         if(c.total>0){total+=c.total;var P=r.price||blankP();
           items.push({t:rm,s:"عدد النوافذ: "+r.wins.length,v:""});
-          var bs=rn(P.bases)*rn(P.basev),nwn=r.wins.length,acc=0;
-          r.wins.forEach(function(w,wi){var wv=Math.round((winCost(P,w)+bs/nwn)*100)/100;
-            if(wi===nwn-1)wv=Math.round((c.total-acc)*100)/100;acc+=wv;items.push({t:"نافذة "+(wi+1),s:"",v:money(wv)});});
+          var breakdown=measureUtils.curtainWindowBreakdown(P,r.wins,r.wins.map(curtainMetrics),c.total);
+          r.wins.forEach(function(w,wi){items.push({t:"نافذة "+(wi+1),s:"",v:money(breakdown[wi])});});
           items.push({t:"إجمالي "+rm,s:"",v:money(c.total)});}
       }else if(kd==="roller"){
         r.wins.forEach(function(w,wi){

@@ -81,3 +81,20 @@ test("curtain room price preserves grouped rod lines, bases and installation tot
   assert.deepEqual(result.rows[8],["قواعد",2,4,"قاعدة",8]);
   assert.deepEqual(result.rows[9],["التركيب",2,5,"تركيب",10]);
 });
+
+test("curtain receipt allocates bases across windows and preserves exact room total", () => {
+  const prices = {fab:10,chf:4,vel:7,tail:2,lin:3,ltail:1,inst:5,ring:0.5,bases:"2",basev:"4"};
+  const windows = [
+    {w:"200",velvet:false,lining:false,rl1:"2",rp1:"3"},
+    {w:"150",velvet:false,lining:true,lm:"",rl1:"1.5",rp1:"3"}
+  ];
+  const metrics = [
+    {fabric:4,hasRings:true,rings:24,layers:1,liningDefault:4},
+    {fabric:3,hasRings:false,rings:0,layers:1,liningDefault:3}
+  ];
+  const room = calculations.curtainRoomPrice(prices, windows, metrics);
+  const values = calculations.curtainWindowBreakdown(prices, windows, metrics, room.total);
+  assert.deepEqual(values, [75, 61.5]);
+  assert.equal(values.reduce((sum, value) => sum + value, 0), room.total);
+  assert.deepEqual(calculations.curtainWindowBreakdown(prices, [], [], 0), []);
+});

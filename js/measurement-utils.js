@@ -73,6 +73,23 @@
     if (m.hasRings) total += (Number(m.rings) || 0) * num(p.ring);
     return Math.round(total * 100) / 100;
   }
+  function curtainWindowBreakdown(prices, windows, metricsList, roomTotal) {
+    var p = prices || {}, wins = Array.isArray(windows) ? windows : [];
+    var metrics = Array.isArray(metricsList) ? metricsList : [];
+    if (!wins.length) return [];
+    var baseTotal = num(p.bases) * num(p.basev), allocated = 0;
+    return wins.map(function(w, index) {
+      var value;
+      if (index === wins.length - 1) {
+        value = Math.round(((Number(roomTotal) || 0) - allocated) * 100) / 100;
+      } else {
+        value = Math.round((curtainWindowCost(p, w, metrics[index] || {})
+          + baseTotal / wins.length) * 100) / 100;
+        allocated += value;
+      }
+      return value;
+    });
+  }
   function curtainRoomPrice(prices, windows, metricsList) {
     var p = prices || {}, wins = Array.isArray(windows) ? windows : [];
     var metrics = Array.isArray(metricsList) ? metricsList : [];
@@ -124,6 +141,7 @@
     rollerFabric: rollerFabric, rollerValue: rollerValue, rollerTotal: rollerTotal,
     rollerCost: rollerCost, ringCount: ringCount, rodLength: rodLength,
     rollerPieceCount: rollerPieceCount, curtainLiningDefault: curtainLiningDefault,
-    curtainWindowCost: curtainWindowCost, curtainRoomPrice: curtainRoomPrice
+    curtainWindowCost: curtainWindowCost, curtainWindowBreakdown: curtainWindowBreakdown,
+    curtainRoomPrice: curtainRoomPrice
   });
 });
