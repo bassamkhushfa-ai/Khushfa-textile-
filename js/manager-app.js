@@ -163,13 +163,15 @@
       var title=app.app.querySelector("#roller-title").value.trim(),status=app.app.querySelector("#roller-save-status");
       if(!title){status.textContent="اكتب اسماً للحساب قبل الحفظ.";return;}
       status.textContent="جارٍ حفظ الحساب...";
+      syncRollerInputs();
       var area=U.rollerFabric(pieces),value=U.rollerValue(area,rollerPrice),cost=U.rollerCost(area,rollerUnitCost),total=U.rollerTotal(area,rollerPrice,rollerInstall);
       try{
         await root.KhushfaMeasurementRecords.save({type:"roller",title:title,payload:{pieces:pieces,rollerPrice:rollerPrice,rollerInstall:rollerInstall,rollerUnitCost:rollerUnitCost,rollerProductId:rollerProductId},result:{area:area,value:value,cost:cost,total:total,pieceCount:pieces.length}});
         status.textContent="تم حفظ الحساب بنجاح في مساحة المدير.";
       }catch(error){status.textContent="لم يتم الحفظ: "+(error&&error.message?error.message:"تحقق من الاتصال والصلاحية.");}
     };
-    app.app.querySelector("#rcalc").onclick=function(){rollerPrice=app.app.querySelector("#rp").value;rollerInstall=app.app.querySelector("#ri").value;rollerUnitCost=app.app.querySelector("#rcost").value;var area=U.rollerFabric(pieces);app.app.querySelector("#rres").innerHTML='المساحة المحسوبة: <strong>'+fmt(area)+' م²</strong><br>قيمة الرول: <strong>'+fmt(U.rollerValue(area,rollerPrice))+'</strong><br>التكلفة التقديرية: <strong>'+fmt(U.rollerCost(area,rollerUnitCost))+'</strong><br>الإجمالي مع التركيب: <strong>'+fmt(U.rollerTotal(area,rollerPrice,rollerInstall))+'</strong>';};
+    function syncRollerInputs(){rollerPrice=app.app.querySelector("#rp").value;rollerInstall=app.app.querySelector("#ri").value;rollerUnitCost=app.app.querySelector("#rcost").value;}
+    app.app.querySelector("#rcalc").onclick=function(){syncRollerInputs();var area=U.rollerFabric(pieces);app.app.querySelector("#rres").innerHTML='المساحة المحسوبة: <strong>'+fmt(area)+' م²</strong><br>قيمة الرول: <strong>'+fmt(U.rollerValue(area,rollerPrice))+'</strong><br>التكلفة التقديرية: <strong>'+fmt(U.rollerCost(area,rollerUnitCost))+'</strong><br>الإجمالي مع التركيب: <strong>'+fmt(U.rollerTotal(area,rollerPrice,rollerInstall))+'</strong>';};
   }
   function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else home();}
   root.KhushfaManagerApp=Object.freeze({render:render,calculations:U,rollerProducts:ROLLER_PRODUCTS});
