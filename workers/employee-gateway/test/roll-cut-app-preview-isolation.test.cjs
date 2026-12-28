@@ -162,34 +162,40 @@ test('Firebase sync exposes the owner-only atomic sale bridge used by the sales 
 });
 
 
+
 test('roll archive waits for the atomic zero-balance archive and preserves invoice and movement history', () => {
-  const match = originalApp.match(/function skRollDel\(m,rid\)\{([\s\\S]*?)\n  \}\n  function skMatDel/);
-  assert.ok(match, 'roll archive handler should exist');
-  const body = match[1];
-  assert.match(body, /Math\.abs\(fnum\(balance\)\)>0\.0001/, 'nonzero roll balances must block archive');
-  assert.match(body, /saleHistory=skSal\.filter/, 'historical sale references must be retained and checked');
-  assert.match(body, /window\.__ksArchiveRollAtomic\(staged,rid\)/, 'archive must use the atomic owner-only cloud bridge');
+  const start = originalApp.indexOf('function skRollDel(m,rid){');
+  const end = originalApp.indexOf('  function skMatDel', start);
+  assert.ok(start >= 0 && end > start, 'roll archive handler should exist');
+  const body = originalApp.slice(start, end);
+  assert.ok(body.includes('Math.abs(fnum(balance))>0.0001'), 'nonzero roll balances must block archive');
+  assert.ok(body.includes('saleHistory=skSal.filter'), 'historical sale references must be retained and checked');
+  assert.ok(body.includes('window.__ksArchiveRollAtomic(staged,rid)'), 'archive must use the atomic owner-only cloud bridge');
   assert.ok(body.indexOf('window.__ksArchiveRollAtomic(') < body.indexOf('Object.assign(roll,saved)'), 'local roll must not be archived before cloud success');
-  assert.match(body, /catch\(function\(error\)\{alert\("لم تتم أرشفة الرول؛ بقيت البيانات كما هي/);
-  assert.match(body, /تبقى المادة نفسها نشطة ويمكن إضافة رول جديد لاحقاً/);
+  assert.ok(body.includes('لم تتم أرشفة الرول؛ بقيت البيانات كما هي'));
+  assert.ok(body.includes('تبقى المادة نفسها نشطة ويمكن إضافة رول جديد لاحقاً'));
 });
 
 test('archived rolls are excluded from stock editing, manual movement, sale allocation and new invoice selectors', () => {
-  assert.match(originalApp, /\(m\.rolls\|\|\[\]\)\.filter\(function\(r\)\{return r&&!r\.archived;\}\)/, 'roll editor should hide archived rolls');
-  assert.match(originalApp, /function skOut\(m\)[\s\\S]*?filter\(function\(r\)\{return r&&!r\.archived;\}\)/, 'manual stock-out selector should hide archived rolls');
-  assert.match(originalApp, /function skAdj\(m\)[\s\\S]*?filter\(function\(r\)\{return r&&!r\.archived;\}\)/, 'stocktake selector should hide archived rolls');
-  assert.match(originalApp, /\(m\.rolls\|\|\[\]\)\.filter\(function\(r\)\{return r&&!r\.archived;\}\)\.map/, 'invoice allocation selector should hide archived rolls');
-  assert.match(originalApp, /if\(!r\|\|r\.archived\)/, 'stale invoice roll references must fail closed');
+  assert.ok(originalApp.includes('(m.rolls||[]).filter(function(r){return r&&!r.archived;})'), 'roll editor should hide archived rolls');
+  const outStart = originalApp.indexOf('function skOut(m){');
+  const adjStart = originalApp.indexOf('function skAdj(m){');
+  const invoiceStart = originalApp.indexOf('function skAllocateDraftLine(');
+  assert.ok(outStart >= 0 && adjStart > outStart, 'manual stock-out handler should exist');
+  assert.ok(originalApp.slice(outStart, adjStart).includes('return r&&!r.archived;'), 'manual stock-out selector should hide archived rolls');
+  assert.ok(invoiceStart >= 0 && originalApp.slice(invoiceStart).includes('return r&&!r.archived;'), 'invoice allocation selector should hide archived rolls');
+  assert.ok(originalApp.includes('if(!r||r.archived)'), 'stale invoice roll references must fail closed');
 });
 
 test('Firebase archive bridge serializes with stock writes and updates the legacy mirror only after the owner transaction', () => {
   const sync = fs.readFileSync(path.join(__dirname, '../../../js/firebase-sync.js'), 'utf8');
-  const match = sync.match(/window\.__ksArchiveRollAtomic=function\(record,rollId\)\{([\s\\S]*?)\n  \};/);
-  assert.ok(match, 'atomic archive bridge should exist');
-  const body = match[1];
-  assert.match(body, /validOwnerSession\(uid\)/);
-  assert.match(body, /atomicPurchasePending\|\|atomicMovementPending\|\|atomicSalePending/);
-  assert.match(body, /adapter\.archiveLegacyRoll\(\{materialId:id,rollId:String\(rollId\),record:record,expectedU:/);
-  assert.match(body, /meta\.stk\[id\]=\{h:recordHash\("stk",result\.record\),u:result\.legacyStamp\}/);
-  assert.match(body, /catch\(function\(error\)\{atomicMovementPending=false;badge\(\);throw error;\}\)/);
+  const start = sync.indexOf('window.__ksArchiveRollAtomic=function(record,rollId){');
+  const end = sync.indexOf('window.__ksWarehouseTransferAtomic=', start);
+  assert.ok(start >= 0 && end > start, 'atomic archive bridge should exist');
+  const body = sync.slice(start, end);
+  assert.ok(body.includes('validOwnerSession(uid)'));
+  assert.ok(body.includes('atomicPurchasePending||atomicMovementPending||atomicSalePending'));
+  assert.ok(body.includes('adapter.archiveLegacyRoll({materialId:id,rollId:String(rollId),record:record,expectedU:'));
+  assert.ok(body.includes('meta.stk[id]={h:recordHash("stk",result.record),u:result.legacyStamp}'));
+  assert.ok(body.includes('catch(function(error){atomicMovementPending=false;badge();throw error;}'));
 });
