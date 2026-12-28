@@ -976,16 +976,19 @@ test("roll archive is atomic, requires a migrated zero balance, and preserves mo
     id: "mat-archive-roll", name: "بالمن",
     rolls: [{ id: "roll-archive", name: "رول 2", open: "0", warehouse: "2" }]
   };
-  await setDoc(doc(ownerDb, "users", WORKSPACE, "stk", material.id), {
-    u: 10, del: false, d: JSON.stringify(material)
-  });
-  await setDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(material.id, "roll-archive")), {
-    materialId: material.id, rollId: "roll-archive", available: 0, revision: 2,
-    updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: "archive-history"
-  });
-  await setDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "archive-history"), {
-    movementId: "archive-history", materialId: material.id, rollId: "roll-archive",
-    type: "out", quantity: 3, previousAvailable: 3, nextAvailable: 0
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", WORKSPACE, "stk", material.id), {
+      u: 10, del: false, d: JSON.stringify(material)
+    });
+    await setDoc(doc(db, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(material.id, "roll-archive")), {
+      materialId: material.id, rollId: "roll-archive", available: 0, revision: 2,
+      updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: "archive-history"
+    });
+    await setDoc(doc(db, "workspaces", WORKSPACE, "stockMovements", "archive-history"), {
+      movementId: "archive-history", materialId: material.id, rollId: "roll-archive",
+      type: "out", quantity: 3, previousAvailable: 3, nextAvailable: 0
+    });
   });
   const result = await service().archiveLegacyRoll({
     materialId: material.id, rollId: "roll-archive", record: material, expectedU: 10
@@ -1008,16 +1011,28 @@ test("roll archive rejects nonzero or unmigrated balance without changing stock 
     id: "mat-archive-guard", name: "بالمن",
     rolls: [{ id: "roll-archive-guard", name: "رول 1", open: "0", warehouse: "1" }]
   };
-  await setDoc(doc(ownerDb, "users", WORKSPACE, "stk", material.id), {
-    u: 10, del: false, d: JSON.stringify(material)
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", WORKSPACE, "stk", material.id), {
+      u: 10, del: false, d: JSON.stringify(material)
+    });
+    await setDoc(doc(db, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(material.id, "roll-archive-guard")), {
+      materialId: material.id, rollId: "roll-archive-guard", available: 2, revision: 1,
+      updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: "seed"
+    });
+  });
+  const missing = {
+    id: "mat-archive-missing", name: "بالمن",
+    rolls: [{ id: "roll-archive-missing", name: "رول 1", open: "0", warehouse: "1" }]
+  };
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "users", WORKSPACE, "stk", missing.id), {
+      u: 10, del: false, d: JSON.stringify(missing)
+    });
   });
   await assert.rejects(service().archiveLegacyRoll({
-    materialId: material.id, rollId: "roll-archive-guard", record: material, expectedU: 10
+    materialId: missing.id, rollId: "roll-archive-missing", record: missing, expectedU: 10
   }), error => error.code === "roll_balance_not_migrated");
-  await setDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(material.id, "roll-archive-guard")), {
-    materialId: material.id, rollId: "roll-archive-guard", available: 2, revision: 1,
-    updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: "seed"
-  });
   await assert.rejects(service().archiveLegacyRoll({
     materialId: material.id, rollId: "roll-archive-guard", record: material, expectedU: 10
   }), error => error.code === "roll_stock_not_zero");
@@ -1030,12 +1045,15 @@ test("roll archive rejects stale metadata and does not archive a newer stock rec
     id: "mat-archive-conflict", name: "بالمن",
     rolls: [{ id: "roll-archive-conflict", name: "رول 1", open: "0", warehouse: "1" }]
   };
-  await setDoc(doc(ownerDb, "users", WORKSPACE, "stk", material.id), {
-    u: 25, del: false, d: JSON.stringify(material)
-  });
-  await setDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(material.id, "roll-archive-conflict")), {
-    materialId: material.id, rollId: "roll-archive-conflict", available: 0, revision: 1,
-    updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: "seed"
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", WORKSPACE, "stk", material.id), {
+      u: 25, del: false, d: JSON.stringify(material)
+    });
+    await setDoc(doc(db, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(material.id, "roll-archive-conflict")), {
+      materialId: material.id, rollId: "roll-archive-conflict", available: 0, revision: 1,
+      updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: "seed"
+    });
   });
   await assert.rejects(service().archiveLegacyRoll({
     materialId: material.id, rollId: "roll-archive-conflict", record: material, expectedU: 20
