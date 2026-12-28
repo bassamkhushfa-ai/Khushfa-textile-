@@ -88,3 +88,14 @@ test('manual stock out and adjustment fail closed when atomic movement saving is
   assert.ok(body.indexOf('return;') < body.indexOf('skMov.push(movement)'), 'missing atomic helper must return before any local write');
   assert.match(body, /window\.__ksMovementAtomic\(\{materialId:mid,rollId:rid,record:movement\}\)/);
 });
+
+test('Firebase sync exposes the owner-only atomic sale bridge used by the sales UI', () => {
+  const sync = fs.readFileSync(path.join(__dirname, '../../../js/firebase-sync.js'), 'utf8');
+  assert.match(sync, /atomicSalePending=false,atomicSaleModule=null/);
+  assert.match(sync, /window\.__ksSaleAtomic=function\(request\)/);
+  assert.match(sync, /adapter\.postSale\(\{saleId:id,lines:stockLines,legacyWrite:legacyWrite\}\)/);
+  assert.match(sync, /adapter\.changeSaleState\(\{saleId:id,changeId:changeId,action:invoice\.void\?"void":"restore",legacyWrite:legacyWrite\}\)/);
+  assert.match(sync, /adapter\.syncLegacySale\(\{saleId:id,legacyWrite:legacyWrite\}\)/);
+  assert.match(sync, /meta\.sal\[id\]=\{h:recordHash\("sal",invoice\),u:result\.legacyStamp\}/);
+  assert.match(sync, /atomicPurchasePending\|\|atomicMovementPending\|\|atomicSalePending/);
+});
