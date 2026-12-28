@@ -123,7 +123,7 @@ test('Firebase sync exposes an owner-only atomic stock metadata bridge with vers
   assert.match(sync, /adapter\.syncLegacyStock\(\{id:id,record:record,expectedU:base&&typeof base\.u==="number"\?base\.u:null\}\)/);
   assert.match(sync, /meta\.stk\[id\]=\{h:recordHash\("stk",record\),u:result\.legacyStamp\}/);
   assert.match(sync, /atomicPurchasePending\|\|atomicMovementPending\|\|atomicSalePending/);
-  assert.match(sync, /if\(validOwnerSession\(uid\)[\s\S]*?atomicPurchasePending\|\|atomicMovementPending\|\|atomicSalePending/);
+  assert.match(sync, /!syncReady\|\|\(atomicPurchasePending\|\|atomicMovementPending\|\|atomicSalePending\)\)return Promise\.resolve\(\)/);
 });
 
 test('Firebase sync exposes the owner-only atomic sale bridge used by the sales UI', () => {
