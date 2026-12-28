@@ -307,6 +307,24 @@ service cloud.firestore {
 
     }
 
+    // Immutable tombstone preventing any future stock operation on an archived material.
+    match /workspaces/{workspaceId}/stockMaterialArchives/{materialArchiveId} {
+      allow get, list: if activeOwner(workspaceId);
+      allow create: if activeOwner(workspaceId)
+        && request.resource.data.keys().hasAll(['materialId', 'rollIds', 'archivedAt', 'archivedBy'])
+        && request.resource.data.keys().hasOnly(['materialId', 'rollIds', 'archivedAt', 'archivedBy'])
+        && request.resource.data.materialId is string
+        && request.resource.data.materialId.size() > 0
+        && request.resource.data.materialId.size() <= 120
+        && materialArchiveId == request.resource.data.materialId
+        && request.resource.data.rollIds is list
+        && request.resource.data.rollIds.size() > 0
+        && request.resource.data.rollIds.size() <= 100
+        && request.resource.data.archivedAt is timestamp
+        && request.resource.data.archivedBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
     // Immutable tombstone preventing any future stock operation on an archived roll.
     match /workspaces/{workspaceId}/stockRollArchives/{archiveId} {
       allow get, list: if activeOwner(workspaceId);
