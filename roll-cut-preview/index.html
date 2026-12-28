@@ -356,6 +356,25 @@ main{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important}
 
 
 <script>(function(){document.body.classList.add("khushfa-ready");var g=document.getElementById("khushfaGate"),a=document.getElementById("khushfaApp");if(g)g.hidden=true;if(a)a.hidden=false;window.KHUSHFA_DB_PREFIX="khushfa-preview-only:";if(!localStorage.getItem("khushfa-preview-seeded")){var put=function(k,v){localStorage.setItem(k,JSON.stringify(v));};put("khushfa-skg-v1",[{id:"demo-group-balman",name:"بالمن"}]);put("khushfa-skm-v1",[{id:"demo-material-balman-1",gid:"demo-group-balman",name:"بالمن",num:"1",warehouse:"1",open:"0",buy:"4",ws:"6",rt:"8",min:"1",rolls:[{id:"demo-roll-1",name:"الرول الأول",open:"7",warehouse:"1",buy:"4"},{id:"demo-roll-2",name:"الرول الثاني",open:"10",warehouse:"2",buy:"4"}]}]);["khushfa-skv-v1","khushfa-skp-v1","khushfa-cat-v1","khushfa-wh-v1","khushfa-whf-v1","khushfa-inv-v1","khushfa-invg-v1","khushfa-fab-v1"].forEach(function(k){put(k,[]);});if(!localStorage.getItem("khushfa-sks-v1"))put("khushfa-sks-v1",[]);localStorage.setItem("khushfa-stock-usd-syp-rate","150");localStorage.setItem("khushfa-preview-seeded","1");}})();</script>
+<script id="khushfa-preview-sale-bridge">(function(){
+  window.__ksSaleAtomic=function(request){
+    return new Promise(function(resolve,reject){
+      try{
+        if(!request||!request.invoice||!request.invoice.id)throw new Error("preview_invalid_sale");
+        var id=String(request.invoice.id),action=String(request.action||"");
+        if(["create","edit","state"].indexOf(action)<0)throw new Error("preview_invalid_action");
+        var sales=JSON.parse(localStorage.getItem("khushfa-sks-v1")||"[]");
+        var exists=sales.some(function(item){return item&&String(item.id)===id;});
+        if(action==="create"&&exists)throw new Error("preview_duplicate_sale");
+        if((action==="edit"||action==="state")&&!exists)throw new Error("preview_sale_not_found");
+        var log=JSON.parse(localStorage.getItem("khushfa-preview-sale-operations")||"[]");
+        log.push({action:action,id:id,at:Date.now(),previewOnly:true});
+        localStorage.setItem("khushfa-preview-sale-operations",JSON.stringify(log.slice(-100)));
+        resolve({saleId:id,legacyStamp:Date.now(),previewOnly:true});
+      }catch(error){reject(error);}
+    });
+  };
+})();</script>
 <script src="js/photo-store.js"></script><script src="js/measurement-utils.js"></script><script src="js/customer-accounts.js"></script><script src="js/inventory-core.js"></script><script src="js/sales-core.js"></script><script src="js/currency-settings.js"></script><script src="js/customer-accounts-ui.js"></script><script src="js/measurement-app.js"></script>
 <script>(function(){var btn=document.getElementById("khStartTest");function click(s){var e=document.querySelector(s);if(!e)throw new Error("تعذر العثور على "+s);e.click();}btn.addEventListener("click",function(){try{window.khushfaOpenSection("sales");click('#stkView [data-act="newsale"]');click('#stkView [data-act="saleTypeSofa"]');click('#stkView [data-act="lnadd"]');click('.skov [data-mid="demo-material-balman-1"]');var q=document.querySelector('#stkView .fitem[data-i="0"] [data-ln="q"]');if(!q)throw new Error("لم يظهر حقل كمية المادة");q.value="12";q.dispatchEvent(new Event("input",{bubbles:true}));click('#stkView .fitem[data-i="0"] [data-act="alloc"]');document.getElementById("khPreviewBanner").scrollIntoView({behavior:"smooth",block:"start"});}catch(e){alert("تعذر بدء الاختبار: "+e.message);}});})();</script>
 </body>
