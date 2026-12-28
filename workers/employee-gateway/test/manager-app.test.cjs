@@ -44,7 +44,7 @@ test("manager curtain calculator supports multiple rooms and multiple windows wi
 test("manager curtain adapter preserves original fullness, velvet, lining, layers and ring rules",()=>{
  assert.ok(app.includes('"زم عادي":"2","حلق":"2.5","ستارة ويفي":"3","فنارات":"2.5"'));
  assert.ok(app.includes("curtainLiningDefault(w,f)"));
- assert.ok(app.includes("U.ringCount(f,6)"));
+ assert.ok(app.includes("U.ringCount(f,U.RINGS_PER_M)"));
  assert.ok(app.includes("layers:layers(w)"));
  assert.ok(app.includes('data-k="chm"'));
  assert.ok(app.includes('data-k="vlm"'));

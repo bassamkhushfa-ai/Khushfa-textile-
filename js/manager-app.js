@@ -21,7 +21,7 @@
   function options(values, selected){return values.map(function(v){return '<option value="'+esc(v)+'"'+(v===selected?' selected':'')+'>'+esc(v)+'</option>';}).join("");}
   function layers(w){return Math.max(1,LAYERS.indexOf(w.lay)+1);}
   function fabric(w){return U.curtainFabric(w.w,w.full);}
-  function metrics(w){var f=fabric(w);return {fabric:f,hasRings:w.model==="حلق",rings:w.model==="حلق"?U.ringCount(f,6):0,layers:layers(w),liningDefault:U.curtainLiningDefault(w,f)};}
+  function metrics(w){var f=fabric(w);return {fabric:f,hasRings:w.model==="حلق",rings:w.model==="حلق"?U.ringCount(f,U.RINGS_PER_M):0,layers:layers(w),liningDefault:U.curtainLiningDefault(w,f)};}
   function roomCalc(r){return U.curtainRoomPrice(r.price,r.wins,r.wins.map(metrics));}
   function build(content){
     mount.innerHTML="";

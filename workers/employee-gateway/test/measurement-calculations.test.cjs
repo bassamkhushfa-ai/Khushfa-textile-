@@ -108,3 +108,15 @@ test("room fabric total preserves one-decimal aggregation for curtain and roller
   assert.equal(calculations.roomFabricTotal([]), 0);
   assert.equal(calculations.roomFabricTotal(null), 0);
 });
+
+test("curtain ring density is a single shared rule for old and fresh manager screens", () => {
+  const root = path.resolve(__dirname, "../../..");
+  const manager = fs.readFileSync(path.join(root, "js/manager-app.js"), "utf8");
+  const legacy = fs.readFileSync(path.join(root, "js/measurement-app.js"), "utf8");
+  const previewUtils = fs.readFileSync(path.join(root, "roll-cut-preview/js/measurement-utils.js"), "utf8");
+  assert.equal(calculations.RINGS_PER_M, 6);
+  assert.equal(calculations.ringCount(2.1, calculations.RINGS_PER_M), 14);
+  assert.ok(manager.includes("U.ringCount(f,U.RINGS_PER_M)"));
+  assert.ok(legacy.includes("measureUtils.ringCount(fabricOf(w),measureUtils.RINGS_PER_M)"));
+  assert.equal(previewUtils, fs.readFileSync(path.join(root, "js/measurement-utils.js"), "utf8"));
+});

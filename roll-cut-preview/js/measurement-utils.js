@@ -4,7 +4,7 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.KhushfaMeasureUtils = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function() {
-  var MIN_AREA = 2, HEIGHT_ALLOWANCE_CM = 25;
+  var MIN_AREA = 2, HEIGHT_ALLOWANCE_CM = 25, RINGS_PER_M = 6;
   function num(value) { return parseFloat(value) || 0; }
   function pieceArea(width, height) {
     var a = parseFloat(width), b = parseFloat(height);
@@ -146,7 +146,7 @@
   return Object.freeze({
     pieceArea: pieceArea, finalH: finalH, curtainFabric: curtainFabric,
     rollerFabric: rollerFabric, rollerValue: rollerValue, roomFabricTotal: roomFabricTotal, rollerTotal: rollerTotal,
-    rollerCost: rollerCost, ringCount: ringCount, rodLength: rodLength,
+    rollerCost: rollerCost, ringCount: ringCount, rodLength: rodLength, RINGS_PER_M: RINGS_PER_M,
     rollerPieceCount: rollerPieceCount, curtainLiningDefault: curtainLiningDefault,
     curtainWindowCost: curtainWindowCost, curtainWindowBreakdown: curtainWindowBreakdown,
     curtainRoomPrice: curtainRoomPrice
