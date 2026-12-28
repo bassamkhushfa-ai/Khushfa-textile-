@@ -55,7 +55,7 @@
       (w.velvet?'<div><label>أمتار الشيفون</label><input type="number" min="0" step=".1" data-w="'+wi+'" data-k="chm" value="'+esc(w.chm)+'"></div><div><label>أمتار المخمل</label><input type="number" min="0" step=".1" data-w="'+wi+'" data-k="vlm" value="'+esc(w.vlm)+'"></div>':'')+
       (w.lining?'<div class="full"><label>أمتار البطانة (اتركها فارغة لحساب الافتراضي)</label><input type="number" min="0" step=".1" data-w="'+wi+'" data-k="lm" value="'+esc(w.lm)+'"></div>':'')+
       '<div class="full"><label>ملاحظات</label><textarea data-w="'+wi+'" data-k="note">'+esc(w.note)+'</textarea></div><div class="full"><b>السيخ / السياخ</b></div>'+rod+
-      '<div class="full subresult">القماش المحسوب: <b>'+fmt(m.fabric)+' م</b> — '+(m.hasRings?'الحلقات: <b>'+m.rings+'</b> (6 لكل متر، والعدد زوجي)':'لا توجد حلقات لهذا الموديل')+
+      '<div class="full subresult" data-window-summary>القماش المحسوب: <b>'+fmt(m.fabric)+' م</b> — '+(m.hasRings?'الحلقات: <b>'+m.rings+'</b> (6 لكل متر، والعدد زوجي)':'لا توجد حلقات لهذا الموديل')+
       (w.lining?' — البطانة الافتراضية: '+fmt(m.liningDefault)+' م':'')+'</div></div></div>';
   }
   function curtainRoomHtml(r,ri){
@@ -65,10 +65,10 @@
     return '<section class="room" data-room="'+ri+'"><div class="grid"><div class="full"><label>اسم الغرفة</label><input data-room-name value="'+esc(r.name)+'" placeholder="مثال: غرفة الجلوس"></div></div>'+
       r.wins.map(function(w,wi){return curtainWindowHtml(w,ri,wi,r.wins.length);}).join("")+
       '<div class="actions"><button class="btn alt" data-add-window>+ إضافة نافذة</button>'+(rooms.length>1?'<button class="btn danger" data-del-room>حذف الغرفة</button>':'')+'</div>'+
-      '<div class="subresult">إجمالي قماش الغرفة: <b>'+fmt(U.roomFabricTotal(r.wins.map(fabric)))+' متر</b></div>'+
+      '<div class="subresult" data-room-fabric>إجمالي قماش الغرفة: <b>'+fmt(U.roomFabricTotal(r.wins.map(fabric)))+' متر</b></div>'+
       '<div class="panel" style="margin-top:12px"><h3>أسعار وتكلفة الغرفة</h3><div class="grid">'+
       priceField("fab","سعر متر القماش")+priceField("chf","سعر متر الشيفون")+priceField("vel","سعر متر المخمل")+priceField("tail","أجور الخياط للمتر")+priceField("lin","سعر متر البطانة")+priceField("ltail","أجور خياطة البطانة للمتر")+priceField("inst","أجور التركيب لكل طبقة/نافذة")+priceField("ring","سعر الحلقة الواحدة")+priceField("bases","عدد القواعد")+priceField("basev","سعر القاعدة الواحدة")+
-      '</div><div class="result">'+(breakdown||"أدخل القياسات والأسعار لعرض التفاصيل.")+'<div>إجمالي الغرفة: <strong>'+fmt(c.total)+'</strong></div></div></div></section>';
+      '</div><div class="result" data-room-cost><div data-breakdown>'+(breakdown||"أدخل القياسات والأسعار لعرض التفاصيل.")+'</div><div>إجمالي الغرفة: <strong>'+fmt(c.total)+'</strong></div></div></div></section>';
   }
   function curtain(){
     var html='<div class="panel"><h2>حساب الستائر القماشية</h2><p class="muted">يمكنك إضافة عدة غرف، وداخل كل غرفة عدة نوافذ. الحساب يستعمل نفس دوال القياس والتكلفة الأصلية.</p></div>'+
@@ -95,14 +95,21 @@
     var wi=el.getAttribute("data-w"),key=el.getAttribute("data-k");if(wi===null||!key)return;
     var w=r.wins[+wi];if(!w)return;
     w[key]=el.type==="checkbox"?el.checked:el.value;
+    var structural=key==="model"||key==="lay"||key==="velvet"||key==="lining"||key==="hb";
     if(key==="model"&&MODEL_FULL[w.model])w.full=MODEL_FULL[w.model];
-    if(key==="model"||key==="lay"||key==="velvet"||key==="lining"||key==="hb"){render();return;}
+    if(structural&&rerender){render();return;}
     refreshRoom(ri);
   }
   function refreshRoom(ri){
-    var el=mount.querySelector('[data-room="'+ri+'"]');if(!el)return;
-    var replacement=document.createElement("div");replacement.innerHTML=curtainRoomHtml(rooms[ri],ri);
-    el.replaceWith(replacement.firstElementChild);
+    var el=mount.querySelector('[data-room="'+ri+'"]'),r=rooms[ri];if(!el||!r)return;
+    var c=roomCalc(r),breakdown=c.rows.filter(function(x){return x[1]>0||x[4]>0;}).map(function(x){return '<div>'+esc(x[0])+': '+fmt(x[1])+' '+esc(x[3])+' × '+fmt(x[2])+' = <b>'+fmt(x[4])+'</b></div>';}).join("");
+    el.querySelectorAll("[data-window]").forEach(function(wel,wi){
+      var w=r.wins[wi],m=metrics(w),target=wel.querySelector("[data-window-summary]");
+      if(target)target.innerHTML='القماش المحسوب: <b>'+fmt(m.fabric)+' م</b> — '+(m.hasRings?'الحلقات: <b>'+m.rings+'</b> (6 لكل متر، والعدد زوجي)':'لا توجد حلقات لهذا الموديل')+(w.lining?' — البطانة الافتراضية: '+fmt(m.liningDefault)+' م':'');
+    });
+    var rf=el.querySelector("[data-room-fabric]");if(rf)rf.innerHTML='إجمالي قماش الغرفة: <b>'+fmt(U.roomFabricTotal(r.wins.map(fabric)))+' متر</b>';
+    var bd=el.querySelector("[data-breakdown]");if(bd)bd.innerHTML=breakdown||"أدخل القياسات والأسعار لعرض التفاصيل.";
+    var rc=el.querySelector("[data-room-cost]");if(rc){var total=rc.querySelector("strong");if(total)total.textContent=fmt(c.total);}
     var summary=mount.querySelector("#curtain-summary");if(summary)summary.innerHTML=curtainSummary();
   }
   function curtainSummary(){
