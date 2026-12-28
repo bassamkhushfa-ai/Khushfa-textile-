@@ -2793,7 +2793,7 @@
     else if(a==="matsave"){skMatSave();}
     else if(a==="matdel"&&cur){skMatDel(cur);}
     else if(a==="rolldel"&&cur){skRollDel(cur,b.getAttribute("data-rid"));}
-    else if(a==="rollwh"&&cur){var rid=b.getAttribute("data-rid"),rr=(cur.rolls||[]).filter(function(x){return x.id===rid;})[0];if(rr){var nw=prompt("رقم المستودع لهذا الرول (1 أو 2 أو 3)",String(rr.warehouse||cur.warehouse||"1"));if(nw!==null){nw=String(nw).trim();if(["1","2","3"].indexOf(nw)<0){alert("رقم المستودع يجب أن يكون 1 أو 2 أو 3");return;}rr.warehouse=nw;ledSave(LED.stk);skRender();}}}
+    else if(a==="rollwh"&&cur){var rid=b.getAttribute("data-rid"),staged=JSON.parse(JSON.stringify(cur)),rr=(staged.rolls||[]).filter(function(x){return x.id===rid;})[0];if(rr){var nw=prompt("رقم المستودع لهذا الرول (1 أو 2 أو 3)",String(rr.warehouse||staged.warehouse||"1"));if(nw!==null){nw=String(nw).trim();if(["1","2","3"].indexOf(nw)<0){alert("رقم المستودع يجب أن يكون 1 أو 2 أو 3");return;}rr.warehouse=nw;if(typeof window.__ksStockMetadataAtomic!=="function"){alert("المزامنة الآمنة لبيانات المستودع غير جاهزة؛ لم يتغير رقم المستودع.");return;}window.__ksStockMetadataAtomic(staged).then(function(){cur.rolls=staged.rolls;ledSave(LED.stk);skRender();}).catch(function(e){alert("لم يتم تغيير مستودع الرول؛ بقيت البيانات كما هي. "+String((e&&e.message)||e));});}}}
     else if(a==="in"&&cur){skIn(cur);}
     else if(a==="out"&&cur){skOut(cur);}
     else if(a==="adj"&&cur){skAdj(cur);}
