@@ -238,6 +238,25 @@
     }).then(function(result){atomicMovementPending=false;badge();return result;})
       .catch(function(error){atomicMovementPending=false;badge();throw error;});
   };
+  window.__ksArchiveMaterialAtomic=function(record){
+    if(!validOwnerSession(uid)||!fb||!syncReady||!navigator.onLine)return Promise.reject(new Error("material_archive_sync_not_ready"));
+    if(atomicPurchasePending||atomicMovementPending||atomicSalePending)return Promise.reject(new Error("stock_save_in_progress"));
+    if(!record||!record.id||!Array.isArray(record.rolls)||!record.rolls.length)return Promise.reject(new Error("invalid_material_archive_payload"));
+    atomicMovementPending=true;clearTimeout(timer);
+    var prior=syncTask||Promise.resolve();
+    return Promise.resolve(prior).then(function(){
+      if(!atomicMovementModule)atomicMovementModule=import("../workers/employee-gateway/src/roll-stock-firestore.mjs");
+      return atomicMovementModule;
+    }).then(function(mod){
+      var id=String(record.id),base=meta.stk&&meta.stk[id];
+      var api={doc:fb.doc,runTransaction:fb.runTransaction,serverTimestamp:fb.serverTimestamp};
+      var adapter=mod.createRollStockFirestore(api,fb.db,{role:"owner",uid:uid,workspaceId:uid});
+      return adapter.archiveLegacyMaterial({materialId:id,record:record,expectedU:base&&typeof base.u==="number"?base.u:null}).then(function(result){
+        meta.stk[id]={h:recordHash("stk",result.record),u:result.legacyStamp};saveMeta();return result;
+      });
+    }).then(function(result){atomicMovementPending=false;badge();return result;})
+      .catch(function(error){atomicMovementPending=false;badge();throw error;});
+  };
   window.__ksWarehouseTransferAtomic=function(record,rollId,fromWarehouse,toWarehouse,operationId){
     if(!validOwnerSession(uid)||!fb||!syncReady||!navigator.onLine)return Promise.reject(new Error("warehouse_transfer_sync_not_ready"));
     if(atomicPurchasePending||atomicMovementPending||atomicSalePending)return Promise.reject(new Error("stock_save_in_progress"));
