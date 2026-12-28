@@ -2138,22 +2138,42 @@
     }
     o.id=ledNewId();
     o.gid=String(gid);
-    o.rolls=[{id:"r"+o.id,name:"رول 1",open:String(o.open||"0"),warehouse:String(o.warehouse||"1")}];
-    skMat.push(o);
-    try{
-      ledSave(LED.stk);
-      var stored=JSON.parse(localStorage.getItem(SKM)||"[]");
-      var persisted=stored.some(function(x){
-        return x&&String(x.id)===String(o.id)&&String(x.gid)===String(gid);
-      });
-      if(!persisted)throw new Error("لم يتم العثور على المادة في البيانات المحفوظة");
-    }catch(saveError){
-      skMat.splice(skMat.indexOf(o),1);
-      alert("لم يتم حفظ المادة فعلياً. لم أعرض رسالة نجاح. السبب: "+(saveError&&saveError.message?saveError.message:"تعذر الوصول إلى التخزين"));
-      return;
+    var opening=fnum(o.open),rid="r"+o.id,movement=null;
+    /* The canonical ledger owns opening stock: keep the roll opening field at zero
+       and represent a positive opening quantity as one atomic inbound movement. */
+    o.rolls=[{id:rid,name:"رول 1",open:"0",warehouse:String(o.warehouse||"1"),buy:String(o.buy||"")}];
+    var savePromise;
+    if(opening>0){
+      if(typeof window.__ksMovementAtomic!=="function"){alert("الحفظ السحابي الذري غير جاهز؛ لم تتم إضافة المادة أو رصيدها.");return;}
+      movement={id:ledNewId(),mid:o.id,rid:rid,t:"in",q:String(opening),ts:Date.now(),d:ftoday(),note:"رصيد افتتاحي — إنشاء مادة"};
+      savePromise=window.__ksMovementAtomic({materialId:o.id,rollId:rid,record:movement,materialRecord:o});
+    }else{
+      if(typeof window.__ksStockMetadataAtomic!=="function"){alert("المزامنة الآمنة غير جاهزة؛ لم تتم إضافة المادة.");return;}
+      savePromise=window.__ksStockMetadataAtomic(o);
     }
-    stkGo("mats",gid);
-    alert("تمت إضافة المادة إلى المجموعة بنجاح.");
+    Promise.resolve(savePromise).then(function(){
+      skMat.push(o);
+      if(movement)skMov.push(movement);
+      try{
+        ledSave(LED.stk);
+        if(movement)ledSave(LED.mov);
+        var stored=JSON.parse(localStorage.getItem(SKM)||"[]");
+        var persisted=stored.some(function(x){return x&&String(x.id)===String(o.id)&&String(x.gid)===String(gid);});
+        if(!persisted)throw new Error("لم يتم العثور على المادة في البيانات المحلية بعد تأكيد الحفظ السحابي");
+        if(movement){
+          var storedMov=JSON.parse(localStorage.getItem(MOVKEY)||"[]");
+          if(!storedMov.some(function(x){return x&&String(x.id)===String(movement.id);}))throw new Error("لم يتم العثور على حركة الرصيد الافتتاحي محلياً");
+        }
+      }catch(saveError){
+        alert("تم اعتماد المادة سحابياً، لكن تعذّر تحديث النسخة المحلية. أعد تحميل التطبيق بعد اكتمال المزامنة. السبب: "+(saveError&&saveError.message?saveError.message:"تعذر الوصول إلى التخزين"));
+        return;
+      }
+      stkGo("mats",gid);
+      alert(opening>0?"تمت إضافة المادة ورصيدها الافتتاحي بحفظ ذري آمن.":"تمت إضافة المادة بحفظ سحابي آمن.");
+    }).catch(function(error){
+      alert("لم تتم إضافة المادة؛ لم يتغير المخزون. "+String((error&&error.message)||error));
+    });
+    return;
   }
   function skBlankPurchaseLine(){return {name:"",gid:"",q:"",buy:"",warehouse:"1"};}
   function skNewPurchaseDraft(){return {supplier:"",no:"",d:ftoday(),notes:"",lines:[skBlankPurchaseLine()]};}
