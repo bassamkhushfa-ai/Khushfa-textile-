@@ -1222,3 +1222,105 @@ test("concurrent different sales cannot oversell the same roll", async () => {
   assert.equal(Number(saleA.exists()) + Number(saleB.exists()), 1);
   assert.equal(Number(movementA.exists()) + Number(movementB.exists()), 1);
 });
+
+
+test("material archive requires every active roll at zero and atomically tombstones the material and its rolls", async () => {
+  const materialId = "mat-archive-atomic";
+  const record = {
+    id: materialId, name: "Archive test material",
+    rolls: [
+      { id: "archive-roll-a", name: "Roll A", warehouse: "1" },
+      { id: "archive-roll-b", name: "Roll B", warehouse: "2" }
+    ]
+  };
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(materialId, "archive-roll-a")), {
+      materialId, rollId: "archive-roll-a", available: 0, revision: 2,
+      updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: "archive-seed-a"
+    });
+    await setDoc(doc(db, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(materialId, "archive-roll-b")), {
+      materialId, rollId: "archive-roll-b", available: 0, revision: 5,
+      updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: "archive-seed-b"
+    });
+    await setDoc(doc(db, "workspaces", WORKSPACE, "stockMovements", "archive-historical-movement"), {
+      movementId: "archive-historical-movement", materialId, rollId: "archive-roll-a",
+      type: "out", quantity: 3, previousAvailable: 3, nextAvailable: 0,
+      revision: 2, operationId: "old-sale", reason: "sale-invoice",
+      actorUid: WORKSPACE, createdAt: new Date()
+    });
+    await setDoc(doc(db, "users", WORKSPACE, "stk", materialId), {
+      u: 10, del: false, d: JSON.stringify(record)
+    });
+  });
+  const result = await service().archiveLegacyMaterial({ materialId, record, expectedU: 10 });
+  assert.equal(result.archived, true);
+  assert.deepEqual(result.rollIds.sort(), ["archive-roll-a", "archive-roll-b"]);
+  const [materialArchive, rollA, rollB, stock, history] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMaterialArchives", materialId)),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockRollArchives", rollBalanceDocumentId(materialId, "archive-roll-a"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockRollArchives", rollBalanceDocumentId(materialId, "archive-roll-b"))),
+    getDoc(doc(ownerDb, "users", WORKSPACE, "stk", materialId)),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "archive-historical-movement"))
+  ]);
+  assert.equal(materialArchive.exists(), true);
+  assert.equal(materialArchive.data().rollIds.length, 2);
+  assert.equal(rollA.exists(), true);
+  assert.equal(rollB.exists(), true);
+  assert.equal(JSON.parse(stock.data().d).archived, true);
+  assert.equal(JSON.parse(stock.data().d).rolls.every(roll => roll.archived === true), true);
+  assert.equal(history.exists(), true);
+  await assert.rejects(service().postMovement({
+    materialId, rollId: "archive-new-roll", movementId: "archive-blocked-in",
+    type: "in", quantity: 4
+  }), error => error.code === "material_archived");
+  await assert.rejects(service().postPurchase({
+    purchaseId: "archive-blocked-purchase",
+    lines: [{ materialId, rollId: "archive-new-purchase-roll", quantity: 4, unitCost: 1, warehouse: "1" }]
+  }), error => error.code === "material_archived");
+  await assert.rejects(service().postSale({
+    saleId: "archive-blocked-sale",
+    lines: [{ materialId, rollId: "archive-roll-a", quantity: 1 }]
+  }), error => error.code === "material_archived");
+  await assert.rejects(service().transfer({
+    materialId, fromRollId: "archive-roll-a", toRollId: "archive-roll-b",
+    operationId: "archive-blocked-transfer", quantity: 1
+  }), error => error.code === "material_archived");
+  const staged = { ...record, rolls: record.rolls.map(roll => ({ ...roll, warehouse: "3" })) };
+  await assert.rejects(service().moveRollWarehouse({
+    materialId, rollId: "archive-roll-a", operationId: "archive-blocked-warehouse",
+    fromWarehouse: "1", toWarehouse: "3", record: staged, expectedU: result.legacyStamp
+  }), error => error.code === "material_archived");
+  await assert.rejects(service().archiveLegacyRoll({
+    materialId, rollId: "archive-roll-a", record: result.record, expectedU: result.legacyStamp
+  }), error => error.code === "material_archived");
+  await assert.rejects(service().syncLegacyStock({
+    id: materialId, record: result.record, expectedU: result.legacyStamp
+  }), error => error.code === "material_archived");
+});
+
+test("material archive rejects nonzero stock without creating tombstones or changing legacy metadata", async () => {
+  const materialId = "mat-archive-nonzero";
+  const record = { id: materialId, rolls: [{ id: "archive-nonzero-roll", warehouse: "1" }] };
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(materialId, "archive-nonzero-roll")), {
+      materialId, rollId: "archive-nonzero-roll", available: 2.5, revision: 1,
+      updatedAt: new Date(), updatedBy: WORKSPACE, lastMovementId: "nonzero-seed"
+    });
+    await setDoc(doc(db, "users", WORKSPACE, "stk", materialId), {
+      u: 4, del: false, d: JSON.stringify(record)
+    });
+  });
+  await assert.rejects(service().archiveLegacyMaterial({
+    materialId, record, expectedU: 4
+  }), error => error.code === "material_archive_stock_not_zero");
+  const [materialArchive, rollArchive, stock] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMaterialArchives", materialId)),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockRollArchives", rollBalanceDocumentId(materialId, "archive-nonzero-roll"))),
+    getDoc(doc(ownerDb, "users", WORKSPACE, "stk", materialId))
+  ]);
+  assert.equal(materialArchive.exists(), false);
+  assert.equal(rollArchive.exists(), false);
+  assert.equal(JSON.parse(stock.data().d).archived, undefined);
+});
