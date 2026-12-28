@@ -180,7 +180,7 @@ test('archived rolls are excluded from stock editing, manual movement, sale allo
   assert.ok(originalApp.includes('(m.rolls||[]).filter(function(r){return r&&!r.archived;})'), 'roll editor should hide archived rolls');
   const outStart = originalApp.indexOf('function skOut(m){');
   const adjStart = originalApp.indexOf('function skAdj(m){');
-  const invoiceStart = originalApp.indexOf('function skAllocateDraftLine(');
+  const invoiceStart = originalApp.indexOf('function skAllocPanel(');
   assert.ok(outStart >= 0 && adjStart > outStart, 'manual stock-out handler should exist');
   assert.ok(originalApp.slice(outStart, adjStart).includes('return r&&!r.archived;'), 'manual stock-out selector should hide archived rolls');
   assert.ok(invoiceStart >= 0 && originalApp.slice(invoiceStart).includes('return r&&!r.archived;'), 'invoice allocation selector should hide archived rolls');
