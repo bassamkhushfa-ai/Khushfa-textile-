@@ -34,6 +34,15 @@ test('preview loads only local app scripts and blocks network connections', () =
   assert.doesNotMatch(html, /https:\/\//);
 });
 
+test('preview test launcher opens the material picker and reseeds demo inventory for stale preview sessions', () => {
+  assert.match(html, /khushfa-preview-seeded-v2/);
+  assert.match(html, /put\("khushfa-skm-v1",\[\{id:"demo-material-balman-1"/);
+  assert.match(html, /var picker=document\.querySelector\("\.skov #skPr"\)/);
+  assert.match(html, /picker\.querySelector\('\[data-mid="demo-material-balman-1"\]'\)/);
+  assert.doesNotMatch(html, /click\('\.skov \[data-mid="demo-material-balman-1"\]'\)/);
+  assert.match(html, /لم تفتح نافذة اختيار المادة/);
+});
+
 test('isolated preview uses a local-only sale bridge and never connects to Firebase', () => {
   assert.match(html, /id="khushfa-preview-sale-bridge"/);
   assert.match(html, /window\.__ksSaleAtomic=function\(request\)/);
