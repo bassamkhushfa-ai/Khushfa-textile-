@@ -376,6 +376,30 @@ main{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important}
     });
   };
 })();</script>
+<script id="khushfa-preview-stock-bridges">(function(){
+  /* Local-only test doubles. These never connect to Firebase or production data. */
+  window.__ksStockMetadataAtomic=function(record){
+    return new Promise(function(resolve,reject){
+      try{if(!record||!record.id||!Array.isArray(record.rolls))throw new Error("preview_invalid_stock_record");
+        var log=JSON.parse(localStorage.getItem("khushfa-preview-stock-operations")||"[]");
+        log.push({kind:"metadata",id:String(record.id),at:Date.now(),previewOnly:true});
+        localStorage.setItem("khushfa-preview-stock-operations",JSON.stringify(log.slice(-100)));
+        resolve({id:String(record.id),legacyStamp:Date.now(),previewOnly:true});
+      }catch(error){reject(error);}
+    });
+  };
+  window.__ksMovementAtomic=function(movement){
+    return new Promise(function(resolve,reject){
+      try{if(!movement||!movement.record||!movement.record.id)throw new Error("preview_invalid_stock_movement");
+        var log=JSON.parse(localStorage.getItem("khushfa-preview-stock-operations")||"[]");
+        if(log.some(function(item){return item.kind==="movement"&&item.id===String(movement.record.id);}))throw new Error("preview_duplicate_stock_movement");
+        log.push({kind:"movement",id:String(movement.record.id),materialId:String(movement.materialId),rollId:String(movement.rollId),quantity:Number(movement.record.q),at:Date.now(),previewOnly:true});
+        localStorage.setItem("khushfa-preview-stock-operations",JSON.stringify(log.slice(-100)));
+        resolve({movementId:String(movement.record.id),legacyStamp:Date.now(),previewOnly:true});
+      }catch(error){reject(error);}
+    });
+  };
+})();</script>
 <script src="js/photo-store.js"></script><script src="js/measurement-utils.js"></script><script src="js/customer-accounts.js"></script><script src="js/inventory-core.js"></script><script src="js/sales-core.js"></script><script src="js/currency-settings.js"></script><script src="js/customer-accounts-ui.js"></script><script src="js/measurement-app.js"></script>
 <script>(function(){var btn=document.getElementById("khStartTest");function click(s){var e=document.querySelector(s);if(!e)throw new Error("تعذر العثور على "+s);e.click();}btn.addEventListener("click",function(){try{window.khushfaOpenSection("sales");click('#stkView [data-act="newsale"]');click('#stkView [data-act="saleTypeSofa"]');click('#stkView [data-act="lnadd"]');var picker=document.querySelector(".skov #skPr");if(!picker)throw new Error("لم تفتح نافذة اختيار المادة");var item=picker.querySelector('[data-mid="demo-material-balman-1"]');if(!item)throw new Error("لم تظهر مادة بالمن 1 في قائمة الاختيار");document.getElementById("khPreviewBanner").scrollIntoView({behavior:"smooth",block:"start"});item.scrollIntoView({behavior:"smooth",block:"center"});item.focus();}catch(e){alert("تعذر بدء الاختبار: "+e.message);}});})();</script>
 </body>
