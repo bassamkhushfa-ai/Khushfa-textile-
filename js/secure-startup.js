@@ -46,6 +46,36 @@
     if (allowLogin) passwordInput.value = "";
   }
 
+  function installFreshOwnerStorage(uid) {
+    var original = window.localStorage;
+    var prefix = "khushfa:workspace-storage:v2:" + encodeURIComponent(uid) + ":";
+    function keys() {
+      var found = [];
+      for (var i = 0; i < original.length; i++) {
+        var key = original.key(i);
+        if (key && key.indexOf(prefix) === 0) found.push(key);
+      }
+      return found;
+    }
+    var scoped = {
+      get length() { return keys().length; },
+      key: function (i) { var k = keys()[Number(i)]; return k === undefined ? null : k.slice(prefix.length); },
+      getItem: function (key) { return original.getItem(prefix + String(key)); },
+      setItem: function (key, value) { original.setItem(prefix + String(key), String(value)); },
+      removeItem: function (key) { original.removeItem(prefix + String(key)); },
+      clear: function () { keys().forEach(function (key) { original.removeItem(key); }); }
+    };
+    Object.defineProperty(scoped, "workspaceSession", {
+      enumerable: false,
+      value: Object.freeze({ uid: uid, workspaceId: uid, role: "owner" })
+    });
+    Object.defineProperty(window, "localStorage", {
+      configurable: true, enumerable: true, value: Object.freeze(scoped)
+    });
+    window.KHUSHFA_WORKSPACE_SESSION = Object.freeze({ uid: uid, workspaceId: uid, role: "owner" });
+    window.KHUSHFA_DB_PREFIX = "khushfa:workspace-db:v2:" + encodeURIComponent(uid) + ":";
+  }
+
   function safeSegment(value) {
     return typeof value === "string" && value.trim() && !value.includes("/");
   }
@@ -213,31 +243,23 @@
   async function startOwnerApp(uid) {
     if (started || disposed) return;
     if (!safeSegment(uid)) throw new Error("تعذر التحقق من هوية المدير.");
-    installOwnerStorage(uid);
-    window.KHUSHFA_FIREBASE = Object.freeze({ firestoreApi: firestoreApi, db: db, session: window.KHUSHFA_WORKSPACE_SESSION });
     ownerUid = uid;
-    await prepareWorkspaceDatabases(uid);
+    if (mode === "warehouse") {
+      installOwnerStorage(uid);
+      await prepareWorkspaceDatabases(uid);
+    } else {
+      // New manager starts empty; legacy localStorage and IndexedDB remain untouched.
+      installFreshOwnerStorage(uid);
+    }
+    window.KHUSHFA_FIREBASE = Object.freeze({ firestoreApi: firestoreApi, db: db, session: window.KHUSHFA_WORKSPACE_SESSION });
     var scripts = mode === "warehouse" ? ["khushfa-wh-sales.js"] : [
-      "js/photo-store.js",
       "js/measurement-utils.js",
-      "js/customer-accounts.js",
-      "js/inventory-core.js",
-      "js/sales-core.js",
-      "js/currency-settings.js",
-      "js/customer-accounts-ui.js",
-      "js/measurement-app.js?v=107",
-      "js/firebase-sync.js",
-      "js/service-worker-register.js",
-      "js/emoji-compat.js",
-      "js/employee-catalog-stock-audit.js",
-      "js/employee-catalog-mapper.js",
-      "js/employee-catalog-publisher.js",
-      "js/manager-sale-requests.js"
+      "js/manager-app.js"
     ];
     for (var i = 0; i < scripts.length; i++) {
       await loadScript(scripts[i]);
-      if (scripts[i].indexOf("measurement-app.js") === 0 && typeof window.khushfaOpenSection !== "function") {
-        throw new Error("تم تحميل ملف التطبيق لكن لم تكتمل تهيئة الواجهة.");
+      if (scripts[i] === "js/manager-app.js" && typeof window.KhushfaManagerApp !== "object") {
+        throw new Error("تم تحميل واجهة المدير لكن لم تكتمل تهيئتها.");
       }
     }
     started = true;

@@ -11,6 +11,7 @@ const startup = fs.readFileSync(path.join(root, "js/secure-startup.js"), "utf8")
 const sync = fs.readFileSync(path.join(root, "js/firebase-sync.js"), "utf8");
 const photoStore = fs.readFileSync(path.join(root, "js/photo-store.js"), "utf8");
 const measurementApp = fs.readFileSync(path.join(root, "js/measurement-app.js"), "utf8");
+const managerApp = fs.readFileSync(path.join(root, "js/manager-app.js"), "utf8");
 const warehouseHtml = fs.readFileSync(path.join(root, "khushfa-wh-sales.html"), "utf8");
 
 test("index loads only the secure startup before app modules", () => {
@@ -52,31 +53,19 @@ test("account switches after startup force a clean page reload", () => {
   assert.ok(startup.includes("window.location.reload();"));
 });
 
-test("owner local storage is namespaced before legacy application modules load", () => {
-  const install = startup.indexOf("installOwnerStorage(uid)");
-  const scripts = startup.indexOf("var scripts = mode === \"warehouse\"");
-  const loop = startup.indexOf("await loadScript(scripts[i])");
-  assert.ok(install >= 0 && scripts > install && loop > scripts);
+test("fresh manager storage does not copy legacy localStorage or IndexedDB", () => {
+  const start = startup.indexOf("async function startOwnerApp");
+  const end = startup.indexOf("async function startEmployeeApp", start);
+  const body = startup.slice(start, end);
+  assert.ok(body.includes("installFreshOwnerStorage(uid)"));
+  assert.ok(body.includes('"js/measurement-utils.js"'));
+  assert.ok(body.includes('"js/manager-app.js"'));
+  assert.ok(!body.includes("prepareWorkspaceDatabases(uid)"));
+  assert.ok(!body.includes("installOwnerStorage(uid)"));
+  assert.ok(startup.includes("khushfa:workspace-storage:v2:"));
+  assert.ok(startup.includes("khushfa:workspace-db:v2:"));
+  assert.ok(startup.includes("Legacy localStorage and IndexedDB remain untouched."));
   assert.ok(startup.includes("khushfa:workspace-storage:v1:"));
-  assert.ok(startup.includes("__legacy_owner_migration_v1__"));
-  assert.ok(startup.includes("__khushfa_legacy_owner_uid_v1__"));
-  assert.ok(startup.includes("legacyOwnerUid === uid"));
-  assert.ok(startup.includes("window.KHUSHFA_LEGACY_OWNER_UID = legacyOwnerUid"));
-});
-
-test("photo and sofa IndexedDB stores are isolated and migrated before app modules load", () => {
-  const prepare = startup.indexOf("await prepareWorkspaceDatabases(uid)");
-  const scripts = startup.indexOf("var scripts = mode");
-  assert.ok(prepare >= 0 && scripts > prepare);
-  assert.ok(startup.includes("khushfa:workspace-db:v1:"));
-  assert.ok(startup.includes("__khushfa_idb_migration_v1__"));
-  assert.ok(startup.includes("window.KHUSHFA_LEGACY_OWNER_UID === uid"));
-  assert.ok(startup.includes("Legacy IndexedDB is shared and may be copied into only its claimed owner workspace."));
-  assert.ok(startup.includes("var existingKeys = store.getAllKeys()"));
-  assert.ok(startup.includes("existingKeys.result.length === 0"));
-  assert.ok(startup.includes("Never overwrite a workspace database that already contains user data."));
-  assert.ok(photoStore.includes('(g.KHUSHFA_DB_PREFIX || "") + "khushfa-measure"'));
-  assert.ok(measurementApp.includes('(window.KHUSHFA_DB_PREFIX || "") + "khushfa-sofa"'));
 });
 
 test("startup and sync do not enable shared persistent Firestore cache", () => {
@@ -163,18 +152,13 @@ test("legacy warehouse storage keys are isolated by the owner workspace before t
   assert.ok(startup.includes('var target = prefix + key'));
 });
 
-test("curtain and roller calculation utility loads before the owner measurement app", () => {
+test("shared curtain and roller algorithms load before the clean manager interface", () => {
   const start = startup.indexOf('var scripts = mode === "warehouse"');
   const end = startup.indexOf("];", start);
-  const ownerScripts = startup.slice(start, end);
-  const utilsIndex = ownerScripts.indexOf('"js/measurement-utils.js"');
-  const appIndex = ownerScripts.indexOf('"js/measurement-app.js');
-  assert.ok(start >= 0 && end > start);
-  assert.ok(utilsIndex >= 0 && appIndex > utilsIndex);
-  assert.ok(startup.includes("await loadScript(scripts[i])"));
-  assert.ok(measurementApp.includes("var measureUtils=window.KhushfaMeasureUtils"));
-  assert.ok(measurementApp.includes("measureUtils.curtainWindowCost"));
-  assert.ok(measurementApp.includes("measureUtils.curtainRoomPrice"));
+  const scripts = startup.slice(start, end);
+  assert.ok(scripts.indexOf('"js/measurement-utils.js"') < scripts.indexOf('"js/manager-app.js"'));
+  assert.ok(managerApp.includes("U.curtainWindowCost"));
+  assert.ok(managerApp.includes("U.curtainRoomPrice"));
 });
 
 test("isolated roll-cut preview loads the same calculation utility before its app", () => {

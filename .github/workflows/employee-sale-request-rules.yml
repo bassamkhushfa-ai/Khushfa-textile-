@@ -8,6 +8,8 @@ on:
       - "index.html"
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
+      - "js/manager-app.js"
+      - "workers/employee-gateway/test/manager-app.test.cjs"
       - "js/employee-app.js"
       - "js/employee-request-history.js"
       - "workers/employee-gateway/test/employee-app.test.cjs"
@@ -32,6 +34,8 @@ on:
       - "index.html"
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
+      - "js/manager-app.js"
+      - "workers/employee-gateway/test/manager-app.test.cjs"
       - "js/firebase-sync.js"
       - "workers/employee-gateway/test/firebase-sync-owner-guard.test.cjs"
       - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
@@ -106,6 +110,8 @@ on:
       - "index.html"
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
+      - "js/manager-app.js"
+      - "workers/employee-gateway/test/manager-app.test.cjs"
       - "js/employee-app.js"
       - "js/employee-catalog-publisher.js"
       - "js/manager-sale-requests.js"
@@ -202,6 +208,8 @@ jobs:
         run: npm run test:workspace-auth
       - name: Run fail-closed auth bootstrap tests
         run: npm run test:auth-bootstrap
+      - name: Run fresh manager interface tests
+        run: npm run test:manager-app
       - name: Run secure startup shell regression tests
         run: npm run test:secure-startup-shell
       - name: Run per-user local storage isolation tests
