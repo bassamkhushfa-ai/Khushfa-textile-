@@ -83,3 +83,50 @@ test("manager saves and reloads curtain/roller snapshots through owner-only reco
  assert.ok(app.includes("payload:{pieces:pieces"));
  assert.doesNotMatch(app,/localStorage|indexedDB|khushfa-jobs-v1/);
 });
+
+
+test("measurement record adapter saves one owner-scoped immutable snapshot",async()=>{
+ const vm=require("node:vm");
+ const source=fs.readFileSync(path.join(root,"js/measurement-records.js"),"utf8");
+ const calls=[];
+ const api={
+  collection:(...a)=>({kind:"collection",args:a}),
+  doc:(ref)=>({id:"generated-record",parent:ref}),
+  setDoc:async(ref,data)=>calls.push({ref,data}),
+  serverTimestamp:()=>({serverTimestamp:true}),
+  query:(...a)=>({kind:"query",args:a}),
+  orderBy:(...a)=>({kind:"orderBy",args:a}),
+  limit:(...a)=>({kind:"limit",args:a}),
+  getDocs:async()=>({docs:[]})
+ };
+ const window={KHUSHFA_FIREBASE:{db:{name:"workspace-db"},firestoreApi:api,session:{uid:"owner-1",workspaceId:"owner-1",role:"owner"}}};
+ vm.runInNewContext(source,{window});
+ const records=window.KhushfaMeasurementRecords;
+ const id=await records.save({type:"curtain",title:"بيت أحمد",payload:{rooms:[{name:"صالون"}]},result:{total:125}});
+ assert.equal(id,"generated-record");
+ assert.equal(calls.length,1);
+ assert.deepEqual(calls[0].ref.parent.args,["workspaces","owner-1","measurementRecords"]);
+ assert.equal(calls[0].data.ownerUid,"owner-1");
+ assert.equal(calls[0].data.recordId,"generated-record");
+ assert.equal(calls[0].data.type,"curtain");
+ assert.deepEqual(JSON.parse(JSON.stringify(calls[0].data.payload)),{rooms:[{name:"صالون"}]});
+ assert.equal(calls[0].data.schemaVersion,1);
+ assert.equal(typeof calls[0].data.createdAt,"object");
+ assert.equal(typeof calls[0].data.updatedAt,"object");
+ assert.equal(typeof records.update,"undefined");
+ assert.equal(typeof records.delete,"undefined");
+});
+
+test("measurement record adapter fails closed for employees and oversized snapshots",async()=>{
+ const vm=require("node:vm");
+ const source=fs.readFileSync(path.join(root,"js/measurement-records.js"),"utf8");
+ let writes=0;
+ const api={collection:()=>({}),doc:()=>({id:"x"}),setDoc:async()=>{writes++;},serverTimestamp:()=>({})};
+ const employeeWindow={KHUSHFA_FIREBASE:{db:{},firestoreApi:api,session:{uid:"staff-1",workspaceId:"owner-1",role:"employee"}}};
+ vm.runInNewContext(source,{window:employeeWindow});
+ await assert.rejects(employeeWindow.KhushfaMeasurementRecords.save({type:"roller",title:"اختبار",payload:{},result:{}}),/manager_measurement_workspace_required/);
+ const ownerWindow={KHUSHFA_FIREBASE:{db:{},firestoreApi:api,session:{uid:"owner-1",workspaceId:"owner-1",role:"owner"}}};
+ vm.runInNewContext(source,{window:ownerWindow});
+ await assert.rejects(ownerWindow.KhushfaMeasurementRecords.save({type:"roller",title:"اختبار",payload:{large:"x".repeat(700001)},result:{}}),/measurement_record_too_large/);
+ assert.equal(writes,0);
+});
