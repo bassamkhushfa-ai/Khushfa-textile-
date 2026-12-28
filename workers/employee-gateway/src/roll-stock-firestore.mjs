@@ -37,6 +37,7 @@ export function createRollStockFirestore(api, db, session) {
   const saleRef = saleId => api.doc(db, ...root, "stockSales", saleId);
   const saleStateRef = saleId => api.doc(db, ...root, "stockSaleStates", saleId);
   const saleStateChangeRef = changeId => api.doc(db, ...root, "stockSaleStateChanges", changeId);
+  const archiveRef = (materialId, rollId) => api.doc(db, ...root, "stockRollArchives", rollBalanceDocumentId(materialId, rollId));
 
   async function postMovement(args) {
     const materialId = safeId(args.materialId);
@@ -86,10 +87,11 @@ export function createRollStockFirestore(api, db, session) {
       entry.ref = api.doc(db, "users", session.uid, entry.collection, entry.id);
     });
     return api.runTransaction(db, async transaction => {
-      const [balanceSnap, movementSnap, legacySnaps] = await Promise.all([
-        transaction.get(balRef), transaction.get(ref),
+      const [balanceSnap, movementSnap, archiveSnap, legacySnaps] = await Promise.all([
+        transaction.get(balRef), transaction.get(ref), transaction.get(archiveRef(materialId, rollId)),
         Promise.all(legacyEntries.map(entry => transaction.get(entry.ref)))
       ]);
+      if (archiveSnap.exists()) fail("roll_archived");
       if (movementSnap.exists()) fail("stock_movement_already_exists");
       let update;
       if (!balanceSnap.exists()) {
@@ -340,9 +342,11 @@ export function createRollStockFirestore(api, db, session) {
     const balRef = balanceRef(materialId, rollId);
     const legacyRef = api.doc(db, "users", session.uid, "stk", materialId);
     return api.runTransaction(db, async transaction => {
-      const [balanceSnap, legacySnap] = await Promise.all([
-        transaction.get(balRef), transaction.get(legacyRef)
+      const archiveDocumentRef = archiveRef(materialId, rollId);
+      const [balanceSnap, legacySnap, archiveSnap] = await Promise.all([
+        transaction.get(balRef), transaction.get(legacyRef), transaction.get(archiveDocumentRef)
       ]);
+      if (archiveSnap.exists()) fail("legacy_roll_already_archived");
       if (!balanceSnap.exists()) fail("roll_balance_not_migrated");
       const balance = balanceSnap.data();
       if (!Number.isFinite(Number(balance.available)) || Number(balance.available) < -0.0001) {
@@ -364,6 +368,9 @@ export function createRollStockFirestore(api, db, session) {
       target.archivedAt = new Date().toISOString();
       target.archivedBy = session.uid;
       const legacyStamp = Math.max(Date.now(), (expectedU ?? 0) + 1);
+      transaction.set(archiveDocumentRef, {
+        materialId, rollId, archivedAt: api.serverTimestamp(), archivedBy: session.uid
+      });
       transaction.set(legacyRef, { u: legacyStamp, del: false, d: JSON.stringify(record) });
       return { materialId, rollId, available: Number(balance.available), legacyStamp, archived: true, record };
     });
@@ -430,12 +437,14 @@ export function createRollStockFirestore(api, db, session) {
         unique.set(key, { ...line, key, ref: balanceRef(line.materialId, line.rollId) });
       }
       const entries = [...unique.entries()].sort(([a], [b]) => a.localeCompare(b));
-      const [saleSnap, stateSnap, balanceSnaps, legacySnap] = await Promise.all([
+      const [saleSnap, stateSnap, balanceSnaps, archiveSnaps, legacySnap] = await Promise.all([
         transaction.get(saleDocumentRef),
         transaction.get(stateDocumentRef),
         Promise.all(entries.map(([, entry]) => transaction.get(entry.ref))),
+        Promise.all(entries.map(([, entry]) => transaction.get(archiveRef(entry.materialId, entry.rollId)))),
         legacy ? transaction.get(legacy.ref) : Promise.resolve(null)
       ]);
+      if (archiveSnaps.some(snap => snap.exists())) fail("roll_archived");
       if (saleSnap.exists()) fail("stock_sale_already_exists");
       if (stateSnap.exists()) fail("stock_sale_state_already_exists");
       if (legacy) assertLegacySaleBaseline(legacy, legacySnap);
@@ -547,7 +556,11 @@ export function createRollStockFirestore(api, db, session) {
         const rollId = key.slice(split + 1);
         return { key, materialId, rollId, ref: balanceRef(materialId, rollId) };
       });
-      const balanceSnaps = await Promise.all(entries.map(entry => transaction.get(entry.ref)));
+      const [balanceSnaps, archiveSnaps] = await Promise.all([
+        Promise.all(entries.map(entry => transaction.get(entry.ref))),
+        Promise.all(entries.map(entry => transaction.get(archiveRef(entry.materialId, entry.rollId))))
+      ]);
+      if (archiveSnaps.some(snap => snap.exists())) fail("roll_archived");
       const balances = {};
       entries.forEach((entry, index) => {
         if (!balanceSnaps[index].exists()) fail("roll_balance_not_migrated");
@@ -613,10 +626,12 @@ export function createRollStockFirestore(api, db, session) {
     const sourceRef = balanceRef(materialId, fromRollId);
     const targetRef = balanceRef(materialId, toRollId);
     return api.runTransaction(db, async transaction => {
-      const [sourceSnap, targetSnap, outSnap, inSnap] = await Promise.all([
+      const [sourceSnap, targetSnap, outSnap, inSnap, sourceArchiveSnap, targetArchiveSnap] = await Promise.all([
         transaction.get(sourceRef), transaction.get(targetRef),
-        transaction.get(outRef), transaction.get(inRef)
+        transaction.get(outRef), transaction.get(inRef),
+        transaction.get(archiveRef(materialId, fromRollId)), transaction.get(archiveRef(materialId, toRollId))
       ]);
+      if (sourceArchiveSnap.exists() || targetArchiveSnap.exists()) fail("roll_archived");
       if (outSnap.exists() || inSnap.exists()) fail("stock_transfer_already_exists");
       if (!sourceSnap.exists() || !targetSnap.exists()) fail("roll_balance_not_migrated");
       const balances = {
