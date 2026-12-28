@@ -2238,7 +2238,7 @@
     var invNo=d.no||("PUR-"+Date.now()),savedLines=[],now=Date.now(),touched={},movementWrites=[];
     lines.forEach(function(l){
       var group=skGrpBy(l.gid);
-      var m=nextMat.filter(function(x){return !x.external&&String(x.gid)===String(group.id)&&invNorm(x.name)===invNorm(l.name);})[0];
+      var m=nextMat.filter(function(x){return !x.external&&!x.archived&&String(x.gid)===String(group.id)&&invNorm(x.name)===invNorm(l.name);})[0];
       if(!m){m={id:ledNewId(),gid:String(group.id),name:l.name,num:"",warehouse:l.warehouse,open:"0",buy:String(l.buy),ws:"",rt:"",min:"",rolls:[]};nextMat.push(m);}
       else m.buy=String(l.buy);
       m.rolls=Array.isArray(m.rolls)?m.rolls:[];
