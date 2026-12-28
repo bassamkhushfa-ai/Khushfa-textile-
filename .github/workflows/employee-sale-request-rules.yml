@@ -63,6 +63,10 @@ on:
       - "workers/employee-gateway/test/roll-cut-preview-isolation.test.cjs"
       - "workers/employee-gateway/test/roll-cut-app-preview-isolation.test.cjs"
       - "workers/employee-gateway/src/roll-stock-firestore.mjs"
+      - "workers/employee-gateway/src/material-archive-plan.mjs"
+      - "workers/employee-gateway/test/material-archive-plan.test.mjs"
+      - "workers/employee-gateway/src/material-archive-plan.mjs"
+      - "workers/employee-gateway/test/material-archive-plan.test.mjs"
       - "workers/employee-gateway/test/roll-stock-firestore.test.mjs"
       - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
       - "workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
@@ -182,6 +186,8 @@ jobs:
         run: npm run test:legacy-purchase-command
       - name: Run read-only stock integrity audit tests
         run: npm run test:stock-audit
+      - name: Run material archive preflight tests
+        run: npm run test:material-archive-plan
       - name: Run legacy roll migration report tests
         run: npm run test:roll-stock-migration-report
       - name: Run workspace authentication contract tests
