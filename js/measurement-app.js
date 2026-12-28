@@ -2126,31 +2126,34 @@
     var o={gid:gid,name:name,num:g("mNum").value.trim(),warehouse:g("mWarehouse").value,open:g("mOpen")?g("mOpen").value:(m?String(m.open||""):""),buy:skReadPriceUsd("mBuy"),ws:skReadPriceUsd("mWs"),rt:skReadPriceUsd("mRt"),min:g("mMin").value},bad=false;
     ["open","buy","ws","rt","min"].forEach(function(k){if(o[k]!==""&&fnum(o[k])<0)bad=true;});
     if(bad){alert("القيم يجب ألا تكون سالبة");return;}
-    var savedMaterialId=m?m.id:"",savedRollId="";
-    if(m){for(var k in o)if(k!=="open")m[k]=o[k];}
-    else{
-      /* A new-material form always creates a distinct material record.
-         Adding rolls to an existing material is handled by the dedicated add-roll action. */
-      o.id=ledNewId();
-      o.gid=String(gid);
-      o.rolls=[{id:"r"+o.id,name:"رول 1",open:String(o.open||"0"),warehouse:String(o.warehouse||"1")}];
-      skMat.push(o);
-      savedMaterialId=o.id;
+    if(m){
+      var staged=Object.assign({},m,o);
+      if(typeof window.__ksStockMetadataAtomic!=="function"){alert("المزامنة الآمنة لبيانات المادة غير جاهزة؛ لم يتم اعتماد التعديل.");return;}
+      window.__ksStockMetadataAtomic(staged).then(function(){
+        for(var k in o)m[k]=o[k];
+        try{ledSave(LED.stk);}catch(e){alert("تم حفظ بيانات المادة سحابياً، لكن تعذّر تحديث النسخة المحلية. أعد تحميل التطبيق بعد اكتمال المزامنة.");return;}
+        stkGo("mats",gid);alert("تم حفظ تعديلات المادة ومزامنتها بأمان.");
+      }).catch(function(e){alert("لم يتم حفظ تعديل المادة؛ بقيت البيانات كما هي. "+String((e&&e.message)||e));});
+      return;
     }
+    o.id=ledNewId();
+    o.gid=String(gid);
+    o.rolls=[{id:"r"+o.id,name:"رول 1",open:String(o.open||"0"),warehouse:String(o.warehouse||"1")}];
+    skMat.push(o);
     try{
       ledSave(LED.stk);
       var stored=JSON.parse(localStorage.getItem(SKM)||"[]");
       var persisted=stored.some(function(x){
-        if(!x||String(x.id)!==String(savedMaterialId)||String(x.gid)!==String(gid))return false;
-        return !savedRollId||(Array.isArray(x.rolls)&&x.rolls.some(function(r){return r&&String(r.id)===String(savedRollId);}));
+        return x&&String(x.id)===String(o.id)&&String(x.gid)===String(gid);
       });
       if(!persisted)throw new Error("لم يتم العثور على المادة في البيانات المحفوظة");
     }catch(saveError){
+      skMat.splice(skMat.indexOf(o),1);
       alert("لم يتم حفظ المادة فعلياً. لم أعرض رسالة نجاح. السبب: "+(saveError&&saveError.message?saveError.message:"تعذر الوصول إلى التخزين"));
       return;
     }
     stkGo("mats",gid);
-    alert(m?"تم حفظ تعديلات المادة.":"تمت إضافة المادة إلى المجموعة بنجاح.");
+    alert("تمت إضافة المادة إلى المجموعة بنجاح.");
   }
   function skBlankPurchaseLine(){return {name:"",gid:"",q:"",buy:"",warehouse:"1"};}
   function skNewPurchaseDraft(){return {supplier:"",no:"",d:ftoday(),notes:"",lines:[skBlankPurchaseLine()]};}
