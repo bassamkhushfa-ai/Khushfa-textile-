@@ -56,6 +56,10 @@ const { chromium } = require("playwright");
   assert.equal(await page.locator("#rp").inputValue(), "20");
   assert.equal(await page.locator("#ri").inputValue(), "7");
   assert.equal(await page.locator("#rcost").inputValue(), "9");
+  const restoredRollerSummary = await page.locator("#rres").innerText();
+  assert.match(restoredRollerSummary, /40/);
+  assert.match(restoredRollerSummary, /18/);
+  assert.match(restoredRollerSummary, /47/);
   assert.equal(await page.locator('#rparts [data-w="0"]').inputValue(), "100");
   assert.equal(await page.locator('#rparts [data-h="0"]').inputValue(), "100");
 

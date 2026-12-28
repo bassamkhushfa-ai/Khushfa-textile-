@@ -5,7 +5,7 @@
   var mount = document.getElementById("khushfaApp");
   if (!U || !mount) throw new Error("تعذر تهيئة واجهة المدير أو وحدة الحسابات.");
   var page = "home", pieces = [{ width: "", height: "" }], toolsContainer = null, savedRecords = [];
-  var rollerPrice = "", rollerInstall = "", rollerUnitCost = "", rollerProductId = "";
+  var rollerPrice = "", rollerInstall = "", rollerUnitCost = "", rollerProductId = "", rollerSavedResult = null;
   var ROLLER_PRODUCTS = [{id:"zeniz",name:"رول زينيز",cost:9},{id:"anc",name:"رول ANC",cost:8.5},{id:"wam",name:"رول WAM",cost:10},{id:"zeniz-heavy",name:"دبل رول زينيز تقيل",cost:13},{id:"zeniz-double",name:"دبل رول زينيز",cost:12},{id:"mixed-double",name:"دبل رول مشكل",cost:14}];
   var MODELS = ["زم عادي", "حلق", "ستارة ويفي", "فنارات"];
   var MODEL_FULL = {"زم عادي":"2","حلق":"2.5","ستارة ويفي":"3","فنارات":"2.5"};
@@ -46,13 +46,14 @@
       pieces=Array.isArray(record.payload.pieces)&&record.payload.pieces.length?record.payload.pieces:[{width:"",height:""}];
       rollerPrice=record.payload.rollerPrice||"";rollerInstall=record.payload.rollerInstall||"";
       rollerUnitCost=record.payload.rollerUnitCost||"";rollerProductId=record.payload.rollerProductId||"";
+      rollerSavedResult=record.result||null;
       page="roller";
     }
     render();
   }
   function home(){
     var v=build('<div class="panel"><h2>مرحباً بك</h2><p class="muted">بداية جديدة دون استيراد فواتير أو أرصدة أو حركات مخزون قديمة.</p></div><div class="cards" style="margin-top:12px"><button class="card" data-page="curtain"><span>🪟</span><b>الستائر القماشية</b><small>حساب متعدد الغرف والنوافذ مع تفاصيل القماش والبطانة والمخمل والسيخ والتكلفة.</small></button><button class="card" data-page="roller"><span>▤</span><b>ستائر الرول</b><small>حساب مساحة القطع والحد الأدنى للمساحة والتكلفة.</small></button></div><div class="panel" style="margin-top:12px"><h3>الحسابات المحفوظة</h3><div id="saved-records" class="muted">جارٍ تحميل الحسابات...</div></div><div class="panel" style="margin-top:12px"><b>ملاحظة</b><p class="muted">الحسابات تحفظ في مساحة المدير فقط، ولا ترتبط بالمخزون أو الفواتير.</p></div>');
-    v.body.querySelectorAll("[data-page]").forEach(function(b){b.onclick=function(){page=b.getAttribute("data-page");render();};});
+    v.body.querySelectorAll("[data-page]").forEach(function(b){b.onclick=function(){page=b.getAttribute("data-page");if(page==="roller")rollerSavedResult=null;render();};});
     var listEl=v.body.querySelector("#saved-records");
     v.body.addEventListener("click",function(e){var b=e.target.closest("[data-record]");if(!b)return;var item=savedRecords.filter(function(x){return x.id===b.getAttribute("data-record");})[0];if(item)loadSavedRecord(item);});
     savedRecords=[];
@@ -157,10 +158,20 @@
     function pieceSummary(p){return 'الارتفاع النهائي (+25 سم): <b>'+esc(U.finalH(p.height))+' سم</b> — المساحة المحسوبة (الحد الأدنى 2 م²): <b>'+fmt(U.pieceArea(p.width,p.height)||0)+' م²</b>';}
     function draw(){var list=app.app.querySelector("#rparts");list.innerHTML="";pieces.forEach(function(p,i){var box=document.createElement("div");box.className="piece";box.innerHTML='<b>القطعة '+(i+1)+'</b>'+(pieces.length>1?' <button class="btn danger" data-del="'+i+'">حذف</button>':'')+'<div class="grid"><div><label>العرض (سم)</label><input type="number" min="0" step=".1" data-w="'+i+'" value="'+esc(p.width)+'"></div><div><label>الارتفاع (سم)</label><input type="number" min="0" step=".1" data-h="'+i+'" value="'+esc(p.height)+'"></div></div><div class="subresult" data-piece-summary>'+pieceSummary(p)+'</div>';list.appendChild(box);});}
     draw();
+    function showRollerResult(result){
+      app.app.querySelector("#rres").innerHTML='المساحة المحسوبة: <strong>'+fmt(result.area)+' م²</strong><br>قيمة الرول: <strong>'+fmt(result.value)+'</strong><br>التكلفة التقديرية: <strong>'+fmt(result.cost)+'</strong><br>الإجمالي مع التركيب: <strong>'+fmt(result.total)+'</strong>';
+    }
+    if(rollerSavedResult)showRollerResult(rollerSavedResult);
+    app.app.addEventListener("input",function(e){
+      if(e.target.matches("#rparts input, #rp, #ri, #rcost")){
+        rollerSavedResult=null;
+        app.app.querySelector("#rres").textContent="تم تعديل البيانات. اضغط احسب لتحديث النتائج.";
+      }
+    });
     app.app.querySelector("#rparts").addEventListener("input",function(e){var index=e.target.hasAttribute("data-w")?+e.target.getAttribute("data-w"):e.target.hasAttribute("data-h")?+e.target.getAttribute("data-h"):-1;if(index<0)return;if(e.target.hasAttribute("data-w"))pieces[index].width=e.target.value;if(e.target.hasAttribute("data-h"))pieces[index].height=e.target.value;var box=e.target.closest(".piece"),summary=box&&box.querySelector("[data-piece-summary]");if(summary)summary.innerHTML=pieceSummary(pieces[index]);});
     app.app.querySelector("#rparts").addEventListener("click",function(e){var b=e.target.closest("[data-del]");if(b){pieces.splice(+b.getAttribute("data-del"),1);draw();}});
-    app.app.querySelector("#radd").onclick=function(){if(pieces.length<100){pieces.push({width:"",height:""});draw();}};
-    app.app.querySelector("#rpProduct").onchange=function(){rollerProductId=this.value;var selected=ROLLER_PRODUCTS.filter(function(p){return p.id===rollerProductId;})[0];if(selected){rollerUnitCost=String(selected.cost);app.app.querySelector("#rcost").value=rollerUnitCost;}};
+    app.app.querySelector("#radd").onclick=function(){if(pieces.length<100){rollerSavedResult=null;pieces.push({width:"",height:""});draw();app.app.querySelector("#rres").textContent="أدخل القياسات ثم اضغط احسب.";}};
+    app.app.querySelector("#rpProduct").onchange=function(){rollerSavedResult=null;rollerProductId=this.value;var selected=ROLLER_PRODUCTS.filter(function(p){return p.id===rollerProductId;})[0];if(selected){rollerUnitCost=String(selected.cost);app.app.querySelector("#rcost").value=rollerUnitCost;}};
     app.app.querySelector("#save-roller").onclick=async function(){
       var title=app.app.querySelector("#roller-title").value.trim(),status=app.app.querySelector("#roller-save-status");
       if(!title){status.textContent="اكتب اسماً للحساب قبل الحفظ.";return;}
@@ -173,7 +184,7 @@
       }catch(error){status.textContent="لم يتم الحفظ: "+(error&&error.message?error.message:"تحقق من الاتصال والصلاحية.");}
     };
     function syncRollerInputs(){rollerPrice=app.app.querySelector("#rp").value;rollerInstall=app.app.querySelector("#ri").value;rollerUnitCost=app.app.querySelector("#rcost").value;}
-    app.app.querySelector("#rcalc").onclick=function(){syncRollerInputs();var area=U.rollerFabric(pieces);app.app.querySelector("#rres").innerHTML='المساحة المحسوبة: <strong>'+fmt(area)+' م²</strong><br>قيمة الرول: <strong>'+fmt(U.rollerValue(area,rollerPrice))+'</strong><br>التكلفة التقديرية: <strong>'+fmt(U.rollerCost(area,rollerUnitCost))+'</strong><br>الإجمالي مع التركيب: <strong>'+fmt(U.rollerTotal(area,rollerPrice,rollerInstall))+'</strong>';};
+    app.app.querySelector("#rcalc").onclick=function(){syncRollerInputs();var area=U.rollerFabric(pieces);rollerSavedResult={area:area,value:U.rollerValue(area,rollerPrice),cost:U.rollerCost(area,rollerUnitCost),total:U.rollerTotal(area,rollerPrice,rollerInstall),pieceCount:pieces.length};showRollerResult(rollerSavedResult);};
   }
   function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else home();}
   root.KhushfaManagerApp=Object.freeze({render:render,calculations:U,rollerProducts:ROLLER_PRODUCTS});
