@@ -1265,12 +1265,13 @@ test("material archive requires every active roll at zero and preserves all roll
   const result = await service().archiveLegacyMaterial({ materialId, record, expectedU: 10 });
   assert.equal(result.archived, true);
   assert.deepEqual(result.rollIds.sort(), ["archive-roll-a", "archive-roll-b"]);
-  const [materialArchive, rollA, rollB, stock, history] = await Promise.all([
+  const [materialArchive, rollA, rollB, stock, history, balanceA] = await Promise.all([
     getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMaterialArchives", materialId)),
     getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockRollArchives", rollBalanceDocumentId(materialId, "archive-roll-a"))),
     getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockRollArchives", rollBalanceDocumentId(materialId, "archive-roll-b"))),
     getDoc(doc(ownerDb, "users", WORKSPACE, "stk", materialId)),
-    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "archive-historical-movement"))
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "archive-historical-movement")),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(materialId, "archive-roll-a")))
   ]);
   assert.equal(materialArchive.exists(), true);
   assert.equal(materialArchive.data().rollIds.length, 2);
@@ -1279,6 +1280,8 @@ test("material archive requires every active roll at zero and preserves all roll
   assert.equal(JSON.parse(stock.data().d).archived, true);
   assert.equal(JSON.parse(stock.data().d).rolls.every(roll => roll.archived === true), true);
   assert.equal(history.exists(), true);
+  assert.equal(balanceA.data().available, 0);
+  assert.equal(balanceA.data().revision, 2);
   await assert.rejects(service().postMovement({
     materialId, rollId: "archive-new-roll", movementId: "archive-blocked-in",
     type: "in", quantity: 4
