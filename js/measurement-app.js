@@ -2105,7 +2105,7 @@
       +skF("mNum","رقم المادة",m.num)
       +'<div><label for="mWarehouse">رقم المستودع</label><select id="mWarehouse"><option value="1"'+(String(m.warehouse||"1")==="1"?" selected":"")+'>1</option><option value="2"'+(String(m.warehouse||"1")==="2"?" selected":"")+'>2</option><option value="3"'+(String(m.warehouse||"1")==="3"?" selected":"")+'>3</option></select></div>'
       +'<div><label for="mGrp">المجموعة</label><select id="mGrp">'+skGrp.slice().sort(skByName).map(function(g){return '<option value="'+esc(g.id)+'"'+(String(g.id)===String(m.gid)?' selected':'')+'>'+esc(g.name)+'</option>';}).join("")+'</select></div>'
-      +(isNew?skF("mOpen","الكمية الموجودة الآن (م)",m.open,{t:"number",im:"decimal"}):'<div class="full"><label>الرولات</label>'+(m.rolls||[]).map(function(r){return '<div class="kv"><span>'+esc(r.name||"رول")+' — مستودع '+esc(String(r.warehouse||m.warehouse||"1"))+' <button type="button" data-act="rollwh" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">تغيير</button> <button type="button" class="del" data-act="rolldel" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">حذف الرول</button></span><b>'+fmoney(skRollStockMap()[m.id+"|"+r.id]||0)+' م</b></div>';}).join("")+'</div>')
+      +(isNew?skF("mOpen","الكمية الموجودة الآن (م)",m.open,{t:"number",im:"decimal"}):'<div class="full"><label>الرولات</label>'+(m.rolls||[]).filter(function(r){return r&&!r.archived;}).map(function(r){return '<div class="kv"><span>'+esc(r.name||"رول")+' — مستودع '+esc(String(r.warehouse||m.warehouse||"1"))+' <button type="button" data-act="rollwh" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">تغيير</button> <button type="button" class="del" data-act="rolldel" data-rid="'+esc(r.id)+'" style="min-height:30px;padding:2px 8px">حذف الرول</button></span><b>'+fmoney(skRollStockMap()[m.id+"|"+r.id]||0)+' م</b></div>';}).join("")+'</div>')
       +skPriceF("mBuy","سعر الشراء / متر",m.buy)
       +skPriceF("mWs","سعر البيع جملة / متر",m.ws)
       +skPriceF("mRt","سعر البيع مفرق / متر",m.rt)
@@ -2316,26 +2316,26 @@
   }
   function skRollDel(m,rid){
     if(!m||!rid)return;
-    var rolls=Array.isArray(m.rolls)?m.rolls:[],roll=rolls.filter(function(r){return r&&String(r.id)===String(rid);})[0];
-    if(!roll){alert("لم يتم العثور على الرول.");return;}
-    if(rolls.length<=1){alert("لا يمكن حذف آخر رول في المادة. يجب أن يبقى رول واحد على الأقل.");return;}
-    var usedInSales=skSal.some(function(s){return !s.void&&(s.lines||[]).some(function(l){return String(l.mid)===String(m.id)&&String(l.rid)===String(rid);});});
-    if(usedInSales){alert("لا يمكن حذف هذا الرول لأنه مرتبط بفواتير مبيعات. حفاظاً على سجل الفواتير، اتركه كما هو.");return;}
+    var rolls=Array.isArray(m.rolls)?m.rolls:[],roll=rolls.filter(function(r){return r&&!r.archived&&String(r.id)===String(rid);})[0];
+    if(!roll){alert("لم يتم العثور على رول نشط.");return;}
+    var activeRolls=rolls.filter(function(r){return r&&!r.archived;});
+    if(activeRolls.length<=1){alert("لا يمكن أرشفة آخر رول نشط في المادة.");return;}
     var balance=skRollStockMap()[m.id+"|"+rid]||0;
-    if(Math.abs(fnum(balance))>0.0001){alert("لا يمكن حذف رول يحتوي على رصيد ("+fmoney(balance)+" م). صفّر رصيده بالجرد أولاً.");return;}
-    var hasMovements=skMov.some(function(v){return String(v.mid)===String(m.id)&&String(v.rid)===String(rid);});
-    twoStep("هل تريد حذف "+(roll.name||"هذا الرول")+"؟",hasMovements?"رصيد الرول صفر ولا توجد عليه مبيعات. سيتم حذف الرول مع إبقاء سجلات الحركات التاريخية محفوظة في سجل المادة.":"سيتم حذف الرول الفارغ فقط، ولن تتأثر بقية الرولات أو فواتير المبيعات.",function(){
-      var at=rolls.indexOf(roll);if(at<0)return;
-      rolls.splice(at,1);ledSave(LED.stk);skRender();
+    if(Math.abs(fnum(balance))>0.0001){alert("لا يمكن أرشفة رول يحتوي على رصيد ("+fmoney(balance)+" م). صفّر رصيده بالجرد أولاً.");return;}
+    twoStep("أرشفة "+(roll.name||"هذا الرول")+"؟","سيتم التحقق من رصيده سحابياً ثم إخفاؤه من الرولات النشطة. لن تُحذف الفواتير أو حركات المخزون التاريخية.",function(){
+      if(typeof window.__ksArchiveRollAtomic!=="function"){alert("الأرشفة السحابية الآمنة غير جاهزة؛ لم يتم تغيير الرول.");return;}
+      var staged=Object.assign({},m,{rolls:rolls.map(function(item){return Object.assign({},item);})});
+      window.__ksArchiveRollAtomic(staged,rid).then(function(result){
+        var saved=(result.record.rolls||[]).filter(function(item){return String(item.id)===String(rid);})[0];
+        if(!saved)throw new Error("تعذر استعادة بيانات الرول المؤرشف");
+        Object.assign(roll,saved);
+        ledSave(LED.stk);skRender();
+        alert("تمت أرشفة الرول سحابياً مع الاحتفاظ بسجل حركاته وفواتيره.");
+      }).catch(function(error){alert("لم تتم أرشفة الرول؛ بقيت البيانات كما هي. "+String((error&&error.message)||error));});
     });
   }
   function skMatDel(m){
-    var used=skSal.some(function(s){return (s.lines||[]).some(function(l){return l.mid===m.id;});});
-    if(used){alert("لا يمكن حذف مادة عليها مبيعات (حفاظاً على سجل الفواتير). صفّر رصيدها بالجرد بدلاً من حذفها.");return;}
-    twoStep("هل تريد حذف المادة؟","سيتم حذف المادة وسجل حركتها نهائياً ولا يمكن التراجع.",function(){
-      for(var i=skMov.length-1;i>=0;i--)if(skMov[i].mid===m.id)skMov.splice(i,1);
-      skMat.splice(skMat.indexOf(m),1);ledSave(LED.mov);ledSave(LED.stk);history.back();
-    });
+    alert("أرشفة المادة بأمان لم تكتمل بعد. أبقينا الحذف معطلاً حتى نتحقق من أرصدة جميع رولات المادة ونحفظ سجلها التاريخي دون فقدان بيانات.");
   }
   function skHtmlLog(mid){
     var m=mid?skMatBy(mid):null;if(!m)return skHtmlGroups();
