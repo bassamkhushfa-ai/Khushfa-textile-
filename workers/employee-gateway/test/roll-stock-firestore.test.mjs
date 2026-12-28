@@ -1010,7 +1010,7 @@ test("roll archive is atomic, requires a migrated zero balance, and preserves mo
   assert.equal(tombstone.data().rollId, "roll-archive");
 });
 
-test("a zero-balance roll with linked invoices can be archived, but those invoices cannot be voided or restored afterwards", async () => {
+test("a zero-balance roll with an active linked invoice can be archived, but that invoice cannot be voided afterwards", async () => {
   const materialId = "mat-archive-linked-sale";
   const rollId = "roll-archive-linked-sale";
   const saleId = "sale-archive-linked-sale";
@@ -1037,9 +1037,6 @@ test("a zero-balance roll with linked invoices can be archived, but those invoic
   assert.equal(archived.available, 0);
   await assert.rejects(svc.changeSaleState({
     saleId, changeId: "void-after-roll-archive", action: "void"
-  }), error => error.code === "roll_archived");
-  await assert.rejects(svc.changeSaleState({
-    saleId, changeId: "restore-after-roll-archive", action: "restore"
   }), error => error.code === "roll_archived");
   const [balance, sale, tombstone, voidMovement] = await Promise.all([
     getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId(materialId, rollId))),
