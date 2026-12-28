@@ -1,4 +1,5 @@
 name: Deploy isolated roll-cut test preview
+# Redeploy the isolated preview after the saved-invoice identity fix.
 
 on:
   push:
