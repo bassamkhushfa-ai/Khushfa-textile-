@@ -341,6 +341,37 @@ test("owner metadata edit atomically mirrors a stock material without changing r
   assert.equal(after.data().revision, before.data().revision);
 });
 
+test("whole-roll warehouse transfer preserves roll identity and quantity with an immutable audit movement", async () => {
+  const material = {
+    id: "mat-1", name: "بالمن 1",
+    rolls: [{ id: "roll-1", name: "رول 1", open: "0", warehouse: "2", buy: "4" }]
+  };
+  await setDoc(doc(ownerDb, "users", WORKSPACE, "stk", material.id), {
+    u: 20, del: false, d: JSON.stringify({ ...material, rolls: [{ ...material.rolls[0], warehouse: "1" }] })
+  });
+  const result = await service().moveRollWarehouse({
+    materialId: material.id, rollId: "roll-1", fromWarehouse: "1", toWarehouse: "2",
+    operationId: "whole-roll-move-001", record: material, expectedU: 20
+  });
+  const [balance, movement, mirror] = await Promise.all([
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "rollBalances", rollBalanceDocumentId("mat-1", "roll-1"))),
+    getDoc(doc(ownerDb, "workspaces", WORKSPACE, "stockMovements", "warehouse_whole-roll-move-001")),
+    getDoc(doc(ownerDb, "users", WORKSPACE, "stk", material.id))
+  ]);
+  assert.equal(result.available, 20);
+  assert.equal(balance.data().available, 20);
+  assert.equal(balance.data().revision, 4);
+  assert.equal(movement.data().type, "warehouse");
+  assert.equal(movement.data().quantity, 0);
+  assert.equal(movement.data().fromWarehouse, "1");
+  assert.equal(movement.data().toWarehouse, "2");
+  assert.equal(JSON.parse(mirror.data().d).rolls[0].warehouse, "2");
+  await assert.rejects(service().moveRollWarehouse({
+    materialId: material.id, rollId: "roll-1", fromWarehouse: "1", toWarehouse: "2",
+    operationId: "whole-roll-move-001", record: material, expectedU: result.legacyStamp
+  }), error => error.code === "stock_warehouse_transfer_already_exists");
+});
+
 test("stock metadata version conflict prevents overwriting a newer material record", async () => {
   const record = {
     id: "mat-metadata-conflict", name: "بالمن 2",
