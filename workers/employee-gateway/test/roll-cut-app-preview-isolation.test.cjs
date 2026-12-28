@@ -73,11 +73,11 @@ test('manual inbound roll is not added locally until the atomic inbound movement
 
 
 test('new material creation waits for atomic cloud save and records opening stock as one inbound movement', () => {
-  const match = originalApp.match(/function skMatSave\\(\\)\\{([\\s\\S]*?)\\n  \\}\\n  function skBlankPurchaseLine/);
+  const match = originalApp.match(/function skMatSave\(\)\{([\s\S]*?)\n  \}\n  function skBlankPurchaseLine/);
   assert.ok(match, 'material save handler should exist');
   const body = match[1];
-  assert.match(body, /window\\.__ksMovementAtomic\\(\\{materialId:o\\.id,rollId:rid,record:movement,materialRecord:o\\}\\)/);
-  assert.match(body, /window\\.__ksStockMetadataAtomic\\(o\\)/);
+  assert.match(body, /window\.__ksMovementAtomic\(\{materialId:o\.id,rollId:rid,record:movement,materialRecord:o\}\)/);
+  assert.match(body, /window\.__ksStockMetadataAtomic\(o\)/);
   assert.match(body, /open:"0"/, 'opening quantity must not be duplicated in the legacy roll opening field');
   assert.ok(body.indexOf('window.__ksMovementAtomic(') < body.indexOf('skMat.push(o)'), 'material must not appear locally before the cloud transaction succeeds');
   assert.match(body, /لم تتم إضافة المادة؛ لم يتغير المخزون/);
