@@ -71,6 +71,16 @@ test('manual inbound roll is not added locally until the atomic inbound movement
   assert.match(body, /if\(typeof window\.__ksMovementAtomic!=="function"\)/);
 });
 
+test('existing material edits wait for owner-only atomic stock metadata sync', () => {
+  const match = originalApp.match(/function skMatSave\(\)\{([\s\S]*?)\n  \}\n  function skBlankPurchaseLine/);
+  assert.ok(match, 'material save handler should exist');
+  const body = match[1];
+  assert.match(body, /if\(m\)\{/);
+  assert.match(body, /window\.__ksStockMetadataAtomic\(staged\)/);
+  assert.ok(body.indexOf('window.__ksStockMetadataAtomic(') < body.indexOf('for(var k in o)m[k]=o[k]'), 'local material values must wait for atomic cloud confirmation');
+  assert.match(body, /لم يتم حفظ تعديل المادة؛ بقيت البيانات كما هي/);
+});
+
 test('original sales UI and Firebase sync scripts pass JavaScript syntax validation', () => {
   execFileSync(process.execPath, ['--check', path.join(__dirname, '../../../js/measurement-app.js')]);
   execFileSync(process.execPath, ['--check', path.join(__dirname, '../../../js/firebase-sync.js')]);
