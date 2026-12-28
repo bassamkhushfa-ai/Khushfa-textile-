@@ -168,30 +168,15 @@
     ks.forEach(function(k){var len=Math.round(m[k]*100)/100,pr=parseFloat(k)||0;out.push(["ثمن سياخ",len,pr,"م",Math.round(len*pr*100)/100]);});
     return out;
   }
-  function winCost(P,w){
-    var n=function(x){return parseFloat(x)||0;},t=0;
-    var f=fabricOf(w),fb=0,cm=0,vm=0,lm=0;
-    if(w.velvet&&(n(w.chm)+n(w.vlm))>0){cm=n(w.chm);vm=n(w.vlm);}else fb=f;
-    if(w.lining){var lw=parseFloat(w.lm);lm=lw>0?lw:liningDef(w,f);}
-    t+=fb*n(P.fab)+cm*n(P.chf)+vm*n(P.vel)+f*n(P.tail)+lm*n(P.lin)+lm*n(P.ltail);
-    var L=Math.max(1,LAY.indexOf(w.lay)+1);
-    if(n(w.w)>0)t+=L*n(P.inst);
-    for(var q=1;q<=L;q++)t+=n(w["rl"+q])*n(w["rp"+q]);
-    if(w.model===MODELS[1])t+=ringsOf(w)*n(P.ring);
-    return Math.round(t*100)/100;
+  function curtainMetrics(w){
+    var f=fabricOf(w);
+    return {fabric:f,hasRings:w.model===MODELS[1],rings:w.model===MODELS[1]?ringsOf(w):0,
+      layers:Math.max(1,LAY.indexOf(w.lay)+1),liningDefault:liningDef(w,f)};
   }
+  function winCost(P,w){return measureUtils.curtainWindowCost(P,w,curtainMetrics(w));}
   function priceCalc(r){
-    var P=r.price||blankP(),n=function(x){return parseFloat(x)||0;};
-    var fm=0,fb=0,cm=0,vm=0,lm=0,rm=0,rt=0,nw=0,rg=0;var rodMap={};
-    r.wins.forEach(function(w){
-      if(w.model===MODELS[1])rg+=ringsOf(w);
-      var f=fabricOf(w);fm+=f;if(w.velvet&&((parseFloat(w.chm)||0)+(parseFloat(w.vlm)||0))>0){cm+=parseFloat(w.chm)||0;vm+=parseFloat(w.vlm)||0;}else fb+=f;if(w.lining){var lw=parseFloat(w.lm);lm+=lw>0?lw:liningDef(w,f);}
-      var wm=(parseFloat(w.w)||0)/100;var L=Math.max(1,LAY.indexOf(w.lay)+1);if(wm>0){nw+=L;}for(var q=1;q<=L;q++){var rl=parseFloat(w["rl"+q])||0,rp=parseFloat(w["rp"+q])||0;rm+=rl;rt+=rl*rp;if(rl>0){rodMap[rp]=(rodMap[rp]||0)+rl;}}
-    });
-    fm=Math.round(fm*10)/10;fb=Math.round(fb*10)/10;cm=Math.round(cm*10)/10;vm=Math.round(vm*10)/10;lm=Math.round(lm*10)/10;
-    var rows=[["القماش",fb,n(P.fab),"م"],["الشيفون",cm,n(P.chf),"م"],["المخمل",vm,n(P.vel),"م"],["أجور الخياط",fm,n(P.tail),"م"],["البطانة",lm,n(P.lin),"م"],["أجور خياطة البطانة",lm,n(P.ltail),"م"],].concat(rodRows(rodMap)).concat([["الحلقات",rg,n(P.ring),"حلقة"],["قواعد",n(P.bases),n(P.basev),"قاعدة"],["التركيب",nw,n(P.inst),"تركيب"]]);
-    var total=0;rows.forEach(function(x){if(x.length<5)x.push(x[1]*x[2]);total+=x[4];});
-    return{rows:rows,total:total};
+    var metrics=r.wins.map(curtainMetrics);
+    return measureUtils.curtainRoomPrice(r.price||blankP(),r.wins,metrics);
   }
   function priceHtml(r){
     var c=priceCalc(r),h=c.rows.filter(function(x){return x[1]>0||x[4]>0;}).map(function(x){

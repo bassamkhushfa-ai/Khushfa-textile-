@@ -44,3 +44,30 @@ test("main and isolated preview load the same pure calculation module", () => {
   assert.match(mainApp, /measureUtils\.rollerFabric\(pieces\)/);
   assert.match(mainApp, /measureUtils\.rollerTotal\(fabricOf\(w\),w\.pm,w\.ins\)/);
 });
+
+test("curtain window cost preserves velvet, lining, installation, rods and rings", () => {
+  const prices = {fab:10,chf:4,vel:7,tail:2,lin:3,ltail:1,inst:5,ring:0.5};
+  const window = {w:"200",velvet:false,chm:"",vlm:"",lining:false,lm:"",rl1:"2",rp1:"3"};
+  const metrics = {fabric:4,hasRings:true,rings:24,layers:1,liningDefault:4};
+  assert.equal(calculations.curtainWindowCost(prices,window,metrics),71);
+  window.velvet = true; window.chm = "1.5"; window.vlm = "2";
+  window.lining = true; window.lm = "";
+  const velvetMetrics = {...metrics,liningDefault:1.5};
+  assert.equal(calculations.curtainWindowCost(prices,window,velvetMetrics),57);
+});
+test("curtain room price preserves grouped rod lines, bases and installation totals", () => {
+  const prices = {fab:10,chf:4,vel:7,tail:2,lin:3,ltail:1,inst:5,ring:0.5,bases:"2",basev:"4"};
+  const windows = [
+    {w:"200",velvet:false,lining:false,rl1:"2",rp1:"3"},
+    {w:"150",velvet:false,lining:true,lm:"",rl1:"1.5",rp1:"3"}
+  ];
+  const metrics = [
+    {fabric:4,hasRings:true,rings:24,layers:1,liningDefault:4},
+    {fabric:3,hasRings:false,rings:0,layers:1,liningDefault:3}
+  ];
+  const result = calculations.curtainRoomPrice(prices,windows,metrics);
+  assert.equal(result.total,136.5);
+  assert.deepEqual(result.rows[6],["ثمن سياخ",3.5,3,"م",10.5]);
+  assert.deepEqual(result.rows[8],["قواعد",2,4,"قاعدة",8]);
+  assert.deepEqual(result.rows[9],["التركيب",2,5,"تركيب",10]);
+});

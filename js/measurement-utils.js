@@ -48,6 +48,74 @@
   return Object.freeze({
     pieceArea: pieceArea, finalH: finalH, curtainFabric: curtainFabric,
     rollerFabric: rollerFabric, rollerValue: rollerValue, rollerTotal: rollerTotal,
-    rollerCost: rollerCost, ringCount: ringCount, rodLength: rodLength
+
+  function num(value) { return parseFloat(value) || 0; }
+  function curtainWindowCost(prices, window, metrics) {
+    var p = prices || {}, w = window || {}, m = metrics || {}, total = 0;
+    var fabric = Number(m.fabric) || 0, fabricBase = 0, chiffon = 0, velvet = 0, lining = 0;
+    if (w.velvet && (num(w.chm) + num(w.vlm)) > 0) {
+      chiffon = num(w.chm); velvet = num(w.vlm);
+    } else fabricBase = fabric;
+    if (w.lining) {
+      var enteredLining = parseFloat(w.lm);
+      lining = enteredLining > 0 ? enteredLining : (Number(m.liningDefault) || 0);
+    }
+    total += fabricBase * num(p.fab) + chiffon * num(p.chf) + velvet * num(p.vel)
+      + fabric * num(p.tail) + lining * num(p.lin) + lining * num(p.ltail);
+    var layers = Math.max(1, Number(m.layers) || 1);
+    if (num(w.w) > 0) total += layers * num(p.inst);
+    for (var q = 1; q <= layers; q++) total += num(w["rl" + q]) * num(w["rp" + q]);
+    if (m.hasRings) total += (Number(m.rings) || 0) * num(p.ring);
+    return Math.round(total * 100) / 100;
+  }
+  function curtainRoomPrice(prices, windows, metricsList) {
+    var p = prices || {}, wins = Array.isArray(windows) ? windows : [];
+    var metrics = Array.isArray(metricsList) ? metricsList : [];
+    var fm = 0, fb = 0, cm = 0, vm = 0, lm = 0, rm = 0, rt = 0, nw = 0, rings = 0;
+    var rodMap = {};
+    wins.forEach(function(w, index) {
+      var m = metrics[index] || {}, fabric = Number(m.fabric) || 0;
+      if (m.hasRings) rings += Number(m.rings) || 0;
+      fm += fabric;
+      if (w.velvet && (num(w.chm) + num(w.vlm)) > 0) {
+        cm += num(w.chm); vm += num(w.vlm);
+      } else fb += fabric;
+      if (w.lining) {
+        var enteredLining = parseFloat(w.lm);
+        lm += enteredLining > 0 ? enteredLining : (Number(m.liningDefault) || 0);
+      }
+      var windowMeters = num(w.w) / 100;
+      var layers = Math.max(1, Number(m.layers) || 1);
+      if (windowMeters > 0) nw += layers;
+      for (var q = 1; q <= layers; q++) {
+        var rodLength = num(w["rl" + q]), rodPrice = num(w["rp" + q]);
+        rm += rodLength; rt += rodLength * rodPrice;
+        if (rodLength > 0) rodMap[rodPrice] = (rodMap[rodPrice] || 0) + rodLength;
+      }
+    });
+    fm = Math.round(fm * 10) / 10; fb = Math.round(fb * 10) / 10;
+    cm = Math.round(cm * 10) / 10; vm = Math.round(vm * 10) / 10;
+    lm = Math.round(lm * 10) / 10;
+    var rows = [
+      ["القماش", fb, num(p.fab), "م"], ["الشيفون", cm, num(p.chf), "م"],
+      ["المخمل", vm, num(p.vel), "م"], ["أجور الخياط", fm, num(p.tail), "م"],
+      ["البطانة", lm, num(p.lin), "م"], ["أجور خياطة البطانة", lm, num(p.ltail), "م"]
+    ];
+    Object.keys(rodMap).forEach(function(key) {
+      rows.push(["ثمن سياخ", Math.round(rodMap[key] * 100) / 100, parseFloat(key) || 0, "م"]);
+    });
+    rows.push(["الحلقات", rings, num(p.ring), "حلقة"]);
+    rows.push(["قواعد", num(p.bases), num(p.basev), "قاعدة"]);
+    rows.push(["التركيب", nw, num(p.inst), "تركيب"]);
+    var total = 0;
+    rows.forEach(function(row) {
+      if (row.length < 5) row.push(row[1] * row[2]);
+      total += row[4];
+    });
+    return { rows: rows, total: total, rodMeters: rm, rodCost: rt };
+  }
+
+    rollerCost: rollerCost, ringCount: ringCount, rodLength: rodLength,
+    curtainWindowCost: curtainWindowCost, curtainRoomPrice: curtainRoomPrice
   });
 });
