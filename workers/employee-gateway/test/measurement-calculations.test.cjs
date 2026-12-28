@@ -43,6 +43,7 @@ test("main and isolated preview load the same pure calculation module", () => {
   assert.match(mainApp, /measureUtils\.curtainFabric\(w\.w,w\.full\)/);
   assert.match(mainApp, /measureUtils\.rollerFabric\(pieces\)/);
   assert.match(mainApp, /measureUtils\.rollerTotal\(fabricOf\(w\),w\.pm,w\.ins\)/);
+  assert.match(mainApp, /measureUtils\.rollerValue\(area,price\)/);
 });
 
 test("roller piece count and curtain default lining preserve UI boundary behavior", () => {

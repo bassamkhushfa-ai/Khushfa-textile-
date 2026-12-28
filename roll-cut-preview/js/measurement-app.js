@@ -1650,7 +1650,7 @@
       (room.wins||[]).forEach(function(w){
         var area=fabricOf(w),price=rn(w.pm),install=rn(w.ins),product=rollerProduct(w);
         if(!(area>0)||!(price>0)||!product)return;
-        lines.push({mid:"roller-"+product.id,rid:"",name:product.name,num:"",roll:"",external:true,q:String(area),p:String(r2(area*price)),c:String(product.cost),roller:true});
+        lines.push({mid:"roller-"+product.id,rid:"",name:product.name,num:"",roll:"",external:true,q:String(area),p:String(measureUtils.rollerValue(area,price)),c:String(product.cost),roller:true});
         if(install>0)lines.push({mid:"roller-install",name:"أجور تركيب الرول",external:true,q:"1",p:String(r2(install)),c:"0",roller:true});
       });
     });
