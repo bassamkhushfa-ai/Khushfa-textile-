@@ -149,8 +149,11 @@ test("roll archival waits for cloud confirmation and keeps the material roll rec
   assert.match(remove, /تأكيدك يعني قبول منع إلغاء\/استعادة الفواتير المرتبطة بهذا الرول/);
   assert.match(remove, /تأكيد أرشفة الرول/);
   assert.doesNotMatch(remove, /if\(saleHistory\.length\)\{[^]*?return;/);
-  assert.match(materialDelete, /أرشفة المادة بأمان لم تكتمل بعد/);
-  assert.doesNotMatch(materialDelete, /skMov\.splice/);
+  assert.match(materialDelete, /window\.__ksArchiveMaterialAtomic\(staged\)/);
+  assert.ok(materialDelete.indexOf("window.__ksArchiveMaterialAtomic(") < materialDelete.indexOf("Object.assign(m,result.record)"));
+  assert.match(materialDelete, /ledSave\(LED\.stk\)/);
+  assert.match(materialDelete, /ستبقى المادة والرولات والفواتير والحركات التاريخية محفوظة/);
+  assert.doesNotMatch(materialDelete, /skMat\.splice|skMov\.splice|skSal\.splice/);
 });
 
 test("the final zero-balance roll can be archived without archiving its material", () => {
