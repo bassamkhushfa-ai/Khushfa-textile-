@@ -201,8 +201,8 @@ test("purchase cloud bridge serializes writes and mirrors canonical and legacy p
   assert.ok(bridgeStart >= 0 && bridgeEnd > bridgeStart, "purchase atomic bridge must exist");
   const bridge = sync.slice(bridgeStart, bridgeEnd);
   assert.match(bridge, /validOwnerSession\(uid\)/);
-  assert.match(bridge, /!syncReady\\|\\|!navigator\\.onLine/);
-  assert.match(bridge, /atomicPurchasePending\|\|atomicMovementPending\|\|atomicSalePending/);
+  assert.ok(bridge.includes("!syncReady||!navigator.onLine"));
+  assert.ok(bridge.includes("atomicPurchasePending||atomicMovementPending||atomicSalePending"));
   assert.match(bridge, /atomicPurchasePending=true/);
   assert.match(bridge, /expectedU/);
   assert.match(bridge, /adapter\.postLegacyPurchaseInvoice/);
