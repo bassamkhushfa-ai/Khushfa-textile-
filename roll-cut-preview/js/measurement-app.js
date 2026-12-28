@@ -68,7 +68,7 @@
 
   /* ---------- state ---------- */
   function blankW(){var o={w:"",h:"",hb:HB[0],hd:"",type:CURTAIN[0],lining:false,velvet:false,mount:MOUNT[0],model:MODELS[0],full:"2",fabric:"",photos:[],note:"",rt:ROLL[0],rollerProduct:"",ctrl:CTRL[0],color:"",meters:"",dim:"",item:"",lm:"",pc:PC[0],w2:"",h2:"",sd:SIDES[0],sd2:SIDES[1],pm:"",ins:"",lay:LAY[0],chm:"",vlm:"",pcn:"",rl1:"",rp1:"",rl2:"",rp2:"",rl3:"",rp3:""};for(var i=3;i<=10;i++){o["w"+i]="";o["h"+i]="";o["sd"+i]=i%2?SIDES[0]:SIDES[1];}return o;}
-  function pcN(w){var n=parseInt(w.pcn,10);if(!(n>0))return 0;return Math.min(n,100);}
+  function pcN(w){return measureUtils.rollerPieceCount(w.pcn);}
   function morePieces(w){for(var i=2;i<=100;i++){if(w["w"+i]||w["h"+i])return true;}return false;}
   function blankP(){return{fab:"",chf:"",vel:"",lin:"",rod:"",tail:"",ltail:"",inst:"",bases:"",basev:"",ring:""};}
   function blankR(){return{name:"",wins:[blankW()],price:blankP()};}
@@ -136,7 +136,7 @@
   function rollTot(w){return measureUtils.rollerTotal(fabricOf(w),w.pm,w.ins);}
   function rollerProduct(w){return ROLLER_PRODUCTS.filter(function(p){return p.id===w.rollerProduct;})[0]||null;}
   function rollerCost(w){var p=rollerProduct(w);return p?measureUtils.rollerCost(fabricOf(w),p.cost):0;}
-  function liningDef(w,f){var c=parseFloat(w.chm)||0;return(w.velvet&&c>0)?c:f;}
+  function liningDef(w,f){return measureUtils.curtainLiningDefault(w,f);}
   function velvetText(w){return "شيفون: "+(w.chm||"-")+" م — مخمل: "+(w.vlm||"-")+" م";}
   function openVelvet(w,wEl,fresh){
     var m=document.createElement("div");m.className="modal";
