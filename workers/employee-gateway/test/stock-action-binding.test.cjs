@@ -212,3 +212,10 @@ test("purchase cloud bridge serializes writes and mirrors canonical and legacy p
   assert.match(bridge, /atomicPurchasePending=false/);
   assert.ok(bridge.includes(".catch(function(error)"));
 });
+
+
+test("purchase flow never reuses an archived material identity", () => {
+  const match = source.match(/var m=nextMat\.filter\(function\(x\)\{return ([^;]+);\}\)\[0\];/);
+  assert.ok(match, "purchase material identity lookup should exist");
+  assert.match(match[1], /!x\.archived/);
+});
