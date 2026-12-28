@@ -42,3 +42,10 @@ test("every cloud entry point is guarded at execution time", () => {
 test("conflict resolution cannot mutate local app state without owner session", () => {
   assert.ok(source.includes("function resolveConflict(key,choice){\n    if(!validOwnerSession(uid))return;"));
 });
+
+
+test("generic owner sync refuses to overwrite an archived material legacy record", () => {
+  assert.ok(source.includes('col==="stk"?fb.doc(fb.db,"workspaces",uid,"stockMaterialArchives",id):null'));
+  assert.ok(source.includes('if(col==="stk"&&materialArchive&&materialArchive.exists())'));
+  assert.ok(source.includes('archivedError.code="material_archived"'));
+});
