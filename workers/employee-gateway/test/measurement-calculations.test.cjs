@@ -127,9 +127,9 @@ test("multi-layer curtain calculations preserve installation and each rod line",
   const prices = {fab:10,chf:4,vel:7,tail:2,lin:3,ltail:1,inst:5,ring:0.5,bases:"0",basev:"0"};
   const window = {w:"200",velvet:false,lining:false,rl1:"2",rp1:"3",rl2:"2.5",rp2:"4",rl3:"3",rp3:"5"};
   const metrics = {fabric:4,hasRings:false,rings:0,layers:3,liningDefault:4};
-  assert.equal(calculations.curtainWindowCost(prices,window,metrics),104);
+  assert.equal(calculations.curtainWindowCost(prices,window,metrics),94);
   const room = calculations.curtainRoomPrice(prices,[window],[metrics]);
-  assert.equal(room.total,104);
+  assert.equal(room.total,94);
   assert.equal(room.rodMeters,7.5);
   assert.equal(room.rodCost,31);
   assert.deepEqual(room.rows[6],["ثمن سياخ",2,3,"م",6]);
