@@ -162,7 +162,14 @@ test("the final zero-balance roll can be archived without archiving its material
   assert.match(remove, /تبقى المادة نفسها نشطة ويمكن إضافة رول جديد لاحقاً/);
 });
 
-test("archived rolls are excluded from manual stock-out and inventory-count selectors", () => {\n  const out = sectionBetween("function skOut(m)", "function skAdj(m)");\n  const adjust = sectionBetween("function skAdj(m)", "function skRollDel(m,rid)");\n  assert.match(out, /\(m\\.rolls\\|\\|\\[\\]\\)\\.filter\\(function\\(r\\)\\{return r&&!r\\.archived;\\}\\)/);\n  assert.match(adjust, /\(m\\.rolls\\|\\|\\[\\]\\)\\.filter\\(function\\(r\\)\\{return r&&!r\\.archived;\\}\\)/);\n});\n\ntest("archived rolls are excluded from the active material editor list", () => {
+test("archived rolls are excluded from manual stock-out and inventory-count selectors", () => {
+  const out = sectionBetween("function skOut(m)", "function skAdj(m)");
+  const adjust = sectionBetween("function skAdj(m)", "function skRollDel(m,rid)");
+  assert.match(out, /\(m\.rolls\|\|\[\]\)\.filter\(function\(r\)\{return r&&!r\.archived;\}\)/);
+  assert.match(adjust, /\(m\.rolls\|\|\[\]\)\.filter\(function\(r\)\{return r&&!r\.archived;\}\)/);
+});
+
+test("archived rolls are excluded from the active material editor list", () => {
   const editor = sectionBetween("function skHtmlMat(a)", "function skMatSave()");
   assert.match(editor, /\(m\.rolls\|\|\[\]\)\.filter\(function\(r\)\{return r&&!r\.archived;\}\)\.map/);
 });
