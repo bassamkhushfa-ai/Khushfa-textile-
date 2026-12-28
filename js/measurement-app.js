@@ -2320,6 +2320,8 @@
     if(!roll){alert("لم يتم العثور على رول نشط.");return;}
     var activeRolls=rolls.filter(function(r){return r&&!r.archived;});
     if(activeRolls.length<=1){alert("لا يمكن أرشفة آخر رول نشط في المادة.");return;}
+    var hasSaleHistory=skSal.some(function(s){return (s.lines||[]).some(function(l){return String(l.mid)===String(m.id)&&String(l.rid)===String(rid);});});
+    if(hasSaleHistory){alert("لا يمكن أرشفة هذا الرول لأنه مرتبط بفاتورة بيع أو سجل إلغاء/استعادة. حفاظاً على إمكانية مراجعة الفواتير، اتركه كما هو.");return;}
     var balance=skRollStockMap()[m.id+"|"+rid]||0;
     if(Math.abs(fnum(balance))>0.0001){alert("لا يمكن أرشفة رول يحتوي على رصيد ("+fmoney(balance)+" م). صفّر رصيده بالجرد أولاً.");return;}
     twoStep("أرشفة "+(roll.name||"هذا الرول")+"؟","سيتم التحقق من رصيده سحابياً ثم إخفاؤه من الرولات النشطة. لن تُحذف الفواتير أو حركات المخزون التاريخية.",function(){
