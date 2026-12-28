@@ -10,7 +10,7 @@ const U=require(path.join(root,"js/measurement-utils.js"));
 test("owner manager starts in a new namespace and skips all legacy data migration",()=>{
  const a=startup.indexOf("async function startOwnerApp"),b=startup.indexOf("async function startEmployeeApp",a),body=startup.slice(a,b);
  assert.ok(body.includes("installFreshOwnerStorage(uid)"));
- assert.ok(body.includes('\"js/measurement-utils.js\"')&&body.includes('\"js/manager-app.js\"'));
+ assert.ok(body.includes('"js/measurement-utils.js"')&&body.includes('"js/manager-app.js"'));
  const freshBranch=body.slice(body.indexOf("} else {"));
  assert.ok(!freshBranch.includes("prepareWorkspaceDatabases(uid)")&&!freshBranch.includes("installOwnerStorage(uid)"));
  assert.ok(startup.includes("khushfa:workspace-storage:v2:"));
@@ -30,25 +30,24 @@ test("fresh calculator examples match the established algorithms",()=>{
  assert.equal(U.rollerFabric([{width:100,height:100},{width:80,height:120}]),4);
  assert.equal(U.rollerTotal(4,8,3),35);
 });
-
 test("manager curtain calculator supports multiple rooms and multiple windows without legacy storage",()=>{
- assert.match(app,/var rooms = \\[newRoom\\(\\)\\]/);
- assert.match(app,/rooms\\.map\\(curtainRoomHtml\\)/);
- assert.match(app,/data-add-window/);
- assert.match(app,/data-add-room|id=\\\"add-room\\\"/);
- assert.match(app,/function refreshRoom\\(ri\\)/);
- assert.match(app,/data-window-summary/);
- assert.match(app,/data-room-cost/);
- assert.match(app,/curtainSummary\\(\\)/);
+ assert.ok(app.includes("var rooms = [newRoom()]") );
+ assert.ok(app.includes("rooms.map(curtainRoomHtml)"));
+ assert.ok(app.includes("data-add-window"));
+ assert.ok(app.includes("data-add-room")||app.includes('id="add-room"'));
+ assert.ok(app.includes("function refreshRoom(ri)"));
+ assert.ok(app.includes("data-window-summary"));
+ assert.ok(app.includes("data-room-cost"));
+ assert.ok(app.includes("curtainSummary()"));
  assert.doesNotMatch(app,/localStorage|indexedDB|khushfa-jobs-v1/);
 });
 test("manager curtain adapter preserves original fullness, velvet, lining, layers and ring rules",()=>{
- assert.match(app,/\"زم عادي\":\"2\",\"حلق\":\"2.5\",\"ستارة ويفي\":\"3\",\"فنارات\":\"2.5\"/);
- assert.match(app,/curtainLiningDefault\\(w,f\\)/);
- assert.match(app,/U\\.ringCount\\(f,6\\)/);
- assert.match(app,/layers:layers\\(w\\)/);
- assert.match(app,/data-k=\\\"chm\\\"/);
- assert.match(app,/data-k=\\\"vlm\\\"/);
- assert.match(app,/data-k=\\\"lm\\\"/);
- assert.match(app,/data-k=\\\"rl/);
+ assert.ok(app.includes('"زم عادي":"2","حلق":"2.5","ستارة ويفي":"3","فنارات":"2.5"'));
+ assert.ok(app.includes("curtainLiningDefault(w,f)"));
+ assert.ok(app.includes("U.ringCount(f,6)"));
+ assert.ok(app.includes("layers:layers(w)"));
+ assert.ok(app.includes('data-k="chm"'));
+ assert.ok(app.includes('data-k="vlm"'));
+ assert.ok(app.includes('data-k="lm"'));
+ assert.ok(app.includes('data-k="rl'));
 });
