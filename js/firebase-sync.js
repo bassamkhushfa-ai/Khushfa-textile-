@@ -7,7 +7,7 @@
   }
   var initialSession=window.KHUSHFA_WORKSPACE_SESSION;
   if(!initialSession||!validOwnerSession(initialSession.uid))return;
-  var MK="khushfa-sync-meta",meta=null,fb=null,uid=null,email="",timer=null,unsubs=[],state="loading",lastErr="",syncReady=false,syncInit={},atomicPurchasePending=false,atomicPurchaseModule=null,atomicMovementPending=false,atomicMovementModule=null;
+  var MK="khushfa-sync-meta",meta=null,fb=null,uid=null,email="",timer=null,unsubs=[],state="loading",lastErr="",syncReady=false,syncInit={},atomicPurchasePending=false,atomicPurchaseModule=null,atomicMovementPending=false,atomicMovementModule=null,atomicSalePending=false,atomicSaleModule=null;
   window.KHUSHFA_SYNC_STATUS=function(){return Object.freeze({ready:syncReady,uid:uid});};
   try{meta=JSON.parse(localStorage.getItem(MK)||"null");}catch(e){}
   if(!meta||!meta.jobs||!meta.fabs)meta={jobs:{},fabs:{},uid:null};
@@ -110,7 +110,7 @@
   /* ---------- push (local -> cloud) ---------- */
   var syncRunning=false,syncQueued=false,syncTask=null;
   function push(){
-    if(!validOwnerSession(uid)||!fb||!uid||!window.KAPP||!syncReady||(atomicPurchasePending||atomicMovementPending))return Promise.resolve();
+    if(!validOwnerSession(uid)||!fb||!uid||!window.KAPP||!syncReady||(atomicPurchasePending||atomicMovementPending||atomicSalePending))return Promise.resolve();
     if(syncRunning){syncQueued=true;return syncTask||Promise.resolve();}
     syncRunning=true;syncQueued=false;lastErr="";
     var sn=window.KAPP.snap(),tasks=[],changed=false,u;
@@ -202,7 +202,7 @@
   }
   window.__ksMovementAtomic=function(movement){
     if(!validOwnerSession(uid)||!fb||!syncReady||!navigator.onLine)return Promise.reject(new Error("movement_sync_not_ready"));
-    if(atomicPurchasePending||atomicMovementPending)return Promise.reject(new Error("stock_save_in_progress"));
+    if(atomicPurchasePending||atomicMovementPending||atomicSalePending)return Promise.reject(new Error("stock_save_in_progress"));
     if(!movement||!movement.record||!movement.materialId||!movement.rollId)return Promise.reject(new Error("invalid_movement_payload"));
     atomicMovementPending=true;clearTimeout(timer);
     var prior=syncTask||Promise.resolve();
@@ -254,6 +254,42 @@
       atomicPurchasePending=false;badge();return result;
     }).catch(function(error){
       atomicPurchasePending=false;badge();throw error;
+    });
+  };
+  window.__ksSaleAtomic=function(request){
+    if(!validOwnerSession(uid)||!fb||!syncReady||!navigator.onLine)return Promise.reject(new Error("sale_sync_not_ready"));
+    if(atomicPurchasePending||atomicMovementPending||atomicSalePending)return Promise.reject(new Error("stock_save_in_progress"));
+    if(!request||!request.invoice||!request.invoice.id)return Promise.reject(new Error("invalid_sale_payload"));
+    var invoice=request.invoice,id=String(invoice.id),action=String(request.action||"");
+    if(["create","edit","state"].indexOf(action)<0)return Promise.reject(new Error("invalid_sale_action"));
+    var stockLines=(Array.isArray(invoice.lines)?invoice.lines:[]).filter(function(line){return line&&!line.external;}).map(function(line){
+      return {materialId:String(line.mid||""),rollId:String(line.rid||""),quantity:Number(line.q)};
+    });
+    if(stockLines.some(function(line){return !line.materialId||!line.rollId||!Number.isFinite(line.quantity)||line.quantity<=0;}))return Promise.reject(new Error("invalid_sale_stock_lines"));
+    atomicSalePending=true;clearTimeout(timer);
+    var prior=syncTask||Promise.resolve();
+    return Promise.resolve(prior).then(function(){
+      if(!atomicSaleModule)atomicSaleModule=import("../workers/employee-gateway/src/roll-stock-firestore.mjs");
+      return atomicSaleModule;
+    }).then(function(mod){
+      var base=meta.sal&&meta.sal[id];
+      var legacyWrite={collection:"sal",id:id,record:invoice,expectedU:base&&typeof base.u==="number"?base.u:null};
+      var api={doc:fb.doc,runTransaction:fb.runTransaction,serverTimestamp:fb.serverTimestamp};
+      var adapter=mod.createRollStockFirestore(api,fb.db,{role:"owner",uid:uid,workspaceId:uid});
+      if(action==="create"&&stockLines.length){
+        return adapter.postSale({saleId:id,lines:stockLines,legacyWrite:legacyWrite});
+      }
+      if(action==="state"&&stockLines.length){
+        var changeId="sale_state_"+id+"_"+Date.now()+"_"+Math.random().toString(36).slice(2,8);
+        return adapter.changeSaleState({saleId:id,changeId:changeId,action:invoice.void?"void":"restore",legacyWrite:legacyWrite});
+      }
+      return adapter.syncLegacySale({saleId:id,legacyWrite:legacyWrite});
+    }).then(function(result){
+      if(!result||typeof result.legacyStamp!=="number")throw new Error("sale_legacy_mirror_not_confirmed");
+      meta.sal[id]={h:recordHash("sal",invoice),u:result.legacyStamp};
+      saveMeta();atomicSalePending=false;badge();return result;
+    }).catch(function(error){
+      atomicSalePending=false;badge();throw error;
     });
   };
   window.__ks=function(){if(!validOwnerSession(uid)||window.__ksApplying)return;clearTimeout(timer);timer=setTimeout(push,1200);};
