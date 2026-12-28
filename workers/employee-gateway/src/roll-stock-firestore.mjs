@@ -402,6 +402,63 @@ export function createRollStockFirestore(api, db, session) {
     });
   }
 
+  async function moveRollWarehouse(args) {
+    const materialId = safeId(args.materialId);
+    const rollId = safeId(args.rollId);
+    const operationId = safeId(args.operationId, "invalid_warehouse_transfer_id");
+    const fromWarehouse = String(args.fromWarehouse || "");
+    const toWarehouse = String(args.toWarehouse || "");
+    if (!["1", "2", "3"].includes(fromWarehouse) || !["1", "2", "3"].includes(toWarehouse) ||
+        fromWarehouse === toWarehouse) fail("invalid_warehouse_transfer");
+    const record = args.record;
+    if (!record || typeof record !== "object" || String(record.id) !== materialId || !Array.isArray(record.rolls)) {
+      fail("invalid_legacy_stock_record");
+    }
+    const stagedRecord = JSON.parse(JSON.stringify(record));
+    const roll = stagedRecord.rolls.find(item => item && String(item.id) === rollId);
+    if (!roll || String(roll.warehouse || stagedRecord.warehouse || "1") !== toWarehouse) {
+      fail("legacy_warehouse_transfer_mismatch");
+    }
+    const movementId = "warehouse_" + operationId;
+    const balRef = balanceRef(materialId, rollId);
+    const moveRef = movementRef(movementId);
+    const archivedRef = archiveRef(materialId, rollId);
+    const legacyRef = api.doc(db, "users", session.uid, "stk", materialId);
+    const expectedU = args.expectedU == null ? null : Number(args.expectedU);
+    if (expectedU !== null && (!Number.isFinite(expectedU) || expectedU < 0)) fail("invalid_legacy_stock_baseline");
+    return api.runTransaction(db, async transaction => {
+      const [balanceSnap, movementSnap, archivedSnap, legacySnap] = await Promise.all([
+        transaction.get(balRef), transaction.get(moveRef), transaction.get(archivedRef), transaction.get(legacyRef)
+      ]);
+      if (archivedSnap.exists()) fail("roll_archived");
+      if (movementSnap.exists()) fail("stock_warehouse_transfer_already_exists");
+      if (!balanceSnap.exists()) fail("roll_balance_not_migrated");
+      const balance = balanceSnap.data();
+      if (!Number.isFinite(Number(balance.available)) || Number(balance.available) < 0 ||
+          !Number.isSafeInteger(balance.revision) || balance.revision < 0) fail("invalid_roll_balance");
+      const remote = legacySnap.exists() ? legacySnap.data() : null;
+      if (remote) {
+        if (expectedU === null || typeof remote.u !== "number" || remote.u > expectedU) fail("legacy_stock_sync_conflict");
+      } else if (expectedU !== null) fail("legacy_stock_sync_conflict");
+      const legacyStamp = Math.max(Date.now(), (expectedU ?? 0) + 1);
+      const nextRevision = balance.revision + 1;
+      const available = Math.round(Number(balance.available) * 100) / 100;
+      transaction.update(balRef, {
+        available, revision: nextRevision, updatedAt: api.serverTimestamp(),
+        updatedBy: session.uid, lastMovementId: movementId
+      });
+      transaction.set(moveRef, {
+        movementId, operationId, balanceDocumentId: rollBalanceDocumentId(materialId, rollId),
+        materialId, rollId, type: "warehouse", quantity: 0,
+        previousAvailable: available, nextAvailable: available, revision: nextRevision,
+        reason: "warehouse-transfer", fromWarehouse, toWarehouse,
+        actorUid: session.uid, createdAt: api.serverTimestamp()
+      });
+      transaction.set(legacyRef, { u: legacyStamp, del: false, d: JSON.stringify(stagedRecord) });
+      return { materialId, rollId, operationId, movementId, available, revision: nextRevision, fromWarehouse, toWarehouse, legacyStamp, record: stagedRecord };
+    });
+  }
+
   async function syncLegacySale(args) {
     const saleId = safeId(args.saleId, "invalid_stock_sale_id");
     const legacy = prepareLegacySaleWrite(args.legacyWrite, saleId);
@@ -667,7 +724,7 @@ export function createRollStockFirestore(api, db, session) {
     });
   }
 
-  return Object.freeze({ postMovement, postPurchase, postLegacyPurchaseInvoice, postSale, changeSaleState, syncLegacySale, syncLegacyStock, archiveLegacyRoll, transfer });
+  return Object.freeze({ postMovement, postPurchase, postLegacyPurchaseInvoice, postSale, changeSaleState, syncLegacySale, syncLegacyStock, archiveLegacyRoll, moveRollWarehouse, transfer });
 }
 
 if (typeof window !== "undefined") {
