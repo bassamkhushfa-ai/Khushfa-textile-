@@ -81,6 +81,7 @@ test('sales are saved only after the owner-only atomic cloud bridge succeeds', (
   assert.ok(match, 'sale save handler should exist');
   const body = match[1];
   assert.match(body, /window\.__ksSaleAtomic\(\{action:action,invoice:rec\}\)/);
+  assert.match(body, /if\(ex\)\{rec\.id=String\(ex\.id\);rec\.no=ex\.no;rec\.ts=ex\.ts;\}/, 'price edits must retain the saved invoice id required by the atomic bridge');
   assert.ok(body.indexOf('window.__ksSaleAtomic(') < body.indexOf('skSal.push(rec)'), 'new invoice must not be added locally before cloud success');
   assert.match(body, /catch\(function\(error\)\{[\s\S]*لم يتم اعتماد الفاتورة/);
   assert.match(body, /if\(typeof window\.__ksSaleAtomic!=="function"\)/);
