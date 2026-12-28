@@ -150,3 +150,11 @@ test("archived rolls are excluded from the active material editor list", () => {
   const editor = sectionBetween("function skHtmlMat(a)", "function skMatSave()");
   assert.match(editor, /\(m\.rolls\|\|\[\]\)\.filter\(function\(r\)\{return r&&!r\.archived;\}\)\.map/);
 });
+
+test("archived rolls cannot be selected for new sale allocations", () => {
+  const panel = sectionBetween("function skAllocPanel(index)", "function skAllocateDraftLine(index)");
+  const step = sectionBetween("function skAllocateStep(button)", "function skHtmlSale()");
+  assert.match(panel, /\(m\.rolls\|\|\[\]\)\.filter\(function\(r\)\{return r&&!r\.archived;\}\)\.map/);
+  assert.match(panel, /\(m\.rolls\|\|\[\]\)\.filter\(function\(r\)\{return r&&!r\.archived;\}\)\.map/);
+  assert.match(step, /if\(!r\|\|r\.archived\)/);
+});
