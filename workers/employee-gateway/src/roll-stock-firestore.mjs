@@ -365,7 +365,7 @@ export function createRollStockFirestore(api, db, session) {
       target.archivedBy = session.uid;
       const legacyStamp = Math.max(Date.now(), (expectedU ?? 0) + 1);
       transaction.set(legacyRef, { u: legacyStamp, del: false, d: JSON.stringify(record) });
-      return { materialId, rollId, available: Number(balance.available), legacyStamp, archived: true };
+      return { materialId, rollId, available: Number(balance.available), legacyStamp, archived: true, record };
     });
   }
 
