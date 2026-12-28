@@ -162,3 +162,25 @@ test("legacy warehouse storage keys are isolated by the owner workspace before t
   assert.ok(startup.includes('var prefix = "khushfa:workspace-storage:v1:" + encodeURIComponent(uid) + ":"'));
   assert.ok(startup.includes('var target = prefix + key'));
 });
+
+test("curtain and roller calculation utility loads before the owner measurement app", () => {
+  const start = startup.indexOf('var scripts = mode === "warehouse"');
+  const end = startup.indexOf("];", start);
+  const ownerScripts = startup.slice(start, end);
+  const utilsIndex = ownerScripts.indexOf('"js/measurement-utils.js"');
+  const appIndex = ownerScripts.indexOf('"js/measurement-app.js');
+  assert.ok(start >= 0 && end > start);
+  assert.ok(utilsIndex >= 0 && appIndex > utilsIndex);
+  assert.ok(startup.includes("await loadScript(scripts[i])"));
+  assert.ok(measurementApp.includes("var measureUtils=window.KhushfaMeasureUtils"));
+  assert.ok(measurementApp.includes("measureUtils.curtainWindowCost"));
+  assert.ok(measurementApp.includes("measureUtils.curtainRoomPrice"));
+});
+
+test("isolated roll-cut preview loads the same calculation utility before its app", () => {
+  const previewHtml = fs.readFileSync(path.join(root, "roll-cut-preview/index.html"), "utf8");
+  const scripts = Array.from(previewHtml.matchAll(/<script\\s+src=["']([^"']+)["']/g), match => match[1]);
+  const utilsIndex = scripts.indexOf("js/measurement-utils.js");
+  const appIndex = scripts.indexOf("js/measurement-app.js");
+  assert.ok(utilsIndex >= 0 && appIndex > utilsIndex);
+});
