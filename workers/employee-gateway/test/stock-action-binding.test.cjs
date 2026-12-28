@@ -219,3 +219,11 @@ test("purchase flow never reuses an archived material identity", () => {
   assert.ok(match, "purchase material identity lookup should exist");
   assert.match(match[1], /!x\.archived/);
 });
+
+
+test("startup normalization does not merge or rewrite archived material history", () => {
+  const ensureRolls = sectionBetween("function skEnsureRolls()", "skEnsureRolls();");
+  assert.match(ensureRolls, /m\.archived===true/);
+  const ensureCosts = sectionBetween("function skEnsureRollCosts()", "skEnsureRollCosts();");
+  assert.match(ensureCosts, /m\.archived===true/);
+});
