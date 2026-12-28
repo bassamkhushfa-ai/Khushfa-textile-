@@ -17,7 +17,7 @@ test('original app preview contains the real app shell and a test-only fake inve
   assert.match(html, /demo-roll-2[\s\S]*?open:"10"[\s\S]*?warehouse:"2"/);
   assert.match(html, /بيانات وهمية فقط/);
   assert.match(html, /if\(!localStorage\.getItem\("khushfa-preview-seeded-v2"\)\)/, "demo inventory should be refreshed once for the current preview version");
-  assert.match(html, /if\(!localStorage\.getItem\("khushfa-sks-v1"\)\)put\("khushfa-sks-v1",\[\]\)/, "saved demo invoices must survive reloads");
+  assert.match(html, /"khushfa-sks-v1"[\s\S]*?forEach\(function\(k\)\{if\(!localStorage\.getItem\(k\)\)put\(k,\[\]\);\}\)/, "saved demo invoices must survive reloads");
   assert.match(html, /localStorage\.setItem\("khushfa-preview-seeded-v2","1"\)/, "preview v2 seed marker must be persisted");
 });
 
