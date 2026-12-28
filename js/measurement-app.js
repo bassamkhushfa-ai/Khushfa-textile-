@@ -2161,7 +2161,7 @@
         var persisted=stored.some(function(x){return x&&String(x.id)===String(o.id)&&String(x.gid)===String(gid);});
         if(!persisted)throw new Error("لم يتم العثور على المادة في البيانات المحلية بعد تأكيد الحفظ السحابي");
         if(movement){
-          var storedMov=JSON.parse(localStorage.getItem(MOVKEY)||"[]");
+          var storedMov=JSON.parse(localStorage.getItem(SKV)||"[]");
           if(!storedMov.some(function(x){return x&&String(x.id)===String(movement.id);}))throw new Error("لم يتم العثور على حركة الرصيد الافتتاحي محلياً");
         }
       }catch(saveError){
