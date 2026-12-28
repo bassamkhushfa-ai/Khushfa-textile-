@@ -141,7 +141,9 @@ test("roll archival waits for cloud confirmation and keeps the material roll rec
   assert.match(remove, /window\.__ksArchiveRollAtomic\(staged,rid\)/);
   assert.ok(remove.indexOf("window.__ksArchiveRollAtomic(") < remove.indexOf("Object.assign(roll,saved)"));
   assert.match(remove, /rolls:rolls\.map\(function\(item\)\{return Object\.assign\(\{\},item\);\}\)/);
-  assert.match(remove, /لم تُحذف الفواتير أو حركات المخزون التاريخية/);
+  assert.match(remove, /لن تُحذف الفواتير أو حركات المخزون التاريخية/);
+  assert.match(remove, /hasSaleHistory/);
+  assert.match(remove, /مرتبط بفاتورة بيع أو سجل إلغاء\/استعادة/);
   assert.match(materialDelete, /أرشفة المادة بأمان لم تكتمل بعد/);
   assert.doesNotMatch(materialDelete, /skMov\.splice/);
 });
