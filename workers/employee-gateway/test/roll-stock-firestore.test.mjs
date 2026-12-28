@@ -1301,7 +1301,7 @@ test("material archive requires every active roll at zero and atomically tombsto
     fromWarehouse: "1", toWarehouse: "3", record: staged, expectedU: result.legacyStamp
   }), error => error.code === "material_archived");
   await assert.rejects(service().archiveLegacyRoll({
-    materialId, rollId: "archive-roll-a", record: result.record, expectedU: result.legacyStamp
+    materialId, rollId: "archive-roll-a", record, expectedU: result.legacyStamp
   }), error => error.code === "material_archived");
   await assert.rejects(service().syncLegacyStock({
     id: materialId, record: result.record, expectedU: result.legacyStamp
