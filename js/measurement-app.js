@@ -2079,14 +2079,14 @@
     var res=document.getElementById("skRes"),gl=document.getElementById("skGL");if(!res||!gl)return;
     q=skSearchNorm(q);
     if(!q){res.innerHTML="";gl.hidden=false;return;}
-    var mp=skStockMap(),hits=skMat.filter(function(m){return skSearchNorm(m.name).indexOf(q)>-1||skSearchNorm(m.num).indexOf(q)>-1;}).sort(skByName);
+    var mp=skStockMap(),hits=skMat.filter(function(m){return m&&!m.archived&&(skSearchNorm(m.name).indexOf(q)>-1||skSearchNorm(m.num).indexOf(q)>-1);}).sort(skByName);
     gl.hidden=true;
     res.innerHTML=hits.length?hits.map(function(m){return skMatRow(m,mp,true);}).join(""):'<p style="color:var(--mute)">لا توجد مادة بهذا الاسم أو الرقم.</p>';
     skBindActions(res);
   }
   function skHtmlMats(gid){
     var g=skGrpBy(gid);if(!g)return skHtmlGroups();
-    var mp=skStockMap(),rows=skMat.filter(function(m){return m&&String(m.gid)===String(gid);}).sort(skByName),t=0;
+    var mp=skStockMap(),rows=skMat.filter(function(m){return m&&!m.archived&&String(m.gid)===String(gid);}).sort(skByName),t=0;
     rows.forEach(function(m){t+=mp[m.id];});
     return skTop("📁 "+esc(g.name))
       +'<div class="bar noprint" style="margin-bottom:8px"><button type="button" class="primary" data-act="matnew">+ مادة جديدة</button></div>'
@@ -2116,7 +2116,7 @@
     if(!isNew&&m.external)h+='<div class="calc">مادة طلب خارجي — لا تُدار كميتها ضمن المستودع.</div>';
     h+='<div class="bar" style="margin-top:10px"><button type="button" class="primary" data-act="matsave">💾 حفظ</button></div>';
     if(!isNew&&!m.external)h+='<div class="bar" style="margin-top:8px"><button type="button" data-act="in">➕ إضافة رول جديد</button><button type="button" data-act="out">➖ إخراج / تالف</button><button type="button" data-act="adj">⚖️ جرد وتصحيح</button><button type="button" data-act="log">📜 سجل الحركة</button></div>';
-    if(!isNew)h+='<div class="bar" style="margin-top:8px"><button type="button" class="del" data-act="matdel">حذف المادة</button></div>';
+    if(!isNew)h+='<div class="bar" style="margin-top:8px"><button type="button" class="del" data-act="matdel">أرشفة المادة</button></div>';
     return h+'</section>';
   }
   function skMatSave(){
@@ -2340,7 +2340,23 @@
       },"تأكيد أرشفة الرول");
   }
   function skMatDel(m){
-    alert("أرشفة المادة بأمان لم تكتمل بعد. أبقينا الحذف معطلاً حتى نتحقق من أرصدة جميع رولات المادة ونحفظ سجلها التاريخي دون فقدان بيانات.");
+    if(!m||m.archived===true){alert("المادة مؤرشفة مسبقاً أو غير موجودة.");return;}
+    var rolls=(Array.isArray(m.rolls)?m.rolls:[]).filter(function(r){return r&&r.archived!==true;});
+    if(!rolls.length){alert("لا توجد رولات نشطة لأرشفتها.");return;}
+    var linked=skSal.filter(function(s){return (s.lines||[]).some(function(l){return String(l.mid)===String(m.id);});});
+    var active=linked.filter(function(s){return !s.void;}),voided=linked.filter(function(s){return !!s.void;});
+    var warning="عدد الرولات النشطة: "+rolls.length+".\nالفواتير المرتبطة: "+linked.length+" (فعالة: "+active.length+"، ملغاة: "+voided.length+").";
+    twoStep("أرشفة المادة «"+(m.name||m.id)+"»؟\n"+warning,
+      "لن تتم الأرشفة إلا إذا تحققت الخدمة السحابية من أن رصيد كل رول نشط يساوي صفراً. ستبقى المادة والرولات والفواتير والحركات التاريخية محفوظة، وستُمنع أي إضافة أو حركة أو عملية بيع أو شراء لاحقة عليها. كما لن يمكن إلغاء أو استعادة الفواتير المرتبطة بعد الأرشفة.",
+      function(){
+        if(typeof window.__ksArchiveMaterialAtomic!=="function"){alert("أرشفة المادة السحابية غير جاهزة؛ لم تتغير البيانات.");return;}
+        var staged=Object.assign({},m,{rolls:rolls.map(function(r){return Object.assign({},r);}).concat((m.rolls||[]).filter(function(r){return r&&r.archived===true;}).map(function(r){return Object.assign({},r);} ))});
+        window.__ksArchiveMaterialAtomic(staged).then(function(result){
+          Object.assign(m,result.record);
+          ledSave(LED.stk);skRender();
+          alert("تمت أرشفة المادة ورولاتها سحابياً مع الاحتفاظ بالسجل التاريخي.");
+        }).catch(function(error){alert("لم تتم أرشفة المادة؛ بقيت البيانات كما هي. "+String((error&&error.message)||error));});
+      },"تأكيد أرشفة المادة");
   }
   function skHtmlLog(mid){
     var m=mid?skMatBy(mid):null;if(!m)return skHtmlGroups();
