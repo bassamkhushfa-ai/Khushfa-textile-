@@ -25,6 +25,7 @@ on:
       - "js/measurement-app.js"
       - "js/photo-store.js"
       - "js/firebase-sync.js"
+      - "workers/employee-gateway/test/firebase-sync-owner-guard.test.cjs"
       - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
       - "index.html"
       - "khushfa-wh-sales.html"
