@@ -2299,14 +2299,14 @@
   function skOut(m){
     var a=prompt("كم متراً تريد إخراجه من «"+m.name+"»؟ (تالف، عيّنة، استعمال داخلي…)","");if(a===null)return;
     var q=skN(a);if(!(q>0)){alert("اكتب عدد أمتار أكبر من صفر");return;}
-    var rp=skRollStockMap(),rolls=(m.rolls||[]).map(function(r){return {r:r,q:Math.max(0,rp[m.id+"|"+r.id]||0)};}).filter(function(x){return x.q>0;});
+    var rp=skRollStockMap(),rolls=(m.rolls||[]).filter(function(r){return r&&!r.archived;}).map(function(r){return {r:r,q:Math.max(0,rp[m.id+"|"+r.id]||0)};}).filter(function(x){return x.q>0;});
     var menu=rolls.map(function(x,i){return (i+1)+" — "+x.r.name+" — "+fmoney(x.q)+" م";}).join("\n");if(!rolls.length){alert("لا توجد رولات متاحة.");return;}
     var pick=prompt("اختر الرول للإخراج:\n"+menu,"1");if(pick===null)return;var chosen=rolls[parseInt(pick,10)-1];if(!chosen){alert("اختيار غير صحيح");return;}
     if(q>chosen.q+0.0001){alert("المتوفر في هذا الرول "+fmoney(chosen.q)+" م فقط.");return;}
     var why=prompt("السبب (اختياري)","");skAddMov(m.id,"out",q,(why||"").trim()||"إخراج",chosen.r.id);skRender();
   }
   function skAdj(m){
-    var rp=skRollStockMap(),rolls=(m.rolls||[]).map(function(r){return {r:r,q:Math.max(0,rp[m.id+"|"+r.id]||0)};});
+    var rp=skRollStockMap(),rolls=(m.rolls||[]).filter(function(r){return r&&!r.archived;}).map(function(r){return {r:r,q:Math.max(0,rp[m.id+"|"+r.id]||0)};});
     var menu=rolls.map(function(x,i){return (i+1)+" — "+x.r.name+" — "+fmoney(x.q)+" م";}).join("\n");
     var pick=prompt("اختر الرول الذي تريد جرده:\n"+menu,"1");if(pick===null)return;var chosen=rolls[parseInt(pick,10)-1];if(!chosen){alert("اختيار غير صحيح");return;}
     var a=prompt("الكمية الفعلية في "+chosen.r.name+" (م)\nالرصيد في التطبيق: "+fmoney(chosen.q)+" م","");if(a===null||String(a).trim()==="")return;
