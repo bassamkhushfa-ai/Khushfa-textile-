@@ -2017,7 +2017,7 @@
     return skTop("المخزون")
       +'<div class="sk-home-hero inventory"><span class="hero-icon">📦</span><div><h3>إدارة المخزون</h3><p>المواد والرولات وتوزيعها على المستودعات الثلاثة ومتابعة حركتها.</p></div></div>'
       +'<div class="sk-overview">'
-      +'<div class="sk-stat"><small>المواد المسجلة</small><b>'+skNum(skMat.length)+'</b><span>مادة</span></div>'
+      +'<div class="sk-stat"><small>المواد المسجلة</small><b>'+skNum(skMat.filter(function(m){return m&&!m.archived;}).length)+'</b><span>مادة</span></div>'
       +'<div class="sk-stat"><small>مواد تحتاج متابعة</small><b>'+skNum(low)+'</b><span>حسب حد التنبيه</span></div>'
       +'<div class="sk-stat"><small>إجمالي الرصيد</small><b>'+fmoney(total)+'</b><span>متر</span></div>'
       +'</div>'
