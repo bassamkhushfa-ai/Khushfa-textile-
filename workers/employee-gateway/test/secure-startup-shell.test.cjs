@@ -35,8 +35,12 @@ test("workspace membership must be verified before owner app scripts are injecte
   assert.ok(startup.includes('manager.role === "manager" && manager.active === true'));
   assert.ok(startup.includes('"stores", uid, "members", uid'));
   assert.ok(startup.includes("user.emailVerified === true"));
-  assert.ok(startup.includes("link.active !== true"));
-  assert.ok(startup.includes('member.role !== "employee" || member.active !== true'));
+  assert.ok(startup.includes('"users", uid, "storeAccess", "current"'));
+  assert.ok(startup.includes('"stores", storeId, "members", uid'));
+  assert.ok(startup.includes("storeMember.uid !== uid"));
+  assert.ok(startup.includes("memberEmail !== authEmail"));
+  assert.ok(startup.includes('storeMember.role !== "employee" || storeMember.active !== true'));
+  assert.ok(startup.includes("A present but invalid locator never falls back."));
 });
 
 test("employee loader is isolated from manager modules", () => {
