@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planCatalogGroup, planCatalogMaterial, createStoresCatalogService } from "./stores-catalog.mjs";
+import { planCatalogGroup, planCatalogMaterial, createStoresCatalogService } from "../src/stores-catalog.mjs";
 
 test("group cards have a stable identity and trimmed display name", () => {
   assert.deepEqual(planCatalogGroup({ groupId: " fabric ", name: " بالمن " }), {
