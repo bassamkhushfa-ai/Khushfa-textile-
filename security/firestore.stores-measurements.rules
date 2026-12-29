@@ -21,6 +21,15 @@ service cloud.firestore {
         || (hasActiveMembership(storeId)
           && get(memberPath(storeId, request.auth.uid)).data.role == 'manager');
     }
+    function isVerifiedStoreManager(storeId) {
+      return verifiedEmail()
+        && (isLegacyOwner(storeId)
+          || (hasActiveMembership(storeId)
+            && get(memberPath(storeId, request.auth.uid)).data.uid == request.auth.uid
+            && get(memberPath(storeId, request.auth.uid)).data.email == request.auth.token.email
+            && get(memberPath(storeId, request.auth.uid)).data.role == 'manager'));
+    }
+
     function validMeasurementRecord(recordId, data) {
       return data.keys().hasAll([
           'recordId', 'ownerUid', 'type', 'title', 'payload',
@@ -50,6 +59,98 @@ service cloud.firestore {
       allow get, list: if isManager(storeId);
       allow create: if isManager(storeId)
         && validMeasurementRecord(recordId, request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // Fresh opening stocktake ledger. This candidate rules file is emulator-only.
+    // Existing production rules are intentionally unchanged.
+    match /stores/{storeId}/openingStocktakes/{stocktakeId} {
+      allow get, list: if isVerifiedStoreManager(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'stocktakeId', 'actorUid', 'movementIds', 'linesByMovementId', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'stocktakeId', 'actorUid', 'movementIds', 'linesByMovementId', 'status', 'createdAt'
+        ])
+        && request.resource.data.stocktakeId == stocktakeId
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.status == 'posted'
+        && request.resource.data.movementIds is list
+        && request.resource.data.movementIds.size() > 0
+        && request.resource.data.movementIds.size() <= 100
+        && request.resource.data.linesByMovementId is map
+        && request.resource.data.linesByMovementId.keys().size() == request.resource.data.movementIds.size()
+        && request.resource.data.linesByMovementId.keys().hasOnly(request.resource.data.movementIds)
+        && request.resource.data.createdAt is timestamp;
+      allow update, delete: if false;
+    }
+
+    match /stores/{storeId}/rollBalances/{balanceId} {
+      allow get, list: if isVerifiedStoreManager(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'materialId', 'rollId', 'available', 'revision', 'warehouse',
+          'updatedAt', 'updatedBy', 'lastMovementId'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'materialId', 'rollId', 'available', 'revision', 'warehouse',
+          'updatedAt', 'updatedBy', 'lastMovementId'
+        ])
+        && request.resource.data.materialId is string
+        && request.resource.data.rollId is string
+        && request.resource.data.available is number
+        && request.resource.data.available > 0
+        && request.resource.data.revision == 1
+        && request.resource.data.warehouse in [null, '1', '2', '3']
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.lastMovementId is string
+        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId))
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.materialId == request.resource.data.materialId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.rollId == request.resource.data.rollId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.nextAvailable == request.resource.data.available
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.revision == request.resource.data.revision
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.operationId is string
+        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.operationId));
+      allow update, delete: if false;
+    }
+
+    match /stores/{storeId}/stockMovements/{movementId} {
+      allow get, list: if isVerifiedStoreManager(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'movementId', 'operationId', 'balanceDocumentId', 'materialId', 'rollId',
+          'type', 'quantity', 'previousAvailable', 'nextAvailable', 'revision',
+          'reason', 'actorUid', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'movementId', 'operationId', 'balanceDocumentId', 'materialId', 'rollId',
+          'type', 'quantity', 'previousAvailable', 'nextAvailable', 'revision',
+          'reason', 'actorUid', 'createdAt'
+        ])
+        && request.resource.data.movementId == movementId
+        && request.resource.data.operationId is string
+        && request.resource.data.materialId is string
+        && request.resource.data.rollId is string
+        && request.resource.data.type == 'in'
+        && request.resource.data.quantity is number
+        && request.resource.data.quantity > 0
+        && request.resource.data.previousAvailable == 0
+        && request.resource.data.nextAvailable == request.resource.data.quantity
+        && request.resource.data.revision == 1
+        && request.resource.data.reason == 'opening-stocktake'
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId))
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.materialId == request.resource.data.materialId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.rollId == request.resource.data.rollId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.available == request.resource.data.nextAvailable
+        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId))
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.movementIds.hasAny([movementId])
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].materialId == request.resource.data.materialId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].rollId == request.resource.data.rollId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].quantity == request.resource.data.quantity;
       allow update, delete: if false;
     }
 
