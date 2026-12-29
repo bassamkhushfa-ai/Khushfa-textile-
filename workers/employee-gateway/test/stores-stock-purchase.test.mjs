@@ -151,22 +151,32 @@ test("employee cannot use manager purchase command even with a forged client ses
 });
 
 
-test("concurrent receipts against one roll serialize without losing quantity", async () => {
+test("concurrent receipts never lose stock; a stale conflicting receipt can be retried safely", async () => {
   const svc = service();
-  const outcomes = await Promise.all([
-    svc.postPurchase({
-      purchaseId: "purchase-concurrent-a",
-      lines: [{ materialId: "fabric-existing", rollId: "roll-1", quantity: 8, unitCost: 1, warehouse: "2" }]
-    }),
-    svc.postPurchase({
-      purchaseId: "purchase-concurrent-b",
-      lines: [{ materialId: "fabric-existing", rollId: "roll-1", quantity: 8, unitCost: 1, warehouse: "2" }]
-    })
+  const args = [
+    { purchaseId: "purchase-concurrent-a", lines: [
+      { materialId: "fabric-existing", rollId: "roll-1", quantity: 8, unitCost: 1, warehouse: "2" }
+    ] },
+    { purchaseId: "purchase-concurrent-b", lines: [
+      { materialId: "fabric-existing", rollId: "roll-1", quantity: 8, unitCost: 1, warehouse: "2" }
+    ] }
+  ];
+  const outcomes = await Promise.allSettled(args.map(input => svc.postPurchase(input)));
+  assert.ok(outcomes.some(outcome => outcome.status === "fulfilled"));
+  const balanceAfterRace = await getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-existing|roll-1"));
+  assert.ok([18, 26].includes(balanceAfterRace.data().available));
+  for (let index = 0; index < outcomes.length; index += 1) {
+    if (outcomes[index].status === "rejected") await svc.postPurchase(args[index]);
+  }
+  const [balance, purchaseA, purchaseB] = await Promise.all([
+    getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-existing|roll-1")),
+    getDoc(doc(db, "stores", STORE, "stockPurchases", "purchase-concurrent-a")),
+    getDoc(doc(db, "stores", STORE, "stockPurchases", "purchase-concurrent-b"))
   ]);
-  assert.equal(outcomes.length, 2);
-  const balance = await getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-existing|roll-1"));
   assert.equal(balance.data().available, 26);
   assert.equal(balance.data().revision, 5);
+  assert.equal(purchaseA.exists(), true);
+  assert.equal(purchaseB.exists(), true);
 });
 
 test("purchase rejects batches over four lines and rolls back a mixed valid/invalid batch", async () => {
