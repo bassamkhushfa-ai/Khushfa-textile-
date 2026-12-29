@@ -141,7 +141,7 @@
       if (!window.confirm("هل تريد رفض طلب البيع؟ لن يتم تعديل المخزون.")) return;
       reject.disabled = true;
       try {
-        await api.updateDoc(api.doc(context.db, "workspaces", session.workspaceId, "saleRequests", docSnap.id), {
+        await api.updateDoc(api.doc(context.db, "stores", session.workspaceId, "saleRequests", docSnap.id), {
           status: "rejected",
           reviewedBy: session.uid,
           reviewedAt: api.serverTimestamp()
@@ -162,7 +162,7 @@
     status.textContent = "جارٍ تحميل الطلبات...";
     list.replaceChildren();
     try {
-      var ref = api.collection(context.db, "workspaces", session.workspaceId, "saleRequests");
+      var ref = api.collection(context.db, "stores", session.workspaceId, "saleRequests");
       var snapshot = await api.getDocs(ref);
       var count = 0;
       snapshot.forEach(function (docSnap) {
