@@ -10,9 +10,13 @@
     return { db: fb.db, api: fb.firestoreApi, session: session };
   }
   function plainObject(value) { return value && typeof value === "object" && !Array.isArray(value); }
-  function safeJson(value) {
-    var encoded = JSON.stringify(value);
-    if (!encoded || encoded.length > 700000) throw new Error("measurement_record_too_large");
+  function safeJsonPair(payload, result) {
+    var encoded = JSON.stringify({ payload: payload, result: result });
+    var bytes = typeof TextEncoder !== "undefined"
+      ? new TextEncoder().encode(encoded).length
+      : encodeURIComponent(encoded).replace(/%[0-9A-F]{2}|./g, "x").length;
+    // Keep the complete Firestore document comfortably below its 1 MiB limit.
+    if (!encoded || bytes > 700000) throw new Error("measurement_record_too_large");
     return JSON.parse(encoded);
   }
   async function save(record) {
@@ -23,6 +27,7 @@
     }
     var title = String(record.title || "").trim().slice(0, 120);
     if (!title) throw new Error("measurement_title_required");
+    var safe = safeJsonPair(record.payload, record.result);
     var api = c.api;
     var ref = api.doc(api.collection(c.db, "workspaces", c.session.workspaceId, "measurementRecords"));
     await api.setDoc(ref, {
@@ -30,8 +35,8 @@
       ownerUid: c.session.uid,
       type: record.type,
       title: title,
-      payload: safeJson(record.payload),
-      result: safeJson(record.result),
+      payload: safe.payload,
+      result: safe.result,
       schemaVersion: 1,
       createdAt: api.serverTimestamp(),
       updatedAt: api.serverTimestamp()
