@@ -104,6 +104,19 @@ test("insufficient stock leaves both balance and movement untouched", async () =
   assert.equal(balance.data().available, 20);
   assert.equal(movement.exists(), false);
 });
+test("manual stock-in requires an explicit unit cost and leaves stock unchanged when omitted", async () => {
+  await assert.rejects(service().postMovement({
+    movementId: "manual-in-no-cost", materialId: "fabric-a", rollId: "roll-1",
+    type: "in", quantity: 2
+  }), { code: "manual_stock_in_requires_unit_cost" });
+  const [balance, movement] = await Promise.all([
+    getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-a|roll-1")),
+    getDoc(doc(db, "stores", STORE, "stockMovements", "manual-in-no-cost"))
+  ]);
+  assert.equal(balance.data().available, 20);
+  assert.equal(movement.exists(), false);
+});
+
 test("manual inbound on an unknown roll is refused; use the fresh stocktake flow", async () => {
   await assert.rejects(service().postMovement({
     movementId: "manual-in-new-roll", materialId: "fabric-a", rollId: "new-roll",
