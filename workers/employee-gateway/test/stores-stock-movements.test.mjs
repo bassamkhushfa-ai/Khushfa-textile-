@@ -105,6 +105,39 @@ test("manual inbound movement increases an existing roll without changing its wa
   assert.equal(movement.data().type, "in");
   assert.equal(movement.data().reason, "manual-stock-in");
 });
+
+test("positive and negative manual adjustments update the balance with signed quantities", async () => {
+  const svc = service();
+  const added = await svc.postMovement({
+    movementId: "manual-adjust-plus", materialId: "fabric-a", rollId: "roll-1",
+    type: "adj", quantity: 2.5
+  });
+  assert.equal(added.available, 22.5);
+  const removed = await svc.postMovement({
+    movementId: "manual-adjust-minus", materialId: "fabric-a", rollId: "roll-1",
+    type: "adj", quantity: -4
+  });
+  assert.equal(removed.available, 18.5);
+  const movement = await getDoc(doc(db, "stores", STORE, "stockMovements", "manual-adjust-minus"));
+  assert.equal(movement.data().type, "adj");
+  assert.equal(movement.data().quantity, -4);
+  assert.equal(movement.data().reason, "manual-stock-adjustment");
+  assert.equal(movement.data().previousAvailable, 22.5);
+  assert.equal(movement.data().nextAvailable, 18.5);
+});
+test("negative adjustment cannot make a roll balance negative", async () => {
+  await assert.rejects(service().postMovement({
+    movementId: "manual-adjust-underflow", materialId: "fabric-a", rollId: "roll-1",
+    type: "adj", quantity: -25
+  }), { code: "insufficient_roll_stock" });
+  const [balance, movement] = await Promise.all([
+    getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-a|roll-1")),
+    getDoc(doc(db, "stores", STORE, "stockMovements", "manual-adjust-underflow"))
+  ]);
+  assert.equal(balance.data().available, 20);
+  assert.equal(movement.exists(), false);
+});
+
 test("concurrent withdrawals cannot oversell the same roll", async () => {
   const svc = service();
   const results = await Promise.allSettled([
