@@ -53,7 +53,7 @@
 
     var documents = validateProjection(projection);
     var workspaceId = session.workspaceId;
-    var metaRef = api.doc(db, "workspaces", workspaceId, "employeeCatalogMeta", "current");
+    var metaRef = api.doc(db, "stores", workspaceId, "employeeCatalogMeta", "current");
 
     return api.runTransaction(db, async function (transaction) {
       var metaSnap = await transaction.get(metaRef);
@@ -65,7 +65,7 @@
       // Every row and the active pointer are committed in one transaction.
       // Employees can only read the generation named by the pointer.
       documents.forEach(function (row) {
-        var ref = api.doc(db, "workspaces", workspaceId,
+        var ref = api.doc(db, "stores", workspaceId,
           "employeeCatalogGenerations", String(next), "rolls", row.catalogId);
         var payload = {};
         FIELDS.forEach(function (field) { payload[field] = row[field]; });
