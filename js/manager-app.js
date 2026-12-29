@@ -296,7 +296,8 @@
         var result=await service.postPurchase({purchaseId:purchaseId,lines:lines});
         status.textContent="تم تسجيل "+result.rollCount+" رول. رولات جديدة: "+result.createdRollCount+" — رولات تمت زيادة كميتها: "+result.replenishedRollCount+" — رقم العملية: "+result.purchaseId;
         purchaseLines=[{materialId:"",rollId:"",quantity:"",unitCost:"",warehouse:"1"}];
-        await refreshCatalog();
+        try{await refreshCatalog();}
+        catch(refreshError){status.textContent="تم تسجيل الشراء بنجاح، لكن تعذر تحديث قائمة الرولات. أعد فتح الصفحة لتحديثها.";}
       }catch(error){
         status.textContent="لم يتم حفظ الشراء: "+(error&&error.code?error.code:error&&error.message?error.message:"خطأ غير معروف")+". لم تُعتمد العملية.";
       }finally{button.disabled=false;}
