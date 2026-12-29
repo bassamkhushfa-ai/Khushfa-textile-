@@ -128,6 +128,10 @@ on:
       - "workers/employee-gateway/test/stores-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/stores-sale-plan.mjs"
       - "workers/employee-gateway/test/stores-sale-plan.test.mjs"
+      - "workers/employee-gateway/src/stores-sale-firestore.mjs"
+      - "workers/employee-gateway/test/stores-sale-firestore.test.mjs"
+      - "workers/employee-gateway/src/stores-sale-firestore.mjs"
+      - "workers/employee-gateway/test/stores-sale-firestore.test.mjs"
   pull_request:
     branches:
       - main
@@ -304,5 +308,7 @@ jobs:
         run: npm run test:stores-stock-purchase
       - name: Run stores-native sale planning and private cost tests
         run: npm run test:stores-sale-plan
+      - name: Run stores-native sale transaction tests
+        run: npm run test:stores-sale-firestore
 
 # Re-run regression suite after aligning preview persistence assertions with the current demo seed.
