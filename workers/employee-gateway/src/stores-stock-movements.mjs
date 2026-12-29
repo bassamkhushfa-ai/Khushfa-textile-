@@ -29,10 +29,12 @@ export function createStoresStockMovementService(api, db, session) {
     const rollId = safe(args.rollId, "invalid_roll_id");
     const movementId = safe(args.movementId, "invalid_movement_id");
     const type = String(args.type || "");
-    if (!["in", "out"].includes(type)) fail("invalid_manual_movement_type");
+    if (!["in", "out", "adj"].includes(type)) fail("invalid_manual_movement_type");
     const quantity = Number(args.quantity);
-    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000) fail("invalid_manual_movement_quantity");
-    const reason = type === "in" ? "manual-stock-in" : "manual-stock-out";
+    if (!Number.isFinite(quantity) || Math.abs(quantity) > 1000000 ||
+        (type === "adj" ? quantity === 0 : quantity <= 0)) fail("invalid_manual_movement_quantity");
+    const reason = type === "in" ? "manual-stock-in" :
+      type === "out" ? "manual-stock-out" : "manual-stock-adjustment";
     const balanceId = materialId + "|" + rollId;
     const balanceRef = api.doc(db, ...base, "rollBalances", balanceId);
     const materialRef = api.doc(db, ...base, "materials", materialId);
