@@ -134,7 +134,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /stores/$(storeId)/stockMovements/{movementId} {
+    match /stores/{storeId}/stockMovements/{movementId} {
       allow get, list: if isVerifiedStoreManager(storeId);
       allow create: if isVerifiedStoreManager(storeId)
         && request.resource.data.keys().hasAll([
