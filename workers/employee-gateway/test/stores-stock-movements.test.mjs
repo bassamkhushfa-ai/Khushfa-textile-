@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { doc, getDoc, setDoc } from "firebase/firestore";
@@ -32,6 +32,15 @@ test.before(async () => {
   api = await import("firebase/firestore");
 });
 test.after(async () => { if (env) await env.cleanup(); });
+test.beforeEach(async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "stores", STORE, "rollBalances", "fabric-a|roll-1"), {
+      materialId: "fabric-a", rollId: "roll-1", available: 20, revision: 1,
+      warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "opening"
+    });
+  });
+});
+
 function service(overrides = {}) {
   return createStoresStockMovementService(api, db, {
     uid: "manager-1", storeId: STORE, role: "manager",
