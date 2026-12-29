@@ -12,7 +12,7 @@ function safeId(value, code) {
 }
 
 export function openingStocktakeBalanceId(materialId, rollId) {
-  return encodeURIComponent(materialId) + "|" + encodeURIComponent(rollId);
+  return materialId + "|" + rollId;
 }
 
 export function planOpeningStocktake({ stocktakeId, lines } = {}) {
