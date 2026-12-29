@@ -8,16 +8,17 @@ const PROJECT_ID = "demo-khushfa-stores-opening-stocktake";
 const STORE = "store-opening-test";
 let env;
 let db;
+let adminDb;
 let api;
 
 test.before(async () => {
   env = await initializeTestEnvironment({ projectId: PROJECT_ID });
   await env.withSecurityRulesDisabled(async context => {
-    const db = context.firestore();
+    adminDb = context.firestore();
     for (const materialId of ["fabric-a", "fabric-b", "fabric-c", "fabric-existing", "fabric-new"]) {
-      await setDoc(doc(db, "stores", STORE, "materials", materialId), { materialId, groupId: "test-group", name: materialId, active: true });
+      await setDoc(doc(adminDb, "stores", STORE, "materials", materialId), { materialId, groupId: "test-group", name: materialId, active: true });
     }
-    await setDoc(doc(db, "stores", STORE, "members", "manager-1"), {
+    await setDoc(doc(adminDb, "stores", STORE, "members", "manager-1"), {
       uid: "manager-1", email: "manager@example.test", role: "manager", active: true
     });
   });
@@ -99,10 +100,8 @@ test("stocktake id is idempotent and cannot be posted twice", async () => {
 });
 
 test("a pre-existing roll prevents every write in a multi-roll stocktake", async () => {
-  await env.withSecurityRulesDisabled(async context => {
-    await setDoc(doc(context.firestore(), "stores", STORE, "rollBalances", "fabric-existing|roll-1"), {
-      materialId: "fabric-existing", rollId: "roll-1", available: 2, revision: 1
-    });
+  await setDoc(doc(adminDb, "stores", STORE, "rollBalances", "fabric-existing|roll-1"), {
+    materialId: "fabric-existing", rollId: "roll-1", available: 2, revision: 1
   });
   await assert.rejects(service().createOpeningStocktake({
     stocktakeId: "count-atomic-reject",
