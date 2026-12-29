@@ -86,6 +86,29 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Manager-only immutable purchase operation. Costs never enter employee catalog rows.
+    match /stores/{storeId}/stockPurchases/{purchaseId} {
+      allow get, list: if isVerifiedStoreManager(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'purchaseId', 'actorUid', 'movementIds', 'linesByMovementId', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'purchaseId', 'actorUid', 'movementIds', 'linesByMovementId', 'status', 'createdAt'
+        ])
+        && request.resource.data.purchaseId == purchaseId
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.status == 'posted'
+        && request.resource.data.movementIds is list
+        && request.resource.data.movementIds.size() > 0
+        && request.resource.data.movementIds.size() <= 8
+        && request.resource.data.linesByMovementId is map
+        && request.resource.data.linesByMovementId.keys().size() == request.resource.data.movementIds.size()
+        && request.resource.data.linesByMovementId.keys().hasOnly(request.resource.data.movementIds)
+        && request.resource.data.createdAt is timestamp;
+      allow update, delete: if false;
+    }
+
     match /stores/{storeId}/rollBalances/{balanceId} {
       allow get, list: if isVerifiedStoreManager(storeId);
       allow create: if isVerifiedStoreManager(storeId)
@@ -115,7 +138,10 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.nextAvailable == request.resource.data.available
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.revision == request.resource.data.revision
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.operationId is string
-        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.operationId));
+        && ((getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.reason == 'opening-stocktake'
+          && existsAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.operationId)))
+          || (getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.reason == 'purchase-in'
+          && existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.operationId))));
       allow update: if isVerifiedStoreManager(storeId)
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['available', 'revision', 'updatedAt', 'updatedBy', 'lastMovementId'])
@@ -130,7 +156,15 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.previousAvailable == resource.data.available
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.nextAvailable == request.resource.data.available
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.revision == request.resource.data.revision
-        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.reason in ['manual-stock-in', 'manual-stock-out'];
+        && (
+          getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.reason in ['manual-stock-in', 'manual-stock-out']
+          || (getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.reason == 'purchase-in'
+            && existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.operationId)))
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.operationId)).data.movementIds.hasAny([request.resource.data.lastMovementId])
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.operationId)).data.linesByMovementId[request.resource.data.lastMovementId].materialId == resource.data.materialId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.operationId)).data.linesByMovementId[request.resource.data.lastMovementId].rollId == resource.data.rollId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.operationId)).data.linesByMovementId[request.resource.data.lastMovementId].warehouse == resource.data.warehouse)
+        );
       allow delete: if false;
     }
 
@@ -155,7 +189,7 @@ service cloud.firestore {
         && request.resource.data.type in ['in', 'out']
         && request.resource.data.quantity is number
         && request.resource.data.quantity > 0
-        && request.resource.data.reason in ['opening-stocktake', 'manual-stock-in', 'manual-stock-out']
+        && request.resource.data.reason in ['opening-stocktake', 'manual-stock-in', 'manual-stock-out', 'purchase-in']
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.createdAt is timestamp
         && existsAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId))
@@ -185,7 +219,32 @@ service cloud.firestore {
             || (request.resource.data.reason == 'manual-stock-out'
             && request.resource.data.type == 'out'
             && request.resource.data.nextAvailable == request.resource.data.previousAvailable - request.resource.data.quantity
-            && request.resource.data.nextAvailable >= 0))));
+            && request.resource.data.nextAvailable >= 0))
+          || (request.resource.data.reason == 'purchase-in'
+            && request.resource.data.type == 'in'
+            && existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId))
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.actorUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.status == 'posted'
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.movementIds.hasAny([movementId])
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[movementId].materialId == request.resource.data.materialId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[movementId].rollId == request.resource.data.rollId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[movementId].quantity == request.resource.data.quantity
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[movementId].unitCost is number
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[movementId].unitCost >= 0
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[movementId].warehouse in ['1', '2', '3']
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[movementId].balanceDocumentId == request.resource.data.balanceDocumentId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[movementId].previousAvailable == request.resource.data.previousAvailable
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[movementId].nextAvailable == request.resource.data.nextAvailable
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[movementId].revision == request.resource.data.revision
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.warehouse == getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.linesByMovementId[movementId].warehouse
+            && ((!exists(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId))
+              && request.resource.data.previousAvailable == 0
+              && request.resource.data.nextAvailable == request.resource.data.quantity
+              && request.resource.data.revision == 1)
+              || (exists(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId))
+                && request.resource.data.previousAvailable == get(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.available
+                && request.resource.data.revision == get(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.revision + 1
+                && request.resource.data.nextAvailable == request.resource.data.previousAvailable + request.resource.data.quantity)));
       allow update, delete: if false;
     }
 
