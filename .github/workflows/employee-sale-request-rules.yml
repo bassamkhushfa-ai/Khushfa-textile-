@@ -84,6 +84,9 @@ on:
       - "workers/employee-gateway/src/material-archive-plan.mjs"
       - "workers/employee-gateway/test/material-archive-plan.test.mjs"
       - "workers/employee-gateway/test/roll-stock-firestore.test.mjs"
+      - "workers/employee-gateway/src/stores-opening-stocktake.mjs"
+      - "workers/employee-gateway/test/stores-opening-stocktake.test.mjs"
+      - "tests/stores-opening-stocktake.rules.test.cjs"
       - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
       - "workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
       - "workers/employee-gateway/test/roll-stock-ledger.test.mjs"
@@ -257,5 +260,7 @@ jobs:
         run: npm run test:firestore-stock-concurrency
       - name: Run owner-only Firestore roll ledger and legacy purchase bridge tests
         run: npm run test:firestore-roll-adapter
+      - name: Run stores opening stocktake transaction and authorization tests
+        run: npm run test:stores-opening-stocktake
 
 # Re-run regression suite after aligning preview persistence assertions with the current demo seed.
