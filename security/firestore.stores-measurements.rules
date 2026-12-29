@@ -102,6 +102,8 @@ service cloud.firestore {
         && balanceId == request.resource.data.materialId + '|' + request.resource.data.rollId
         && request.resource.data.available is number
         && request.resource.data.available > 0
+        && exists(/databases/$(database)/documents/stores/$(storeId)/materials/$(request.resource.data.materialId))
+        && get(/databases/$(database)/documents/stores/$(storeId)/materials/$(request.resource.data.materialId)).data.active == true
         && request.resource.data.revision == 1
         && request.resource.data.warehouse in [null, '1', '2', '3']
         && request.resource.data.updatedAt is timestamp
