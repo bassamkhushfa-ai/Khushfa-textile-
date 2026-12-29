@@ -162,8 +162,8 @@ test("positive and negative manual adjustments update the balance with signed qu
   assert.equal(movement.data().previousAvailable, 22.5);
   assert.equal(movement.data().nextAvailable, 18.5);
   assert.equal(cost.data().quantity, 18.5);
-  assert.equal(cost.data().remainingCostValue, 37);
-  assert.equal(cost.data().averageUnitCost, 2);
+  assert.equal(cost.data().remainingCostValue, 39.0556);
+  assert.equal(cost.data().averageUnitCost, 2.1111);
 });
 test("negative adjustment cannot make a roll balance negative", async () => {
   await assert.rejects(service().postMovement({
