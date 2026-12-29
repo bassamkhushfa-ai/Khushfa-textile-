@@ -1,13 +1,13 @@
-/* Owner-only persistence for new measurement calculations. */
+/* Manager-only persistence for new measurement calculations in the existing stores namespace. */
 (function(root) {
   "use strict";
   function context() {
     var fb = root.KHUSHFA_FIREBASE, session = fb && fb.session;
     if (!fb || !fb.db || !fb.firestoreApi || !session
-      || session.role !== "owner" || !session.uid || session.workspaceId !== session.uid) {
+      || session.role !== "owner" || !session.uid) {
       throw new Error("manager_measurement_workspace_required");
     }
-    return { db: fb.db, api: fb.firestoreApi, session: session };
+    return { db: fb.db, api: fb.firestoreApi, session: session, storeId: session.uid };
   }
   function plainObject(value) { return value && typeof value === "object" && !Array.isArray(value); }
   function safeJsonPair(payload, result) {
@@ -29,7 +29,7 @@
     if (!title) throw new Error("measurement_title_required");
     var safe = safeJsonPair(record.payload, record.result);
     var api = c.api;
-    var ref = api.doc(api.collection(c.db, "workspaces", c.session.workspaceId, "measurementRecords"));
+    var ref = api.doc(api.collection(c.db, "stores", c.storeId, "measurementRecords"));
     await api.setDoc(ref, {
       recordId: ref.id,
       ownerUid: c.session.uid,
