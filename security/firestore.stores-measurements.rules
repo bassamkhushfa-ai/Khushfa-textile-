@@ -160,7 +160,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.previousAvailable == resource.data.available
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.nextAvailable == request.resource.data.available
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.revision == request.resource.data.revision
-        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.reason in ['manual-stock-in', 'manual-stock-out', 'purchase-in'];
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.reason in ['manual-stock-in', 'manual-stock-out', 'manual-stock-adjustment', 'purchase-in'];
       allow delete: if false;
     }
 
@@ -220,10 +220,11 @@ service cloud.firestore {
         && request.resource.data.materialId is string
         && request.resource.data.rollId is string
         && request.resource.data.balanceDocumentId == request.resource.data.materialId + '|' + request.resource.data.rollId
-        && request.resource.data.type in ['in', 'out']
+        && request.resource.data.type in ['in', 'out', 'adj']
         && request.resource.data.quantity is number
-        && request.resource.data.quantity > 0
-        && request.resource.data.reason in ['opening-stocktake', 'manual-stock-in', 'manual-stock-out', 'purchase-in']
+        && ((request.resource.data.type == 'adj' && request.resource.data.quantity != 0)
+          || (request.resource.data.type in ['in', 'out'] && request.resource.data.quantity > 0))
+        && request.resource.data.reason in ['opening-stocktake', 'manual-stock-in', 'manual-stock-out', 'manual-stock-adjustment', 'purchase-in']
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.createdAt is timestamp
         && existsAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId))
@@ -243,7 +244,7 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].materialId == request.resource.data.materialId
             && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].rollId == request.resource.data.rollId
             && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].quantity == request.resource.data.quantity)
-          || (request.resource.data.reason in ['manual-stock-in', 'manual-stock-out']
+          || (request.resource.data.reason in ['manual-stock-in', 'manual-stock-out', 'manual-stock-adjustment']
             && request.resource.data.revision > 1
             && exists(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId))
             && request.resource.data.previousAvailable == get(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.available
@@ -254,6 +255,11 @@ service cloud.firestore {
               || (request.resource.data.reason == 'manual-stock-out'
               && request.resource.data.type == 'out'
               && request.resource.data.nextAvailable == request.resource.data.previousAvailable - request.resource.data.quantity
+              && request.resource.data.nextAvailable >= 0)
+              || (request.resource.data.reason == 'manual-stock-adjustment'
+              && request.resource.data.type == 'adj'
+              && request.resource.data.quantity != 0
+              && request.resource.data.nextAvailable == request.resource.data.previousAvailable + request.resource.data.quantity
               && request.resource.data.nextAvailable >= 0)))
           || (request.resource.data.reason == 'purchase-in'
             && request.resource.data.type == 'in'
