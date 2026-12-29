@@ -60,12 +60,12 @@ test("plans fresh stocktake without accepting empty, duplicate, or invalid quant
   assert.throws(() => planOpeningStocktake({ stocktakeId: "bad-q", lines: [
     { materialId: "m", rollId: "r", quantity: 0 }
   ] }), error => error.code === "invalid_opening_stock_quantity");
-  assert.equal(planOpeningStocktake({ stocktakeId: "max-batch", lines: Array.from({ length: 8 }, (_, i) => ({ materialId: "m", rollId: "ok" + i, quantity: 1 })) }).lines.length, 8);
-  assert.throws(() => planOpeningStocktake({ stocktakeId: "too-many", lines: Array.from({ length: 9 }, (_, i) => ({ materialId: "m", rollId: "r" + i, quantity: 1 })) }),
+  assert.equal(planOpeningStocktake({ stocktakeId: "max-batch", lines: Array.from({ length: 8 }, (_, i) => ({ materialId: "m", rollId: "ok" + i, quantity: 1, unitCost: 1 })) }).lines.length, 8);
+  assert.throws(() => planOpeningStocktake({ stocktakeId: "too-many", lines: Array.from({ length: 9 }, (_, i) => ({ materialId: "m", rollId: "r" + i, quantity: 1, unitCost: 1 })) }),
     error => error.code === "invalid_opening_stocktake_lines");
   assert.throws(() => planOpeningStocktake({ stocktakeId: "dupe", lines: [
-    { materialId: "m", rollId: "r", quantity: 1 },
-    { materialId: "m", rollId: "r", quantity: 2 }
+    { materialId: "m", rollId: "r", quantity: 1, unitCost: 1 },
+    { materialId: "m", rollId: "r", quantity: 2, unitCost: 1 }
   ] }), error => error.code === "duplicate_opening_roll");
 });
 
