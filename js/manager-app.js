@@ -4,7 +4,7 @@
   var U = root.KhushfaMeasureUtils;
   var mount = document.getElementById("khushfaApp");
   if (!U || !mount) throw new Error("تعذر تهيئة واجهة المدير أو وحدة الحسابات.");
-  var page = "home", pieces = [{ width: "", height: "" }], toolsContainer = null, savedRecords = [];
+  var page = "home", pieces = [{ width: "", height: "" }], toolsContainer = null, savedRecords = [], stocktakeLines = [{ materialId: "", rollId: "", quantity: "", warehouse: "1" }];
   var rollerPrice = "", rollerInstall = "", rollerUnitCost = "", rollerProductId = "", rollerSavedResult = null;
   var ROLLER_PRODUCTS = [{id:"zeniz",name:"رول زينيز",cost:9},{id:"anc",name:"رول ANC",cost:8.5},{id:"wam",name:"رول WAM",cost:10},{id:"zeniz-heavy",name:"دبل رول زينيز تقيل",cost:13},{id:"zeniz-double",name:"دبل رول زينيز",cost:12},{id:"mixed-double",name:"دبل رول مشكل",cost:14}];
   var MODELS = ["زم عادي", "حلق", "ستارة ويفي", "فنارات"];
@@ -14,7 +14,7 @@
   var MOUNTS = ["على السقف","على الجدار","داخل فتحة النافذة"];
   var HEIGHT_BASES = ["من السقف إلى الأرض","من مكان تثبيت السكة إلى الأرض","فوق الأرض بفراغ (ستارة مرفوعة)","حالة خاصة"];
   var rooms = [newRoom()];
-  var css = "#khManager{direction:rtl;max-width:1180px;margin:auto;padding:16px 12px 90px;font-family:'IBM Plex Sans Arabic',sans-serif;color:#172b4d}#khManager *{box-sizing:border-box}#khManager .top{background:#17365d;color:#fff;border-radius:13px;padding:17px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center}#khManager .sub{font-size:.78rem;color:#dce6f1;margin-top:4px}#khManager .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#khManager .card,#khManager .panel{background:#fff;border:1px solid #dce3eb;border-radius:12px;padding:16px}#khManager .card{text-align:right;min-height:120px;color:#17365d;cursor:pointer}#khManager .card b{display:block;margin:8px 0}#khManager .card small,#khManager .muted{color:#64748b;line-height:1.7}#khManager h2{font-size:1.05rem;margin:0 0 12px}#khManager h3{font-size:.96rem;margin:0 0 10px}#khManager .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#khManager label{display:block;font-size:.82rem;margin-bottom:5px;color:#52637a}#khManager input,#khManager select,#khManager textarea{width:100%;min-height:42px;padding:8px;border:1px solid #cfd8e3;border-radius:8px;background:#f8fafc;font:inherit}#khManager textarea{min-height:64px}#khManager .btn{border:0;border-radius:8px;padding:10px 14px;background:#17365d;color:white;font:inherit;cursor:pointer}#khManager .alt{background:#edf2f7;color:#17365d}#khManager .danger{background:#fff0f0;color:#9b2424}#khManager .result{background:#eef4fa;padding:13px;border-radius:9px;margin-top:12px;line-height:1.9}#khManager .result strong{font-size:1.08rem}#khManager .piece,#khManager .room{border:1px solid #dce3eb;padding:12px;border-radius:10px;margin:12px 0;background:#fff}#khManager .win{border:1px dashed #c5d0dc;padding:12px;border-radius:9px;margin:10px 0}#khManager .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}#khManager .back{background:transparent;color:#fff;border:1px solid #ffffff88;border-radius:8px;padding:7px 10px;font:inherit}#khManager .check{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}#khManager .check label{display:flex;gap:6px;align-items:center}#khManager .check input{width:auto;min-height:auto}#khManager .full{grid-column:1/-1}#khManager .subresult{background:#f8fafc;border-radius:8px;padding:10px;margin-top:8px;line-height:1.8}#khManager .muted{font-size:.82rem}@media(max-width:520px){#khManager .cards,#khManager .grid{grid-template-columns:1fr}}";
+  var css = "#khManager{direction:rtl;max-width:1180px;margin:auto;padding:16px 12px 90px;font-family:'IBM Plex Sans Arabic',sans-serif;color:#172b4d}#khManager *{box-sizing:border-box}#khManager .top{background:#17365d;color:#fff;border-radius:13px;padding:17px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center}#khManager .sub{font-size:.78rem;color:#dce6f1;margin-top:4px}#khManager .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#khManager .card,#khManager .panel{background:#fff;border:1px solid #dce3eb;border-radius:12px;padding:16px}#khManager .card{text-align:right;min-height:120px;color:#17365d;cursor:pointer}#khManager .card b{display:block;margin:8px 0}#khManager .card small,#khManager .muted{color:#64748b;line-height:1.7}#khManager h2{font-size:1.05rem;margin:0 0 12px}#khManager h3{font-size:.96rem;margin:0 0 10px}#khManager .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#khManager label{display:block;font-size:.82rem;margin-bottom:5px;color:#52637a}#khManager input,#khManager select,#khManager textarea{width:100%;min-height:42px;padding:8px;border:1px solid #cfd8e3;border-radius:8px;background:#f8fafc;font:inherit}#khManager textarea{min-height:64px}#khManager .btn{border:0;border-radius:8px;padding:10px 14px;background:#17365d;color:white;font:inherit;cursor:pointer}#khManager .alt{background:#edf2f7;color:#17365d}#khManager .danger{background:#fff0f0;color:#9b2424}#khManager .result{background:#eef4fa;padding:13px;border-radius:9px;margin-top:12px;line-height:1.9}#khManager .result strong{font-size:1.08rem}#khManager .piece,#khManager .room{border:1px solid #dce3eb;padding:12px;border-radius:10px;margin:12px 0;background:#fff}#khManager .win{border:1px dashed #c5d0dc;padding:12px;border-radius:9px;margin:10px 0}#khManager .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}#khManager .back{background:transparent;color:#fff;border:1px solid #ffffff88;border-radius:8px;padding:7px 10px;font:inherit}#khManager .check{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}#khManager .check label{display:flex;gap:6px;align-items:center}#khManager .check input{width:auto;min-height:auto}#khManager .full{grid-column:1/-1}#khManager .subresult{background:#f8fafc;border-radius:8px;padding:10px;margin-top:8px;line-height:1.8}#khManager .muted{font-size:.82rem}#khManager .stock-line{border:1px solid #dce3eb;border-radius:10px;padding:12px;margin:10px 0;background:#fff}#khManager .stock-line-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}#khManager .stock-note{background:#fff8e7;border:1px solid #f0dfb2;border-radius:9px;padding:11px;line-height:1.8;margin:10px 0}@media(max-width:520px){#khManager .cards,#khManager .grid{grid-template-columns:1fr}}";
   function newWindow(){return {w:"",h:"",hb:HEIGHT_BASES[0],hd:"",type:CURTAIN_TYPES[0],mount:MOUNTS[0],model:MODELS[0],full:"2",lining:false,velvet:false,chm:"",vlm:"",lm:"",lay:LAYERS[0],note:"",rl1:"",rp1:"",rl2:"",rp2:"",rl3:"",rp3:""};}
   function newRoom(){return {name:"",wins:[newWindow()],price:{fab:"",chf:"",vel:"",lin:"",tail:"",ltail:"",inst:"",ring:"",bases:"",basev:""}};}
   function esc(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
@@ -52,7 +52,7 @@
     render();
   }
   function home(){
-    var v=build('<div class="panel"><h2>مرحباً بك</h2><p class="muted">بداية جديدة دون استيراد فواتير أو أرصدة أو حركات مخزون قديمة.</p></div><div class="cards" style="margin-top:12px"><button class="card" data-page="curtain"><span>🪟</span><b>الستائر القماشية</b><small>حساب متعدد الغرف والنوافذ مع تفاصيل القماش والبطانة والمخمل والسيخ والتكلفة.</small></button><button class="card" data-page="roller"><span>▤</span><b>ستائر الرول</b><small>حساب مساحة القطع والحد الأدنى للمساحة والتكلفة.</small></button></div><div class="panel" style="margin-top:12px"><h3>الحسابات المحفوظة</h3><div id="saved-records" class="muted">جارٍ تحميل الحسابات...</div></div><div class="panel" style="margin-top:12px"><b>ملاحظة</b><p class="muted">الحسابات تحفظ في مساحة المدير فقط، ولا ترتبط بالمخزون أو الفواتير.</p></div>');
+    var v=build('<div class="panel"><h2>مرحباً بك</h2><p class="muted">بداية جديدة دون استيراد فواتير أو أرصدة أو حركات مخزون قديمة.</p></div><div class="cards" style="margin-top:12px"><button class="card" data-page="curtain"><span>🪟</span><b>الستائر القماشية</b><small>حساب متعدد الغرف والنوافذ مع تفاصيل القماش والبطانة والمخمل والسيخ والتكلفة.</small></button><button class="card" data-page="roller"><span>▤</span><b>ستائر الرول</b><small>حساب مساحة القطع والحد الأدنى للمساحة والتكلفة.</small></button><button class="card" data-page="stocktake"><span>▤</span><b>الجرد الافتتاحي</b><small>إدخال رولات الجرد الجديد وإنشاء أرصدة البداية دون استيراد المخزون القديم.</small></button></div><div class="panel" style="margin-top:12px"><h3>الحسابات المحفوظة</h3><div id="saved-records" class="muted">جارٍ تحميل الحسابات...</div></div><div class="panel" style="margin-top:12px"><b>ملاحظة</b><p class="muted">الحسابات تحفظ في مساحة المدير فقط، ولا ترتبط بالمخزون أو الفواتير.</p></div>');
     v.body.querySelectorAll("[data-page]").forEach(function(b){b.onclick=function(){page=b.getAttribute("data-page");if(page==="roller")rollerSavedResult=null;render();};});
     var listEl=v.body.querySelector("#saved-records");
     v.body.addEventListener("click",function(e){var b=e.target.closest("[data-record]");if(!b)return;var item=savedRecords.filter(function(x){return x.id===b.getAttribute("data-record");})[0];if(item)loadSavedRecord(item);});
@@ -188,7 +188,62 @@
     function syncRollerInputs(){rollerPrice=app.app.querySelector("#rp").value;rollerInstall=app.app.querySelector("#ri").value;rollerUnitCost=app.app.querySelector("#rcost").value;}
     app.app.querySelector("#rcalc").onclick=function(){syncRollerInputs();var area=U.rollerFabric(pieces);rollerSavedResult={area:area,value:U.rollerValue(area,rollerPrice),cost:U.rollerCost(area,rollerUnitCost),total:U.rollerTotal(area,rollerPrice,rollerInstall),pieceCount:pieces.length};showRollerResult(rollerSavedResult);};
   }
-  function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else home();}
+  function stocktake(){
+    var module=root.KHUSHFA_STORES_OPENING_STOCKTAKE;
+    var ready=module&&typeof module.createStoresOpeningStocktake==="function"&&root.KHUSHFA_FIREBASE&&root.KHUSHFA_FIREBASE.managerSession;
+    var html='<div class="panel"><h2>الجرد الافتتاحي الجديد</h2><p class="muted">أدخل الرولات التي جرى عدّها فعلياً. لن تُحمّل هذه العملية أي فواتير أو مشتريات أو أرصدة قديمة.</p></div>'+
+      (!ready?'<div class="stock-note">تعذر تهيئة خدمة الجرد الآمن. أعد تحميل الصفحة بعد التحقق من الاتصال.</div>':'')+
+      '<div class="stock-note">كل عملية تقبل حتى 8 رولات فقط. إذا كان لديك أكثر، احفظ أول دفعة ثم أنشئ دفعة جديدة. استخدم رمزاً ثابتاً للمادة ورقماً مميزاً لكل رول.</div>'+
+      '<div class="panel"><label>ملاحظة الجرد (اختياري)</label><input id="stocktake-note" maxlength="80" placeholder="مثال: جرد المستودع 1 — الدفعة الأولى"><div id="stocktake-lines"></div><div class="actions"><button class="btn alt" id="stocktake-add" type="button">+ إضافة رول</button><button class="btn" id="stocktake-save" type="button" '+(!ready?'disabled':'')+'>حفظ الجرد وإنشاء الأرصدة</button></div><div id="stocktake-status" class="muted" role="status" aria-live="polite"></div></div>';
+    var v=build(html),body=v.body;
+    function drawLines(){
+      var list=body.querySelector("#stocktake-lines");
+      list.innerHTML=stocktakeLines.map(function(line,i){
+        return '<div class="stock-line" data-stock-line="'+i+'"><div class="stock-line-head"><b>الرول '+(i+1)+'</b>'+(stocktakeLines.length>1?'<button class="btn danger" type="button" data-stock-remove="'+i+'">حذف</button>':'')+'</div><div class="grid"><div><label>رمز المادة / المجموعة</label><input data-stock-field="materialId" value="'+esc(line.materialId)+'" maxlength="100" placeholder="مثال: balman-1"></div><div><label>رقم الرول</label><input data-stock-field="rollId" value="'+esc(line.rollId)+'" maxlength="100" placeholder="مثال: roll-001"></div><div><label>الكمية بالمتر</label><input type="number" min="0.01" max="1000000" step="0.01" data-stock-field="quantity" value="'+esc(line.quantity)+'" placeholder="مثال: 15"></div><div><label>رقم المستودع</label><select data-stock-field="warehouse">'+options(["1","2","3"],line.warehouse)+'</select></div></div></div>';
+      }).join("");
+      body.querySelector("#stocktake-add").disabled=stocktakeLines.length>=8;
+    }
+    drawLines();
+    body.querySelector("#stocktake-lines").addEventListener("input",function(e){
+      var row=e.target.closest("[data-stock-line]");if(!row)return;
+      var key=e.target.getAttribute("data-stock-field");if(!key)return;
+      stocktakeLines[+row.getAttribute("data-stock-line")][key]=e.target.value;
+    });
+    body.querySelector("#stocktake-lines").addEventListener("change",function(e){
+      var row=e.target.closest("[data-stock-line]");if(!row)return;
+      var key=e.target.getAttribute("data-stock-field");if(!key)return;
+      stocktakeLines[+row.getAttribute("data-stock-line")][key]=e.target.value;
+    });
+    body.querySelector("#stocktake-add").onclick=function(){
+      if(stocktakeLines.length>=8)return;
+      stocktakeLines.push({materialId:"",rollId:"",quantity:"",warehouse:"1"});drawLines();
+    };
+    body.querySelector("#stocktake-lines").addEventListener("click",function(e){
+      var b=e.target.closest("[data-stock-remove]");if(!b)return;
+      stocktakeLines.splice(+b.getAttribute("data-stock-remove"),1);drawLines();
+    });
+    body.querySelector("#stocktake-save").onclick=async function(){
+      var status=body.querySelector("#stocktake-status"),button=this;
+      if(!ready){status.textContent="خدمة الجرد غير جاهزة.";return;}
+      var note=body.querySelector("#stocktake-note").value.trim();
+      var lines=stocktakeLines.map(function(line){return {materialId:line.materialId.trim(),rollId:line.rollId.trim(),quantity:line.quantity,warehouse:line.warehouse};});
+      if(!lines.length||lines.some(function(line){return !line.materialId||!line.rollId||!line.quantity;})){
+        status.textContent="أكمل رمز المادة ورقم الرول والكمية لكل سطر.";return;
+      }
+      button.disabled=true;status.textContent="جارٍ تسجيل الجرد في معاملة واحدة...";
+      var stocktakeId="opening-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
+      try{
+        var service=module.createStoresOpeningStocktake(root.KHUSHFA_FIREBASE.firestoreApi,root.KHUSHFA_FIREBASE.db,root.KHUSHFA_FIREBASE.managerSession);
+        var result=await service.createOpeningStocktake({stocktakeId:stocktakeId,lines:lines});
+        status.textContent="تم تسجيل "+result.rollCount+" رول بنجاح. رقم العملية: "+result.stocktakeId+(note?" — "+note:"");
+        stocktakeLines=[{materialId:"",rollId:"",quantity:"",warehouse:"1"}];drawLines();
+      }catch(error){
+        status.textContent="لم يتم حفظ الجرد: "+(error&&error.code?error.code:error&&error.message?error.message:"خطأ غير معروف")+". لم تُعتمد العملية.";
+        button.disabled=false;
+      }
+    };
+  }
+  function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else if(page==="stocktake")stocktake();else home();}
   root.KhushfaManagerApp=Object.freeze({render:render,calculations:U,rollerProducts:ROLLER_PRODUCTS});
   render();
 })(window);
