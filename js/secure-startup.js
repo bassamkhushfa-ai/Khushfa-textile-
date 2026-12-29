@@ -280,6 +280,7 @@
     });
     window.KHUSHFA_STORE_MANAGER_SESSION = managerSession;
     window.KHUSHFA_STORES_OPENING_STOCKTAKE = await import("../workers/employee-gateway/src/stores-opening-stocktake.mjs");
+    window.KHUSHFA_STORES_CATALOG = await import("../workers/employee-gateway/src/stores-catalog.mjs");
     window.KHUSHFA_FIREBASE = Object.freeze({
       firestoreApi: firestoreApi, db: db,
       session: window.KHUSHFA_WORKSPACE_SESSION,
