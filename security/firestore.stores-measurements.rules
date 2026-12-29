@@ -351,19 +351,6 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    match /stores/{storeId}/{document=**} {
-      allow read, write: if false;
-    }
-  }
-})
-        && data.kind in ['retail', 'wholesale']
-        && data.createdAt is int && data.createdAt >= 0
-        && data.customerName is string && data.customerName.size() <= 120
-        && data.createdBy == request.auth.uid
-        && data.status == 'pending'
-        && validStoreSaleRequestLines(data.lines);
-    }
-
     function validStoreEmployeeCatalogRoll(catalogId, data) {
       return data.keys().hasAll([
           'catalogId', 'materialId', 'materialName', 'groupName', 'materialNumber',
