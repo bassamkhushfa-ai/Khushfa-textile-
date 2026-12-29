@@ -35,6 +35,7 @@ export function createStoresCatalogService(api, db, session) {
   const groupsRef = api.collection(db, ...base, "materialGroups");
   const materialsRef = api.collection(db, ...base, "materials");
   const balancesRef = api.collection(db, ...base, "rollBalances");
+  const metaRef = api.doc(db, ...base, "employeeCatalogMeta", "current");
   async function listCatalog() {
     const [groupsSnap, materialsSnap, balancesSnap] = await Promise.all([api.getDocs(groupsRef), api.getDocs(materialsRef), api.getDocs(balancesRef)]);
     return Object.freeze({
@@ -62,5 +63,52 @@ export function createStoresCatalogService(api, db, session) {
     await api.setDoc(ref, { ...material, createdAt: api.serverTimestamp(), updatedAt: api.serverTimestamp(), updatedBy: session.uid });
     return material;
   }
-  return Object.freeze({ listCatalog, createGroup, createMaterial });
+
+  async function publishEmployeeCatalog() {
+    const data = await listCatalog();
+    const groupsById = new Map(data.groups.filter(g => g.active === true).map(g => [g.id, g]));
+    const materialsById = new Map(data.materials.filter(m => m.active === true).map(m => [m.id, m]));
+    const rows = [];
+    for (const balance of data.rollBalances) {
+      const material = materialsById.get(balance.materialId);
+      const group = material && groupsById.get(material.groupId);
+      const availableQuantity = Number(balance.available);
+      if (!material || !group || !Number.isFinite(availableQuantity) || availableQuantity <= 0) continue;
+      const rollId = String(balance.rollId ?? "");
+      const warehouseNumber = Number(balance.warehouse);
+      const wholesalePrice = Number(material.wholesalePrice);
+      const retailPrice = Number(material.retailPrice);
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(material.id) ||
+          !/^[A-Za-z0-9_-]{1,80}$/.test(rollId) ||
+          ![1, 2, 3].includes(warehouseNumber) ||
+          !(wholesalePrice > 0) || !(retailPrice > 0)) fail("invalid_employee_catalog_source_row");
+      const catalogId = material.id + "__" + rollId;
+      rows.push({
+        catalogId, materialId: material.id, materialName: String(material.name),
+        groupName: String(group.name), materialNumber: String(material.number ?? ""),
+        rollId, rollLabel: rollId, availableQuantity, unit: "m",
+        warehouseNumber, wholesalePrice, retailPrice, active: true
+      });
+    }
+    if (rows.length > 399) fail("employee_catalog_exceeds_atomic_publish_limit");
+    return api.runTransaction(db, async transaction => {
+      const metaSnap = await transaction.get(metaRef);
+      const current = metaSnap.exists() ? Number(metaSnap.data().activeGeneration) : 0;
+      if (!Number.isSafeInteger(current) || current < 0 || current >= Number.MAX_SAFE_INTEGER) {
+        fail("invalid_employee_catalog_generation");
+      }
+      const generation = current + 1;
+      const updatedAt = api.serverTimestamp();
+      for (const row of rows) {
+        const ref = api.doc(db, ...base, "employeeCatalogGenerations", String(generation), "rolls", row.catalogId);
+        transaction.set(ref, { ...row, updatedAt });
+      }
+      transaction.set(metaRef, {
+        activeGeneration: generation, activeGenerationId: String(generation),
+        rowCount: rows.length, updatedAt, updatedBy: session.uid
+      });
+      return Object.freeze({ generation, rowCount: rows.length });
+    });
+  }
+  return Object.freeze({ listCatalog, createGroup, createMaterial, publishEmployeeCatalog });
 }
