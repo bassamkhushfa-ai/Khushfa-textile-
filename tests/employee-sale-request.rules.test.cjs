@@ -63,6 +63,15 @@ test.before(async () => {
     await setDoc(doc(db, "users/owner1/sal/private-sale"), {
       d: JSON.stringify({ total: 100, cost: 60, profit: 40 })
     });
+    await setDoc(doc(db, "stores/store1/members/manager1"), {
+      uid: "manager1", email: "manager@example.com", role: "manager", active: true
+    });
+    await setDoc(doc(db, "stores/store1/members/staff1"), {
+      uid: "staff1", email: "staff@example.com", role: "employee", active: true
+    });
+    await setDoc(doc(db, "stores/store1/members/disabledStaff"), {
+      uid: "disabledStaff", email: "disabled@example.com", role: "employee", active: false
+    });
   });
 });
 
@@ -370,4 +379,40 @@ test("measurement record client persistence enforces owner context and saves/res
     type: "curtain", title: "Oversized", payload: { text: "x".repeat(700001) }, result: {}
   }), /measurement_record_too_large/);
   assert.equal(employee.writes.length, 0);
+});
+
+
+test("stores-based verified employee can submit and manager can reject without stock writes", async () => {
+  const employeeDb = env.authenticatedContext("staff1", {
+    email: "staff@example.com", email_verified: true
+  }).firestore();
+  const managerDb = env.authenticatedContext("manager1", {
+    email: "manager@example.com", email_verified: true
+  }).firestore();
+  const requestId = "stores-request-01";
+  await assertSucceeds(setDoc(
+    doc(employeeDb, "stores/store1/saleRequests", requestId),
+    validRequest(requestId, "staff1")
+  ));
+  const saved = await assertSucceeds(getDoc(doc(managerDb, "stores/store1/saleRequests", requestId)));
+  assert.equal(saved.data().status, "pending");
+  await assertSucceeds(updateDoc(doc(managerDb, "stores/store1/saleRequests", requestId), {
+    status: "rejected", reviewedBy: "manager1", reviewedAt: serverTimestamp()
+  }));
+});
+
+test("stores-based sale requests reject unverified, mismatched, and disabled memberships", async () => {
+  const unverified = env.authenticatedContext("staff1", {
+    email: "staff@example.com", email_verified: false
+  }).firestore();
+  const mismatched = env.authenticatedContext("staff1", {
+    email: "other@example.com", email_verified: true
+  }).firestore();
+  const disabled = env.authenticatedContext("disabledStaff", {
+    email: "disabled@example.com", email_verified: true
+  }).firestore();
+  const id = "stores-request-02";
+  await assertFails(setDoc(doc(unverified, "stores/store1/saleRequests", id), validRequest(id, "staff1")));
+  await assertFails(setDoc(doc(mismatched, "stores/store1/saleRequests", id), validRequest(id, "staff1")));
+  await assertFails(setDoc(doc(disabled, "stores/store1/saleRequests", id), validRequest(id, "disabledStaff")));
 });
