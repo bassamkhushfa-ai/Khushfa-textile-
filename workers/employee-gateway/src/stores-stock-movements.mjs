@@ -55,11 +55,14 @@ export function createStoresStockMovementService(api, db, session) {
       if (cost.materialId !== materialId || cost.rollId !== rollId || Number(cost.quantity) !== Number(current.available)) {
         fail("roll_cost_balance_mismatch");
       }
-      const nextCost = planManualRollCostMovement(cost, { type, quantity, unitCost: args.unitCost });
+      // Validate the canonical stock quantity first so oversell reports the
+      // stock-domain error, even if a private cost record is inconsistent.
       const key = materialId + "|" + rollId;
       const balances = { [key]: { available: current.available, revision: current.revision } };
       const update = planRollMovement(balances, { materialId, rollId, type, quantity })[0];
       assertRollSalePlanCurrent(balances, [update]);
+      const nextCost = planManualRollCostMovement(cost, { type, quantity, unitCost: args.unitCost });
+      if (nextCost.quantity !== update.nextAvailable) fail("roll_cost_balance_mismatch");
       transaction.update(balanceRef, {
         available: update.nextAvailable, revision: update.nextRevision,
         updatedAt: api.serverTimestamp(), updatedBy: session.uid,
