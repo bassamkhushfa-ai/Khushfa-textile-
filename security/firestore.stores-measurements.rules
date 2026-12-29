@@ -21,13 +21,20 @@ service cloud.firestore {
         || (hasActiveMembership(storeId)
           && get(memberPath(storeId, request.auth.uid)).data.role == 'manager');
     }
+    function hasVerifiedManagerMembership(storeId) {
+      let path = memberPath(storeId, request.auth.uid);
+      let member = get(path).data;
+      return exists(path)
+        && member.uid == request.auth.uid
+        && member.email == request.auth.token.email
+        && member.active == true
+        && member.role == 'manager';
+    }
     function isVerifiedStoreManager(storeId) {
       return verifiedEmail()
-        && (isLegacyOwner(storeId)
-          || (hasActiveMembership(storeId)
-            && get(memberPath(storeId, request.auth.uid)).data.uid == request.auth.uid
-            && get(memberPath(storeId, request.auth.uid)).data.email == request.auth.token.email
-            && get(memberPath(storeId, request.auth.uid)).data.role == 'manager'));
+        && ((storeId == request.auth.uid
+            && !exists(memberPath(storeId, request.auth.uid)))
+          || hasVerifiedManagerMembership(storeId));
     }
 
     function validMeasurementRecord(recordId, data) {
@@ -159,18 +166,18 @@ service cloud.firestore {
 
     function validPurchaseMovement(storeId, movementId) {
       let movement = request.resource.data;
-      let purchase = getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(movement.operationId)).data;
+      let purchasePath = /databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(movement.operationId);
+      let balancePath = /databases/$(database)/documents/stores/$(storeId)/rollBalances/$(movement.balanceDocumentId);
+      let materialPath = /databases/$(database)/documents/stores/$(storeId)/materials/$(movement.materialId);
+      let purchase = getAfter(purchasePath).data;
       let line = purchase.linesByMovementId[movementId];
-      let balance = getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(movement.balanceDocumentId)).data;
-      return !exists(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(movement.operationId))
+      let balance = getAfter(balancePath).data;
+      let material = get(materialPath).data;
+      return !exists(purchasePath)
         && purchase.actorUid == request.auth.uid
         && purchase.status == 'posted'
         && purchase.movementIds.hasAny([movementId])
         && line is map
-        && line.keys().hasAll([
-          'materialId', 'rollId', 'quantity', 'unitCost', 'warehouse',
-          'balanceDocumentId', 'previousAvailable', 'nextAvailable', 'revision'
-        ])
         && line.materialId == movement.materialId
         && line.rollId == movement.rollId
         && line.quantity == movement.quantity
@@ -182,15 +189,15 @@ service cloud.firestore {
         && line.nextAvailable == movement.nextAvailable
         && line.revision == movement.revision
         && balance.warehouse == line.warehouse
-        && exists(/databases/$(database)/documents/stores/$(storeId)/materials/$(movement.materialId))
-        && get(/databases/$(database)/documents/stores/$(storeId)/materials/$(movement.materialId)).data.active == true
-        && ((!exists(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(movement.balanceDocumentId))
+        && exists(materialPath)
+        && material.active == true
+        && ((!exists(balancePath)
           && movement.previousAvailable == 0
           && movement.nextAvailable == movement.quantity
           && movement.revision == 1)
-          || (exists(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(movement.balanceDocumentId))
-            && movement.previousAvailable == get(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(movement.balanceDocumentId)).data.available
-            && movement.revision == get(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(movement.balanceDocumentId)).data.revision + 1
+          || (exists(balancePath)
+            && movement.previousAvailable == get(balancePath).data.available
+            && movement.revision == get(balancePath).data.revision + 1
             && movement.nextAvailable == movement.previousAvailable + movement.quantity));
     }
 
@@ -249,7 +256,6 @@ service cloud.firestore {
               && request.resource.data.nextAvailable >= 0)))
           || (request.resource.data.reason == 'purchase-in'
             && request.resource.data.type == 'in'
-            && existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId))
             && validPurchaseMovement(storeId, movementId))
         );
       allow update, delete: if false;
