@@ -124,7 +124,7 @@ test("measurement record adapter fails closed for employees and oversized snapsh
  const api={collection:()=>({}),doc:()=>({id:"x"}),setDoc:async()=>{writes++;},serverTimestamp:()=>({})};
  const employeeWindow={KHUSHFA_FIREBASE:{db:{},firestoreApi:api,session:{uid:"staff-1",workspaceId:"owner-1",role:"employee"}}};
  vm.runInNewContext(source,{window:employeeWindow});
- await assert.rejects(employeeWindow.KhushfaMeasurementRecords.save({type:"roller",title:"اختبار",payload:{},result:{}}),/manager_measurement_workspace_required/);
+ await assert.rejects(employeeWindow.KhushfaMeasurementRecords.save({type:"roller",title:"اختبار",payload:{},result:{}}),/manager_measurement_store_required/);
  const ownerWindow={KHUSHFA_FIREBASE:{db:{},firestoreApi:api,session:{uid:"owner-1",workspaceId:"owner-1",role:"owner"}}};
  vm.runInNewContext(source,{window:ownerWindow});
  await assert.rejects(ownerWindow.KhushfaMeasurementRecords.save({type:"roller",title:"اختبار",payload:{large:"x".repeat(700001)},result:{}}),/measurement_record_too_large/);
