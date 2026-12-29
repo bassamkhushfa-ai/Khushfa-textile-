@@ -1,4 +1,5 @@
 import test, { beforeEach } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { doc, getDoc, setDoc } from "firebase/firestore";
@@ -8,7 +9,10 @@ const PROJECT_ID = "demo-khushfa-stores-opening-stocktake";
 const STORE = "store-manual-movement-test";
 let env, db, api;
 test.before(async () => {
-  env = await initializeTestEnvironment({ projectId: PROJECT_ID });
+  env = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: { rules: readFileSync(new URL("../../../../security/firestore.stores-measurements.rules", import.meta.url), "utf8") }
+  });
   await env.withSecurityRulesDisabled(async context => {
     const admin = context.firestore();
     await setDoc(doc(admin, "stores", STORE, "members", "manager-1"), {
@@ -16,6 +20,16 @@ test.before(async () => {
     });
     await setDoc(doc(admin, "stores", STORE, "materials", "fabric-a"), {
       materialId: "fabric-a", active: true
+    });
+    await setDoc(doc(admin, "stores", STORE, "privateFinanceInventory", "fabric-a|roll-1"), {
+      materialId: "fabric-a", rollId: "roll-1", quantity: 20,
+      remainingCostValue: 40, averageUnitCost: 2, revision: 1,
+      updatedAt: new Date(), updatedBy: "manager-1"
+    });
+    await setDoc(doc(admin, "stores", STORE, "privateFinanceInventory", "fabric-a|roll-concurrent"), {
+      materialId: "fabric-a", rollId: "roll-concurrent", quantity: 20,
+      remainingCostValue: 40, averageUnitCost: 2, revision: 1,
+      updatedAt: new Date(), updatedBy: "manager-1"
     });
     await setDoc(doc(admin, "stores", STORE, "rollBalances", "fabric-a|roll-1"), {
       materialId: "fabric-a", rollId: "roll-1", available: 20, revision: 1,
@@ -34,6 +48,11 @@ test.before(async () => {
 test.after(async () => { if (env) await env.cleanup(); });
 test.beforeEach(async () => {
   await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "stores", STORE, "privateFinanceInventory", "fabric-a|roll-1"), {
+      materialId: "fabric-a", rollId: "roll-1", quantity: 20,
+      remainingCostValue: 40, averageUnitCost: 2, revision: 1,
+      updatedAt: new Date(), updatedBy: "manager-1"
+    });
     await setDoc(doc(context.firestore(), "stores", STORE, "rollBalances", "fabric-a|roll-1"), {
       materialId: "fabric-a", rollId: "roll-1", available: 20, revision: 1,
       warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "opening"
@@ -94,7 +113,7 @@ test("manual inbound on an unknown roll is refused; use the fresh stocktake flow
 test("manual inbound movement increases an existing roll without changing its warehouse", async () => {
   const result = await service().postMovement({
     movementId: "manual-in-1", materialId: "fabric-a", rollId: "roll-1",
-    type: "in", quantity: 4
+    type: "in", quantity: 4, unitCost: 1.5
   });
   assert.equal(result.available, 24);
   const [balance, movement] = await Promise.all([
@@ -104,13 +123,17 @@ test("manual inbound movement increases an existing roll without changing its wa
   assert.equal(balance.data().warehouse, "2");
   assert.equal(movement.data().type, "in");
   assert.equal(movement.data().reason, "manual-stock-in");
+  const cost = await getDoc(doc(db, "stores", STORE, "privateFinanceInventory", "fabric-a|roll-1"));
+  assert.equal(cost.data().quantity, 24);
+  assert.equal(cost.data().remainingCostValue, 46);
+  assert.equal(cost.data().averageUnitCost, 1.9167);
 });
 
 test("positive and negative manual adjustments update the balance with signed quantities", async () => {
   const svc = service();
   const added = await svc.postMovement({
     movementId: "manual-adjust-plus", materialId: "fabric-a", rollId: "roll-1",
-    type: "adj", quantity: 2.5
+    type: "adj", quantity: 2.5, unitCost: 3
   });
   assert.equal(added.available, 22.5);
   const removed = await svc.postMovement({
@@ -119,11 +142,15 @@ test("positive and negative manual adjustments update the balance with signed qu
   });
   assert.equal(removed.available, 18.5);
   const movement = await getDoc(doc(db, "stores", STORE, "stockMovements", "manual-adjust-minus"));
+  const cost = await getDoc(doc(db, "stores", STORE, "privateFinanceInventory", "fabric-a|roll-1"));
   assert.equal(movement.data().type, "adj");
   assert.equal(movement.data().quantity, -4);
   assert.equal(movement.data().reason, "manual-stock-adjustment");
   assert.equal(movement.data().previousAvailable, 22.5);
   assert.equal(movement.data().nextAvailable, 18.5);
+  assert.equal(cost.data().quantity, 18.5);
+  assert.equal(cost.data().remainingCostValue, 37);
+  assert.equal(cost.data().averageUnitCost, 2);
 });
 test("negative adjustment cannot make a roll balance negative", async () => {
   await assert.rejects(service().postMovement({
