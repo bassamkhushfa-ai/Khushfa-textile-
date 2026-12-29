@@ -85,6 +85,9 @@ on:
       - "workers/employee-gateway/test/material-archive-plan.test.mjs"
       - "workers/employee-gateway/test/roll-stock-firestore.test.mjs"
       - "workers/employee-gateway/src/stores-opening-stocktake.mjs"
+      - "workers/employee-gateway/src/stores-catalog.mjs"
+      - "workers/employee-gateway/test/stores-catalog.test.mjs"
+      - "tests/stores-opening-stocktake.rules.test.cjs"
       - "workers/employee-gateway/test/stores-opening-stocktake.test.mjs"
       - "tests/stores-opening-stocktake.rules.test.cjs"
       - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
@@ -158,6 +161,10 @@ on:
       - "workers/employee-gateway/src/roll-stock-firestore.mjs"
       - "workers/employee-gateway/test/roll-stock-firestore.test.mjs"
       - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
+      - "workers/employee-gateway/src/stores-catalog.mjs"
+      - "workers/employee-gateway/test/stores-catalog.test.mjs"
+      - "security/firestore.stores-measurements.rules"
+      - "tests/stores-opening-stocktake.rules.test.cjs"
       - "workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
       - "workers/employee-gateway/test/roll-stock-ledger.test.mjs"
       - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
@@ -224,6 +231,8 @@ jobs:
         run: npm run test:auth-bootstrap
       - name: Run fresh manager interface tests
         run: npm run test:manager-app
+      - name: Run canonical stores catalog service and manager card tests
+        run: npm run test:stores-catalog
       - name: Install Chromium for manager measurement browser test
         run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - name: Test manager curtain and roller screens in Chromium with in-memory records
