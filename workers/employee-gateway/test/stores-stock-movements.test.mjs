@@ -11,7 +11,7 @@ let env, db, api;
 test.before(async () => {
   env = await initializeTestEnvironment({
     projectId: PROJECT_ID,
-    firestore: { rules: readFileSync(new URL("../../../../security/firestore.stores-measurements.rules", import.meta.url), "utf8") }
+    firestore: { rules: readFileSync(new URL("../../../security/firestore.stores-measurements.rules", import.meta.url), "utf8") }
   });
   await env.withSecurityRulesDisabled(async context => {
     const admin = context.firestore();
