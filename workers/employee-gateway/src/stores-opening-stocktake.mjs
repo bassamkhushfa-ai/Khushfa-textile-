@@ -17,7 +17,7 @@ export function openingStocktakeBalanceId(materialId, rollId) {
 
 export function planOpeningStocktake({ stocktakeId, lines } = {}) {
   const id = safeId(stocktakeId, "invalid_opening_stocktake_id");
-  if (id.length > 60 || !Array.isArray(lines) || !lines.length || lines.length > 100) {
+  if (id.length > 60 || !Array.isArray(lines) || !lines.length || lines.length > 8) {
     fail("invalid_opening_stocktake_lines");
   }
   const seen = new Set();
