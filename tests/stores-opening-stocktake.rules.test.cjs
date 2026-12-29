@@ -245,3 +245,71 @@ test("manager publishes fresh stores roll balances to the active employee catalo
   assert.equal(Object.hasOwn(row.data(), "purchasePrice"), false);
   assert.equal(Object.hasOwn(row.data(), "wholesaleCost"), false);
 });
+
+
+test("verified manager posts a purchase that creates and replenishes rolls atomically", async () => {
+  const { createStoresStockPurchaseService } = await import("../workers/employee-gateway/src/stores-stock-purchase.mjs");
+  await env.withSecurityRulesDisabled(async context => {
+    const admin = context.firestore();
+    await setDoc(doc(admin, "stores", STORE, "materials", "purchase-new"), {
+      materialId: "purchase-new", active: true
+    });
+    await setDoc(doc(admin, "stores", STORE, "materials", "purchase-existing"), {
+      materialId: "purchase-existing", active: true
+    });
+    await setDoc(doc(admin, "stores", STORE, "rollBalances", "purchase-existing|roll-1"), {
+      materialId: "purchase-existing", rollId: "roll-1", available: 5, revision: 2,
+      warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "seed-existing"
+    });
+  });
+  const service = createStoresStockPurchaseService(firestoreApi, managerDb, {
+    uid: "manager-1", storeId: STORE, role: "manager",
+    email: "manager@example.test", emailVerified: true
+  });
+  const result = await service.postPurchase({
+    purchaseId: "rules-purchase-001",
+    lines: [
+      { materialId: "purchase-new", rollId: "new-roll", quantity: 12, unitCost: 2.5, warehouse: "1" },
+      { materialId: "purchase-existing", rollId: "roll-1", quantity: 3, unitCost: 1.75, warehouse: "2" }
+    ]
+  });
+  assert.equal(result.createdRollCount, 1);
+  assert.equal(result.replenishedRollCount, 1);
+  const [newBalance, existingBalance, movement, purchase] = await Promise.all([
+    getDoc(doc(managerDb, "stores", STORE, "rollBalances", "purchase-new|new-roll")),
+    getDoc(doc(managerDb, "stores", STORE, "rollBalances", "purchase-existing|roll-1")),
+    getDoc(doc(managerDb, "stores", STORE, "stockMovements", "purchase_rules-purchase-001_0")),
+    getDoc(doc(managerDb, "stores", STORE, "stockPurchases", "rules-purchase-001"))
+  ]);
+  assert.equal(newBalance.data().available, 12);
+  assert.equal(newBalance.data().revision, 1);
+  assert.equal(existingBalance.data().available, 8);
+  assert.equal(existingBalance.data().revision, 3);
+  assert.equal(movement.data().reason, "purchase-in");
+  assert.equal(purchase.data().status, "posted");
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "stockPurchases", "rules-purchase-001")));
+});
+
+test("employee cannot forge a manager purchase transaction", async () => {
+  const { createStoresStockPurchaseService } = await import("../workers/employee-gateway/src/stores-stock-purchase.mjs");
+  const forged = createStoresStockPurchaseService(firestoreApi, employeeDb, {
+    uid: "employee-1", storeId: STORE, role: "manager",
+    email: "employee@example.test", emailVerified: true
+  });
+  await assert.rejects(forged.postPurchase({
+    purchaseId: "employee-forged-purchase",
+    lines: [{ materialId: "mat-a", rollId: "employee-roll", quantity: 2, unitCost: 1, warehouse: "1" }]
+  }));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "stockPurchases", "direct-forged"), {
+    purchaseId: "direct-forged", actorUid: "employee-1",
+    movementIds: ["purchase_direct-forged_0"],
+    linesByMovementId: {
+      "purchase_direct-forged_0": {
+        materialId: "mat-a", rollId: "employee-roll", quantity: 2,
+        unitCost: 1, warehouse: "1", balanceDocumentId: "mat-a|employee-roll",
+        previousAvailable: 0, nextAvailable: 2, revision: 1
+      }
+    },
+    status: "posted", createdAt: serverTimestamp()
+  }));
+});
