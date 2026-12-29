@@ -3,9 +3,14 @@
   var session = window.KHUSHFA_WORKSPACE_SESSION;
   var context = window.KHUSHFA_FIREBASE;
   var appRoot = document.getElementById("khManagerTools") || document.getElementById("khushfaApp");
+  var managerSession = context && context.managerSession;
   if (!session || session.role !== "owner" || session.uid !== session.workspaceId ||
-      !context || context.session !== session || !context.db || !context.firestoreApi || !appRoot) return;
+      !context || context.session !== session || !context.db || !context.firestoreApi ||
+      !managerSession || managerSession.role !== "manager" ||
+      managerSession.emailVerified !== true || managerSession.uid !== session.uid ||
+      managerSession.storeId !== session.uid || !appRoot) return;
 
+  var storeId = managerSession.storeId;
   var api = context.firestoreApi;
 
   // Catalog publishing is enabled only when the manager inventory/sync modules are present.
@@ -120,7 +125,7 @@
   }
   function renderRequest(docSnap) {
     var data = docSnap.data();
-    if (!data || data.status !== "pending" || data.createdBy === session.uid) return null;
+    if (!data || data.status !== "pending" || data.createdBy === managerSession.uid) return null;
     if (typeof data.requestId !== "string" || data.requestId !== docSnap.id ||
         !Array.isArray(data.lines) || data.lines.length < 1 || data.lines.length > 20) return null;
     var card = document.createElement("article");
@@ -141,9 +146,9 @@
       if (!window.confirm("هل تريد رفض طلب البيع؟ لن يتم تعديل المخزون.")) return;
       reject.disabled = true;
       try {
-        await api.updateDoc(api.doc(context.db, "stores", session.workspaceId, "saleRequests", docSnap.id), {
+        await api.updateDoc(api.doc(context.db, "stores", storeId, "saleRequests", docSnap.id), {
           status: "rejected",
-          reviewedBy: session.uid,
+          reviewedBy: managerSession.uid,
           reviewedAt: api.serverTimestamp()
         });
         status.textContent = "تم رفض الطلب.";
@@ -162,7 +167,7 @@
     status.textContent = "جارٍ تحميل الطلبات...";
     list.replaceChildren();
     try {
-      var ref = api.collection(context.db, "stores", session.workspaceId, "saleRequests");
+      var ref = api.collection(context.db, "stores", storeId, "saleRequests");
       var snapshot = await api.getDocs(ref);
       var count = 0;
       snapshot.forEach(function (docSnap) {
