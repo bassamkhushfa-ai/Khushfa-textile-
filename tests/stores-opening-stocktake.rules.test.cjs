@@ -257,6 +257,11 @@ test("verified manager posts a purchase that creates and replenishes rolls atomi
     await setDoc(doc(admin, "stores", STORE, "materials", "purchase-existing"), {
       materialId: "purchase-existing", active: true
     });
+    await setDoc(doc(admin, "stores", STORE, "privateFinanceInventory", "purchase-existing|roll-1"), {
+      materialId: "purchase-existing", rollId: "roll-1", quantity: 5,
+      remainingCostValue: 10, averageUnitCost: 2, revision: 1,
+      updatedAt: new Date(), updatedBy: "manager-1"
+    });
     await setDoc(doc(admin, "stores", STORE, "rollBalances", "purchase-existing|roll-1"), {
       materialId: "purchase-existing", rollId: "roll-1", available: 5, revision: 2,
       warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "seed-existing"
