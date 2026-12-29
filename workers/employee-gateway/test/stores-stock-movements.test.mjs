@@ -1,4 +1,4 @@
-import test, { beforeEach } from "node:test";
+import test from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
@@ -7,7 +7,7 @@ import { createStoresStockMovementService } from "../src/stores-stock-movements.
 
 const PROJECT_ID = "demo-khushfa-stores-opening-stocktake";
 const STORE = "store-manual-movement-test";
-let env, db, api, adminDb;
+let env, db, api;
 test.beforeEach(async () => {
   // Each test receives a fresh emulator environment so the rules-disabled
   // admin client is never reused after its context has been closed.
