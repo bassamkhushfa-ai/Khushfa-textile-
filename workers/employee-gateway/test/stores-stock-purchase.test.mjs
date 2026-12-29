@@ -22,7 +22,7 @@ test.before(async () => {
     await setDoc(doc(admin, "stores", STORE, "members", "employee-1"), {
       uid: "employee-1", email: "employee@example.test", role: "employee", active: true
     });
-    for (const materialId of ["fabric-new", "fabric-existing", "fabric-inactive"]) {
+    for (const materialId of ["fabric-new", "fabric-existing", "fabric-inactive", "fabric-depleted", "fabric-concurrent"]) {
       await setDoc(doc(admin, "stores", STORE, "materials", materialId), {
         materialId, active: materialId !== "fabric-inactive"
       });
@@ -36,6 +36,19 @@ test.before(async () => {
       materialId: "fabric-existing", rollId: "roll-1", available: 10, revision: 3,
       warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "opening"
     });
+    await setDoc(doc(admin, "stores", STORE, "rollBalances", "fabric-depleted|roll-depleted"), {
+      materialId: "fabric-depleted", rollId: "roll-depleted", available: 0, revision: 4,
+      warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "sold-out"
+    });
+    await setDoc(doc(admin, "stores", STORE, "rollBalances", "fabric-concurrent|roll-concurrent"), {
+      materialId: "fabric-concurrent", rollId: "roll-concurrent", available: 10, revision: 3,
+      warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "opening"
+    });
+    await setDoc(doc(admin, "stores", STORE, "privateFinanceInventory", "fabric-concurrent|roll-concurrent"), {
+      materialId: "fabric-concurrent", rollId: "roll-concurrent", quantity: 10,
+      remainingCostValue: 20, averageUnitCost: 2, revision: 1,
+      updatedAt: new Date(), updatedBy: "manager-1"
+    });
   });
   db = env.authenticatedContext("manager-1", {
     email: "manager@example.test", email_verified: true
@@ -44,20 +57,6 @@ test.before(async () => {
 });
 
 test.after(async () => { if (env) await env.cleanup(); });
-
-test.beforeEach(async () => {
-  await env.withSecurityRulesDisabled(async context => {
-    await setDoc(doc(context.firestore(), "stores", STORE, "privateFinanceInventory", "fabric-existing|roll-1"), {
-      materialId: "fabric-existing", rollId: "roll-1", quantity: 10,
-      remainingCostValue: 20, averageUnitCost: 2, revision: 1,
-      updatedAt: new Date(), updatedBy: "manager-1"
-    });
-    await setDoc(doc(context.firestore(), "stores", STORE, "rollBalances", "fabric-existing|roll-1"), {
-      materialId: "fabric-existing", rollId: "roll-1", available: 10, revision: 3,
-      warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "opening"
-    });
-  });
-});
 
 function service(overrides = {}, firestore = db) {
   return createStoresStockPurchaseService(api, firestore, {
@@ -126,15 +125,9 @@ test("duplicate purchase ID cannot post a second receipt", async () => {
 });
 
 test("depleted zero-balance roll IDs cannot be reused for a new purchase", async () => {
-  await env.withSecurityRulesDisabled(async context => {
-    await setDoc(doc(context.firestore(), "stores", STORE, "rollBalances", "fabric-existing|roll-1"), {
-      materialId: "fabric-existing", rollId: "roll-1", available: 0, revision: 4,
-      warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "sold-out"
-    });
-  });
   await assert.rejects(service().postPurchase({
     purchaseId: "purchase-depleted-roll",
-    lines: [{ materialId: "fabric-existing", rollId: "roll-1", quantity: 5, unitCost: 1, warehouse: "2" }]
+    lines: [{ materialId: "fabric-depleted", rollId: "roll-depleted", quantity: 5, unitCost: 1, warehouse: "2" }]
   }), { code: "purchase_depleted_roll_cannot_be_reused" });
 });
 
@@ -155,11 +148,6 @@ test("employee cannot use manager purchase command even with a forged client ses
   const employeeDb = env.authenticatedContext("employee-1", {
     email: "employee@example.test", email_verified: true
   }).firestore();
-  await env.withSecurityRulesDisabled(async context => {
-    await setDoc(doc(context.firestore(), "stores", STORE, "members", "employee-1"), {
-      uid: "employee-1", email: "employee@example.test", role: "employee", active: true
-    });
-  });
   const forged = service({
     uid: "employee-1", email: "employee@example.test", role: "manager"
   }, employeeDb);
@@ -174,10 +162,10 @@ test("concurrent receipts never lose stock; a stale conflicting receipt can be r
   const svc = service();
   const args = [
     { purchaseId: "purchase-concurrent-a", lines: [
-      { materialId: "fabric-existing", rollId: "roll-1", quantity: 8, unitCost: 1, warehouse: "2" }
+      { materialId: "fabric-concurrent", rollId: "roll-concurrent", quantity: 8, unitCost: 1, warehouse: "2" }
     ] },
     { purchaseId: "purchase-concurrent-b", lines: [
-      { materialId: "fabric-existing", rollId: "roll-1", quantity: 8, unitCost: 1, warehouse: "2" }
+      { materialId: "fabric-concurrent", rollId: "roll-concurrent", quantity: 8, unitCost: 1, warehouse: "2" }
     ] }
   ];
   const outcomes = await Promise.allSettled(args.map(input => svc.postPurchase(input)));
@@ -188,7 +176,7 @@ test("concurrent receipts never lose stock; a stale conflicting receipt can be r
     if (outcomes[index].status === "rejected") await svc.postPurchase(args[index]);
   }
   const [balance, purchaseA, purchaseB] = await Promise.all([
-    getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-existing|roll-1")),
+    getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-concurrent|roll-concurrent")),
     getDoc(doc(db, "stores", STORE, "stockPurchases", "purchase-concurrent-a")),
     getDoc(doc(db, "stores", STORE, "stockPurchases", "purchase-concurrent-b"))
   ]);
