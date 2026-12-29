@@ -89,6 +89,27 @@ const { chromium } = require("playwright");
   assert.equal(await page.locator('[data-w="0"][data-k="h"]').inputValue(), "250");
   assert.equal(await page.locator('[data-price="fab"]').inputValue(), "10");
 
+  // Responsive regression: exercise both manager screens at phone and desktop widths.
+  for (const viewport of [{ width: 390, height: 844, label: "mobile" }, { width: 1440, height: 900, label: "desktop" }]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.getByRole("button", { name: "الرئيسية" }).click();
+    for (const screen of ["curtain", "roller"]) {
+      await page.locator('button[data-page="' + screen + '"]').click();
+      const layout = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        document: document.documentElement.scrollWidth,
+        manager: document.querySelector("#khManager").getBoundingClientRect().width,
+        controls: [...document.querySelectorAll("#khManager input, #khManager select, #khManager button")].every(el => {
+          const rect = el.getBoundingClientRect();
+          return rect.width <= document.documentElement.clientWidth + 1 && rect.left >= -1 && rect.right <= document.documentElement.clientWidth + 1;
+        })
+      }));
+      assert.ok(layout.document <= layout.viewport + 1, viewport.label + " " + screen + " should not cause horizontal page overflow: " + JSON.stringify(layout));
+      assert.ok(layout.manager <= layout.viewport + 1, viewport.label + " " + screen + " manager shell should fit viewport");
+      assert.equal(layout.controls, true, viewport.label + " " + screen + " controls should remain within viewport");
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   assert.deepEqual(errors, [], "browser page should not emit uncaught errors");
   console.log("PASS: roller save-without-calculate, saved snapshot, and restore");
   console.log("PASS: curtain calculation, saved snapshot, and restore");
