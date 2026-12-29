@@ -26,6 +26,14 @@ test("purchase planner creates deterministic initial balances and inbound moveme
   assert.ok(Object.isFrozen(plan) && Object.isFrozen(plan.lines) && Object.isFrozen(plan.lines[0]));
 });
 
+test("purchase planner preserves four-decimal unit costs consistently with opening stocktake", () => {
+  const plan = planRollPurchase({
+    purchaseId: "pur-cost-precision",
+    lines: [{ materialId: "mat-1", rollId: "roll-1", quantity: 2, unitCost: 2.34567, warehouse: "1" }]
+  });
+  assert.equal(plan.lines[0].unitCost, 2.3457);
+});
+
 test("purchase planner rejects duplicate roll identities to prevent double receipt", () => {
   assert.throws(() => planRollPurchase({
     purchaseId: "pur-duplicate",
