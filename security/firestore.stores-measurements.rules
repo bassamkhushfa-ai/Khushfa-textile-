@@ -364,12 +364,6 @@ service cloud.firestore {
         && validStoreSaleRequestLines(data.lines);
     }
 
-    function activeEmployeeCatalogGeneration(storeId, generation) {
-      let metaPath = /databases/$(database)/documents/stores/$(storeId)/employeeCatalogMeta/current;
-      return exists(metaPath)
-        && get(metaPath).data.activeGenerationId == generation;
-    }
-
     function validStoreEmployeeCatalogRoll(catalogId, data) {
       return data.keys().hasAll([
           'catalogId', 'materialId', 'materialName', 'groupName', 'materialNumber',
