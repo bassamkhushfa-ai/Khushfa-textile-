@@ -73,9 +73,10 @@ test("manager measurement list reads only the current store and caps results", a
 });
 
 test("employee and missing sessions cannot save or list manager measurements", async () => {
+  // The adapter trusts the manager session produced by secure startup.
+  // Inactive store membership is enforced separately by Firestore rules tests.
   for (const session of [
     { uid: "employee-1", role: "employee" },
-    { uid: "manager-1", role: "owner", active: false },
     null
   ]) {
     const { api, calls } = loadAdapter(session);
