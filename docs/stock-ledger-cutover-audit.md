@@ -42,3 +42,13 @@ This document records legacy write paths that must be migrated before enabling e
 - No Firebase Hosting deployment.
 - No Firestore production rules or production data changes.
 - No Firebase Blaze upgrade.
+
+
+## Fresh opening stocktake command (development candidate)
+
+- Added `workers/employee-gateway/src/stores-opening-stocktake.mjs`: a stores-based, verified-manager-only command for a new physical count.
+- A successful command atomically creates the opening-stocktake record, one revision-1 roll balance per entered roll, and one immutable inbound movement per roll. Duplicate stocktake IDs, duplicate roll identities, existing balances, invalid quantities, and invalid warehouse numbers fail closed.
+- This command does not read or import historical invoices, purchases, movements, roll balances, or customer accounts. It is designed for the owner's fresh physical stocktake.
+- Candidate emulator rules are in `security/firestore.stores-measurements.rules`; production `firestore.rules` remains untouched.
+- The initial transaction is deliberately limited to 8 rolls per stocktake because Firestore Rules document-access budgets must be respected across a multi-document transaction. Larger counts need multiple separately identified batches until a different, verified authorization design is implemented.
+- This is a backend command and emulator test coverage only. It is not yet connected to a manager-facing stocktake screen, and it does not activate sales deductions, employee approvals, or the rest of the stock ledger.
