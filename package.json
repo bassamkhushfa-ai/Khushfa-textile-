@@ -30,7 +30,8 @@
     "test:roll-cut-app-preview-isolation": "node --check roll-cut-preview/js/measurement-app.js && node --check roll-cut-preview/js/customer-accounts-ui.js && node --test workers/employee-gateway/test/roll-cut-app-preview-isolation.test.cjs",
     "test:material-archive-plan": "node --test workers/employee-gateway/test/material-archive-plan.test.mjs",
     "test:measurement-calculations": "node --test workers/employee-gateway/test/measurement-calculations.test.cjs",
-    "test:manager-app": "node --check js/manager-app.js && node --test workers/employee-gateway/test/manager-app.test.cjs"
+    "test:manager-app": "node --check js/manager-app.js && node --test workers/employee-gateway/test/manager-app.test.cjs",
+    "test:stores-measurement-rules": "firebase emulators:exec --config firebase.stores-measurements.test.json --only firestore --project demo-khushfa-measurement-records \"node --test tests/stores-measurement-records.rules.test.cjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
