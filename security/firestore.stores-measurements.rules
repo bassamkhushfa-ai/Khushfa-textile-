@@ -167,6 +167,194 @@ service cloud.firestore {
         && get(memberPath(storeId, request.auth.uid)).data.role == 'employee';
     }
 
+    function validStoreSaleRequestLine(line) {
+      return line is map
+        && line.keys().hasAll(['materialId', 'rollId', 'quantity', 'salePrice'])
+        && line.keys().hasOnly(['materialId', 'rollId', 'quantity', 'salePrice'])
+        && line.materialId is string && line.materialId.size() > 0 && line.materialId.size() <= 80
+        && line.rollId is string && line.rollId.size() > 0 && line.rollId.size() <= 80
+        && line.quantity is number && line.quantity > 0
+        && line.salePrice is number && line.salePrice > 0;
+    }
+
+    function validStoreSaleRequestLines(lines) {
+      return lines is list && lines.size() >= 1 && lines.size() <= 20
+        && validStoreSaleRequestLine(lines[0])
+        && (lines.size() < 2 || validStoreSaleRequestLine(lines[1]))
+        && (lines.size() < 3 || validStoreSaleRequestLine(lines[2]))
+        && (lines.size() < 4 || validStoreSaleRequestLine(lines[3]))
+        && (lines.size() < 5 || validStoreSaleRequestLine(lines[4]))
+        && (lines.size() < 6 || validStoreSaleRequestLine(lines[5]))
+        && (lines.size() < 7 || validStoreSaleRequestLine(lines[6]))
+        && (lines.size() < 8 || validStoreSaleRequestLine(lines[7]))
+        && (lines.size() < 9 || validStoreSaleRequestLine(lines[8]))
+        && (lines.size() < 10 || validStoreSaleRequestLine(lines[9]))
+        && (lines.size() < 11 || validStoreSaleRequestLine(lines[10]))
+        && (lines.size() < 12 || validStoreSaleRequestLine(lines[11]))
+        && (lines.size() < 13 || validStoreSaleRequestLine(lines[12]))
+        && (lines.size() < 14 || validStoreSaleRequestLine(lines[13]))
+        && (lines.size() < 15 || validStoreSaleRequestLine(lines[14]))
+        && (lines.size() < 16 || validStoreSaleRequestLine(lines[15]))
+        && (lines.size() < 17 || validStoreSaleRequestLine(lines[16]))
+        && (lines.size() < 18 || validStoreSaleRequestLine(lines[17]))
+        && (lines.size() < 19 || validStoreSaleRequestLine(lines[18]))
+        && (lines.size() < 20 || validStoreSaleRequestLine(lines[19]));
+    }
+
+    function validStoreSaleRequest(requestId, data) {
+      return data.keys().hasAll([
+          'requestId', 'kind', 'createdAt', 'customerName', 'createdBy', 'status', 'lines'
+        ])
+        && data.keys().hasOnly([
+          'requestId', 'kind', 'createdAt', 'customerName', 'createdBy', 'status', 'lines'
+        ])
+        && data.requestId == requestId
+        && requestId.matches('^req_[A-Za-z0-9_-]{1,72}
+      let metaPath = /databases/$(database)/documents/stores/$(storeId)/employeeCatalogMeta/current;
+      return exists(metaPath)
+        && get(metaPath).data.activeGenerationId == generation;
+    }
+
+    function validStoreEmployeeCatalogRoll(catalogId, data) {
+      return data.keys().hasAll([
+          'catalogId', 'materialId', 'materialName', 'groupName', 'materialNumber',
+          'rollId', 'rollLabel', 'availableQuantity', 'unit',
+          'warehouseNumber', 'wholesalePrice', 'retailPrice', 'active', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'catalogId', 'materialId', 'materialName', 'groupName', 'materialNumber',
+          'rollId', 'rollLabel', 'availableQuantity', 'unit',
+          'warehouseNumber', 'wholesalePrice', 'retailPrice', 'active', 'updatedAt'
+        ])
+        && data.catalogId == catalogId
+        && data.catalogId is string && data.catalogId.size() > 0 && data.catalogId.size() <= 180
+        && data.materialId is string && data.materialId.size() > 0 && data.materialId.size() <= 80
+        && data.materialName is string && data.materialName.size() > 0 && data.materialName.size() <= 160
+        && data.groupName is string && data.groupName.size() <= 120
+        && data.materialNumber is string && data.materialNumber.size() <= 80
+        && data.rollId is string && data.rollId.size() > 0 && data.rollId.size() <= 80
+        && data.rollLabel is string && data.rollLabel.size() <= 80
+        && data.availableQuantity is number && data.availableQuantity >= 0
+        && data.unit == 'm'
+        && data.warehouseNumber in [1, 2, 3]
+        && data.wholesalePrice is number && data.wholesalePrice > 0
+        && data.retailPrice is number && data.retailPrice > 0
+        && data.active == true
+        && data.updatedAt is timestamp;
+    }
+
+    // Stores-native, employee-safe catalog projection. The employee can read
+    // only the generation selected by the manager-controlled pointer.
+    match /stores/{storeId}/employeeCatalogMeta/{metaId} {
+      allow get: if metaId == 'current'
+        && (isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId));
+      allow list: if false;
+      allow create, update: if metaId == 'current'
+        && isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.activeGeneration is int
+        && request.resource.data.activeGeneration > 0
+        && request.resource.data.activeGenerationId == string(request.resource.data.activeGeneration)
+        && request.resource.data.rowCount is int
+        && request.resource.data.rowCount >= 0
+        && request.resource.data.rowCount <= 399
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /stores/{storeId}/employeeCatalogGenerations/{generation}/rolls/{catalogId} {
+      allow get, list: if (isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId))
+        && activeEmployeeCatalogGeneration(storeId, generation);
+      allow create: if isVerifiedStoreManager(storeId)
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/employeeCatalogMeta/current).data.activeGenerationId == generation
+        && validStoreEmployeeCatalogRoll(catalogId, request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // Employee requests are pending-only and do not write invoices or stock.
+    match /stores/{storeId}/saleRequests/{requestId} {
+      allow create: if isVerifiedStoreEmployee(storeId)
+        && validStoreSaleRequest(requestId, request.resource.data);
+      allow get, list: if isVerifiedStoreManager(storeId)
+        || (isVerifiedStoreEmployee(storeId) && resource.data.createdBy == request.auth.uid);
+      // Manager may reject a request; approval is deliberately denied until
+      // an atomic manager-side invoice + stock-ledger transaction is implemented.
+      allow update: if isVerifiedStoreManager(storeId)
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'rejected'
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt is timestamp
+        && (!('managerNote' in request.resource.data)
+          || (request.resource.data.managerNote is string && request.resource.data.managerNote.size() <= 500))
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'reviewedBy', 'reviewedAt', 'managerNote']);
+      allow delete: if false;
+    }
+
+    // Canonical group/material registry for the fresh manager inventory.
+    match /stores/{storeId}/materialGroups/{groupId} {
+      allow get, list: if isVerifiedStoreManager(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll(['groupId', 'name', 'active', 'createdAt', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(['groupId', 'name', 'active', 'createdAt', 'updatedAt', 'updatedBy'])
+        && request.resource.data.groupId == groupId
+        && groupId.size() > 0 && groupId.size() <= 80
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.active == true
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+    match /stores/{storeId}/materials/{materialId} {
+      allow get, list: if isVerifiedStoreManager(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'materialId', 'groupId', 'name', 'number', 'wholesalePrice',
+          'retailPrice', 'unit', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'materialId', 'groupId', 'name', 'number', 'wholesalePrice',
+          'retailPrice', 'unit', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.materialId == materialId
+        && materialId.size() > 0 && materialId.size() <= 80
+        && request.resource.data.groupId is string
+        && exists(/databases/$(database)/documents/stores/$(storeId)/materialGroups/$(request.resource.data.groupId))
+        && get(/databases/$(database)/documents/stores/$(storeId)/materialGroups/$(request.resource.data.groupId)).data.active == true
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 160
+        && request.resource.data.number is string && request.resource.data.number.size() <= 80
+        && request.resource.data.wholesalePrice is number && request.resource.data.wholesalePrice > 0
+        && request.resource.data.retailPrice is number && request.resource.data.retailPrice > 0
+        && request.resource.data.unit == 'm'
+        && request.resource.data.active == true
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /stores/{storeId}/{document=**} {
+      allow read, write: if false;
+    }
+  }
+})
+        && data.kind in ['retail', 'wholesale']
+        && data.createdAt is int && data.createdAt >= 0
+        && data.customerName is string && data.customerName.size() <= 120
+        && data.createdBy == request.auth.uid
+        && data.status == 'pending'
+        && validStoreSaleRequestLines(data.lines);
+    }
+
     function activeEmployeeCatalogGeneration(storeId, generation) {
       let metaPath = /databases/$(database)/documents/stores/$(storeId)/employeeCatalogMeta/current;
       return exists(metaPath)
