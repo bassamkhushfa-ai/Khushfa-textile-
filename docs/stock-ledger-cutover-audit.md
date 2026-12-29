@@ -1,6 +1,6 @@
 # Stock ledger cutover audit (read-only)
 
-Audit target: `feature/employee-spark-sale-requests-clean` at the inspected source snapshot after commit `0023473fb1d5ac42f75cf82cbcb3b3e8eca0ab23`.
+Audit target: `feature/employee-spark-sale-requests-clean` at commit `0eeafd2ac8894826fa3326dd8859352abfe1f6eb`.
 
 This document records legacy write paths that must be migrated before enabling employee sale approval or stock deduction. The agreed cutover is a fresh start: do not import historical invoices, sales, purchases, movements, roll balances, or customer balances. The owner will perform a new physical stocktake and enter opening quantities manually. Keep the existing curtain and roller calculation logic; do not carry over historical measurement records. This document does not change runtime behavior, Firestore rules, production data, or deployment configuration.
 
@@ -65,3 +65,22 @@ This document records legacy write paths that must be migrated before enabling e
 - A manager-only publish action builds a fresh employee-safe catalog generation from active materials and positive roll balances. It writes the generation rows and active pointer atomically. The employee app reads that active generation and shows sale prices and available meters without purchase costs or profit fields.
 - The candidate rules and service have emulator integration coverage for manager publication and employee reads. These features remain development candidates until the newest CI run completes; production rules are unchanged and no live catalog is published.
 - These candidate rules are not deployed. Production Firestore rules remain unchanged, and the employee sale-request path is still separately blocked by the current production rules.
+
+
+## Follow-up integration verification (29 December 2026)
+
+The source was re-inspected after the employee sale-request rules and opening-stocktake tests were added. The following are confirmed blockers, not assumptions:
+
+1. `workers/employee-gateway/src/roll-stock-firestore.mjs` still constructs references under `workspaces/{workspaceId}` and requires `session.role === "owner"` with `workspaceId === uid`. It is not a stores-native adapter for the current manager session or the canonical `stores/{storeId}` collections.
+2. The candidate rules in `security/firestore.stores-measurements.rules` currently permit `stockMovements` creation only for positive inbound `opening-stocktake` movements. They do not yet authorize ordinary inbound purchases, manual outbound, adjustments, sale deductions, sale reversals, or warehouse transfers.
+3. `rollBalances` are currently create-only in these candidate rules. There is no authorized revision-checked update path for normal balance mutations.
+4. `js/manager-sale-requests.js` intentionally supports rejection only. Its text and behavior explicitly state that approval and stock deduction are unavailable. The rules similarly permit only pending-to-rejected transitions.
+5. The manager catalog publisher currently builds its employee projection from the legacy manager snapshot (`stk/stkg/mov/sal`). The canonical stores material and roll-balance model must become the authoritative source before sales can be approved safely; otherwise a published employee catalog can become stale relative to a new ledger transaction.
+
+### Required next implementation boundary
+
+Do not adapt the old workspace adapter by changing only its collection root. First define a stores-native transaction contract and candidate rules together. The transaction must read the pending sale request, every referenced active material and roll balance, and the request's current state before any writes; validate that requested quantities and prices match allowed fields; then atomically write the canonical sale, immutable outbound movements, incremented roll balances/revisions, and the request's approved state. All reads must precede writes. Duplicate approval/retry must be idempotent and must not deduct twice. A failed or insufficient-stock transaction must leave both the request and all balances unchanged.
+
+Before enabling that path, add emulator tests for: successful approval; insufficient stock; inactive/missing material; stale or duplicate request; two concurrent approvals against the same roll; forged manager/employee identity; attempted finance-field injection; and rollback when any one referenced roll is invalid. Add parallel stores-native transaction commands/tests for purchase, manual movement, adjustment, sale edit/void/restore, and warehouse transfer before switching the corresponding manager UI writes.
+
+No production rules, production data, or deployment were changed by this audit.
