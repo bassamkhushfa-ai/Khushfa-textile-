@@ -41,8 +41,11 @@ test("employee startup is selected only after verified workspace role resolution
   assert.ok(resolverStart >= 0 && handlerStart > resolverStart && initializeStart > handlerStart);
   const resolver = startup.slice(resolverStart, handlerStart);
   const handler = startup.slice(handlerStart, initializeStart);
+  assert.ok(resolver.includes('manager.role === "manager" && manager.active === true'));
+  assert.ok(resolver.includes('"stores", uid, "members", uid'));
+  assert.ok(resolver.includes('user.emailVerified === true'));
   assert.ok(resolver.includes('member.role !== "employee"'));
-  assert.ok(resolver.includes('owner.role === "owner"'));
+  assert.ok(resolver.includes('link.employeeUid !== uid'));
   assert.ok(handler.includes('membership.role === "owner"'));
   assert.ok(handler.includes("await startEmployeeApp(user, membership)"));
   assert.ok(startup.includes('await loadScript("js/employee-app.js")'));
