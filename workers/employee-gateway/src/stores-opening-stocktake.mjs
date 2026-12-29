@@ -55,6 +55,7 @@ export function createStoresOpeningStocktake(api, db, session) {
     if (typeof api[name] !== "function") fail("firestore_api_missing_" + name);
   }
   const root = ["stores", safeId(session.storeId, "invalid_store_id")];
+  const materialRef = materialId => api.doc(db, ...root, "materials", materialId);
   const balanceRef = line => api.doc(db, ...root, "rollBalances", line.balanceId);
   const movementRef = line => api.doc(db, ...root, "stockMovements", line.movementId);
   const stocktakeRef = id => api.doc(db, ...root, "openingStocktakes", id);
@@ -63,15 +64,18 @@ export function createStoresOpeningStocktake(api, db, session) {
     const plan = planOpeningStocktake(args);
     const documentRef = stocktakeRef(plan.stocktakeId);
     const entries = plan.lines.map(line => ({
-      line, balance: balanceRef(line), movement: movementRef(line)
+      line, material: materialRef(line.materialId), balance: balanceRef(line), movement: movementRef(line)
     }));
+    const materialRefs = [...new Map(entries.map(entry => [entry.line.materialId, entry.material])).values()];
     return api.runTransaction(db, async transaction => {
-      const [stocktakeSnap, balanceSnaps, movementSnaps] = await Promise.all([
+      const [stocktakeSnap, materialSnaps, balanceSnaps, movementSnaps] = await Promise.all([
         transaction.get(documentRef),
+        Promise.all(materialRefs.map(ref => transaction.get(ref))),
         Promise.all(entries.map(entry => transaction.get(entry.balance))),
         Promise.all(entries.map(entry => transaction.get(entry.movement)))
       ]);
       if (stocktakeSnap.exists()) fail("opening_stocktake_already_exists");
+      if (materialSnaps.some(snap => !snap.exists() || snap.data().active !== true)) fail("opening_material_not_found_or_inactive");
       if (balanceSnaps.some(snap => snap.exists())) fail("opening_roll_balance_already_exists");
       if (movementSnaps.some(snap => snap.exists())) fail("opening_stock_movement_already_exists");
 
