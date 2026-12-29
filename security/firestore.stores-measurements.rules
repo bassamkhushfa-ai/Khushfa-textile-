@@ -44,8 +44,10 @@ service cloud.firestore {
     }
 
     match /stores/{storeId}/measurementRecords/{recordId} {
-      allow get, list: if isManager(storeId)
-        && validMeasurementRecord(recordId, resource.data);
+      // Managers may query their own store's complete measurement history.
+      // Shape validation is enforced on create; applying resource.data filters
+      // here would make an unfiltered collection query fail Firestore's rules analysis.
+      allow get, list: if isManager(storeId);
       allow create: if isManager(storeId)
         && validMeasurementRecord(recordId, request.resource.data);
       allow update, delete: if false;
