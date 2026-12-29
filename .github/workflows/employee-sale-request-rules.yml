@@ -88,8 +88,12 @@ on:
       - "workers/employee-gateway/src/stores-catalog.mjs"
       - "workers/employee-gateway/test/stores-catalog.test.mjs"
       - "tests/stores-opening-stocktake.rules.test.cjs"
+      - "workers/employee-gateway/src/stores-stock-movements.mjs"
+      - "workers/employee-gateway/test/stores-stock-movements.test.mjs"
       - "tests/stores-sale-requests.rules.test.cjs"
       - "workers/employee-gateway/test/stores-opening-stocktake.test.mjs"
+      - "workers/employee-gateway/src/stores-stock-movements.mjs"
+      - "workers/employee-gateway/test/stores-stock-movements.test.mjs"
       - "tests/stores-opening-stocktake.rules.test.cjs"
       - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
       - "workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
@@ -274,5 +278,7 @@ jobs:
         run: npm run test:firestore-roll-adapter
       - name: Run stores opening stocktake transaction and authorization tests
         run: npm run test:stores-opening-stocktake
+      - name: Run stores manual stock movement transaction and authorization tests
+        run: npm run test:stores-stock-movements
 
 # Re-run regression suite after aligning preview persistence assertions with the current demo seed.
