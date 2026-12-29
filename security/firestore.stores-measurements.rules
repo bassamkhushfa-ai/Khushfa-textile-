@@ -116,6 +116,44 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Manager-private remaining roll cost. Employees cannot read or write this collection.
+    match /stores/{storeId}/privateFinanceInventory/{balanceId} {
+      allow get, list: if isVerifiedStoreManager(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'materialId', 'rollId', 'quantity', 'remainingCostValue',
+          'averageUnitCost', 'revision', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'materialId', 'rollId', 'quantity', 'remainingCostValue',
+          'averageUnitCost', 'revision', 'updatedAt', 'updatedBy'
+        ])
+        && balanceId == request.resource.data.materialId + '|' + request.resource.data.rollId
+        && request.resource.data.quantity is number && request.resource.data.quantity > 0
+        && request.resource.data.remainingCostValue is number && request.resource.data.remainingCostValue >= 0
+        && request.resource.data.averageUnitCost is number && request.resource.data.averageUnitCost >= 0
+        && request.resource.data.revision == 1
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(balanceId))
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(balanceId)).data.available == request.resource.data.quantity;
+      allow update: if isVerifiedStoreManager(storeId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'quantity', 'remainingCostValue', 'averageUnitCost', 'revision', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.materialId == resource.data.materialId
+        && request.resource.data.rollId == resource.data.rollId
+        && request.resource.data.quantity is number && request.resource.data.quantity > 0
+        && request.resource.data.remainingCostValue is number && request.resource.data.remainingCostValue >= 0
+        && request.resource.data.averageUnitCost is number && request.resource.data.averageUnitCost >= 0
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(balanceId))
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(balanceId)).data.available == request.resource.data.quantity;
+      allow delete: if false;
+    }
+
     match /stores/{storeId}/rollBalances/{balanceId} {
       allow get, list: if isVerifiedStoreManager(storeId);
       allow create: if isVerifiedStoreManager(storeId)
