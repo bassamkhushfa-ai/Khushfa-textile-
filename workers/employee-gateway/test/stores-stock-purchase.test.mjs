@@ -170,7 +170,7 @@ test("concurrent receipts never lose stock; a stale conflicting receipt can be r
   ];
   const outcomes = await Promise.allSettled(args.map(input => svc.postPurchase(input)));
   assert.ok(outcomes.some(outcome => outcome.status === "fulfilled"));
-  const balanceAfterRace = await getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-existing|roll-1"));
+  const balanceAfterRace = await getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-concurrent|roll-concurrent"));
   assert.ok([18, 26].includes(balanceAfterRace.data().available));
   for (let index = 0; index < outcomes.length; index += 1) {
     if (outcomes[index].status === "rejected") await svc.postPurchase(args[index]);
