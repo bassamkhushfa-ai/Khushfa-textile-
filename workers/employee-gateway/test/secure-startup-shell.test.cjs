@@ -29,9 +29,11 @@ test("standalone warehouse sales page is also gated before its module loads", ()
 });
 
 test("workspace membership must be verified before owner app scripts are injected", () => {
-  const membershipCheck = startup.indexOf("var membership = await discoverWorkspace(user)");
-  const ownerStart = startup.indexOf("await startOwnerApp(user.uid)");
+  const membershipCheck = startup.indexOf("async function discoverWorkspace(user)");
+  const ownerStart = startup.indexOf("await startOwnerApp(user.uid, user)");
   assert.ok(membershipCheck >= 0 && ownerStart > membershipCheck);
+  assert.ok(startup.includes('firestoreApi.doc(db, "stores", uid, "members", uid)'));
+  assert.ok(startup.includes("manager.role === \"manager\" && manager.active === true"));
   assert.ok(startup.includes('manager.role === "manager" && manager.active === true'));
   assert.ok(startup.includes('"stores", uid, "members", uid'));
   assert.ok(startup.includes("user.emailVerified === true"));
@@ -94,7 +96,7 @@ test("employee app is loaded only after trusted membership resolution and never 
   const employeeBody = startup.slice(employeeStart, employeeEnd);
   const membershipCheck = startup.indexOf("var membership = await discoverWorkspace(user)");
   const employeeCall = startup.indexOf("await startEmployeeApp(user, membership)", membershipCheck);
-  const ownerStart = startup.indexOf("await startOwnerApp(user.uid)", membershipCheck);
+  const ownerStart = startup.indexOf("await startOwnerApp(user.uid, user)", membershipCheck);
   assert.ok(employeeStart > 0 && employeeEnd > employeeStart);
   assert.ok(employeeBody.includes('await loadScript("js/employee-app.js")'));
   assert.ok(!employeeBody.includes("startOwnerApp"));
