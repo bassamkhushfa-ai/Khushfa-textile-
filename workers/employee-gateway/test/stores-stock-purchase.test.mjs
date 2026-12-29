@@ -40,6 +40,15 @@ test.before(async () => {
 
 test.after(async () => { if (env) await env.cleanup(); });
 
+test.beforeEach(async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "stores", STORE, "rollBalances", "fabric-existing|roll-1"), {
+      materialId: "fabric-existing", rollId: "roll-1", available: 10, revision: 3,
+      warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "opening"
+    });
+  });
+});
+
 function service(overrides = {}, firestore = db) {
   return createStoresStockPurchaseService(api, firestore, {
     uid: "manager-1", storeId: STORE, role: "manager",
