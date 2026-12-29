@@ -54,6 +54,9 @@ test("manager has separate group and material cards backed by the stores catalog
  assert.ok(app.includes("مواد مجموعة "));
  assert.ok(app.includes("createGroup"));
  assert.ok(app.includes("createMaterial"));
+ assert.ok(app.includes('id="catalog-publish"'));
+ assert.ok(app.includes("service.publishEmployeeCatalog()"));
+ assert.ok(app.includes("نشر المواد المتاحة في واجهة الموظف"));
  assert.ok(app.includes("rollBalances=data.rollBalances||[]"));
  assert.ok(app.includes("الرولات: "));
  assert.ok(app.includes("المستودع "));
