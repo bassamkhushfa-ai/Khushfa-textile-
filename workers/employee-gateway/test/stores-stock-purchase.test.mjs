@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { createStoresStockPurchaseService } from "../src/stores-stock-purchase.mjs";
@@ -9,11 +10,17 @@ const STORE = "store-purchase-test";
 let env, db, api;
 
 test.before(async () => {
-  env = await initializeTestEnvironment({ projectId: PROJECT_ID });
+  env = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: { rules: readFileSync(new URL("../../../security/firestore.stores-measurements.rules", import.meta.url), "utf8") }
+  });
   await env.withSecurityRulesDisabled(async context => {
     const admin = context.firestore();
     await setDoc(doc(admin, "stores", STORE, "members", "manager-1"), {
       uid: "manager-1", email: "manager@example.test", role: "manager", active: true
+    });
+    await setDoc(doc(admin, "stores", STORE, "members", "employee-1"), {
+      uid: "employee-1", email: "employee@example.test", role: "employee", active: true
     });
     for (const materialId of ["fabric-new", "fabric-existing", "fabric-inactive"]) {
       await setDoc(doc(admin, "stores", STORE, "materials", materialId), {
