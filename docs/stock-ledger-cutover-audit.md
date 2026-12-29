@@ -53,3 +53,13 @@ This document records legacy write paths that must be migrated before enabling e
 - The initial transaction is deliberately limited to 8 rolls per stocktake because Firestore Rules document-access budgets must be respected across a multi-document transaction. Larger counts need multiple separately identified batches until a different, verified authorization design is implemented.
 - A basic manager-facing opening-stocktake screen is now connected on the development branch. It accepts material/group code, roll number, quantity in meters, and warehouse number; it is not yet a catalog-backed material picker or a full inventory workflow.
 - The screen posts in batches of up to 8 rolls. It does not import historical data and does not activate sales deductions, employee approvals, or the rest of the stock ledger. The dedicated emulator rules test must pass before this candidate is considered validated.
+
+
+## Stores-native employee catalog access (development candidate)
+
+- Added manager-controlled rules for `stores/{storeId}/employeeCatalogMeta/current` and immutable generation documents under `stores/{storeId}/employeeCatalogGenerations/{generation}/rolls/{catalogId}`.
+- Active employees may read only the generation selected by the manager-controlled pointer, and only with verified email plus a matching active membership document. Employees cannot publish or change catalog rows.
+- Manager publication must write the generation rows and pointer together; the rules validate the employee-safe field allowlist and reject financial cost fields.
+- Emulator coverage was added to the stores opening-stocktake rules test file for employee read access, mismatched/unverified email denial, employee write denial, and atomic manager publication.
+- This closes only the candidate rules gap for catalog reads. It does **not** yet connect the manager UI to a canonical materials/roll registry or publish fresh stocktake balances into the employee catalog. The current stocktake screen still accepts free-text material and roll identifiers.
+- These candidate rules are not deployed. Production Firestore rules remain unchanged, and the employee sale-request path is still separately blocked by the current production rules.
