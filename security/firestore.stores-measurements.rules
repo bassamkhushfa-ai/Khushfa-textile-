@@ -162,7 +162,8 @@ service cloud.firestore {
       let purchase = getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(movement.operationId)).data;
       let line = purchase.linesByMovementId[movementId];
       let balance = getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(movement.balanceDocumentId)).data;
-      return purchase.actorUid == request.auth.uid
+      return !exists(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(movement.operationId))
+        && purchase.actorUid == request.auth.uid
         && purchase.status == 'posted'
         && purchase.movementIds.hasAny([movementId])
         && line is map
