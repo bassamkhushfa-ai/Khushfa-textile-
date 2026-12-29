@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { initializeTestEnvironment, assertFails } from "@firebase/rules-unit-testing";
 import { doc, getDoc, setDoc } from "firebase/firestore";
+import { readFileSync } from "node:fs";
 import { createStoresOpeningStocktake, planOpeningStocktake } from "../src/stores-opening-stocktake.mjs";
 
 const PROJECT_ID = "demo-khushfa-stores-opening-stocktake";
@@ -12,7 +13,10 @@ let adminDb;
 let api;
 
 test.before(async () => {
-  env = await initializeTestEnvironment({ projectId: PROJECT_ID });
+  env = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: { rules: readFileSync(new URL("../../../../security/firestore.stores-measurements.rules", import.meta.url), "utf8") }
+  });
   await env.withSecurityRulesDisabled(async context => {
     adminDb = context.firestore();
     for (const materialId of ["fabric-a", "fabric-b", "fabric-c", "fabric-existing", "fabric-new"]) {
@@ -78,10 +82,11 @@ test("one opening transaction creates all fresh balances and immutable inbound m
     ]
   });
   assert.equal(result.rollCount, 2);
-  const [stocktake, balance, movement] = await Promise.all([
+  const [stocktake, balance, movement, cost] = await Promise.all([
     getDoc(doc(db, "stores", STORE, "openingStocktakes", "count-multi")),
     getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-a|roll-1")),
-    getDoc(doc(db, "stores", STORE, "stockMovements", "opening_count-multi_0"))
+    getDoc(doc(db, "stores", STORE, "stockMovements", "opening_count-multi_0")),
+    getDoc(doc(db, "stores", STORE, "privateFinanceInventory", "fabric-a|roll-1"))
   ]);
   assert.equal(stocktake.data().status, "posted");
   assert.equal(stocktake.data().movementIds.length, 2);
@@ -94,6 +99,10 @@ test("one opening transaction creates all fresh balances and immutable inbound m
   assert.equal(movement.data().reason, "opening-stocktake");
   assert.equal(movement.data().previousAvailable, 0);
   assert.equal(movement.data().nextAvailable, 12.5);
+  assert.equal(cost.data().quantity, 12.5);
+  assert.equal(cost.data().remainingCostValue, 29.375);
+  assert.equal(cost.data().averageUnitCost, 2.35);
+  assert.equal(cost.data().revision, 1);
 });
 
 test("stocktake id is idempotent and cannot be posted twice", async () => {
