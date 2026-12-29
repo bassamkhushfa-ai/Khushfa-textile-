@@ -14,10 +14,17 @@ test("manager request inbox is loaded only in the owner startup path", () => {
   assert.ok(ownerBody.includes("js/manager-sale-requests.js"));
   assert.ok(!employeeBody.includes("manager-sale-requests.js"));
 });
-test("manager inbox requires the verified owner session and workspace match", () => {
-  assert.ok(manager.includes('session.role !== "owner"'));
-  assert.ok(manager.includes("session.uid !== session.workspaceId"));
+test("manager inbox requires the verified stores manager session and store match", () => {
+  assert.ok(manager.includes("context.managerSession"));
+  assert.ok(manager.includes('managerSession.role !== "manager"'));
+  assert.ok(manager.includes("managerSession.emailVerified !== true"));
+  assert.ok(manager.includes("managerSession.storeId !== session.uid"));
   assert.ok(manager.includes("context.session !== session"));
+  const inboxStart = manager.indexOf('var panel = document.createElement("section");');
+  const inbox = manager.slice(inboxStart);
+  assert.ok(inbox.includes('api.collection(context.db, "stores", storeId, "saleRequests")'));
+  assert.ok(inbox.includes("managerSession.uid"));
+  assert.ok(!inbox.includes("session.workspaceId"));
 });
 test("manager inbox can read and reject pending requests but cannot approve or alter stock", () => {
   assert.ok(manager.includes('api.collection(context.db, "stores", session.workspaceId, "saleRequests")'));
