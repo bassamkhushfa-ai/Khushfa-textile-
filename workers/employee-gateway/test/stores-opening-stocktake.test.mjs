@@ -100,8 +100,10 @@ test("stocktake id is idempotent and cannot be posted twice", async () => {
 });
 
 test("a pre-existing roll prevents every write in a multi-roll stocktake", async () => {
-  await setDoc(doc(adminDb, "stores", STORE, "rollBalances", "fabric-existing|roll-1"), {
-    materialId: "fabric-existing", rollId: "roll-1", available: 2, revision: 1
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "stores", STORE, "rollBalances", "fabric-existing|roll-1"), {
+      materialId: "fabric-existing", rollId: "roll-1", available: 2, revision: 1
+    });
   });
   await assert.rejects(service().createOpeningStocktake({
     stocktakeId: "count-atomic-reject",
