@@ -92,7 +92,7 @@ const { chromium } = require("playwright");
   // Responsive regression: exercise both manager screens at phone and desktop widths.
   for (const viewport of [{ width: 390, height: 844, label: "mobile" }, { width: 1440, height: 900, label: "desktop" }]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await page.getByRole("button", { name: "الرئيسية" }).click();
+    await page.locator("button.back").click();
     for (const screen of ["curtain", "roller"]) {
       await page.locator('button[data-page="' + screen + '"]').click();
       const layout = await page.evaluate(() => ({
