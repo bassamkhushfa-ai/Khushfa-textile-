@@ -400,7 +400,7 @@ main{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important}
     });
   };
 })();</script>
-<script src="js/photo-store.js"></script><script src="js/measurement-utils.js"></script><script src="js/customer-accounts.js"></script><script src="js/inventory-core.js"></script><script src="js/sales-core.js"></script><script src="js/currency-settings.js"></script><script src="js/customer-accounts-ui.js"></script><script src="js/measurement-app.js"></script>
+<script src="js/photo-store.js"></script><script src="../js/measurement-utils.js"></script><script src="js/customer-accounts.js"></script><script src="js/inventory-core.js"></script><script src="js/sales-core.js"></script><script src="js/currency-settings.js"></script><script src="js/customer-accounts-ui.js"></script><script src="js/measurement-app.js"></script>
 <script>(function(){var btn=document.getElementById("khStartTest");function click(s){var e=document.querySelector(s);if(!e)throw new Error("تعذر العثور على "+s);e.click();}btn.addEventListener("click",function(){try{window.khushfaOpenSection("sales");click('#stkView [data-act="newsale"]');click('#stkView [data-act="saleTypeSofa"]');click('#stkView [data-act="lnadd"]');var picker=document.querySelector(".skov #skPr");if(!picker)throw new Error("لم تفتح نافذة اختيار المادة");var item=picker.querySelector('[data-mid="demo-material-balman-1"]');if(!item)throw new Error("لم تظهر مادة بالمن 1 في قائمة الاختيار");document.getElementById("khPreviewBanner").scrollIntoView({behavior:"smooth",block:"start"});item.scrollIntoView({behavior:"smooth",block:"center"});item.focus();}catch(e){alert("تعذر بدء الاختبار: "+e.message);}});})();</script>
 </body>
 </html>

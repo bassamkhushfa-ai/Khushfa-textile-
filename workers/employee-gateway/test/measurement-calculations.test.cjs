@@ -36,10 +36,10 @@ test("curtain rings and rod lengths preserve their existing boundary rules", () 
 test("main and isolated preview load the same pure calculation module", () => {
   const root = path.resolve(__dirname, "../../..");
   const main = fs.readFileSync(path.join(root, "js/measurement-utils.js"), "utf8");
-  const preview = fs.readFileSync(path.join(root, "roll-cut-preview/js/measurement-utils.js"), "utf8");
+  const previewHtml = fs.readFileSync(path.join(root, "roll-cut-preview/index.html"), "utf8");
   const mainApp = fs.readFileSync(path.join(root, "js/measurement-app.js"), "utf8");
   const previewApp = fs.readFileSync(path.join(root, "roll-cut-preview/js/measurement-app.js"), "utf8");
-  assert.equal(preview, main);
+  assert.match(previewHtml, /<script src="..\/js\/measurement-utils\.js"><\/script>/);
   assert.equal(previewApp, mainApp);
   assert.match(mainApp, /measureUtils\.curtainFabric\(w\.w,w\.full\)/);
   assert.match(mainApp, /measureUtils\.rollerFabric\(pieces\)/);
@@ -114,12 +114,12 @@ test("curtain ring density is a single shared rule for old and fresh manager scr
   const root = path.resolve(__dirname, "../../..");
   const manager = fs.readFileSync(path.join(root, "js/manager-app.js"), "utf8");
   const legacy = fs.readFileSync(path.join(root, "js/measurement-app.js"), "utf8");
-  const previewUtils = fs.readFileSync(path.join(root, "roll-cut-preview/js/measurement-utils.js"), "utf8");
+  const previewHtml = fs.readFileSync(path.join(root, "roll-cut-preview/index.html"), "utf8");
   assert.equal(calculations.RINGS_PER_M, 6);
   assert.equal(calculations.ringCount(2.1, calculations.RINGS_PER_M), 14);
   assert.ok(manager.includes("U.ringCount(f,U.RINGS_PER_M)"));
   assert.ok(legacy.includes("measureUtils.ringCount(fabricOf(w),measureUtils.RINGS_PER_M)"));
-  assert.equal(previewUtils, fs.readFileSync(path.join(root, "js/measurement-utils.js"), "utf8"));
+  assert.match(previewHtml, /<script src="..\/js\/measurement-utils\.js"><\/script>/);
 });
 
 

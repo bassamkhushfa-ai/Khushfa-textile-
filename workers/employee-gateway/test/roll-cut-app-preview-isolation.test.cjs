@@ -24,7 +24,7 @@ test('original app preview contains the real app shell and a test-only fake inve
 test('preview loads only local app scripts and blocks network connections', () => {
   const sources = [...html.matchAll(/<script[^>]+src=["']([^"']+)["']/g)].map(match => match[1]);
   assert.deepEqual(sources, [
-    'js/photo-store.js', 'js/measurement-utils.js', 'js/customer-accounts.js',
+    'js/photo-store.js', '../js/measurement-utils.js', 'js/customer-accounts.js',
     'js/inventory-core.js', 'js/sales-core.js', 'js/currency-settings.js',
     'js/customer-accounts-ui.js', 'js/measurement-app.js'
   ]);
