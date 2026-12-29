@@ -3,6 +3,8 @@
  * Creates canonical balances and immutable inbound movements atomically.
  * It never imports legacy stock, invoices, purchases, or customer balances.
  */
+import { planOpeningRollCost } from "./roll-cost-ledger.mjs";
+
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 
 function safeId(value, code) {
@@ -61,25 +63,28 @@ export function createStoresOpeningStocktake(api, db, session) {
   const balanceRef = line => api.doc(db, ...root, "rollBalances", line.balanceId);
   const movementRef = line => api.doc(db, ...root, "stockMovements", line.movementId);
   const stocktakeRef = id => api.doc(db, ...root, "openingStocktakes", id);
+  const costRef = line => api.doc(db, ...root, "privateFinanceInventory", line.balanceId);
 
   async function createOpeningStocktake(args) {
     const plan = planOpeningStocktake(args);
     const documentRef = stocktakeRef(plan.stocktakeId);
     const entries = plan.lines.map(line => ({
-      line, material: materialRef(line.materialId), balance: balanceRef(line), movement: movementRef(line)
+      line, material: materialRef(line.materialId), balance: balanceRef(line), movement: movementRef(line), cost: costRef(line)
     }));
     const materialRefs = [...new Map(entries.map(entry => [entry.line.materialId, entry.material])).values()];
     return api.runTransaction(db, async transaction => {
-      const [stocktakeSnap, materialSnaps, balanceSnaps, movementSnaps] = await Promise.all([
+      const [stocktakeSnap, materialSnaps, balanceSnaps, movementSnaps, costSnaps] = await Promise.all([
         transaction.get(documentRef),
         Promise.all(materialRefs.map(ref => transaction.get(ref))),
         Promise.all(entries.map(entry => transaction.get(entry.balance))),
-        Promise.all(entries.map(entry => transaction.get(entry.movement)))
+        Promise.all(entries.map(entry => transaction.get(entry.movement))),
+        Promise.all(entries.map(entry => transaction.get(entry.cost)))
       ]);
       if (stocktakeSnap.exists()) fail("opening_stocktake_already_exists");
       if (materialSnaps.some(snap => !snap.exists() || snap.data().active !== true)) fail("opening_material_not_found_or_inactive");
       if (balanceSnaps.some(snap => snap.exists())) fail("opening_roll_balance_already_exists");
       if (movementSnaps.some(snap => snap.exists())) fail("opening_stock_movement_already_exists");
+      if (costSnaps.some(snap => snap.exists())) fail("opening_roll_cost_already_exists");
 
       const movementIds = [];
       const linesByMovementId = {};
@@ -91,6 +96,13 @@ export function createStoresOpeningStocktake(api, db, session) {
           warehouse: line.warehouse,
           updatedAt: api.serverTimestamp(), updatedBy: session.uid,
           lastMovementId: line.movementId
+        });
+        const cost = planOpeningRollCost({ quantity: line.quantity, unitCost: line.unitCost });
+        transaction.set(entry.cost, {
+          materialId: line.materialId, rollId: line.rollId,
+          quantity: cost.quantity, remainingCostValue: cost.remainingCostValue,
+          averageUnitCost: cost.averageUnitCost, revision: cost.revision,
+          updatedAt: api.serverTimestamp(), updatedBy: session.uid
         });
         transaction.set(entry.movement, {
           movementId: line.movementId, operationId: plan.stocktakeId,
