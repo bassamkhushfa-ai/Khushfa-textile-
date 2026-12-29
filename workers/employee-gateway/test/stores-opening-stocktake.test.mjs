@@ -17,7 +17,7 @@ test.before(async () => {
     for (const materialId of ["fabric-a", "fabric-b", "fabric-c", "fabric-existing", "fabric-new"]) {
       await setDoc(doc(db, "stores", STORE, "materials", materialId), { materialId, groupId: "test-group", name: materialId, active: true });
     }
-    await setDoc(doc(context.firestore(), "stores", STORE, "members", "manager-1"), {
+    await setDoc(doc(db, "stores", STORE, "members", "manager-1"), {
       uid: "manager-1", email: "manager@example.test", role: "manager", active: true
     });
   });
