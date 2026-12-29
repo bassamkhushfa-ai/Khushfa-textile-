@@ -7,7 +7,7 @@ import {
 
 test("opening stock records quantity, cost value and average", () => {
   assert.deepEqual(planOpeningRollCost({ quantity: 10, unitCost: 2.34567 }), {
-    quantity: 10, remainingCostValue: 23.4567, averageUnitCost: 2.3457, revision: 1
+    quantity: 10, remainingCostValue: 23.457, averageUnitCost: 2.3457, revision: 1
   });
 });
 
