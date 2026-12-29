@@ -63,6 +63,15 @@ test("manager has separate group and material cards backed by the stores catalog
  assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-catalog.mjs")'));
  assert.ok(app.includes("catalog-material-group"));
 });
+test("manager can register stock purchases through the stores-native atomic purchase service",()=>{
+ assert.ok(app.includes('data-page="purchase"'));
+ assert.ok(app.includes("function purchase()"));
+ assert.ok(app.includes("createStoresStockPurchaseService"));
+ assert.ok(app.includes("service.postPurchase({purchaseId:purchaseId,lines:lines})"));
+ assert.ok(app.includes("purchaseLines.length>=4"));
+ assert.ok(app.includes("تكلفة شراء المتر"));
+ assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-stock-purchase.mjs")'));
+});
 test("fresh calculator examples match the established algorithms",()=>{
  const f=U.curtainFabric(200,2);assert.equal(f,4);
  const c=U.curtainRoomPrice({fab:10,tail:2,inst:5,chf:0,vel:0,lin:0,ltail:0,ring:0,bases:0,basev:0},
