@@ -4,7 +4,7 @@
   var U = root.KhushfaMeasureUtils;
   var mount = document.getElementById("khushfaApp");
   if (!U || !mount) throw new Error("تعذر تهيئة واجهة المدير أو وحدة الحسابات.");
-  var page = "home", pieces = [{ width: "", height: "" }], toolsContainer = null, savedRecords = [], stocktakeLines = [{ materialId: "", rollId: "", quantity: "", warehouse: "1" }], purchaseLines = [{ materialId: "", rollId: "", quantity: "", unitCost: "", warehouse: "1" }];
+  var page = "home", pieces = [{ width: "", height: "" }], toolsContainer = null, savedRecords = [], stocktakeLines = [{ materialId: "", rollId: "", quantity: "", unitCost: "", warehouse: "1" }], purchaseLines = [{ materialId: "", rollId: "", quantity: "", unitCost: "", warehouse: "1" }];
   var rollerPrice = "", rollerInstall = "", rollerUnitCost = "", rollerProductId = "", rollerSavedResult = null;
   var ROLLER_PRODUCTS = [{id:"zeniz",name:"رول زينيز",cost:9},{id:"anc",name:"رول ANC",cost:8.5},{id:"wam",name:"رول WAM",cost:10},{id:"zeniz-heavy",name:"دبل رول زينيز تقيل",cost:13},{id:"zeniz-double",name:"دبل رول زينيز",cost:12},{id:"mixed-double",name:"دبل رول مشكل",cost:14}];
   var MODELS = ["زم عادي", "حلق", "ستارة ويفي", "فنارات"];
@@ -318,7 +318,7 @@
     function drawLines(){
       var list=body.querySelector("#stocktake-lines");
       list.innerHTML=stocktakeLines.map(function(line,i){
-        return '<div class="stock-line" data-stock-line="'+i+'"><div class="stock-line-head"><b>الرول '+(i+1)+'</b>'+(stocktakeLines.length>1?'<button class="btn danger" type="button" data-stock-remove="'+i+'">حذف</button>':'')+'</div><div class="grid"><div><label>المادة</label><select data-stock-field="materialId"><option value="">اختر المادة</option>'+catalogMaterials.map(function(m){return '<option value="'+esc(m.id)+'"'+(m.id===line.materialId?' selected':'')+'>'+esc(m.name)+' — '+esc(groupName(m.groupId))+'</option>';}).join("")+'</select></div><div><label>رقم الرول</label><input data-stock-field="rollId" value="'+esc(line.rollId)+'" maxlength="100" placeholder="مثال: roll-001"></div><div><label>الكمية بالمتر</label><input type="number" min="0.01" max="1000000" step="0.01" data-stock-field="quantity" value="'+esc(line.quantity)+'" placeholder="مثال: 15"></div><div><label>رقم المستودع</label><select data-stock-field="warehouse">'+options(["1","2","3"],line.warehouse)+'</select></div></div></div>';
+        return '<div class="stock-line" data-stock-line="'+i+'"><div class="stock-line-head"><b>الرول '+(i+1)+'</b>'+(stocktakeLines.length>1?'<button class="btn danger" type="button" data-stock-remove="'+i+'">حذف</button>':'')+'</div><div class="grid"><div><label>المادة</label><select data-stock-field="materialId"><option value="">اختر المادة</option>'+catalogMaterials.map(function(m){return '<option value="'+esc(m.id)+'"'+(m.id===line.materialId?' selected':'')+'>'+esc(m.name)+' — '+esc(groupName(m.groupId))+'</option>';}).join("")+'</select></div><div><label>رقم الرول</label><input data-stock-field="rollId" value="'+esc(line.rollId)+'" maxlength="100" placeholder="مثال: roll-001"></div><div><label>الكمية بالمتر</label><input type="number" min="0.01" max="1000000" step="0.01" data-stock-field="quantity" value="'+esc(line.quantity)+'" placeholder="مثال: 15"></div><div><label>تكلفة شراء المتر ($)</label><input type="number" min="0" max="100000000" step="0.0001" data-stock-field="unitCost" value="'+esc(line.unitCost)+'" placeholder="مثال: 2.50"></div><div><label>رقم المستودع</label><select data-stock-field="warehouse">'+options(["1","2","3"],line.warehouse)+'</select></div></div></div>';
       }).join("");
       body.querySelector("#stocktake-add").disabled=stocktakeLines.length>=8;
     }
@@ -336,7 +336,7 @@
     });
     body.querySelector("#stocktake-add").onclick=function(){
       if(stocktakeLines.length>=8)return;
-      stocktakeLines.push({materialId:"",rollId:"",quantity:"",warehouse:"1"});drawLines();
+      stocktakeLines.push({materialId:"",rollId:"",quantity:"",unitCost:"",warehouse:"1"});drawLines();
     };
     body.querySelector("#stocktake-lines").addEventListener("click",function(e){
       var b=e.target.closest("[data-stock-remove]");if(!b)return;
@@ -346,9 +346,9 @@
       var status=body.querySelector("#stocktake-status"),button=this;
       if(!ready){status.textContent="خدمة الجرد غير جاهزة.";return;}
       var note=body.querySelector("#stocktake-note").value.trim();
-      var lines=stocktakeLines.map(function(line){return {materialId:line.materialId.trim(),rollId:line.rollId.trim(),quantity:line.quantity,warehouse:line.warehouse};});
-      if(!lines.length||lines.some(function(line){return !line.materialId||!line.rollId||!line.quantity;})){
-        status.textContent="أكمل رمز المادة ورقم الرول والكمية لكل سطر.";return;
+      var lines=stocktakeLines.map(function(line){return {materialId:line.materialId.trim(),rollId:line.rollId.trim(),quantity:line.quantity,unitCost:line.unitCost,warehouse:line.warehouse};});
+      if(!lines.length||lines.some(function(line){return !line.materialId||!line.rollId||!line.quantity||line.unitCost===""||!Number.isFinite(Number(line.unitCost))||Number(line.unitCost)<0;})){
+        status.textContent="أكمل المادة ورقم الرول والكمية وتكلفة شراء المتر بالدولار لكل سطر.";return;
       }
       button.disabled=true;status.textContent="جارٍ تسجيل الجرد في معاملة واحدة...";
       var stocktakeId="opening-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
@@ -356,7 +356,7 @@
         var service=module.createStoresOpeningStocktake(root.KHUSHFA_FIREBASE.firestoreApi,root.KHUSHFA_FIREBASE.db,root.KHUSHFA_FIREBASE.managerSession);
         var result=await service.createOpeningStocktake({stocktakeId:stocktakeId,lines:lines});
         status.textContent="تم تسجيل "+result.rollCount+" رول بنجاح. رقم العملية: "+result.stocktakeId+(note?" — "+note:"");
-        stocktakeLines=[{materialId:"",rollId:"",quantity:"",warehouse:"1"}];drawLines();button.disabled=false;
+        stocktakeLines=[{materialId:"",rollId:"",quantity:"",unitCost:"",warehouse:"1"}];drawLines();button.disabled=false;
       }catch(error){
         status.textContent="لم يتم حفظ الجرد: "+(error&&error.code?error.code:error&&error.message?error.message:"خطأ غير معروف")+". لم تُعتمد العملية.";
         button.disabled=false;
