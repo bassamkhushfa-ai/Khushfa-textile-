@@ -126,6 +126,8 @@ on:
       - ".github/workflows/employee-sale-request-rules.yml"
       - "workers/employee-gateway/src/stores-stock-purchase.mjs"
       - "workers/employee-gateway/test/stores-stock-purchase.test.mjs"
+      - "workers/employee-gateway/src/stores-sale-plan.mjs"
+      - "workers/employee-gateway/test/stores-sale-plan.test.mjs"
   pull_request:
     branches:
       - main
@@ -195,6 +197,8 @@ on:
       - ".github/workflows/employee-sale-request-rules.yml"
       - "workers/employee-gateway/src/stores-stock-purchase.mjs"
       - "workers/employee-gateway/test/stores-stock-purchase.test.mjs"
+      - "workers/employee-gateway/src/stores-sale-plan.mjs"
+      - "workers/employee-gateway/test/stores-sale-plan.test.mjs"
 
 # Read-only stock audit identity validation is included in the test suite.
 # Run the complete regression suite for duplicate stock identity fail-closed checks.
@@ -298,5 +302,7 @@ jobs:
         run: npm run test:stores-stock-movements
       - name: Run stores purchase transaction and authorization tests
         run: npm run test:stores-stock-purchase
+      - name: Run stores-native sale planning and private cost tests
+        run: npm run test:stores-sale-plan
 
 # Re-run regression suite after aligning preview persistence assertions with the current demo seed.
