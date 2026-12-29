@@ -20,7 +20,7 @@ test("manager inbox requires the verified owner session and workspace match", ()
   assert.ok(manager.includes("context.session !== session"));
 });
 test("manager inbox can read and reject pending requests but cannot approve or alter stock", () => {
-  assert.ok(manager.includes('api.collection(context.db, "workspaces", session.workspaceId, "saleRequests")'));
+  assert.ok(manager.includes('api.collection(context.db, "stores", session.workspaceId, "saleRequests")'));
   assert.ok(manager.includes("api.getDocs(ref)"));
   assert.ok(manager.includes('status: "rejected"'));
   assert.ok(manager.includes("api.serverTimestamp()"));
