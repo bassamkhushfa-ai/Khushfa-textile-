@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import { createStoresSaleService } from "../workers/employee-gateway/src/stores-sale-firestore.mjs";
+
+const PROJECT_ID = "demo-khushfa-stores-sale";
+const STORE = "store-native-sale-rules";
+let env;
+
+test.beforeEach(async () => {
+  env = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules: readFileSync(new URL("../security/firestore.stores-measurements.rules", import.meta.url), "utf8")
+    }
+  });
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "stores", STORE, "members", "manager-1"), {
+      uid: "manager-1", email: "manager@example.test", role: "manager", active: true
+    });
+    await setDoc(doc(db, "stores", STORE, "members", "employee-1"), {
+      uid: "employee-1", email: "employee@example.test", role: "employee", active: true
+    });
+    await setDoc(doc(db, "stores", STORE, "materials", "fabric-a"), {
+      materialId: "fabric-a", active: true
+    });
+    await setDoc(doc(db, "stores", STORE, "rollBalances", "fabric-a|roll-1"), {
+      materialId: "fabric-a", rollId: "roll-1", available: 12, revision: 3,
+      warehouse: "1", updatedAt: new Date(), updatedBy: "manager-1",
+      lastMovementId: "opening"
+    });
+    await setDoc(doc(db, "stores", STORE, "privateFinanceInventory", "fabric-a|roll-1"), {
+      materialId: "fabric-a", rollId: "roll-1", quantity: 12,
+      remainingCostValue: 24, averageUnitCost: 2, revision: 3,
+      updatedAt: new Date(), updatedBy: "manager-1"
+    });
+  });
+});
+
+test.afterEach(async () => {
+  if (env) { await env.cleanup(); env = null; }
+});
+
+test("manager posts invoice, stock movement and private cost in one secured transaction", async () => {
+  const db = env.authenticatedContext("manager-1", {
+    email: "manager@example.test", email_verified: true
+  }).firestore();
+  const api = await import("firebase/firestore");
+  const service = createStoresSaleService(api, db, {
+    uid: "manager-1", storeId: STORE, role: "manager",
+    email: "manager@example.test", emailVerified: true
+  });
+
+  const result = await service.postSale({
+    saleId: "sale-rules-1", kind: "retail",
+    lines: [{ materialId: "fabric-a", rollId: "roll-1", quantity: 5, salePrice: 4 }]
+  });
+  assert.equal(result.status, "posted");
+  assert.equal(result.total, 20);
+
+  const sale = await getDoc(doc(db, "stores", STORE, "sales", "sale-rules-1"));
+  const balance = await getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-a|roll-1"));
+  const cost = await getDoc(doc(db, "stores", STORE, "privateFinanceInventory", "fabric-a|roll-1"));
+  const finance = await getDoc(doc(db, "stores", STORE, "privateFinanceSales", "sale-rules-1"));
+  assert.equal(sale.data().status, "posted");
+  assert.equal(sale.data().linesByMovementId.sale_sale-rules-1_0.quantity, 5);
+  assert.equal(balance.data().available, 7);
+  assert.equal(cost.data().quantity, 7);
+  assert.equal(finance.data().grossProfit, 10);
+});
+
+test("employee cannot read manager-private sales cost or post a canonical invoice", async () => {
+  const db = env.authenticatedContext("employee-1", {
+    email: "employee@example.test", email_verified: true
+  }).firestore();
+  await assertFails(getDoc(doc(db, "stores", STORE, "privateFinanceInventory", "fabric-a|roll-1")));
+  await assertFails(getDoc(doc(db, "stores", STORE, "privateFinanceSales", "sale-rules-1")));
+  await assertFails(setDoc(doc(db, "stores", STORE, "sales", "employee-sale"), {
+    saleId: "employee-sale", kind: "retail", actorUid: "employee-1",
+    createdAt: new Date(), updatedAt: new Date(), customerName: "",
+    status: "posted", total: 1, lines: [], movementIds: [],
+    linesByMovementId: {}
+  }));
+});
