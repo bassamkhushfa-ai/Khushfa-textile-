@@ -148,8 +148,8 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.materialId == request.resource.data.materialId
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.rollId == request.resource.data.rollId
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.available == request.resource.data.nextAvailable
-        && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.warehouse == getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].warehouse
         && existsAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId))
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.warehouse == getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].warehouse
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.movementIds.hasAny([movementId])
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].materialId == request.resource.data.materialId
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].rollId == request.resource.data.rollId
