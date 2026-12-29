@@ -1,0 +1,84 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import { createStoresStockMovementService } from "../src/stores-stock-movements.mjs";
+
+const PROJECT_ID = "demo-khushfa-stores-opening-stocktake";
+const STORE = "store-manual-movement-test";
+let env, db, api;
+test.before(async () => {
+  env = await initializeTestEnvironment({ projectId: PROJECT_ID });
+  await env.withSecurityRulesDisabled(async context => {
+    const admin = context.firestore();
+    await setDoc(doc(admin, "stores", STORE, "members", "manager-1"), {
+      uid: "manager-1", email: "manager@example.test", role: "manager", active: true
+    });
+    await setDoc(doc(admin, "stores", STORE, "materials", "fabric-a"), {
+      materialId: "fabric-a", active: true
+    });
+    await setDoc(doc(admin, "stores", STORE, "rollBalances", "fabric-a|roll-1"), {
+      materialId: "fabric-a", rollId: "roll-1", available: 20, revision: 1,
+      warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "opening"
+    });
+  });
+  db = env.authenticatedContext("manager-1", {
+    email: "manager@example.test", email_verified: true
+  }).firestore();
+  api = await import("firebase/firestore");
+});
+test.after(async () => { if (env) await env.cleanup(); });
+function service(overrides = {}) {
+  return createStoresStockMovementService(api, db, {
+    uid: "manager-1", storeId: STORE, role: "manager",
+    email: "manager@example.test", emailVerified: true, ...overrides
+  });
+}
+test("manual stock out updates the canonical balance and appends an immutable movement", async () => {
+  const result = await service().postMovement({
+    movementId: "manual-out-1", materialId: "fabric-a", rollId: "roll-1",
+    type: "out", quantity: 3.5
+  });
+  assert.equal(result.available, 16.5);
+  assert.equal(result.revision, 2);
+  const [balance, movement] = await Promise.all([
+    getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-a|roll-1")),
+    getDoc(doc(db, "stores", STORE, "stockMovements", "manual-out-1"))
+  ]);
+  assert.equal(balance.data().available, 16.5);
+  assert.equal(balance.data().warehouse, "2");
+  assert.equal(movement.data().previousAvailable, 20);
+  assert.equal(movement.data().nextAvailable, 16.5);
+  assert.equal(movement.data().reason, "manual-stock-out");
+});
+test("duplicate movement IDs cannot deduct stock twice", async () => {
+  const svc = service();
+  const args = { movementId: "manual-out-duplicate", materialId: "fabric-a", rollId: "roll-1", type: "out", quantity: 2 };
+  await svc.postMovement(args);
+  await assert.rejects(svc.postMovement(args), { code: "stock_movement_already_exists" });
+  const balance = await getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-a|roll-1"));
+  assert.equal(balance.data().available, 18);
+  assert.equal(balance.data().revision, 2);
+});
+test("insufficient stock leaves both balance and movement untouched", async () => {
+  await assert.rejects(service().postMovement({
+    movementId: "manual-out-too-much", materialId: "fabric-a", rollId: "roll-1",
+    type: "out", quantity: 200
+  }), { code: "insufficient_roll_stock" });
+  const [balance, movement] = await Promise.all([
+    getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-a|roll-1")),
+    getDoc(doc(db, "stores", STORE, "stockMovements", "manual-out-too-much"))
+  ]);
+  assert.equal(balance.data().available, 20);
+  assert.equal(movement.exists(), false);
+});
+test("manual inbound on an unknown roll is refused; use the fresh stocktake flow", async () => {
+  await assert.rejects(service().postMovement({
+    movementId: "manual-in-new-roll", materialId: "fabric-a", rollId: "new-roll",
+    type: "in", quantity: 7
+  }), { code: "roll_balance_not_found_use_opening_stocktake" });
+});
+test("employee or unverified manager sessions cannot construct the command", () => {
+  assert.throws(() => service({ role: "employee" }), { code: "verified_active_store_manager_required" });
+  assert.throws(() => service({ emailVerified: false }), { code: "verified_active_store_manager_required" });
+});
