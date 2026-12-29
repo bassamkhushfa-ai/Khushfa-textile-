@@ -27,6 +27,11 @@ test.before(async () => {
         materialId, active: materialId !== "fabric-inactive"
       });
     }
+    await setDoc(doc(admin, "stores", STORE, "privateFinanceInventory", "fabric-existing|roll-1"), {
+      materialId: "fabric-existing", rollId: "roll-1", quantity: 10,
+      remainingCostValue: 20, averageUnitCost: 2, revision: 1,
+      updatedAt: new Date(), updatedBy: "manager-1"
+    });
     await setDoc(doc(admin, "stores", STORE, "rollBalances", "fabric-existing|roll-1"), {
       materialId: "fabric-existing", rollId: "roll-1", available: 10, revision: 3,
       warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "opening"
@@ -63,10 +68,11 @@ test("purchase atomically creates a new roll balance, movement, and manager-only
   });
   assert.equal(result.createdRollCount, 1);
   assert.equal(result.replenishedRollCount, 0);
-  const [balance, movement, purchase] = await Promise.all([
+  const [balance, movement, purchase, cost] = await Promise.all([
     getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-new|roll-1")),
     getDoc(doc(db, "stores", STORE, "stockMovements", "purchase_purchase-new-roll_0")),
-    getDoc(doc(db, "stores", STORE, "stockPurchases", "purchase-new-roll"))
+    getDoc(doc(db, "stores", STORE, "stockPurchases", "purchase-new-roll")),
+    getDoc(doc(db, "stores", STORE, "privateFinanceInventory", "fabric-new|roll-1"))
   ]);
   assert.equal(balance.data().available, 15.5);
   assert.equal(balance.data().revision, 1);
@@ -75,6 +81,9 @@ test("purchase atomically creates a new roll balance, movement, and manager-only
   assert.equal(movement.data().nextAvailable, 15.5);
   assert.equal(purchase.data().status, "posted");
   assert.equal(purchase.data().linesByMovementId["purchase_purchase-new-roll_0"].unitCost, 2.75);
+  assert.equal(cost.data().quantity, 15.5);
+  assert.equal(cost.data().remainingCostValue, 42.625);
+  assert.equal(cost.data().averageUnitCost, 2.75);
 });
 
 test("purchase adds quantity to an existing roll without changing its warehouse", async () => {
@@ -84,14 +93,19 @@ test("purchase adds quantity to an existing roll without changing its warehouse"
   });
   assert.equal(result.createdRollCount, 0);
   assert.equal(result.replenishedRollCount, 1);
-  const [balance, movement] = await Promise.all([
+  const [balance, movement, cost] = await Promise.all([
     getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-existing|roll-1")),
-    getDoc(doc(db, "stores", STORE, "stockMovements", "purchase_purchase-restock_0"))
+    getDoc(doc(db, "stores", STORE, "stockMovements", "purchase_purchase-restock_0")),
+    getDoc(doc(db, "stores", STORE, "privateFinanceInventory", "fabric-existing|roll-1"))
   ]);
   assert.equal(balance.data().available, 14);
   assert.equal(balance.data().revision, 4);
   assert.equal(balance.data().warehouse, "2");
   assert.equal(movement.data().previousAvailable, 10);
+  assert.equal(cost.data().quantity, 14);
+  assert.equal(cost.data().remainingCostValue, 26);
+  assert.equal(cost.data().averageUnitCost, 1.8571);
+  assert.equal(cost.data().revision, 2);
 });
 
 test("duplicate purchase ID cannot post a second receipt", async () => {
@@ -200,4 +214,19 @@ test("purchase rejects batches over four lines and rolls back a mixed valid/inva
   ]);
   assert.equal(balance.exists(), false);
   assert.equal(purchase.exists(), false);
+});
+
+
+test("employees cannot read or write private roll cost documents", async () => {
+  const employeeDb = env.authenticatedContext("employee-1", {
+    email: "employee@example.test", email_verified: true
+  }).firestore();
+  const costRef = doc(employeeDb, "stores", STORE, "privateFinanceInventory", "fabric-existing|roll-1");
+  const { getDoc: readDoc, setDoc: writeDoc } = await import("firebase/firestore");
+  await assert.rejects(readDoc(costRef));
+  await assert.rejects(writeDoc(costRef, {
+    materialId: "fabric-existing", rollId: "roll-1", quantity: 10,
+    remainingCostValue: 1, averageUnitCost: 0.1, revision: 1,
+    updatedAt: new Date(), updatedBy: "employee-1"
+  }));
 });
