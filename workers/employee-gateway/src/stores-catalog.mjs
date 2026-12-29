@@ -34,11 +34,13 @@ export function createStoresCatalogService(api, db, session) {
   const base = ["stores", session.storeId];
   const groupsRef = api.collection(db, ...base, "materialGroups");
   const materialsRef = api.collection(db, ...base, "materials");
+  const balancesRef = api.collection(db, ...base, "rollBalances");
   async function listCatalog() {
-    const [groupsSnap, materialsSnap] = await Promise.all([api.getDocs(groupsRef), api.getDocs(materialsRef)]);
+    const [groupsSnap, materialsSnap, balancesSnap] = await Promise.all([api.getDocs(groupsRef), api.getDocs(materialsRef), api.getDocs(balancesRef)]);
     return Object.freeze({
       groups: groupsSnap.docs.map(d => ({ id: d.id, ...d.data() })),
-      materials: materialsSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+      materials: materialsSnap.docs.map(d => ({ id: d.id, ...d.data() })),
+      rollBalances: balancesSnap.docs.map(d => ({ id: d.id, ...d.data() }))
     });
   }
   async function createGroup(input) {
