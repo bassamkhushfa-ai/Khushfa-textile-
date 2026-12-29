@@ -324,7 +324,7 @@ test("measurement record client persistence enforces owner context and saves/res
   });
   assert.equal(recordId, "generated-measurement-01");
   assert.equal(owner.writes.length, 1);
-  assert.equal(owner.writes[0].ref.path, "workspaces/owner-1/measurementRecords/generated-measurement-01");
+  assert.equal(owner.writes[0].ref.path, "stores/owner-1/measurementRecords/generated-measurement-01");
   assert.deepEqual(JSON.parse(JSON.stringify(owner.writes[0].data)), {
     recordId: "generated-measurement-01", ownerUid: "owner-1",
     type: "curtain", title: "Living room", payload: { width: 200 },
@@ -339,7 +339,7 @@ test("measurement record client persistence enforces owner context and saves/res
   assert.equal(restored[0].result.area, 5);
   assert.equal(restored[0].createdAt, "created");
   const queryArgs = owner.getQuery().args;
-  assert.equal(queryArgs[0].path, "workspaces/owner-1/measurementRecords");
+  assert.equal(queryArgs[0].path, "stores/owner-1/measurementRecords");
   assert.deepEqual(queryArgs[1], { kind: "orderBy", args: ["updatedAt", "desc"] });
   assert.deepEqual(queryArgs[2], { kind: "limit", args: [50] });
 
@@ -350,7 +350,7 @@ test("measurement record client persistence enforces owner context and saves/res
   }), /manager_measurement_workspace_required/);
   for (const invalidSession of [
     { role: "owner", uid: "", workspaceId: "owner-1" },
-    { role: "owner", uid: "owner-1", workspaceId: "another-workspace" },
+    { role: "employee", uid: "owner-1", workspaceId: "owner-1" },
     null
   ]) {
     const denied = harness(invalidSession);
