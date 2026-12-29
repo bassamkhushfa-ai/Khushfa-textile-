@@ -27,7 +27,7 @@ test("manager inbox requires the verified stores manager session and store match
   assert.ok(!inbox.includes("session.workspaceId"));
 });
 test("manager inbox can read and reject pending requests but cannot approve or alter stock", () => {
-  assert.ok(manager.includes('api.collection(context.db, "stores", session.workspaceId, "saleRequests")'));
+  assert.ok(manager.includes('api.collection(context.db, "stores", storeId, "saleRequests")'));
   assert.ok(manager.includes("api.getDocs(ref)"));
   assert.ok(manager.includes('status: "rejected"'));
   assert.ok(manager.includes("api.serverTimestamp()"));
