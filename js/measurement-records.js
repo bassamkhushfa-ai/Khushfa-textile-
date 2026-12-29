@@ -5,7 +5,7 @@
     var fb = root.KHUSHFA_FIREBASE, session = fb && fb.session;
     if (!fb || !fb.db || !fb.firestoreApi || !session
       || session.role !== "owner" || !session.uid) {
-      throw new Error("manager_measurement_workspace_required");
+      throw new Error("manager_measurement_store_required");
     }
     return { db: fb.db, api: fb.firestoreApi, session: session, storeId: session.uid };
   }
