@@ -106,6 +106,19 @@ test("duplicate purchase ID cannot post a second receipt", async () => {
   assert.equal(balance.data().revision, 1);
 });
 
+test("depleted zero-balance roll IDs cannot be reused for a new purchase", async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "stores", STORE, "rollBalances", "fabric-existing|roll-1"), {
+      materialId: "fabric-existing", rollId: "roll-1", available: 0, revision: 4,
+      warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "sold-out"
+    });
+  });
+  await assert.rejects(service().postPurchase({
+    purchaseId: "purchase-depleted-roll",
+    lines: [{ materialId: "fabric-existing", rollId: "roll-1", quantity: 5, unitCost: 1, warehouse: "2" }]
+  }), { code: "purchase_depleted_roll_cannot_be_reused" });
+});
+
 test("inactive materials, warehouse mismatches, and invalid manager sessions fail closed", async () => {
   await assert.rejects(service().postPurchase({
     purchaseId: "purchase-inactive",
