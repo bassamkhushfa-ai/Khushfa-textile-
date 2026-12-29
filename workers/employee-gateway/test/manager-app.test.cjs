@@ -35,6 +35,16 @@ test("manager interface invokes the shared curtain and roller algorithms",()=>{
  assert.ok(utils.includes("curtainWindowCost"));
  assert.ok(app.includes("الستائر القماشية")&&app.includes("ستائر الرول"));
 });
+test("manager has a fresh opening stocktake screen limited to eight rolls",()=>{
+ assert.ok(app.includes('data-page="stocktake"'));
+ assert.ok(app.includes("function stocktake()"));
+ assert.ok(app.includes("createStoresOpeningStocktake"));
+ assert.ok(app.includes("stocktakeLines.length>=8"));
+ assert.ok(app.includes("stocktakeLines=[{materialId:\"\",rollId:\"\",quantity:\"\",warehouse:\"1\"}]"));
+ assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-opening-stocktake.mjs")'));
+ assert.ok(app.includes("لم تُعتمد العملية"));
+ assert.ok(!app.includes("legacyStock")&&!app.includes("importHistorical"));
+});
 test("fresh calculator examples match the established algorithms",()=>{
  const f=U.curtainFabric(200,2);assert.equal(f,4);
  const c=U.curtainRoomPrice({fab:10,tail:2,inst:5,chf:0,vel:0,lin:0,ltail:0,ring:0,bases:0,basev:0},
