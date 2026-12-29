@@ -27,6 +27,8 @@ on:
       - "workers/employee-gateway/test/manager-sale-requests.test.cjs"
       - "js/measurement-app.js"
       - "js/measurement-utils.js"
+      - "js/measurement-records.js"
+      - "workers/employee-gateway/test/measurement-records.test.cjs"
       - "workers/employee-gateway/test/measurement-calculations.test.cjs"
       - "js/photo-store.js"
       - "js/firebase-sync.js"
@@ -125,6 +127,8 @@ on:
       - "workers/employee-gateway/test/manager-sale-requests.test.cjs"
       - "js/measurement-app.js"
       - "js/measurement-utils.js"
+      - "js/measurement-records.js"
+      - "workers/employee-gateway/test/measurement-records.test.cjs"
       - "workers/employee-gateway/test/measurement-calculations.test.cjs"
       - "js/photo-store.js"
       - "js/firebase-sync.js"
@@ -221,6 +225,8 @@ jobs:
         run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - name: Test manager curtain and roller screens in Chromium with in-memory records
         run: node .github/tests/manager-measurement-browser.cjs
+      - name: Run manager measurement Firestore adapter tests
+        run: npm run test:measurement-records
       - name: Run secure startup shell regression tests
         run: npm run test:secure-startup-shell
       - name: Run per-user local storage isolation tests
