@@ -81,6 +81,9 @@ export function createStoresStockPurchaseService(api, db, session) {
           if (current.materialId !== line.materialId || current.rollId !== line.rollId) {
             fail("purchase_roll_balance_identity_mismatch");
           }
+          if (!Number.isFinite(Number(current.available)) || Number(current.available) <= 0) {
+            fail("purchase_depleted_roll_cannot_be_reused");
+          }
           if (String(current.warehouse ?? "") !== line.warehouse) {
             fail("purchase_existing_roll_warehouse_mismatch");
           }
