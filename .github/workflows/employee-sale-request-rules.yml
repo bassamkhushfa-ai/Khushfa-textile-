@@ -130,6 +130,10 @@ on:
       - "workers/employee-gateway/test/stores-sale-plan.test.mjs"
       - "workers/employee-gateway/src/stores-sale-firestore.mjs"
       - "workers/employee-gateway/test/stores-sale-firestore.test.mjs"
+      - "tests/stores-sale-firestore.rules.test.mjs"
+      - "workers/employee-gateway/src/stores-sale-firestore.mjs"
+      - "workers/employee-gateway/test/stores-sale-firestore.test.mjs"
+      - "tests/stores-sale-firestore.rules.test.mjs"
       - "workers/employee-gateway/src/stores-sale-firestore.mjs"
       - "workers/employee-gateway/test/stores-sale-firestore.test.mjs"
   pull_request:
@@ -310,5 +314,7 @@ jobs:
         run: npm run test:stores-sale-plan
       - name: Run stores-native sale transaction tests
         run: npm run test:stores-sale-firestore
+      - name: Run stores-native sale Firestore rules tests
+        run: npm run test:stores-sale-rules
 
 # Re-run regression suite after aligning preview persistence assertions with the current demo seed.
