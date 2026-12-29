@@ -344,17 +344,17 @@ test("measurement record client persistence enforces owner context and saves/res
   assert.deepEqual(queryArgs[2], { kind: "limit", args: [50] });
 
   const employee = harness({ role: "employee", uid: "employee-1", workspaceId: "owner-1" });
-  await assert.rejects(() => employee.records.list(), /manager_measurement_workspace_required/);
+  await assert.rejects(() => employee.records.list(), /manager_measurement_store_required/);
   await assert.rejects(() => employee.records.save({
     type: "curtain", title: "No access", payload: {}, result: {}
-  }), /manager_measurement_workspace_required/);
+  }), /manager_measurement_store_required/);
   for (const invalidSession of [
     { role: "owner", uid: "", workspaceId: "owner-1" },
     { role: "employee", uid: "owner-1", workspaceId: "owner-1" },
     null
   ]) {
     const denied = harness(invalidSession);
-    await assert.rejects(() => denied.records.list(), /manager_measurement_workspace_required/);
+    await assert.rejects(() => denied.records.list(), /manager_measurement_store_required/);
   }
 
   for (const invalidRecord of [
