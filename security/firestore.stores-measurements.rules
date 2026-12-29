@@ -128,6 +128,8 @@ service cloud.firestore {
           'materialId', 'rollId', 'quantity', 'remainingCostValue',
           'averageUnitCost', 'revision', 'updatedAt', 'updatedBy'
         ])
+        && request.resource.data.materialId is string
+        && request.resource.data.rollId is string
         && balanceId == request.resource.data.materialId + '|' + request.resource.data.rollId
         && request.resource.data.quantity is number && request.resource.data.quantity >= 0
         && request.resource.data.remainingCostValue is number && request.resource.data.remainingCostValue >= 0
@@ -143,7 +145,7 @@ service cloud.firestore {
         ])
         && request.resource.data.materialId == resource.data.materialId
         && request.resource.data.rollId == resource.data.rollId
-        && request.resource.data.quantity is number && request.resource.data.quantity > 0
+        && request.resource.data.quantity is number && request.resource.data.quantity >= 0
         && request.resource.data.remainingCostValue is number && request.resource.data.remainingCostValue >= 0
         && request.resource.data.averageUnitCost is number && request.resource.data.averageUnitCost >= 0
         && request.resource.data.revision == resource.data.revision + 1
