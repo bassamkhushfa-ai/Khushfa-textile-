@@ -196,6 +196,7 @@ service cloud.firestore {
           && movement.nextAvailable == movement.quantity
           && movement.revision == 1)
           || (exists(balancePath)
+            && get(balancePath).data.available > 0
             && movement.previousAvailable == get(balancePath).data.available
             && movement.revision == get(balancePath).data.revision + 1
             && movement.nextAvailable == movement.previousAvailable + movement.quantity));
