@@ -214,19 +214,24 @@
   }
   function stocktake(){
     var module=root.KHUSHFA_STORES_OPENING_STOCKTAKE;
-    var ready=module&&typeof module.createStoresOpeningStocktake==="function"&&root.KHUSHFA_FIREBASE&&root.KHUSHFA_FIREBASE.managerSession;
+    var catalogModule=root.KHUSHFA_STORES_CATALOG;
+    var ready=module&&typeof module.createStoresOpeningStocktake==="function"&&catalogModule&&typeof catalogModule.createStoresCatalogService==="function"&&root.KHUSHFA_FIREBASE&&root.KHUSHFA_FIREBASE.managerSession;
     var html='<div class="panel"><h2>الجرد الافتتاحي الجديد</h2><p class="muted">أدخل الرولات التي جرى عدّها فعلياً. لن تُحمّل هذه العملية أي فواتير أو مشتريات أو أرصدة قديمة.</p></div>'+
       (!ready?'<div class="stock-note">تعذر تهيئة خدمة الجرد الآمن. أعد تحميل الصفحة بعد التحقق من الاتصال.</div>':'')+
       '<div class="stock-note">كل عملية تقبل حتى 8 رولات فقط. إذا كان لديك أكثر، احفظ أول دفعة ثم أنشئ دفعة جديدة. استخدم رمزاً ثابتاً للمادة ورقماً مميزاً لكل رول.</div>'+
       '<div class="panel"><label>ملاحظة الجرد (اختياري)</label><input id="stocktake-note" maxlength="80" placeholder="مثال: جرد المستودع 1 — الدفعة الأولى"><div id="stocktake-lines"></div><div class="actions"><button class="btn alt" id="stocktake-add" type="button">+ إضافة رول</button><button class="btn" id="stocktake-save" type="button" '+(!ready?'disabled':'')+'>حفظ الجرد وإنشاء الأرصدة</button></div><div id="stocktake-status" class="muted" role="status" aria-live="polite"></div></div>';
     var v=build(html),body=v.body;
+    var catalogService=ready?catalogModule.createStoresCatalogService(root.KHUSHFA_FIREBASE.firestoreApi,root.KHUSHFA_FIREBASE.db,root.KHUSHFA_FIREBASE.managerSession):null;
+    var catalogMaterials=[],catalogGroups=[];
+    function groupName(id){var g=catalogGroups.filter(function(x){return x.id===id;})[0];return g?g.name:"";}
     function drawLines(){
       var list=body.querySelector("#stocktake-lines");
       list.innerHTML=stocktakeLines.map(function(line,i){
-        return '<div class="stock-line" data-stock-line="'+i+'"><div class="stock-line-head"><b>الرول '+(i+1)+'</b>'+(stocktakeLines.length>1?'<button class="btn danger" type="button" data-stock-remove="'+i+'">حذف</button>':'')+'</div><div class="grid"><div><label>رمز المادة / المجموعة</label><input data-stock-field="materialId" value="'+esc(line.materialId)+'" maxlength="100" placeholder="مثال: balman-1"></div><div><label>رقم الرول</label><input data-stock-field="rollId" value="'+esc(line.rollId)+'" maxlength="100" placeholder="مثال: roll-001"></div><div><label>الكمية بالمتر</label><input type="number" min="0.01" max="1000000" step="0.01" data-stock-field="quantity" value="'+esc(line.quantity)+'" placeholder="مثال: 15"></div><div><label>رقم المستودع</label><select data-stock-field="warehouse">'+options(["1","2","3"],line.warehouse)+'</select></div></div></div>';
+        return '<div class="stock-line" data-stock-line="'+i+'"><div class="stock-line-head"><b>الرول '+(i+1)+'</b>'+(stocktakeLines.length>1?'<button class="btn danger" type="button" data-stock-remove="'+i+'">حذف</button>':'')+'</div><div class="grid"><div><label>المادة</label><select data-stock-field="materialId"><option value="">اختر المادة</option>'+catalogMaterials.map(function(m){return '<option value="'+esc(m.id)+'"'+(m.id===line.materialId?' selected':'')+'>'+esc(m.name)+' — '+esc(groupName(m.groupId))+'</option>';}).join("")+'</select></div><div><label>رقم الرول</label><input data-stock-field="rollId" value="'+esc(line.rollId)+'" maxlength="100" placeholder="مثال: roll-001"></div><div><label>الكمية بالمتر</label><input type="number" min="0.01" max="1000000" step="0.01" data-stock-field="quantity" value="'+esc(line.quantity)+'" placeholder="مثال: 15"></div><div><label>رقم المستودع</label><select data-stock-field="warehouse">'+options(["1","2","3"],line.warehouse)+'</select></div></div></div>';
       }).join("");
       body.querySelector("#stocktake-add").disabled=stocktakeLines.length>=8;
     }
+    if(ready){catalogService.listCatalog().then(function(data){catalogGroups=data.groups;catalogMaterials=data.materials.filter(function(m){return m.active===true;});drawLines();}).catch(function(){var s=body.querySelector("#stocktake-status");if(s)s.textContent="تعذر تحميل بطاقات المواد. أنشئ المواد أو تحقق من الاتصال أولاً.";});}
     drawLines();
     body.querySelector("#stocktake-lines").addEventListener("input",function(e){
       var row=e.target.closest("[data-stock-line]");if(!row)return;
