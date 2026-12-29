@@ -78,7 +78,7 @@ service cloud.firestore {
         && request.resource.data.status == 'posted'
         && request.resource.data.movementIds is list
         && request.resource.data.movementIds.size() > 0
-        && request.resource.data.movementIds.size() <= 100
+        && request.resource.data.movementIds.size() <= 8
         && request.resource.data.linesByMovementId is map
         && request.resource.data.linesByMovementId.keys().size() == request.resource.data.movementIds.size()
         && request.resource.data.linesByMovementId.keys().hasOnly(request.resource.data.movementIds)
