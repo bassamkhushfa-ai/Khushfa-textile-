@@ -107,6 +107,8 @@ const { chromium } = require("playwright");
       assert.ok(layout.document <= layout.viewport + 1, viewport.label + " " + screen + " should not cause horizontal page overflow: " + JSON.stringify(layout));
       assert.ok(layout.manager <= layout.viewport + 1, viewport.label + " " + screen + " manager shell should fit viewport");
       assert.equal(layout.controls, true, viewport.label + " " + screen + " controls should remain within viewport");
+      // Each screen is opened from home; return home before opening the next one.
+      await page.getByRole("button", { name: "الرئيسية" }).click();
     }
   }
   await page.setViewportSize({ width: 1280, height: 720 });
