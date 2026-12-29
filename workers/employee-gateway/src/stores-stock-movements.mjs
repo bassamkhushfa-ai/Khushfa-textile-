@@ -4,6 +4,7 @@
  * New rolls must enter through the separate opening-stocktake command.
  */
 import { planRollMovement, assertRollSalePlanCurrent } from "./roll-stock-ledger.mjs";
+import { planManualRollCostMovement } from "./roll-cost-ledger.mjs";
 
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 const safe = (value, code) => {
@@ -39,15 +40,22 @@ export function createStoresStockMovementService(api, db, session) {
     const balanceRef = api.doc(db, ...base, "rollBalances", balanceId);
     const materialRef = api.doc(db, ...base, "materials", materialId);
     const movementRef = api.doc(db, ...base, "stockMovements", movementId);
+    const costRef = api.doc(db, ...base, "privateFinanceInventory", balanceId);
     return api.runTransaction(db, async transaction => {
-      const [materialSnap, balanceSnap, movementSnap] = await Promise.all([
-        transaction.get(materialRef), transaction.get(balanceRef), transaction.get(movementRef)
+      const [materialSnap, balanceSnap, movementSnap, costSnap] = await Promise.all([
+        transaction.get(materialRef), transaction.get(balanceRef), transaction.get(movementRef), transaction.get(costRef)
       ]);
       if (!materialSnap.exists() || materialSnap.data().active !== true) fail("material_not_found_or_inactive");
       if (!balanceSnap.exists()) fail("roll_balance_not_found_use_opening_stocktake");
       if (movementSnap.exists()) fail("stock_movement_already_exists");
+      if (!costSnap.exists()) fail("roll_cost_missing");
       const current = balanceSnap.data();
       if (current.materialId !== materialId || current.rollId !== rollId) fail("roll_balance_identity_mismatch");
+      const cost = costSnap.data();
+      if (cost.materialId !== materialId || cost.rollId !== rollId || Number(cost.quantity) !== Number(current.available)) {
+        fail("roll_cost_balance_mismatch");
+      }
+      const nextCost = planManualRollCostMovement(cost, { type, quantity, unitCost: args.unitCost });
       const key = materialId + "|" + rollId;
       const balances = { [key]: { available: current.available, revision: current.revision } };
       const update = planRollMovement(balances, { materialId, rollId, type, quantity })[0];
@@ -56,6 +64,11 @@ export function createStoresStockMovementService(api, db, session) {
         available: update.nextAvailable, revision: update.nextRevision,
         updatedAt: api.serverTimestamp(), updatedBy: session.uid,
         lastMovementId: movementId
+      });
+      transaction.update(costRef, {
+        quantity: nextCost.quantity, remainingCostValue: nextCost.remainingCostValue,
+        averageUnitCost: nextCost.averageUnitCost, revision: nextCost.revision,
+        updatedAt: api.serverTimestamp(), updatedBy: session.uid
       });
       transaction.set(movementRef, {
         movementId, operationId: movementId, balanceDocumentId: balanceId,
