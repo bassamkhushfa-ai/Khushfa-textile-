@@ -1,0 +1,154 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createStoresSaleService } from "../src/stores-sale-firestore.mjs";
+
+const STORE = "store-sale-test";
+const MANAGER = {
+  uid: "manager-1", storeId: STORE, role: "manager",
+  email: "manager@example.test", emailVerified: true
+};
+
+function harness(seed = {}) {
+  const documents = new Map(Object.entries(seed));
+  const writes = [];
+  const api = {
+    doc(_db, ...parts) { return parts.join("/"); },
+    serverTimestamp() { return "SERVER_TIME"; },
+    async runTransaction(_db, callback) {
+      const staged = new Map();
+      const transaction = {
+        async get(path) {
+          const value = staged.has(path) ? staged.get(path) : documents.get(path);
+          return {
+            exists: () => value !== undefined,
+            data: () => value === undefined ? undefined : structuredClone(value)
+          };
+        },
+        set(path, value) {
+          staged.set(path, structuredClone(value));
+          writes.push({ type: "set", path, value: structuredClone(value) });
+        },
+        update(path, value) {
+          const current = staged.has(path) ? staged.get(path) : documents.get(path);
+          if (current === undefined) throw new Error("not-found:" + path);
+          staged.set(path, { ...structuredClone(current), ...structuredClone(value) });
+          writes.push({ type: "update", path, value: structuredClone(value) });
+        }
+      };
+      const result = await callback(transaction);
+      for (const [path, value] of staged) documents.set(path, value);
+      return result;
+    }
+  };
+  return { api, db: {}, documents, writes };
+}
+
+function fixture({ available = 12, quantity = 5, cost = 2 } = {}) {
+  const key = "fabric-a|roll-1";
+  return {
+    "stores/" + STORE + "/materials/fabric-a": { materialId: "fabric-a", active: true },
+    "stores/" + STORE + "/rollBalances/" + key: {
+      materialId: "fabric-a", rollId: "roll-1", available,
+      revision: 3, warehouse: "1", updatedBy: MANAGER.uid
+    },
+    "stores/" + STORE + "/privateFinanceInventory/" + key: {
+      materialId: "fabric-a", rollId: "roll-1", quantity: available,
+      remainingCostValue: available * cost, averageUnitCost: cost,
+      revision: 3, updatedBy: MANAGER.uid
+    }
+  };
+}
+
+function line(quantity = 5) {
+  return { materialId: "fabric-a", rollId: "roll-1", quantity, salePrice: 4 };
+}
+
+test("posts invoice, outbound movement, stock and private cost atomically", async () => {
+  const h = harness(fixture());
+  const service = createStoresSaleService(h.api, h.db, MANAGER);
+  const result = await service.postSale({
+    saleId: "sale-001", kind: "retail", customerName: "عميل",
+    lines: [line(5)]
+  });
+
+  assert.deepEqual(result, {
+    saleId: "sale-001", total: 20, rollCount: 1, lineCount: 1, status: "posted"
+  });
+  const sale = h.documents.get("stores/" + STORE + "/sales/sale-001");
+  const privateFinance = h.documents.get("stores/" + STORE + "/privateFinanceSales/sale-001");
+  const balance = h.documents.get("stores/" + STORE + "/rollBalances/fabric-a|roll-1");
+  const cost = h.documents.get("stores/" + STORE + "/privateFinanceInventory/fabric-a|roll-1");
+  const movement = h.documents.get("stores/" + STORE + "/stockMovements/sale_sale-001_0");
+
+  assert.equal(sale.status, "posted");
+  assert.equal(sale.total, 20);
+  assert.equal("grossProfit" in sale, false);
+  assert.equal("costOfGoods" in sale, false);
+  assert.equal(privateFinance.grossProfit, 10);
+  assert.equal(privateFinance.costOfGoods, 10);
+  assert.equal(balance.available, 7);
+  assert.equal(balance.revision, 4);
+  assert.equal(cost.quantity, 7);
+  assert.equal(cost.remainingCostValue, 14);
+  assert.equal(movement.reason, "sale-out");
+  assert.equal(movement.previousAvailable, 12);
+  assert.equal(movement.nextAvailable, 7);
+  assert.equal(h.writes.length, 5);
+});
+
+test("aggregates repeated invoice lines for the same roll into one stock movement", async () => {
+  const h = harness(fixture());
+  const service = createStoresSaleService(h.api, h.db, MANAGER);
+  const result = await service.postSale({
+    saleId: "sale-repeat", kind: "wholesale",
+    lines: [line(2), line(3)]
+  });
+  assert.equal(result.lineCount, 2);
+  assert.equal(result.rollCount, 1);
+  assert.equal(h.documents.get("stores/" + STORE + "/rollBalances/fabric-a|roll-1").available, 7);
+  assert.equal(h.writes.filter(write => write.path.includes("/stockMovements/")).length, 1);
+});
+
+test("rejects overselling and leaves every document unchanged", async () => {
+  const seed = fixture({ available: 4 });
+  const h = harness(seed);
+  const before = structuredClone([...h.documents.entries()]);
+  const service = createStoresSaleService(h.api, h.db, MANAGER);
+  await assert.rejects(
+    service.postSale({ saleId: "sale-over", kind: "retail", lines: [line(5)] }),
+    error => error.code === "insufficient_roll_stock"
+  );
+  assert.deepEqual([...h.documents.entries()], before);
+  assert.equal(h.writes.length, 0);
+});
+
+test("rejects duplicate invoice identifiers without changing stock", async () => {
+  const seed = {
+    ...fixture(),
+    ["stores/" + STORE + "/sales/sale-existing"]: { saleId: "sale-existing" }
+  };
+  const h = harness(seed);
+  const service = createStoresSaleService(h.api, h.db, MANAGER);
+  await assert.rejects(
+    service.postSale({ saleId: "sale-existing", kind: "retail", lines: [line(1)] }),
+    error => error.code === "store_sale_already_exists"
+  );
+  assert.equal(h.writes.length, 0);
+});
+
+test("refuses employee sessions and sales spanning more than four distinct rolls", async () => {
+  assert.throws(() => createStoresSaleService({}, {}, {
+    ...MANAGER, role: "employee"
+  }), error => error.code === "verified_active_store_manager_required");
+
+  const h = harness(fixture());
+  const service = createStoresSaleService(h.api, h.db, MANAGER);
+  const lines = ["r1", "r2", "r3", "r4", "r5"].map(rollId => ({
+    materialId: "fabric-a", rollId, quantity: 1, salePrice: 2
+  }));
+  await assert.rejects(
+    service.postSale({ saleId: "sale-many", kind: "retail", lines }),
+    error => error.code === "store_sale_exceeds_atomic_roll_limit"
+  );
+  assert.equal(h.writes.length, 0);
+});
