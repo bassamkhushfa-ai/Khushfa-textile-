@@ -37,7 +37,7 @@
     "test:stores-stock-movements": "firebase emulators:exec --config firebase.stores-measurements.test.json --only firestore --project demo-khushfa-stores-stock-movements \"node --test workers/employee-gateway/test/stores-stock-movements.test.mjs\"",
     "test:stores-catalog": "node --test workers/employee-gateway/test/stores-catalog.test.mjs && node --check js/manager-app.js && node --check js/secure-startup.js",
     "test:stores-sale-requests": "firebase emulators:exec --config firebase.stores-measurements.test.json --only firestore --project demo-khushfa-stores-sale-requests \"node --test tests/stores-sale-requests.rules.test.cjs\"",
-    "test:stores-stock-purchase": "firebase emulators:exec --config firebase.stores-measurements.test.json --only firestore --project demo-khushfa-stores-stock-purchase \"node --test workers/employee-gateway/test/stores-stock-purchase.test.mjs tests/stores-opening-stocktake.rules.test.cjs\""
+    "test:stores-stock-purchase": "firebase emulators:exec --config firebase.stores-measurements.test.json --only firestore --project demo-khushfa-stores-opening-stocktake \"node --test workers/employee-gateway/test/stores-stock-purchase.test.mjs tests/stores-opening-stocktake.rules.test.cjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
