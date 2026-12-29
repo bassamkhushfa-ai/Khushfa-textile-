@@ -8,14 +8,15 @@ import { createStoresStockMovementService } from "../src/stores-stock-movements.
 const PROJECT_ID = "demo-khushfa-stores-opening-stocktake";
 const STORE = "store-manual-movement-test";
 let env, db, api, adminDb;
-test.before(async () => {
+test.beforeEach(async () => {
+  // Each test receives a fresh emulator environment so the rules-disabled
+  // admin client is never reused after its context has been closed.
   env = await initializeTestEnvironment({
     projectId: PROJECT_ID,
     firestore: { rules: readFileSync(new URL("../../../security/firestore.stores-measurements.rules", import.meta.url), "utf8") }
   });
   await env.withSecurityRulesDisabled(async context => {
     const admin = context.firestore();
-    adminDb = admin;
     await setDoc(doc(admin, "stores", STORE, "members", "manager-1"), {
       uid: "manager-1", email: "manager@example.test", role: "manager", active: true
     });
@@ -46,21 +47,7 @@ test.before(async () => {
   }).firestore();
   api = await import("firebase/firestore");
 });
-test.after(async () => { if (env) await env.cleanup(); });
-test.beforeEach(async () => {
-  // Reuse the already rules-disabled admin Firestore instance. Re-entering
-  // the rules-disabled wrapper after it has served reads/writes attempts to
-  // mutate Firestore settings and fails with failed-precondition.
-  await setDoc(doc(adminDb, "stores", STORE, "privateFinanceInventory", "fabric-a|roll-1"), {
-    materialId: "fabric-a", rollId: "roll-1", quantity: 20,
-    remainingCostValue: 40, averageUnitCost: 2, revision: 1,
-    updatedAt: new Date(), updatedBy: "manager-1"
-  });
-  await setDoc(doc(adminDb, "stores", STORE, "rollBalances", "fabric-a|roll-1"), {
-    materialId: "fabric-a", rollId: "roll-1", available: 20, revision: 1,
-    warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "opening"
-  });
-});
+test.afterEach(async () => { if (env) { await env.cleanup(); env = null; } });
 
 function service(overrides = {}) {
   return createStoresStockMovementService(api, db, {
