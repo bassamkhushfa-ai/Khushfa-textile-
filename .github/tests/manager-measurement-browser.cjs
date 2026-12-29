@@ -88,11 +88,12 @@ const { chromium } = require("playwright");
   assert.equal(await page.locator('[data-w="0"][data-k="w"]').inputValue(), "200");
   assert.equal(await page.locator('[data-w="0"][data-k="h"]').inputValue(), "250");
   assert.equal(await page.locator('[data-price="fab"]').inputValue(), "10");
+  // The restored record is still open; return to home before starting responsive navigation.
+  await page.getByRole("button", { name: "الرئيسية" }).click();
 
   // Responsive regression: exercise both manager screens at phone and desktop widths.
   for (const viewport of [{ width: 390, height: 844, label: "mobile" }, { width: 1440, height: 900, label: "desktop" }]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await page.locator("button.back").click();
     for (const screen of ["curtain", "roller"]) {
       await page.locator('button[data-page="' + screen + '"]').click();
       const layout = await page.evaluate(() => ({
