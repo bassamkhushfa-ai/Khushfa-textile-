@@ -136,8 +136,12 @@
     var ownSnap = await firestoreApi.getDoc(ownRef);
     if (ownSnap.exists()) {
       var manager = ownSnap.data();
-      if (manager && manager.role === "manager" && manager.active === true) {
-        return { role: "owner", workspaceId: uid };
+      var authEmail = user && typeof user.email === "string" ? user.email.trim().toLowerCase() : "";
+      var memberEmail = manager && typeof manager.email === "string" ? manager.email.trim().toLowerCase() : "";
+      if (manager && user.emailVerified === true && manager.uid === uid &&
+          authEmail && memberEmail === authEmail &&
+          manager.role === "manager" && manager.active === true) {
+        return { role: "owner", workspaceId: uid, storeRole: "manager" };
       }
       throw new Error("حساب المدير غير نشط أو أن بيانات عضويته غير صحيحة.");
     }
@@ -258,7 +262,7 @@
     window.localStorage.setItem(marker, "done");
   }
 
-  async function startOwnerApp(uid) {
+  async function startOwnerApp(uid, user) {
     if (started || disposed) return;
     if (!safeSegment(uid)) throw new Error("تعذر التحقق من هوية المدير.");
     ownerUid = uid;
@@ -269,7 +273,17 @@
       // New manager starts empty; legacy localStorage and IndexedDB remain untouched.
       installFreshOwnerStorage(uid);
     }
-    window.KHUSHFA_FIREBASE = Object.freeze({ firestoreApi: firestoreApi, db: db, session: window.KHUSHFA_WORKSPACE_SESSION });
+    var managerSession = Object.freeze({
+      uid: uid, storeId: uid, role: "manager",
+      email: user && typeof user.email === "string" ? user.email : "",
+      emailVerified: !!(user && user.emailVerified === true)
+    });
+    window.KHUSHFA_STORE_MANAGER_SESSION = managerSession;
+    window.KHUSHFA_FIREBASE = Object.freeze({
+      firestoreApi: firestoreApi, db: db,
+      session: window.KHUSHFA_WORKSPACE_SESSION,
+      managerSession: managerSession
+    });
     var scripts = mode === "warehouse" ? ["khushfa-wh-sales.js"] : [
       "js/measurement-utils.js",
       "js/measurement-records.js",
@@ -323,7 +337,7 @@
       if (disposed) return;
       activeUid = user.uid;
       if (membership.role === "owner") {
-        await startOwnerApp(user.uid);
+        await startOwnerApp(user.uid, user);
         return;
       }
       await startEmployeeApp(user, membership);
