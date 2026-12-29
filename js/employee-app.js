@@ -168,7 +168,7 @@
           return { materialId: line.materialId, rollId: line.rollId, quantity: line.quantity, salePrice: line.salePrice };
         })
       };
-      await api.setDoc(api.doc(context.db, "workspaces", session.workspaceId, "saleRequests", requestId), payload);
+      await api.setDoc(api.doc(context.db, "stores", session.workspaceId, "saleRequests", requestId), payload);
       cart = [];
       renderCart();
       requestStatus.textContent = "تم إرسال طلب البيع للمدير للمراجعة. لم تُخصم الكميات ولم تُنشأ فاتورة بعد.";
@@ -182,7 +182,7 @@
 
   async function loadCatalog() {
     var api = context.firestoreApi;
-    var metaRef = api.doc(context.db, "workspaces", session.workspaceId, "employeeCatalogMeta", "current");
+    var metaRef = api.doc(context.db, "stores", session.workspaceId, "employeeCatalogMeta", "current");
     var meta = await api.getDoc(metaRef);
     if (!meta.exists() || !meta.data().activeGenerationId || !/^[1-9][0-9]*$/.test(meta.data().activeGenerationId)) {
       rows = [];
@@ -191,7 +191,7 @@
       return;
     }
     var generation = meta.data().activeGenerationId;
-    var ref = api.collection(context.db, "workspaces", session.workspaceId,
+    var ref = api.collection(context.db, "stores", session.workspaceId,
       "employeeCatalogGenerations", generation, "rolls");
     var snapshot = await api.getDocs(ref);
     rows = [];
