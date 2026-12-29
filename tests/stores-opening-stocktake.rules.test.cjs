@@ -64,8 +64,8 @@ test("verified active manager posts opening stocktake as one transaction", async
   const result = await service.createOpeningStocktake({
     stocktakeId: "rules-count-1",
     lines: [
-      { materialId: "mat-a", rollId: "roll-1", quantity: 11, warehouse: "1" },
-      { materialId: "mat-b", rollId: "roll-2", quantity: 6.5, warehouse: "3" }
+      { materialId: "mat-a", rollId: "roll-1", quantity: 11, unitCost: 2.5, warehouse: "1" },
+      { materialId: "mat-b", rollId: "roll-2", quantity: 6.5, unitCost: 3.25, warehouse: "3" }
     ]
   });
   assert.equal(result.rollCount, 2);
@@ -232,7 +232,7 @@ test("manager publishes fresh stores roll balances to the active employee catalo
   const stocktake = createStoresOpeningStocktake(firestoreApi, managerDb, session);
   await stocktake.createOpeningStocktake({
     stocktakeId: "publish-stocktake",
-    lines: [{ materialId: "publish-material", rollId: "roll-7", quantity: 13, warehouse: "2" }]
+    lines: [{ materialId: "publish-material", rollId: "roll-7", quantity: 13, unitCost: 4.125, warehouse: "2" }]
   });
   const result = await catalog.publishEmployeeCatalog();
   assert.equal(result.rowCount, 1);
