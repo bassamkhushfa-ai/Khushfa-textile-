@@ -141,28 +141,38 @@
       }
       throw new Error("حساب المدير غير نشط أو أن بيانات عضويته غير صحيحة.");
     }
-    // The Firestore rules retain a verified-email legacy-owner path when
-    // the owner has not yet been provisioned as a stores membership document.
-    if (user.emailVerified === true) {
+    // Employee store locator is only a pointer. Authorization always comes
+    // from the matching stores/{storeId}/members/{uid} document.
+    if (user.emailVerified === true && typeof user.email === "string" && user.email.trim()) {
+      var locatorRef = firestoreApi.doc(db, "users", uid, "storeAccess", "current");
+      var locatorSnap = await firestoreApi.getDoc(locatorRef);
+      if (locatorSnap.exists()) {
+        var locator = locatorSnap.data();
+        if (!locator || !safeSegment(locator.storeId) || locator.storeId.trim() !== locator.storeId) {
+          throw new Error("بيانات ربط متجر الموظف غير صالحة. راجع المدير.");
+        }
+        var storeId = locator.storeId;
+        var storeMemberSnap = await firestoreApi.getDoc(
+          firestoreApi.doc(db, "stores", storeId, "members", uid)
+        );
+        if (!storeMemberSnap.exists()) throw new Error("عضوية الموظف في المتجر غير موجودة.");
+        var storeMember = storeMemberSnap.data();
+        var authEmail = user.email.trim().toLowerCase();
+        var memberEmail = storeMember && typeof storeMember.email === "string"
+          ? storeMember.email.trim().toLowerCase() : "";
+        if (!storeMember || storeMember.uid !== uid || memberEmail !== authEmail ||
+            storeMember.role !== "employee" || storeMember.active !== true) {
+          throw new Error("عضوية الموظف غير نشطة أو لا تطابق الحساب الموثّق.");
+        }
+        return { role: "employee", workspaceId: storeId };
+      }
+
+      // Legacy verified owner access is retained only when no employee
+      // locator exists. A present but invalid locator never falls back.
       return { role: "owner", workspaceId: uid };
     }
 
-    var linkSnap = await firestoreApi.getDoc(firestoreApi.doc(db, "workspaceLinks", uid));
-    if (!linkSnap.exists()) throw new Error("لا يوجد ربط نشط لهذا الحساب ضمن مساحة عمل. راجع المدير.");
-    var link = linkSnap.data();
-    if (!link || link.employeeUid !== uid || !safeSegment(link.workspaceId) || link.active !== true) {
-      throw new Error("ربط حساب الموظف غير صالح أو غير نشط.");
-    }
-    var workspaceId = link.workspaceId.trim();
-    var memberSnap = await firestoreApi.getDoc(
-      firestoreApi.doc(db, "workspaces", workspaceId, "members", uid)
-    );
-    if (!memberSnap.exists()) throw new Error("عضوية الموظف غير موجودة.");
-    var member = memberSnap.data();
-    if (!member || member.role !== "employee" || member.active !== true) {
-      throw new Error("عضوية الموظف غير نشطة أو غير صحيحة.");
-    }
-    return { role: "employee", workspaceId: workspaceId };
+    throw new Error("يجب توثيق البريد الإلكتروني وربط الحساب بعضوية متجر نشطة.");
   }
 
   function loadScript(path) {
