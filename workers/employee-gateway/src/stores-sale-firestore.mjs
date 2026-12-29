@@ -105,9 +105,24 @@ export function createStoresSaleService(api, db, session) {
       const movementSnaps = await Promise.all(movementEntries.map(item => transaction.get(item.movement)));
       if (movementSnaps.some(snap => snap.exists())) fail("store_sale_movement_already_exists");
 
+      const movementIds = movementEntries.map(item => item.movementId);
+      const linesByMovementId = Object.create(null);
+      for (const item of movementEntries) {
+        linesByMovementId[item.movementId] = {
+          materialId: item.entry.materialId,
+          rollId: item.entry.rollId,
+          quantity: item.update.quantity,
+          balanceDocumentId: item.update.key,
+          previousAvailable: item.update.previousAvailable,
+          nextAvailable: item.update.nextAvailable,
+          revision: item.update.nextRevision
+        };
+      }
       const stamp = api.serverTimestamp();
       transaction.set(saleRef, {
         ...plan.saleDocument,
+        movementIds,
+        linesByMovementId,
         createdAt: stamp,
         updatedAt: stamp
       });
