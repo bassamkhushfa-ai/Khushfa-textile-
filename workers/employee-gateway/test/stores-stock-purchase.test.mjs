@@ -127,3 +127,45 @@ test("employee cannot use manager purchase command even with a forged client ses
     lines: [{ materialId: "fabric-new", rollId: "employee-roll", quantity: 2, unitCost: 1, warehouse: "1" }]
   }));
 });
+
+
+test("concurrent receipts against one roll serialize without losing quantity", async () => {
+  const svc = service();
+  const outcomes = await Promise.all([
+    svc.postPurchase({
+      purchaseId: "purchase-concurrent-a",
+      lines: [{ materialId: "fabric-existing", rollId: "roll-1", quantity: 8, unitCost: 1, warehouse: "2" }]
+    }),
+    svc.postPurchase({
+      purchaseId: "purchase-concurrent-b",
+      lines: [{ materialId: "fabric-existing", rollId: "roll-1", quantity: 8, unitCost: 1, warehouse: "2" }]
+    })
+  ]);
+  assert.equal(outcomes.length, 2);
+  const balance = await getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-existing|roll-1"));
+  assert.equal(balance.data().available, 26);
+  assert.equal(balance.data().revision, 5);
+});
+
+test("purchase rejects batches over four lines and rolls back a mixed valid/invalid batch", async () => {
+  await assert.rejects(service().postPurchase({
+    purchaseId: "purchase-too-many",
+    lines: Array.from({ length: 5 }, (_, index) => ({
+      materialId: "fabric-new", rollId: "roll-" + index,
+      quantity: 1, unitCost: 1, warehouse: "1"
+    }))
+  }), { code: "invalid_store_purchase_lines" });
+  await assert.rejects(service().postPurchase({
+    purchaseId: "purchase-atomic-reject",
+    lines: [
+      { materialId: "fabric-new", rollId: "should-not-exist", quantity: 4, unitCost: 1, warehouse: "1" },
+      { materialId: "fabric-inactive", rollId: "inactive-roll", quantity: 2, unitCost: 1, warehouse: "1" }
+    ]
+  }), { code: "purchase_material_not_found_or_inactive" });
+  const [balance, purchase] = await Promise.all([
+    getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-new|should-not-exist")),
+    getDoc(doc(db, "stores", STORE, "stockPurchases", "purchase-atomic-reject"))
+  ]);
+  assert.equal(balance.exists(), false);
+  assert.equal(purchase.exists(), false);
+});
