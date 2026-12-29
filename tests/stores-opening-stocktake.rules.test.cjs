@@ -22,6 +22,8 @@ test.before(async () => {
   });
   await env.withSecurityRulesDisabled(async context => {
     const db = context.firestore();
+    await setDoc(doc(db, "stores", STORE, "materials", "mat-a"), { materialId: "mat-a", groupId: "group-a", name: "بالمن 1", active: true });
+    await setDoc(doc(db, "stores", STORE, "materials", "mat-b"), { materialId: "mat-b", groupId: "group-b", name: "بالمن 2", active: true });
     await setDoc(doc(db, "stores", STORE, "members", "manager-1"), {
       uid: "manager-1", email: "manager@example.test", role: "manager", active: true
     });
