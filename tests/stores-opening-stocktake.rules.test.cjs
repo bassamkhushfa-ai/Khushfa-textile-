@@ -28,6 +28,16 @@ test.before(async () => {
     await setDoc(doc(db, "stores", STORE, "members", "employee-1"), {
       uid: "employee-1", email: "employee@example.test", role: "employee", active: true
     });
+    await setDoc(doc(db, "stores", STORE, "employeeCatalogMeta", "current"), {
+      activeGeneration: 1, activeGenerationId: "1", rowCount: 1,
+      updatedAt: new Date(), updatedBy: "manager-1"
+    });
+    await setDoc(doc(db, "stores", STORE, "employeeCatalogGenerations", "1", "rolls", "mat-a__roll-1"), {
+      catalogId: "mat-a__roll-1", materialId: "mat-a", materialName: "بالمن 1",
+      groupName: "بالمن", materialNumber: "1", rollId: "roll-1", rollLabel: "رول 1",
+      availableQuantity: 11, unit: "m", warehouseNumber: 1,
+      wholesalePrice: 8, retailPrice: 10, active: true, updatedAt: new Date()
+    });
     await setDoc(doc(db, "stores", STORE, "members", "inactive-manager"), {
       uid: "inactive-manager", email: "inactive@example.test", role: "manager", active: false
     });
@@ -124,4 +134,50 @@ test("member email must match verified auth email", async () => {
     email: "attacker@example.test", email_verified: true
   }).firestore();
   await assertFails(getDoc(doc(mismatched, "stores", STORE, "openingStocktakes", "rules-count-1")));
+});
+
+test("employee reads only the active stores catalog generation and cannot publish it", async () => {
+  const meta = await getDoc(doc(employeeDb, "stores", STORE, "employeeCatalogMeta", "current"));
+  assert.equal(meta.data().activeGenerationId, "1");
+  const row = await getDoc(doc(employeeDb, "stores", STORE, "employeeCatalogGenerations", "1", "rolls", "mat-a__roll-1"));
+  assert.equal(row.data().materialName, "بالمن 1");
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "employeeCatalogMeta", "current"), {
+    activeGeneration: 2, activeGenerationId: "2", rowCount: 1,
+    updatedAt: serverTimestamp(), updatedBy: "employee-1"
+  }));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "employeeCatalogGenerations", "2", "rolls", "forged__roll"), {
+    catalogId: "forged__roll", materialId: "forged", materialName: "مادة مزيفة",
+    groupName: "مجموعة", materialNumber: "", rollId: "roll", rollLabel: "رول",
+    availableQuantity: 10, unit: "m", warehouseNumber: 1,
+    wholesalePrice: 1, retailPrice: 2, active: true, updatedAt: serverTimestamp()
+  }));
+});
+
+test("manager publishes a validated catalog row and generation pointer atomically", async () => {
+  const row = {
+    catalogId: "mat-b__roll-2", materialId: "mat-b", materialName: "قماش جديد",
+    groupName: "مجموعة جديدة", materialNumber: "2", rollId: "roll-2", rollLabel: "رول 2",
+    availableQuantity: 7.5, unit: "m", warehouseNumber: 2,
+    wholesalePrice: 9, retailPrice: 12, active: true, updatedAt: serverTimestamp()
+  };
+  await firestoreApi.runTransaction(managerDb, async transaction => {
+    transaction.set(doc(managerDb, "stores", STORE, "employeeCatalogGenerations", "2", "rolls", row.catalogId), row);
+    transaction.set(doc(managerDb, "stores", STORE, "employeeCatalogMeta", "current"), {
+      activeGeneration: 2, activeGenerationId: "2", rowCount: 1,
+      updatedAt: serverTimestamp(), updatedBy: "manager-1"
+    });
+  });
+  const employeeRow = await getDoc(doc(employeeDb, "stores", STORE, "employeeCatalogGenerations", "2", "rolls", row.catalogId));
+  assert.equal(employeeRow.data().availableQuantity, 7.5);
+});
+
+test("employee catalog reads require a verified active membership with matching email", async () => {
+  const mismatch = env.authenticatedContext("employee-1", {
+    email: "wrong@example.test", email_verified: true
+  }).firestore();
+  const unverified = env.authenticatedContext("employee-1", {
+    email: "employee@example.test", email_verified: false
+  }).firestore();
+  await assertFails(getDoc(doc(mismatch, "stores", STORE, "employeeCatalogMeta", "current")));
+  await assertFails(getDoc(doc(unverified, "stores", STORE, "employeeCatalogMeta", "current")));
 });
