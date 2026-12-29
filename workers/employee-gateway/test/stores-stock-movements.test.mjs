@@ -21,6 +21,10 @@ test.before(async () => {
       materialId: "fabric-a", rollId: "roll-1", available: 20, revision: 1,
       warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "opening"
     });
+    await setDoc(doc(admin, "stores", STORE, "rollBalances", "fabric-a|roll-concurrent"), {
+      materialId: "fabric-a", rollId: "roll-concurrent", available: 20, revision: 1,
+      warehouse: "1", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "opening-concurrent"
+    });
   });
   db = env.authenticatedContext("manager-1", {
     email: "manager@example.test", email_verified: true
@@ -77,6 +81,32 @@ test("manual inbound on an unknown roll is refused; use the fresh stocktake flow
     movementId: "manual-in-new-roll", materialId: "fabric-a", rollId: "new-roll",
     type: "in", quantity: 7
   }), { code: "roll_balance_not_found_use_opening_stocktake" });
+});
+test("manual inbound movement increases an existing roll without changing its warehouse", async () => {
+  const result = await service().postMovement({
+    movementId: "manual-in-1", materialId: "fabric-a", rollId: "roll-1",
+    type: "in", quantity: 4
+  });
+  assert.equal(result.available, 24);
+  const [balance, movement] = await Promise.all([
+    getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-a|roll-1")),
+    getDoc(doc(db, "stores", STORE, "stockMovements", "manual-in-1"))
+  ]);
+  assert.equal(balance.data().warehouse, "2");
+  assert.equal(movement.data().type, "in");
+  assert.equal(movement.data().reason, "manual-stock-in");
+});
+test("concurrent withdrawals cannot oversell the same roll", async () => {
+  const svc = service();
+  const results = await Promise.allSettled([
+    svc.postMovement({ movementId: "concurrent-out-a", materialId: "fabric-a", rollId: "roll-concurrent", type: "out", quantity: 12 }),
+    svc.postMovement({ movementId: "concurrent-out-b", materialId: "fabric-a", rollId: "roll-concurrent", type: "out", quantity: 12 })
+  ]);
+  assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
+  assert.equal(results.filter(result => result.status === "rejected").length, 1);
+  const balance = await getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-a|roll-concurrent"));
+  assert.equal(balance.data().available, 8);
+  assert.equal(balance.data().revision, 2);
 });
 test("employee or unverified manager sessions cannot construct the command", () => {
   assert.throws(() => service({ role: "employee" }), { code: "verified_active_store_manager_required" });
