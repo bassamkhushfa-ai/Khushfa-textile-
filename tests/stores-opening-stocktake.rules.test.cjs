@@ -181,3 +181,35 @@ test("employee catalog reads require a verified active membership with matching 
   await assertFails(getDoc(doc(mismatch, "stores", STORE, "employeeCatalogMeta", "current")));
   await assertFails(getDoc(doc(unverified, "stores", STORE, "employeeCatalogMeta", "current")));
 });
+
+test("manager creates distinct group and material cards; employee cannot read or create them", async () => {
+  const { createStoresCatalogService } = await import("../workers/employee-gateway/src/stores-catalog.mjs");
+  const service = createStoresCatalogService(firestoreApi, managerDb, {
+    uid: "manager-1", storeId: STORE, role: "manager",
+    email: "manager@example.test", emailVerified: true
+  });
+  await service.createGroup({ groupId: "group-catalog-test", name: "بالمن" });
+  await service.createMaterial({
+    materialId: "material-catalog-test", groupId: "group-catalog-test",
+    name: "بالمن رقم ١", number: "1", wholesalePrice: 4, retailPrice: 5
+  });
+  const group = await getDoc(doc(managerDb, "stores", STORE, "materialGroups", "group-catalog-test"));
+  const material = await getDoc(doc(managerDb, "stores", STORE, "materials", "material-catalog-test"));
+  assert.equal(group.data().name, "بالمن");
+  assert.equal(material.data().groupId, "group-catalog-test");
+  assert.equal(material.data().unit, "m");
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "materialGroups", "group-catalog-test")));
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "materials", "material-catalog-test")));
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "materialGroups", "employee-forged"), {
+    groupId: "employee-forged", name: "مزيفة", active: true,
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: "employee-1"
+  }));
+});
+
+test("material cannot reference a missing or inactive group", async () => {
+  await assertFails(setDoc(doc(managerDb, "stores", STORE, "materials", "orphan-material"), {
+    materialId: "orphan-material", groupId: "missing-group", name: "مادة يتيمة", number: "",
+    wholesalePrice: 2, retailPrice: 3, unit: "m", active: true,
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: "manager-1"
+  }));
+});
