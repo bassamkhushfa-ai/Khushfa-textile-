@@ -129,7 +129,7 @@ service cloud.firestore {
           'averageUnitCost', 'revision', 'updatedAt', 'updatedBy'
         ])
         && balanceId == request.resource.data.materialId + '|' + request.resource.data.rollId
-        && request.resource.data.quantity is number && request.resource.data.quantity > 0
+        && request.resource.data.quantity is number && request.resource.data.quantity >= 0
         && request.resource.data.remainingCostValue is number && request.resource.data.remainingCostValue >= 0
         && request.resource.data.averageUnitCost is number && request.resource.data.averageUnitCost >= 0
         && request.resource.data.revision == 1
