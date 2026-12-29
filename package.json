@@ -32,7 +32,8 @@
     "test:measurement-calculations": "node --test workers/employee-gateway/test/measurement-calculations.test.cjs",
     "test:manager-app": "node --check js/manager-app.js && node --test workers/employee-gateway/test/manager-app.test.cjs",
     "test:stores-measurement-rules": "firebase emulators:exec --config firebase.stores-measurements.test.json --only firestore --project demo-khushfa-measurement-records \"node --test tests/stores-measurement-records.rules.test.cjs\"",
-    "test:measurement-records": "node --test workers/employee-gateway/test/measurement-records.test.cjs"
+    "test:measurement-records": "node --test workers/employee-gateway/test/measurement-records.test.cjs",
+    "test:stores-opening-stocktake": "firebase emulators:exec --config firebase.stores-measurements.test.json --only firestore --project demo-khushfa-stores-opening-stocktake \"node --test workers/employee-gateway/test/stores-opening-stocktake.test.mjs tests/stores-opening-stocktake.rules.test.cjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
