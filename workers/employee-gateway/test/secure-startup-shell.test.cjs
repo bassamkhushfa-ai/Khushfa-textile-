@@ -168,7 +168,8 @@ test("shared curtain and roller algorithms load before the clean manager interfa
 test("isolated roll-cut preview loads the same calculation utility before its app", () => {
   const previewHtml = fs.readFileSync(path.join(root, "roll-cut-preview/index.html"), "utf8");
   const scripts = Array.from(previewHtml.matchAll(/<script\s+src=["']([^"']+)["']/g), match => match[1]);
-  const utilsIndex = scripts.indexOf("js/measurement-utils.js");
+  const utilsIndex = scripts.indexOf("../js/measurement-utils.js");
   const appIndex = scripts.indexOf("js/measurement-app.js");
   assert.ok(utilsIndex >= 0 && appIndex > utilsIndex);
+  assert.ok(!scripts.includes("js/measurement-utils.js"), "preview must not load a duplicate calculation module");
 });
