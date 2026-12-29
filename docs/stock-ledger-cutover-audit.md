@@ -2,7 +2,7 @@
 
 Audit target: `feature/employee-spark-sale-requests-clean` at the inspected source snapshot after commit `0023473fb1d5ac42f75cf82cbcb3b3e8eca0ab23`.
 
-This document records legacy write paths that must be migrated before enabling employee sale approval or stock deduction. It does not change runtime behavior, Firestore rules, production data, or deployment configuration.
+This document records legacy write paths that must be migrated before enabling employee sale approval or stock deduction. The agreed cutover is a fresh start: do not import historical invoices, sales, purchases, movements, roll balances, or customer balances. The owner will perform a new physical stocktake and enter opening quantities manually. Keep the existing curtain and roller calculation logic; do not carry over historical measurement records. This document does not change runtime behavior, Firestore rules, production data, or deployment configuration.
 
 ## Confirmed legacy write paths
 
@@ -24,15 +24,15 @@ This document records legacy write paths that must be migrated before enabling e
 
 - `workers/employee-gateway/src/roll-stock-ledger.mjs` provides pure planners for inbound/outbound/adjustment, sale posting, and warehouse transfer.
 - `workers/employee-gateway/src/roll-stock-firestore.mjs` provides owner-only Firestore transactions for movement, sale posting, and transfer, with revision checks and immutable movement records.
-- The adapter deliberately rejects missing roll-balance documents (`roll_balance_not_migrated`). It does not silently seed balances from legacy data.
+- The adapter deliberately rejects missing roll-balance documents for outbound/sale operations (`roll_balance_not_migrated`). An initial inbound movement can create a balance at revision 1; this is the current primitive that can support a fresh opening-count entry, but it still needs a dedicated, validated stocktake command and UI.
 - The read-only migration report in `workers/employee-gateway/src/roll-stock-migration-report.mjs` can calculate a proposed migration and detect mismatches; it does not write Firestore.
 
 ## Safe cutover order
 
-1. Build and review a read-only migration report against a fresh owner backup; reconcile every mismatch and missing roll.
+1. Do not run a historical stock migration. Define and test a fresh opening-stocktake command that creates each newly counted roll balance through an auditable inbound ledger transaction; start with empty canonical balances.
 2. Add transactional adapters for purchase, manual in/out, adjustment, invoice edit/void/restore, and transfer.
 3. Add idempotency keys and transaction-level revision checks to every command.
-4. Route every UI write path through those adapters; remove startup stock mutations and legacy generic sync for ledger collections.
+4. Route every new UI write path through those adapters; remove startup stock mutations and legacy generic sync for ledger collections. Do not import or replay old invoice/stock arrays.
 5. Add integration tests proving each legacy entry point is blocked or routed through the ledger, including offline/retry and duplicate submission cases.
 6. Only after all paths pass, separately review the employee approval workflow and publish rules. Do not enable approval or stock deduction before then.
 
