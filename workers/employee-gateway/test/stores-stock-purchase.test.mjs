@@ -98,7 +98,7 @@ test("purchase adds quantity to an existing roll without changing its warehouse"
   assert.equal(result.createdRollCount, 0);
   assert.equal(result.replenishedRollCount, 1);
   const [balance, movement, cost] = await Promise.all([
-    getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-existing|roll-1")),
+    getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-concurrent|roll-concurrent")),
     getDoc(doc(db, "stores", STORE, "stockMovements", "purchase_purchase-restock_0")),
     getDoc(doc(db, "stores", STORE, "privateFinanceInventory", "fabric-existing|roll-1"))
   ]);
