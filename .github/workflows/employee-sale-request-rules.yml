@@ -49,6 +49,10 @@ on:
       - "workers/employee-gateway/test/catalog-generation-guard.test.cjs"
       - "security/firestore.employee-requests.rules"
       - "tests/employee-sale-request.rules.test.cjs"
+      - "security/firestore.stores-measurements.rules"
+      - "tests/stores-measurement-records.rules.test.cjs"
+      - "firebase.stores-measurements.test.json"
+      - "js/measurement-records.js"
       - "tests/employee-catalog.rules.test.cjs"
       - "workers/employee-gateway/src/employee-catalog-mapper.cjs"
       - "workers/employee-gateway/test/employee-catalog-mapper.test.cjs"
@@ -227,6 +231,8 @@ jobs:
         run: npm run test:firestore-workspace-discovery
       - name: Run employee request rules tests
         run: npm run test:employee-request-rules
+      - name: Run stores manager measurement access rules tests
+        run: npm run test:stores-measurement-rules
       - name: Run owner-controlled workspace link rules tests
         run: npm run test:workspace-links-rules
       - name: Run employee catalog mapper tests
