@@ -28,7 +28,7 @@ export function planCatalogMaterial(input = {}) {
 export function createStoresCatalogService(api, db, session) {
   if (!api || !db || !session || session.role !== "manager" || session.emailVerified !== true ||
       !session.uid || !session.storeId || !session.email) fail("verified_active_store_manager_required");
-  for (const name of ["doc","collection","getDocs","getDoc","setDoc","serverTimestamp"]) {
+  for (const name of ["doc","collection","getDocs","getDoc","setDoc","serverTimestamp","runTransaction"]) {
     if (typeof api[name] !== "function") fail("firestore_api_missing_" + name);
   }
   const base = ["stores", session.storeId];
