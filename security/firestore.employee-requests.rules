@@ -570,6 +570,85 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Candidate rules for the current stores/{storeId}/members/{uid} model.
+    // Emulator-only until deliberately merged into production rules.
+    function storeMemberPath(storeId, uid) {
+      return /databases/$(database)/documents/stores/$(storeId)/members/$(uid);
+    }
+
+    function activeStoreRole(storeId, expectedRole) {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && exists(storeMemberPath(storeId, request.auth.uid))
+        && get(storeMemberPath(storeId, request.auth.uid)).data.uid == request.auth.uid
+        && get(storeMemberPath(storeId, request.auth.uid)).data.email == request.auth.token.email
+        && get(storeMemberPath(storeId, request.auth.uid)).data.role == expectedRole
+        && get(storeMemberPath(storeId, request.auth.uid)).data.active == true;
+    }
+
+    function activeStoreManager(storeId) {
+      return activeStoreRole(storeId, 'manager');
+    }
+
+    function activeStoreEmployee(storeId) {
+      return activeStoreRole(storeId, 'employee');
+    }
+
+    function activeStoreCatalogGeneration(storeId, generation) {
+      let metaPath = /databases/$(database)/documents/stores/$(storeId)/employeeCatalogMeta/current;
+      return exists(metaPath)
+        && get(metaPath).data.activeGenerationId == generation;
+    }
+
+    // Stores-based employee feature paths; requests remain separate from canonical sales.
+    match /stores/{storeId}/employeeCatalogMeta/{metaId} {
+      allow get: if metaId == 'current'
+        && (activeStoreManager(storeId) || activeStoreEmployee(storeId));
+      allow list: if false;
+      allow create, update: if metaId == 'current' && activeStoreManager(storeId)
+        && request.resource.data.keys().hasAll(['activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(['activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'])
+        && request.resource.data.activeGeneration is int
+        && request.resource.data.activeGeneration > 0
+        && request.resource.data.activeGenerationId == string(request.resource.data.activeGeneration)
+        && request.resource.data.rowCount is int
+        && request.resource.data.rowCount >= 0
+        && request.resource.data.rowCount <= 399
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /stores/{storeId}/employeeCatalogGenerations/{generation}/rolls/{catalogId} {
+      allow get, list: if (activeStoreManager(storeId) || activeStoreEmployee(storeId))
+        && activeStoreCatalogGeneration(storeId, generation);
+      allow create, update: if activeStoreManager(storeId)
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/employeeCatalogMeta/current).data.activeGenerationId == generation
+        && validEmployeeCatalogRoll(catalogId, request.resource.data);
+      allow delete: if false;
+    }
+
+    match /stores/{storeId}/saleRequests/{requestId} {
+      allow create: if activeStoreEmployee(storeId)
+        && validSaleRequest(requestId, request.resource.data);
+      allow get: if activeStoreManager(storeId)
+        || (activeStoreEmployee(storeId) && resource.data.createdBy == request.auth.uid);
+      allow list: if activeStoreManager(storeId)
+        || (activeStoreEmployee(storeId) && resource.data.createdBy == request.auth.uid);
+      allow update: if activeStoreManager(storeId)
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'rejected'
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt is timestamp
+        && (!('managerNote' in request.resource.data)
+          || (request.resource.data.managerNote is string
+            && request.resource.data.managerNote.size() <= 500))
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'reviewedBy', 'reviewedAt', 'managerNote']);
+      allow delete: if false;
+    }
+
     // Preserve each user's private legacy namespace; this does not share it.
     match /users/{userId}/{document=**} {
       allow read, write: if signedIn() && request.auth.uid == userId;
