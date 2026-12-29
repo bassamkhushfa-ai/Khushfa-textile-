@@ -236,7 +236,7 @@
         var service=module.createStoresOpeningStocktake(root.KHUSHFA_FIREBASE.firestoreApi,root.KHUSHFA_FIREBASE.db,root.KHUSHFA_FIREBASE.managerSession);
         var result=await service.createOpeningStocktake({stocktakeId:stocktakeId,lines:lines});
         status.textContent="تم تسجيل "+result.rollCount+" رول بنجاح. رقم العملية: "+result.stocktakeId+(note?" — "+note:"");
-        stocktakeLines=[{materialId:"",rollId:"",quantity:"",warehouse:"1"}];drawLines();
+        stocktakeLines=[{materialId:"",rollId:"",quantity:"",warehouse:"1"}];drawLines();button.disabled=false;
       }catch(error){
         status.textContent="لم يتم حفظ الجرد: "+(error&&error.code?error.code:error&&error.message?error.message:"خطأ غير معروف")+". لم تُعتمد العملية.";
         button.disabled=false;
