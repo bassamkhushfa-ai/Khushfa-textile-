@@ -46,7 +46,7 @@
   async function list() {
     var c = context(), api = c.api;
     var q = api.query(
-      api.collection(c.db, "workspaces", c.session.workspaceId, "measurementRecords"),
+      api.collection(c.db, "stores", c.storeId, "measurementRecords"),
       api.orderBy("updatedAt", "desc"),
       api.limit(50)
     );
