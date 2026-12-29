@@ -5,7 +5,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
 const { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp } = require("firebase/firestore");
-const { createStoresOpeningStocktake } = require("../workers/employee-gateway/src/stores-opening-stocktake.mjs");
 
 const PROJECT_ID = "demo-khushfa-stores-opening-stocktake";
 const STORE = "stocktake-rules-store";
@@ -44,6 +43,7 @@ test.after(async () => { if (env) await env.cleanup(); });
 
 test("verified active manager posts opening stocktake as one transaction", async () => {
   const api = await import("firebase/firestore");
+  const { createStoresOpeningStocktake } = await import("../workers/employee-gateway/src/stores-opening-stocktake.mjs");
   const service = createStoresOpeningStocktake(api, managerDb, {
     uid: "manager-1", storeId: STORE, role: "manager",
     email: "manager@example.test", emailVerified: true
@@ -65,7 +65,9 @@ test("verified active manager posts opening stocktake as one transaction", async
 });
 
 test("employee, inactive manager, stranger, and unverified owner cannot create stocktake ledger writes", async () => {
-  const employeeService = createStoresOpeningStocktake(await import("firebase/firestore"), employeeDb, {
+  const api = await import("firebase/firestore");
+  const { createStoresOpeningStocktake } = await import("../workers/employee-gateway/src/stores-opening-stocktake.mjs");
+  const employeeService = createStoresOpeningStocktake(api, employeeDb, {
     uid: "employee-1", storeId: STORE, role: "manager",
     email: "employee@example.test", emailVerified: true
   });
