@@ -223,7 +223,7 @@
     var catalogModule=root.KHUSHFA_STORES_CATALOG;
     var ready=module&&typeof module.createStoresStockPurchaseService==="function"&&catalogModule&&typeof catalogModule.createStoresCatalogService==="function"&&root.KHUSHFA_FIREBASE&&root.KHUSHFA_FIREBASE.managerSession;
     var html='<div class="panel"><h2>إدخال مشتريات المخزون</h2><p class="muted">سجّل الرولات المستلمة فعلياً. يمكنك إنشاء رول جديد أو إضافة كمية إلى رول موجود، مع حفظ تكلفة المتر ضمن سجل المدير فقط.</p></div>'+
-      '<div class="stock-note">هذه الشاشة تسجل استلام المخزون وتكلفة الشراء فقط؛ لا تسجل دفعة نقدية أو حساب مورد أو فاتورة مورد. الحد الأقصى 4 رولات في العملية الواحدة.</div>'+
+      '<div class="stock-note">هذه الشاشة تسجل استلام المخزون وتكلفة الشراء فقط؛ لا تسجل دفعة نقدية أو حساب مورد أو فاتورة مورد. الحد الأقصى 4 رولات في العملية الواحدة. إذا أصبح رصيد رول صفراً، استخدم رقماً جديداً عند شراء رول جديد ولا تعِد استخدام رقم الرول المستنفد.</div>'+
       (!ready?'<div class="stock-note">خدمة مشتريات المخزون غير جاهزة. أعد تحميل الصفحة بعد التحقق من الاتصال.</div>':'')+
       '<div class="panel"><div id="purchase-lines"></div><div class="actions"><button class="btn alt" id="purchase-add" type="button">+ إضافة رول</button><button class="btn" id="purchase-save" type="button" '+(!ready?'disabled':'')+'>حفظ المشتريات وزيادة المخزون</button></div><div id="purchase-status" class="muted" role="status" aria-live="polite"></div></div>';
     var v=build(html),body=v.body;
@@ -247,7 +247,7 @@
     function refreshCatalog(){
       return catalogService.listCatalog().then(function(data){
         materials=data.materials.filter(function(m){return m.active===true;});
-        balances=data.rollBalances||[];
+        balances=(data.rollBalances||[]).filter(function(b){return Number(b.available)>0;});
         drawLines();
       });
     }
