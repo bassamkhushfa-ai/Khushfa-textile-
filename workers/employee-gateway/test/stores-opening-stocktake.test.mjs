@@ -41,14 +41,22 @@ test("plans fresh stocktake without accepting empty, duplicate, or invalid quant
   const plan = planOpeningStocktake({
     stocktakeId: "count-001",
     lines: [
-      { materialId: "fabric-a", rollId: "roll-1", quantity: "12.5", warehouse: "1" },
-      { materialId: "fabric-a", rollId: "roll-2", quantity: "7", warehouse: "3" }
+      { materialId: "fabric-a", rollId: "roll-1", quantity: "12.5", unitCost: "2.35", warehouse: "1" },
+      { materialId: "fabric-a", rollId: "roll-2", quantity: "7", unitCost: "0", warehouse: "3" }
     ]
   });
   assert.equal(plan.lines.length, 2);
   assert.equal(plan.lines[0].quantity, 12.5);
+  assert.equal(plan.lines[0].unitCost, 2.35);
+  assert.equal(plan.lines[1].unitCost, 0);
   assert.throws(() => planOpeningStocktake({ stocktakeId: "empty", lines: [] }),
     error => error.code === "invalid_opening_stocktake_lines");
+  assert.throws(() => planOpeningStocktake({ stocktakeId: "bad-cost", lines: [
+    { materialId: "m", rollId: "r", quantity: 1, unitCost: -0.01 }
+  ] }), error => error.code === "invalid_opening_unit_cost");
+  assert.throws(() => planOpeningStocktake({ stocktakeId: "missing-cost", lines: [
+    { materialId: "m", rollId: "r", quantity: 1 }
+  ] }), error => error.code === "invalid_opening_unit_cost");
   assert.throws(() => planOpeningStocktake({ stocktakeId: "bad-q", lines: [
     { materialId: "m", rollId: "r", quantity: 0 }
   ] }), error => error.code === "invalid_opening_stock_quantity");
@@ -65,8 +73,8 @@ test("one opening transaction creates all fresh balances and immutable inbound m
   const result = await service().createOpeningStocktake({
     stocktakeId: "count-multi",
     lines: [
-      { materialId: "fabric-a", rollId: "roll-1", quantity: 12.5, warehouse: "1" },
-      { materialId: "fabric-b", rollId: "roll-2", quantity: 8, warehouse: "2" }
+      { materialId: "fabric-a", rollId: "roll-1", quantity: 12.5, unitCost: 2.35, warehouse: "1" },
+      { materialId: "fabric-b", rollId: "roll-2", quantity: 8, unitCost: 1.8, warehouse: "2" }
     ]
   });
   assert.equal(result.rollCount, 2);
@@ -77,6 +85,8 @@ test("one opening transaction creates all fresh balances and immutable inbound m
   ]);
   assert.equal(stocktake.data().status, "posted");
   assert.equal(stocktake.data().movementIds.length, 2);
+  assert.equal(stocktake.data().linesByMovementId["opening_count-multi_0"].unitCost, 2.35);
+  assert.equal(stocktake.data().linesByMovementId["opening_count-multi_1"].unitCost, 1.8);
   assert.equal(balance.data().available, 12.5);
   assert.equal(balance.data().revision, 1);
   assert.equal(balance.data().warehouse, "1");
@@ -89,7 +99,7 @@ test("one opening transaction creates all fresh balances and immutable inbound m
 test("stocktake id is idempotent and cannot be posted twice", async () => {
   const svc = service();
   const args = { stocktakeId: "count-once", lines: [
-    { materialId: "fabric-c", rollId: "roll-1", quantity: 4 }
+    { materialId: "fabric-c", rollId: "roll-1", quantity: 4, unitCost: 3.1 }
   ] };
   await svc.createOpeningStocktake(args);
   await assert.rejects(svc.createOpeningStocktake(args),
@@ -108,8 +118,8 @@ test("a pre-existing roll prevents every write in a multi-roll stocktake", async
   await assert.rejects(service().createOpeningStocktake({
     stocktakeId: "count-atomic-reject",
     lines: [
-      { materialId: "fabric-new", rollId: "roll-1", quantity: 9 },
-      { materialId: "fabric-existing", rollId: "roll-1", quantity: 3 }
+      { materialId: "fabric-new", rollId: "roll-1", quantity: 9, unitCost: 1 },
+      { materialId: "fabric-existing", rollId: "roll-1", quantity: 3, unitCost: 1 }
     ]
   }), error => error.code === "opening_roll_balance_already_exists");
   const [newBalance, stocktake] = await Promise.all([
