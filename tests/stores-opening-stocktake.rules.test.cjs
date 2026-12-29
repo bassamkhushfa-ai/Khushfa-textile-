@@ -215,3 +215,33 @@ test("material cannot reference a missing or inactive group", async () => {
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: "manager-1"
   }));
 });
+
+test("manager publishes fresh stores roll balances to the active employee catalog without finance fields", async () => {
+  const { createStoresCatalogService } = await import("../workers/employee-gateway/src/stores-catalog.mjs");
+  const { createStoresOpeningStocktake } = await import("../workers/employee-gateway/src/stores-opening-stocktake.mjs");
+  const session = {
+    uid: "manager-1", storeId: STORE, role: "manager",
+    email: "manager@example.test", emailVerified: true
+  };
+  const catalog = createStoresCatalogService(firestoreApi, managerDb, session);
+  await catalog.createGroup({ groupId: "publish-group", name: "مجموعة النشر" });
+  await catalog.createMaterial({
+    materialId: "publish-material", groupId: "publish-group", name: "مادة النشر",
+    number: "7", wholesalePrice: 3, retailPrice: 4
+  });
+  const stocktake = createStoresOpeningStocktake(firestoreApi, managerDb, session);
+  await stocktake.createOpeningStocktake({
+    stocktakeId: "publish-stocktake",
+    lines: [{ materialId: "publish-material", rollId: "roll-7", quantity: 13, warehouse: "2" }]
+  });
+  const result = await catalog.publishEmployeeCatalog();
+  assert.equal(result.rowCount, 1);
+  const meta = await getDoc(doc(employeeDb, "stores", STORE, "employeeCatalogMeta", "current"));
+  const row = await getDoc(doc(employeeDb, "stores", STORE, "employeeCatalogGenerations", String(result.generation), "rolls", "publish-material__roll-7"));
+  assert.equal(meta.data().activeGenerationId, String(result.generation));
+  assert.equal(row.data().availableQuantity, 13);
+  assert.equal(row.data().warehouseNumber, 2);
+  assert.equal(row.data().retailPrice, 4);
+  assert.equal(Object.hasOwn(row.data(), "purchasePrice"), false);
+  assert.equal(Object.hasOwn(row.data(), "wholesaleCost"), false);
+});
