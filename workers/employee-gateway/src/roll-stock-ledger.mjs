@@ -322,7 +322,7 @@ export function planRollPurchase({ purchaseId, lines } = {}) {
       encodeURIComponent(materialId) + "_" + encodeURIComponent(rollId);
     return Object.freeze({
       index, key, materialId, rollId, quantity: roundedQuantity,
-      unitCost: Math.round(unitCost * 100) / 100,
+      unitCost: Math.round(unitCost * 10000) / 10000,
       warehouse, movementId, previousAvailable: 0,
       nextAvailable: roundedQuantity,
       revision: 1
