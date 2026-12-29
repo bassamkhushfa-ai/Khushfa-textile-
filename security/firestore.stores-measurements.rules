@@ -243,7 +243,9 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.movementIds.hasAny([movementId])
             && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].materialId == request.resource.data.materialId
             && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].rollId == request.resource.data.rollId
-            && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].quantity == request.resource.data.quantity)
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].quantity == request.resource.data.quantity
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].unitCost is number
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].unitCost >= 0)
           || (request.resource.data.reason in ['manual-stock-in', 'manual-stock-out', 'manual-stock-adjustment']
             && request.resource.data.revision > 1
             && exists(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId))
