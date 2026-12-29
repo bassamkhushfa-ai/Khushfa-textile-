@@ -51,8 +51,8 @@ This document records legacy write paths that must be migrated before enabling e
 - This command does not read or import historical invoices, purchases, movements, roll balances, or customer accounts. It is designed for the owner's fresh physical stocktake.
 - Candidate emulator rules are in `security/firestore.stores-measurements.rules`; production `firestore.rules` remains untouched.
 - The initial transaction is deliberately limited to 8 rolls per stocktake because Firestore Rules document-access budgets must be respected across a multi-document transaction. Larger counts need multiple separately identified batches until a different, verified authorization design is implemented.
-- A basic manager-facing opening-stocktake screen is now connected on the development branch. It accepts material/group code, roll number, quantity in meters, and warehouse number; it is not yet a catalog-backed material picker or a full inventory workflow.
-- The screen posts in batches of up to 8 rolls. It does not import historical data and does not activate sales deductions, employee approvals, or the rest of the stock ledger. The dedicated emulator rules test must pass before this candidate is considered validated.
+- A manager-facing opening-stocktake screen is connected to the canonical material picker on the development branch. Each line selects an active material card, then records roll number, quantity in meters, and warehouse number.
+- The transaction validates that every selected material exists and is active, then creates the roll balance and immutable inbound movement. The screen posts in batches of up to 8 rolls. It does not import historical data or activate sales deductions, employee approvals, or the rest of the stock ledger.
 
 
 ## Stores-native employee catalog access (development candidate)
@@ -61,5 +61,7 @@ This document records legacy write paths that must be migrated before enabling e
 - Active employees may read only the generation selected by the manager-controlled pointer, and only with verified email plus a matching active membership document. Employees cannot publish or change catalog rows.
 - Manager publication must write the generation rows and pointer together; the rules validate the employee-safe field allowlist and reject financial cost fields.
 - Emulator coverage was added to the stores opening-stocktake rules test file for employee read access, mismatched/unverified email denial, employee write denial, and atomic manager publication.
-- This closes only the candidate rules gap for catalog reads. It does **not** yet connect the manager UI to a canonical materials/roll registry or publish fresh stocktake balances into the employee catalog. The current stocktake screen still accepts free-text material and roll identifiers.
+- The development branch now has separate manager cards for material groups and materials, with each material assigned to one group and its sale prices. The group card opens its material cards; each material card shows the roll count, total available meters, and warehouse for each roll.
+- A manager-only publish action builds a fresh employee-safe catalog generation from active materials and positive roll balances. It writes the generation rows and active pointer atomically. The employee app reads that active generation and shows sale prices and available meters without purchase costs or profit fields.
+- The candidate rules and service have emulator integration coverage for manager publication and employee reads. These features remain development candidates until the newest CI run completes; production rules are unchanged and no live catalog is published.
 - These candidate rules are not deployed. Production Firestore rules remain unchanged, and the employee sale-request path is still separately blocked by the current production rules.
