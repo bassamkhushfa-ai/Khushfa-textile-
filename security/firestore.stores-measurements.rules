@@ -157,6 +157,82 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    function isVerifiedStoreEmployee(storeId) {
+      return verifiedEmail()
+        && hasActiveMembership(storeId)
+        && get(memberPath(storeId, request.auth.uid)).data.uid == request.auth.uid
+        && get(memberPath(storeId, request.auth.uid)).data.email == request.auth.token.email
+        && get(memberPath(storeId, request.auth.uid)).data.role == 'employee';
+    }
+
+    function activeEmployeeCatalogGeneration(storeId, generation) {
+      let metaPath = /databases/$(database)/documents/stores/$(storeId)/employeeCatalogMeta/current;
+      return exists(metaPath)
+        && get(metaPath).data.activeGenerationId == generation;
+    }
+
+    function validStoreEmployeeCatalogRoll(catalogId, data) {
+      return data.keys().hasAll([
+          'catalogId', 'materialId', 'materialName', 'groupName', 'materialNumber',
+          'rollId', 'rollLabel', 'availableQuantity', 'unit',
+          'warehouseNumber', 'wholesalePrice', 'retailPrice', 'active', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'catalogId', 'materialId', 'materialName', 'groupName', 'materialNumber',
+          'rollId', 'rollLabel', 'availableQuantity', 'unit',
+          'warehouseNumber', 'wholesalePrice', 'retailPrice', 'active', 'updatedAt'
+        ])
+        && data.catalogId == catalogId
+        && data.catalogId is string && data.catalogId.size() > 0 && data.catalogId.size() <= 180
+        && data.materialId is string && data.materialId.size() > 0 && data.materialId.size() <= 80
+        && data.materialName is string && data.materialName.size() > 0 && data.materialName.size() <= 160
+        && data.groupName is string && data.groupName.size() <= 120
+        && data.materialNumber is string && data.materialNumber.size() <= 80
+        && data.rollId is string && data.rollId.size() > 0 && data.rollId.size() <= 80
+        && data.rollLabel is string && data.rollLabel.size() <= 80
+        && data.availableQuantity is number && data.availableQuantity >= 0
+        && data.unit == 'm'
+        && data.warehouseNumber in [1, 2, 3]
+        && data.wholesalePrice is number && data.wholesalePrice > 0
+        && data.retailPrice is number && data.retailPrice > 0
+        && data.active == true
+        && data.updatedAt is timestamp;
+    }
+
+    // Stores-native, employee-safe catalog projection. The employee can read
+    // only the generation selected by the manager-controlled pointer.
+    match /stores/{storeId}/employeeCatalogMeta/{metaId} {
+      allow get: if metaId == 'current'
+        && (isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId));
+      allow list: if false;
+      allow create, update: if metaId == 'current'
+        && isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.activeGeneration is int
+        && request.resource.data.activeGeneration > 0
+        && request.resource.data.activeGenerationId == string(request.resource.data.activeGeneration)
+        && request.resource.data.rowCount is int
+        && request.resource.data.rowCount >= 0
+        && request.resource.data.rowCount <= 399
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /stores/{storeId}/employeeCatalogGenerations/{generation}/rolls/{catalogId} {
+      allow get, list: if (isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId))
+        && activeEmployeeCatalogGeneration(storeId, generation);
+      allow create: if isVerifiedStoreManager(storeId)
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/employeeCatalogMeta/current).data.activeGenerationId == generation
+        && validStoreEmployeeCatalogRoll(catalogId, request.resource.data);
+      allow update, delete: if false;
+    }
+
     match /stores/{storeId}/{document=**} {
       allow read, write: if false;
     }
