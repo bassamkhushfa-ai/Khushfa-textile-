@@ -222,6 +222,8 @@ service cloud.firestore {
             && request.resource.data.nextAvailable >= 0))
           || (request.resource.data.reason == 'purchase-in'
             && request.resource.data.type == 'in'
+            && exists(/databases/$(database)/documents/stores/$(storeId)/materials/$(request.resource.data.materialId))
+            && get(/databases/$(database)/documents/stores/$(storeId)/materials/$(request.resource.data.materialId)).data.active == true
             && existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId))
             && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.actorUid == request.auth.uid
             && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(request.resource.data.operationId)).data.status == 'posted'
