@@ -65,6 +65,18 @@ test.before(async () => {
       u: 1,
       del: false
     });
+    await setDoc(doc(db, "stores/store1/members/manager1"), {
+      uid: "manager1", email: "manager@example.com", role: "manager", active: true
+    });
+    await setDoc(doc(db, "stores/store1/members/staff1"), {
+      uid: "staff1", email: "staff@example.com", role: "employee", active: true
+    });
+    await setDoc(doc(db, "stores/store1/employeeCatalogMeta/current"), {
+      activeGeneration: 1, activeGenerationId: "1", rowCount: 1,
+      updatedAt: new Date("2026-12-26T08:00:00Z"), updatedBy: "manager1"
+    });
+    await setDoc(doc(db, "stores/store1/employeeCatalogGenerations/1/rolls/material-1__roll-01"),
+      roll("roll-01", { updatedAt: new Date("2026-12-26T08:00:00Z") }));
   });
 });
 
@@ -195,4 +207,38 @@ test("employee cannot read the owner's private legacy inventory namespace", asyn
 test("owner can delete a projection entry", async () => {
   const db = env.authenticatedContext("owner1").firestore();
   await assertSucceeds(deleteDoc(doc(db, "workspaces/ws1/employeeCatalog/material-1__roll-01")));
+});
+
+
+test("stores-based verified employee reads only the active non-financial catalog generation", async () => {
+  const employeeDb = env.authenticatedContext("staff1", {
+    email: "staff@example.com", email_verified: true
+  }).firestore();
+  const meta = await assertSucceeds(getDoc(doc(employeeDb, "stores/store1/employeeCatalogMeta/current")));
+  assert.equal(meta.data().activeGenerationId, "1");
+  const active = await assertSucceeds(getDoc(doc(employeeDb,
+    "stores/store1/employeeCatalogGenerations/1/rolls/material-1__roll-01")));
+  assert.equal(active.data().availableQuantity, 15);
+  assert.equal("buyPrice" in active.data(), false);
+  await assertFails(getDoc(doc(employeeDb,
+    "stores/store1/employeeCatalogGenerations/0/rolls/material-1__roll-01")));
+});
+
+test("stores-based manager alone can publish a new catalog generation", async () => {
+  const managerDb = env.authenticatedContext("manager1", {
+    email: "manager@example.com", email_verified: true
+  }).firestore();
+  const batch = writeBatch(managerDb);
+  batch.set(doc(managerDb, "stores/store1/employeeCatalogGenerations/2/rolls/material-1__roll-02"),
+    roll("roll-02", { warehouseNumber: 2, availableQuantity: 8 }));
+  batch.set(doc(managerDb, "stores/store1/employeeCatalogMeta/current"), {
+    activeGeneration: 2, activeGenerationId: "2", rowCount: 1,
+    updatedAt: serverTimestamp(), updatedBy: "manager1"
+  });
+  await assertSucceeds(batch.commit());
+  const employeeDb = env.authenticatedContext("staff1", {
+    email: "staff@example.com", email_verified: true
+  }).firestore();
+  await assertSucceeds(getDoc(doc(employeeDb,
+    "stores/store1/employeeCatalogGenerations/2/rolls/material-1__roll-02")));
 });
