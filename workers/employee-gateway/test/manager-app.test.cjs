@@ -105,7 +105,7 @@ test("measurement record adapter saves one owner-scoped immutable snapshot",asyn
  const id=await records.save({type:"curtain",title:"بيت أحمد",payload:{rooms:[{name:"صالون"}]},result:{total:125}});
  assert.equal(id,"generated-record");
  assert.equal(calls.length,1);
- assert.deepEqual(calls[0].ref.parent.args,[window.KHUSHFA_FIREBASE.db,"workspaces","owner-1","measurementRecords"]);
+ assert.deepEqual(calls[0].ref.parent.args,[window.KHUSHFA_FIREBASE.db,"stores","owner-1","measurementRecords"]);
  assert.equal(calls[0].data.ownerUid,"owner-1");
  assert.equal(calls[0].data.recordId,"generated-record");
  assert.equal(calls[0].data.type,"curtain");
