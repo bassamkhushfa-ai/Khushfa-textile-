@@ -15,6 +15,20 @@ test("owner manager starts in a new namespace and skips all legacy data migratio
  assert.ok(!freshBranch.includes("prepareWorkspaceDatabases(uid)")&&!freshBranch.includes("installOwnerStorage(uid)"));
  assert.ok(startup.includes("khushfa:workspace-storage:v2:"));
 });
+test("manager bootstrap exposes a verified stores manager session without changing the legacy owner session",()=>{
+ const a=startup.indexOf("async function discoverWorkspace"),b=startup.indexOf("function loadScript",a),discover=startup.slice(a,b);
+ assert.ok(discover.includes("user.emailVerified === true"));
+ assert.ok(discover.includes("manager.uid === uid"));
+ assert.ok(discover.includes("memberEmail === authEmail"));
+ const start=startup.indexOf("async function startOwnerApp"),end=startup.indexOf("async function startEmployeeApp",start),body=startup.slice(start,end);
+ assert.ok(body.includes("async function startOwnerApp(uid, user)"));
+ assert.ok(body.includes('role: "manager"'));
+ assert.ok(body.includes("emailVerified: !!(user && user.emailVerified === true)"));
+ assert.ok(body.includes("window.KHUSHFA_STORE_MANAGER_SESSION = managerSession"));
+ assert.ok(body.includes("managerSession: managerSession"));
+ assert.ok(body.includes("session: window.KHUSHFA_WORKSPACE_SESSION"));
+});
+
 test("manager interface invokes the shared curtain and roller algorithms",()=>{
  ["curtainFabric","curtainRoomPrice","rollerFabric","rollerValue","rollerTotal","rollerCost"].forEach(x=>assert.ok(app.includes("U."+x)));
  const utils=fs.readFileSync(path.join(root,"js/measurement-utils.js"),"utf8");
