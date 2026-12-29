@@ -26,9 +26,11 @@ export function planOpeningStocktake({ stocktakeId, lines } = {}) {
     const rollId = safeId(line?.rollId, "invalid_opening_roll_id");
     const quantity = Number(line?.quantity);
     const warehouse = String(line?.warehouse ?? "");
+    const unitCost = Number(line?.unitCost);
     if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000) {
       fail("invalid_opening_stock_quantity");
     }
+    if (!Number.isFinite(unitCost) || unitCost < 0 || unitCost > 100000000) fail("invalid_opening_unit_cost");
     if (warehouse && !["1", "2", "3"].includes(warehouse)) fail("invalid_opening_warehouse");
     const key = materialId + "|" + rollId;
     if (seen.has(key)) fail("duplicate_opening_roll");
@@ -37,7 +39,7 @@ export function planOpeningStocktake({ stocktakeId, lines } = {}) {
     if (movementId.length > 120) fail("invalid_opening_stocktake_id");
     return Object.freeze({
       materialId, rollId, quantity: Math.round(quantity * 100) / 100,
-      warehouse: warehouse || null, movementId,
+      warehouse: warehouse || null, unitCost: Math.round(unitCost * 10000) / 10000, movementId,
       balanceId: openingStocktakeBalanceId(materialId, rollId)
     });
   });
@@ -102,7 +104,7 @@ export function createStoresOpeningStocktake(api, db, session) {
         movementIds.push(line.movementId);
         linesByMovementId[line.movementId] = {
           materialId: line.materialId, rollId: line.rollId,
-          quantity: line.quantity, warehouse: line.warehouse
+          quantity: line.quantity, unitCost: line.unitCost, warehouse: line.warehouse
         };
       }
       transaction.set(documentRef, {
