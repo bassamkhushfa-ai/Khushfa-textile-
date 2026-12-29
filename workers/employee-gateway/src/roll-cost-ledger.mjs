@@ -94,7 +94,7 @@ export function planRollCostTransfer(source, target, quantity) {
   if (!target || !Number.isSafeInteger(target.revision) || target.revision < 1) {
     fail("invalid_roll_cost_state");
   }
-  const movedValue = source.deductedCostValue;
+  const movedValue = sourceAfter.deductedCostValue;
   const targetQuantity = round(valid(target.quantity, "invalid_roll_cost_state"), 2);
   const targetValue = round(valid(target.remainingCostValue, "invalid_roll_cost_state"), 4);
   const nextQuantity = round(targetQuantity + Number(quantity), 2);
