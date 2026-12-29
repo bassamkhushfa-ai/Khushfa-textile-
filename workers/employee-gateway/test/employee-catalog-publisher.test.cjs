@@ -28,7 +28,7 @@ function row(id = "m1__r1") {
 function fixture(currentGeneration = 0) {
   const writes = [];
   let transactionCalls = 0;
-  const metaRef = { path: "workspaces/ws1/employeeCatalogMeta/current" };
+  const metaRef = { path: "stores/ws1/employeeCatalogMeta/current" };
   const api = {
     doc(_db, ...parts) { return { path: parts.join("/") }; },
     serverTimestamp() { return "SERVER_TIMESTAMP"; },
