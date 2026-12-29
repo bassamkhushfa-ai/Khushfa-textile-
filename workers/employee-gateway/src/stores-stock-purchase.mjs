@@ -5,6 +5,7 @@
  * are committed atomically. Purchase cost remains in the manager-only header.
  */
 import { planRollPurchase, planRollMovement, assertRollSalePlanCurrent } from "./roll-stock-ledger.mjs";
+import { planOpeningRollCost, planWeightedAveragePurchase } from "./roll-cost-ledger.mjs";
 
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 const safe = (value, code, max = 80) => {
@@ -50,17 +51,19 @@ export function createStoresStockPurchaseService(api, db, session) {
         line, movementId, balanceId,
         material: api.doc(db, ...base, "materials", line.materialId),
         balance: api.doc(db, ...base, "rollBalances", balanceId),
-        movement: api.doc(db, ...base, "stockMovements", movementId)
+        movement: api.doc(db, ...base, "stockMovements", movementId),
+        cost: api.doc(db, ...base, "privateFinanceInventory", balanceId)
       };
     });
     const materials = [...new Map(entries.map(entry => [entry.line.materialId, entry.material])).values()];
 
     return api.runTransaction(db, async transaction => {
-      const [purchaseSnap, materialSnaps, balanceSnaps, movementSnaps] = await Promise.all([
+      const [purchaseSnap, materialSnaps, balanceSnaps, movementSnaps, costSnaps] = await Promise.all([
         transaction.get(purchaseRef),
         Promise.all(materials.map(ref => transaction.get(ref))),
         Promise.all(entries.map(entry => transaction.get(entry.balance))),
-        Promise.all(entries.map(entry => transaction.get(entry.movement)))
+        Promise.all(entries.map(entry => transaction.get(entry.movement))),
+        Promise.all(entries.map(entry => transaction.get(entry.cost)))
       ]);
       if (purchaseSnap.exists()) fail("stock_purchase_already_exists");
       if (materialSnaps.some(snap => !snap.exists() || snap.data().active !== true)) {
@@ -76,6 +79,7 @@ export function createStoresStockPurchaseService(api, db, session) {
         const entry = entries[index];
         const snap = balanceSnaps[index];
         const { line } = entry;
+        const costSnap = costSnaps[index];
         if (snap.exists()) {
           const current = snap.data();
           if (current.materialId !== line.materialId || current.rollId !== line.rollId) {
@@ -87,18 +91,25 @@ export function createStoresStockPurchaseService(api, db, session) {
           if (String(current.warehouse ?? "") !== line.warehouse) {
             fail("purchase_existing_roll_warehouse_mismatch");
           }
+          if (!costSnap.exists()) fail("purchase_roll_cost_missing");
+          const currentCost = costSnap.data();
+          if (currentCost.materialId !== line.materialId || currentCost.rollId !== line.rollId ||
+              Number(currentCost.quantity) !== Number(current.available)) fail("purchase_roll_cost_balance_mismatch");
+          const nextCost = planWeightedAveragePurchase(currentCost, { quantity: line.quantity, unitCost: line.unitCost });
           balanceDocuments[line.key] = { available: Number(current.available), revision: current.revision };
           const update = planRollMovement(balanceDocuments, {
             materialId: line.materialId, rollId: line.rollId, type: "in", quantity: line.quantity
           })[0];
           assertRollSalePlanCurrent(balanceDocuments, [update]);
-          balanceUpdates.push({ ...entry, update, isNew: false });
+          balanceUpdates.push({ ...entry, update, nextCost, isNew: false });
           replenishedRollCount += 1;
         } else {
+          if (costSnap.exists()) fail("purchase_orphan_roll_cost");
+          const nextCost = planOpeningRollCost({ quantity: line.quantity, unitCost: line.unitCost });
           const update = Object.freeze({
             previousAvailable: 0, nextAvailable: line.quantity, nextRevision: 1
           });
-          balanceUpdates.push({ ...entry, update, isNew: true });
+          balanceUpdates.push({ ...entry, update, nextCost, isNew: true });
           createdRollCount += 1;
         }
       }
@@ -132,6 +143,17 @@ export function createStoresStockPurchaseService(api, db, session) {
             lastMovementId: movementId
           });
         }
+        if (isNew) transaction.set(item.cost, {
+          materialId: line.materialId, rollId: line.rollId,
+          quantity: item.nextCost.quantity, remainingCostValue: item.nextCost.remainingCostValue,
+          averageUnitCost: item.nextCost.averageUnitCost, revision: item.nextCost.revision,
+          updatedAt: api.serverTimestamp(), updatedBy: session.uid
+        });
+        else transaction.update(item.cost, {
+          quantity: item.nextCost.quantity, remainingCostValue: item.nextCost.remainingCostValue,
+          averageUnitCost: item.nextCost.averageUnitCost, revision: item.nextCost.revision,
+          updatedAt: api.serverTimestamp(), updatedBy: session.uid
+        });
         transaction.set(item.movement, movement);
         movementIds.push(movementId);
         linesByMovementId[movementId] = {
