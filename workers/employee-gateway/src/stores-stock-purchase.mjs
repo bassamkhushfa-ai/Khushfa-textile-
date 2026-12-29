@@ -28,9 +28,12 @@ export function createStoresStockPurchaseService(api, db, session) {
 
   async function postPurchase(args = {}) {
     const purchaseId = safe(args.purchaseId, "invalid_purchase_id", 60);
-    if (!Array.isArray(args.lines) || !args.lines.length || args.lines.length > 8) {
+    // Four lines keep the combined rule document-access budget conservative.
+    if (!Array.isArray(args.lines) || !args.lines.length || args.lines.length > 4) {
       fail("invalid_store_purchase_lines");
     }
+    if (args.lines.some(line => !Number.isFinite(Number(line?.quantity)) ||
+        Number(line.quantity) > 1000000)) fail("invalid_roll_purchase_line");
     const normalizedLines = args.lines.map(line => ({
       ...line,
       materialId: safe(line?.materialId, "invalid_purchase_material_id"),
