@@ -39,6 +39,8 @@ test("manager has a fresh opening stocktake screen limited to eight rolls",()=>{
  assert.ok(app.includes('data-page="stocktake"'));
  assert.ok(app.includes("function stocktake()"));
  assert.ok(app.includes("createStoresOpeningStocktake"));
+ assert.ok(app.includes('data-stock-field="materialId"><option value="">اختر المادة'));
+ assert.ok(app.includes("catalogService.listCatalog()"));
  assert.ok(app.includes("stocktakeLines.length>=8"));
  assert.ok(app.includes("stocktakeLines=[{materialId:\"\",rollId:\"\",quantity:\"\",warehouse:\"1\"}]"));
  assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-opening-stocktake.mjs")'));
