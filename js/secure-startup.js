@@ -128,15 +128,23 @@
     window.KHUSHFA_WORKSPACE_SESSION = Object.freeze({ uid: uid, workspaceId: uid, role: "owner" });
   }
 
-  async function discoverWorkspace(uid) {
-    var ownRef = firestoreApi.doc(db, "workspaces", uid, "members", uid);
+  async function discoverWorkspace(user) {
+    var uid = user && user.uid;
+    if (!safeSegment(uid)) throw new Error("تعذر التحقق من هوية الحساب.");
+    // Manager access follows the current stores/{storeId}/members model.
+    var ownRef = firestoreApi.doc(db, "stores", uid, "members", uid);
     var ownSnap = await firestoreApi.getDoc(ownRef);
     if (ownSnap.exists()) {
-      var owner = ownSnap.data();
-      if (owner && owner.role === "owner" && owner.active === true) {
+      var manager = ownSnap.data();
+      if (manager && manager.role === "manager" && manager.active === true) {
         return { role: "owner", workspaceId: uid };
       }
       throw new Error("حساب المدير غير نشط أو أن بيانات عضويته غير صحيحة.");
+    }
+    // The Firestore rules retain a verified-email legacy-owner path when
+    // the owner has not yet been provisioned as a stores membership document.
+    if (user.emailVerified === true) {
+      return { role: "owner", workspaceId: uid };
     }
 
     var linkSnap = await firestoreApi.getDoc(firestoreApi.doc(db, "workspaceLinks", uid));
@@ -301,7 +309,7 @@
     }
     showState("التحقق من الصلاحيات", "يتم التحقق من عضوية الحساب ومساحة العمل قبل فتح أي بيانات.", false);
     try {
-      var membership = await discoverWorkspace(user.uid);
+      var membership = await discoverWorkspace(user);
       if (disposed) return;
       activeUid = user.uid;
       if (membership.role === "owner") {
