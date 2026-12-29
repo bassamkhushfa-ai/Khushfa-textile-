@@ -7,7 +7,7 @@ import { createStoresStockMovementService } from "../src/stores-stock-movements.
 
 const PROJECT_ID = "demo-khushfa-stores-opening-stocktake";
 const STORE = "store-manual-movement-test";
-let env, db, api;
+let env, db, api, adminDb;
 test.before(async () => {
   env = await initializeTestEnvironment({
     projectId: PROJECT_ID,
@@ -15,6 +15,7 @@ test.before(async () => {
   });
   await env.withSecurityRulesDisabled(async context => {
     const admin = context.firestore();
+    adminDb = admin;
     await setDoc(doc(admin, "stores", STORE, "members", "manager-1"), {
       uid: "manager-1", email: "manager@example.test", role: "manager", active: true
     });
@@ -47,16 +48,17 @@ test.before(async () => {
 });
 test.after(async () => { if (env) await env.cleanup(); });
 test.beforeEach(async () => {
-  await env.withSecurityRulesDisabled(async context => {
-    await setDoc(doc(context.firestore(), "stores", STORE, "privateFinanceInventory", "fabric-a|roll-1"), {
-      materialId: "fabric-a", rollId: "roll-1", quantity: 20,
-      remainingCostValue: 40, averageUnitCost: 2, revision: 1,
-      updatedAt: new Date(), updatedBy: "manager-1"
-    });
-    await setDoc(doc(context.firestore(), "stores", STORE, "rollBalances", "fabric-a|roll-1"), {
-      materialId: "fabric-a", rollId: "roll-1", available: 20, revision: 1,
-      warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "opening"
-    });
+  // Reuse the already rules-disabled admin Firestore instance. Re-entering
+  // the rules-disabled wrapper after it has served reads/writes attempts to
+  // mutate Firestore settings and fails with failed-precondition.
+  await setDoc(doc(adminDb, "stores", STORE, "privateFinanceInventory", "fabric-a|roll-1"), {
+    materialId: "fabric-a", rollId: "roll-1", quantity: 20,
+    remainingCostValue: 40, averageUnitCost: 2, revision: 1,
+    updatedAt: new Date(), updatedBy: "manager-1"
+  });
+  await setDoc(doc(adminDb, "stores", STORE, "rollBalances", "fabric-a|roll-1"), {
+    materialId: "fabric-a", rollId: "roll-1", available: 20, revision: 1,
+    warehouse: "2", updatedAt: new Date(), updatedBy: "manager-1", lastMovementId: "opening"
   });
 });
 
