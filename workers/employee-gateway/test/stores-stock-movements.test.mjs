@@ -181,3 +181,19 @@ test("employee or unverified manager sessions cannot construct the command", () 
   assert.throws(() => service({ role: "employee" }), { code: "verified_active_store_manager_required" });
   assert.throws(() => service({ emailVerified: false }), { code: "verified_active_store_manager_required" });
 });
+
+
+test("a fully depleted roll retains a zero-valued private cost balance", async () => {
+  await service().postMovement({
+    movementId: "manual-out-full", materialId: "fabric-a", rollId: "roll-1",
+    type: "out", quantity: 20
+  });
+  const [balance, cost] = await Promise.all([
+    getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-a|roll-1")),
+    getDoc(doc(db, "stores", STORE, "privateFinanceInventory", "fabric-a|roll-1"))
+  ]);
+  assert.equal(balance.data().available, 0);
+  assert.equal(cost.data().quantity, 0);
+  assert.equal(cost.data().remainingCostValue, 0);
+  assert.equal(cost.data().averageUnitCost, 0);
+});
