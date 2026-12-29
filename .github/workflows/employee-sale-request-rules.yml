@@ -88,6 +88,7 @@ on:
       - "workers/employee-gateway/src/stores-catalog.mjs"
       - "workers/employee-gateway/test/stores-catalog.test.mjs"
       - "tests/stores-opening-stocktake.rules.test.cjs"
+      - "tests/stores-sale-requests.rules.test.cjs"
       - "workers/employee-gateway/test/stores-opening-stocktake.test.mjs"
       - "tests/stores-opening-stocktake.rules.test.cjs"
       - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
@@ -251,6 +252,8 @@ jobs:
         run: npm run test:employee-request-rules
       - name: Run stores manager measurement access rules tests
         run: npm run test:stores-measurement-rules
+      - name: Run stores employee sale request rules tests
+        run: npm run test:stores-sale-requests
       - name: Run owner-controlled workspace link rules tests
         run: npm run test:workspace-links-rules
       - name: Run employee catalog mapper tests
