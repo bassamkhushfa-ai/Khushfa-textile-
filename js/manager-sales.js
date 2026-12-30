@@ -42,7 +42,7 @@
         sales.sort(function(a,b){var av=a.createdAt&&a.createdAt.seconds?a.createdAt.seconds*1000:new Date(a.createdAt||0).getTime();var bv=b.createdAt&&b.createdAt.seconds?b.createdAt.seconds*1000:new Date(b.createdAt||0).getTime();return bv-av;});
         sales=sales.slice(0,50);
         if(!sales.length){historyNode.textContent="لا توجد فواتير محفوظة حتى الآن.";return;}
-        historyNode.innerHTML=sales.map(function(sale){var statusLabel=sale.status==="void"?"ملغاة":sale.status==="posted"?"معتمدة":esc(sale.status||"غير معروف");var restoreButton=sale.status==="void"?'<button class="btn alt" type="button" data-ms-restore="'+esc(sale.saleId||sale.id)+'">استعادة الفاتورة</button>':"";return '<article class="stock-line"><div class="stock-line-head"><b>'+esc(sale.saleId||sale.id)+'</b><span>'+statusLabel+'</span></div><div class="muted">'+(sale.kind==="wholesale"?"جملة":"مفرق")+' — '+esc(sale.customerName||"زبون نقدي")+' — '+dateLabel(sale.createdAt)+'</div><div class="muted">الإجمالي: '+money(sale.total)+' $</div><div class="actions">'+restoreButton+'</div></article>';}).join("");
+        historyNode.innerHTML=sales.map(function(sale){var statusLabel=sale.status==="void"?"ملغاة":sale.status==="posted"?"معتمدة":esc(sale.status||"غير معروف");var actionButton=sale.status==="void"?'<button class="btn alt" type="button" data-ms-restore="'+esc(sale.saleId||sale.id)+'">استعادة الفاتورة</button>':sale.status==="posted"?'<button class="btn danger" type="button" data-ms-void="'+esc(sale.saleId||sale.id)+'">إلغاء الفاتورة</button>':"";return '<article class="stock-line"><div class="stock-line-head"><b>'+esc(sale.saleId||sale.id)+'</b><span>'+statusLabel+'</span></div><div class="muted">'+(sale.kind==="wholesale"?"جملة":"مفرق")+' — '+esc(sale.customerName||"زبون نقدي")+' — '+dateLabel(sale.createdAt)+'</div><div class="muted">الإجمالي: '+money(sale.total)+' $</div><div class="actions">'+actionButton+'</div></article>';}).join("");
       }catch(error){historyNode.textContent="تعذر تحميل سجل الفواتير: "+(error&&error.code||error&&error.message||"خطأ");}
     }
     function options(rows,value,label){return '<option value="">اختر '+label+'</option>'+rows.map(function(row){return '<option value="'+esc(row.id)+'"'+(row.id===value?' selected':'')+'>'+esc(row.name)+'</option>';}).join("");}
@@ -88,13 +88,19 @@
       lines[index][field]=event.target.value;updateTotal();
     });
     historyNode.addEventListener("click",async function(event){
-      var button=event.target.closest("[data-ms-restore]");if(!button||historyBusy)return;
-      if(typeof saleService.restoreSale!=="function"){status.textContent="خدمة استعادة الفاتورة غير متاحة.";return;}
-      var saleId=button.getAttribute("data-ms-restore");
-      if(typeof root.confirm==="function"&&!root.confirm("هل تريد استعادة الفاتورة "+saleId+" وإعادة خصم الكمية من الرولات؟"))return;
-      historyBusy=true;button.disabled=true;status.textContent="جارٍ استعادة الفاتورة وإعادة خصم المخزون والتكلفة...";
-      try{var result=await saleService.restoreSale({saleId:saleId});status.textContent="تمت استعادة الفاتورة "+result.saleId+" وإعادة خصم "+money(result.deductedQuantity)+" م من المخزون ضمن معاملة واحدة.";catalog=await catalogService.listCatalog();drawLines();await loadHistory();}
-      catch(error){status.textContent="لم تتم استعادة الفاتورة ولم يُنفذ الخصم: "+(error&&error.code||error&&error.message||"خطأ غير معروف");}
+      var restoreButton=event.target.closest("[data-ms-restore]"),voidButton=event.target.closest("[data-ms-void]");
+      if(historyBusy||(!restoreButton&&!voidButton))return;
+      var isRestore=!!restoreButton,button=restoreButton||voidButton,saleId=button.getAttribute(isRestore?"data-ms-restore":"data-ms-void");
+      var action=isRestore?"restoreSale":"voidSale";
+      if(typeof saleService[action]!=="function"){status.textContent=isRestore?"خدمة استعادة الفاتورة غير متاحة.":"خدمة إلغاء الفاتورة غير متاحة.";return;}
+      var prompt=isRestore?"هل تريد استعادة الفاتورة "+saleId+" وإعادة خصم الكمية من الرولات؟":"هل تريد إلغاء الفاتورة "+saleId+" وإعادة الكمية والتكلفة إلى المخزون؟";
+      if(typeof root.confirm==="function"&&!root.confirm(prompt))return;
+      historyBusy=true;button.disabled=true;status.textContent=isRestore?"جارٍ استعادة الفاتورة وإعادة خصم المخزون والتكلفة...":"جارٍ إلغاء الفاتورة وإعادة الكمية والتكلفة إلى المخزون...";
+      try{
+        var result=await saleService[action]({saleId:saleId});
+        status.textContent=isRestore?"تمت استعادة الفاتورة "+result.saleId+" وإعادة خصم "+money(result.deductedQuantity)+" م من المخزون ضمن معاملة واحدة.":"تم إلغاء الفاتورة "+result.saleId+" وإعادة "+money(result.restoredQuantity)+" م إلى المخزون ضمن معاملة واحدة.";
+        catalog=await catalogService.listCatalog();drawLines();await loadHistory();
+      }catch(error){status.textContent=(isRestore?"لم تتم استعادة الفاتورة ولم يُنفذ الخصم: ":"لم يتم إلغاء الفاتورة ولم تتغير الأرصدة: ")+(error&&error.code||error&&error.message||"خطأ غير معروف");}
       historyBusy=false;
     });
     linesNode.addEventListener("click",function(event){
