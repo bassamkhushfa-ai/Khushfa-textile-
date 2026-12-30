@@ -131,6 +131,10 @@ on:
       - "workers/employee-gateway/test/stores-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/stores-sale-plan.mjs"
       - "workers/employee-gateway/test/stores-sale-plan.test.mjs"
+      - "workers/employee-gateway/src/stores-customer-account-firestore.mjs"
+      - "workers/employee-gateway/test/stores-customer-account-firestore.test.mjs"
+      - "security/firestore.stores-measurements.rules"
+      - "tests/stores-sale-firestore.rules.test.mjs"
       - "workers/employee-gateway/src/stores-customer-account-plan.mjs"
       - "workers/employee-gateway/test/stores-customer-account-plan.test.mjs"
       - "workers/employee-gateway/src/stores-sale-state-plan.mjs"
@@ -153,6 +157,10 @@ on:
       - main
     paths:
       - "workers/employee-gateway/src/stores-sale-firestore.mjs"
+      - "workers/employee-gateway/src/stores-customer-account-firestore.mjs"
+      - "workers/employee-gateway/test/stores-customer-account-firestore.test.mjs"
+      - "security/firestore.stores-measurements.rules"
+      - "tests/stores-sale-firestore.rules.test.mjs"
       - "workers/employee-gateway/src/stores-customer-account-plan.mjs"
       - "workers/employee-gateway/test/stores-customer-account-plan.test.mjs"
       - "workers/employee-gateway/src/stores-sale-state-plan.mjs"
@@ -337,6 +345,8 @@ jobs:
         run: npm run test:stores-stock-purchase
       - name: Run stores-native customer account planner tests
         run: npm run test:stores-customer-account-plan
+      - name: Run stores-native customer account Firestore service tests
+        run: npm run test:stores-customer-account-firestore
       - name: Run stores-native sale planning and private cost tests
         run: npm run test:stores-sale-plan
       - name: Run stores sale void reversal planner tests
