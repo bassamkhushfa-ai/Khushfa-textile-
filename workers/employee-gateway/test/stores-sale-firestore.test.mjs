@@ -194,3 +194,72 @@ test("requires an explicit roll ID for every invoice line", async () => {
   );
   assert.equal(h.writes.length, 0);
 });
+
+test("voids a posted invoice atomically and restores the exact roll and historical cost", async () => {
+  const h = harness(fixture());
+  const service = createStoresSaleService(h.api, h.db, MANAGER);
+  await service.postSale({ saleId: "sale-void-1", kind: "retail", lines: [line(5)] });
+  h.writes.length = 0;
+  const result = await service.voidSale({ saleId: "sale-void-1" });
+  assert.equal(result.status, "void");
+  assert.equal(result.restoredQuantity, 5);
+  assert.equal(result.restoredCostValue, 10);
+  const sale = h.documents.get("stores/" + STORE + "/sales/sale-void-1");
+  const balance = h.documents.get("stores/" + STORE + "/rollBalances/fabric-a|roll-1");
+  const cost = h.documents.get("stores/" + STORE + "/privateFinanceInventory/fabric-a|roll-1");
+  const movement = h.documents.get("stores/" + STORE + "/stockMovements/void_sale-void-1_0");
+  assert.equal(sale.status, "void");
+  assert.equal(sale.voidedBy, MANAGER.uid);
+  assert.equal(balance.available, 12);
+  assert.equal(balance.revision, 5);
+  assert.equal(cost.quantity, 12);
+  assert.equal(cost.remainingCostValue, 24);
+  assert.equal(cost.revision, 5);
+  assert.equal(movement.reason, "sale-void-in");
+  assert.equal(movement.type, "in");
+  assert.equal(movement.previousAvailable, 7);
+  assert.equal(movement.nextAvailable, 12);
+  assert.equal(h.writes.length, 5);
+});
+
+test("void restores original sale cost even after later weighted-average stock changes", async () => {
+  const h = harness(fixture());
+  const service = createStoresSaleService(h.api, h.db, MANAGER);
+  await service.postSale({ saleId: "sale-later-stock", kind: "retail", lines: [line(5)] });
+  const balancePath = "stores/" + STORE + "/rollBalances/fabric-a|roll-1";
+  const costPath = "stores/" + STORE + "/privateFinanceInventory/fabric-a|roll-1";
+  h.documents.set(balancePath, { ...h.documents.get(balancePath), available: 9, revision: 5 });
+  h.documents.set(costPath, { ...h.documents.get(costPath), quantity: 9, remainingCostValue: 22,
+    averageUnitCost: 2.4444, revision: 5 });
+  await service.voidSale({ saleId: "sale-later-stock" });
+  assert.equal(h.documents.get(balancePath).available, 14);
+  assert.equal(h.documents.get(costPath).remainingCostValue, 32);
+  assert.equal(h.documents.get(costPath).averageUnitCost, 2.2857);
+});
+
+test("rejects a second void without additional writes", async () => {
+  const h = harness(fixture());
+  const service = createStoresSaleService(h.api, h.db, MANAGER);
+  await service.postSale({ saleId: "sale-double-void", kind: "retail", lines: [line(5)] });
+  await service.voidSale({ saleId: "sale-double-void" });
+  const before = structuredClone([...h.documents.entries()]);
+  await assert.rejects(service.voidSale({ saleId: "sale-double-void" }),
+    error => error.code === "store_sale_already_void");
+  assert.deepEqual([...h.documents.entries()], before);
+});
+
+test("rejects void if the original outbound movement is missing", async () => {
+  const h = harness(fixture());
+  const service = createStoresSaleService(h.api, h.db, MANAGER);
+  await service.postSale({ saleId: "sale-bad-origin", kind: "retail", lines: [line(5)] });
+  h.documents.delete("stores/" + STORE + "/stockMovements/sale_sale-bad-origin_0");
+  const before = structuredClone([...h.documents.entries()]);
+  await assert.rejects(service.voidSale({ saleId: "sale-bad-origin" }),
+    error => error.code === "store_sale_void_roll_state_missing");
+  assert.deepEqual([...h.documents.entries()], before);
+});
+
+test("refuses employees from voiding canonical invoices", async () => {
+  assert.throws(() => createStoresSaleService({}, {}, { ...MANAGER, role: "employee" }),
+    error => error.code === "verified_active_store_manager_required");
+});
