@@ -834,7 +834,7 @@ service cloud.firestore {
             && request.resource.data.nextOutstanding is number
             && request.resource.data.nextOutstanding == request.resource.data.newTotal
               - getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.discountAmount
-              - getAfter(/databases/$(database)/documents/stores/$(request.resource.data.saleId)).data.paidAmount
+              - getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.paidAmount
             && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.customerAccountId == request.resource.data.accountId
             && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.outstandingAmount == request.resource.data.nextOutstanding
             && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.customerAccountEntryId)).data.priceEditId == editId
