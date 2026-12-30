@@ -129,6 +129,8 @@ on:
       - "workers/employee-gateway/src/firestore-workspace-membership.cjs"
       - "workers/employee-gateway/test/firestore-workspace-membership.test.cjs"
       - ".github/workflows/employee-sale-request-rules.yml"
+      - "workers/employee-gateway/src/stores-production-paths.mjs"
+      - "workers/employee-gateway/test/stores-production-paths.test.mjs"
       - "workers/employee-gateway/src/stores-stock-purchase.mjs"
       - "workers/employee-gateway/test/stores-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/stores-sale-plan.mjs"
