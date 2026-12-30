@@ -131,6 +131,8 @@ on:
       - "workers/employee-gateway/test/stores-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/stores-sale-plan.mjs"
       - "workers/employee-gateway/test/stores-sale-plan.test.mjs"
+      - "workers/employee-gateway/src/stores-customer-account-plan.mjs"
+      - "workers/employee-gateway/test/stores-customer-account-plan.test.mjs"
       - "workers/employee-gateway/src/stores-sale-state-plan.mjs"
       - "workers/employee-gateway/test/stores-sale-state-plan.test.mjs"
       - "workers/employee-gateway/src/stores-sale-firestore.mjs"
@@ -331,6 +333,8 @@ jobs:
         run: npm run test:stores-stock-movements
       - name: Run stores purchase transaction and authorization tests
         run: npm run test:stores-stock-purchase
+      - name: Run stores-native customer account planner tests
+        run: npm run test:stores-customer-account-plan
       - name: Run stores-native sale planning and private cost tests
         run: npm run test:stores-sale-plan
       - name: Run stores sale void reversal planner tests
