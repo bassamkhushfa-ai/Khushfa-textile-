@@ -1,0 +1,92 @@
+/* Manager-facing stores-native sales screen. Each invoice line requires explicit roll selection. */
+(function(root){
+  "use strict";
+  function esc(value){return String(value==null?"":value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+  function money(value){return (Number(value)||0).toLocaleString("en-US",{maximumFractionDigits:2});}
+  function createSaleId(){return "sale_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,9);}
+  function render(container){
+    var context=root.KHUSHFA_FIREBASE, catalogModule=root.KHUSHFA_STORES_CATALOG, saleModule=root.KHUSHFA_STORES_SALE;
+    if(!container) throw new Error("manager_sales_container_missing");
+    container.innerHTML='<section class="panel"><h2>فاتورة مبيع جديدة</h2><p class="muted">اختر المجموعة ثم المادة ثم رقم الرول يدوياً. لا يتم توزيع الكمية تلقائياً على رولات أخرى.</p></section>'+
+      '<section class="panel" style="margin-top:12px"><div class="grid"><div><label>نوع البيع</label><select id="ms-kind"><option value="retail">مفرق</option><option value="wholesale">جملة</option></select></div><div><label>اسم الزبون</label><input id="ms-customer" maxlength="120" placeholder="اختياري"></div></div><div id="ms-lines"></div><div class="actions"><button class="btn alt" id="ms-add" type="button">+ إضافة مادة</button><button class="btn" id="ms-submit" type="button">حفظ الفاتورة وخصم المخزون</button></div><div id="ms-status" class="result" role="status">جارٍ تحميل المواد والرولات...</div></section>';
+    var linesNode=container.querySelector("#ms-lines"), status=container.querySelector("#ms-status"), submit=container.querySelector("#ms-submit");
+    var lines=[{groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""}], catalog={groups:[],materials:[],rollBalances:[]}, busy=false;
+    var ready=context&&context.firestoreApi&&context.db&&context.managerSession&&catalogModule&&saleModule&&typeof saleModule.createStoresSaleService==="function";
+    if(!ready){status.textContent="خدمة البيع غير جاهزة أو جلسة المدير غير متاحة.";submit.disabled=true;return;}
+    var api=context.firestoreApi, session=context.managerSession;
+    var catalogService=catalogModule.createStoresCatalogService(api,context.db,session);
+    var saleService=saleModule.createStoresSaleService({doc:api.doc,runTransaction:api.runTransaction,serverTimestamp:api.serverTimestamp},context.db,session);
+    function options(rows,value,label){return '<option value="">اختر '+label+'</option>'+rows.map(function(row){return '<option value="'+esc(row.id)+'"'+(row.id===value?' selected':'')+'>'+esc(row.name)+'</option>';}).join("");}
+    function drawLines(){
+      var kind=container.querySelector("#ms-kind").value;
+      linesNode.innerHTML=lines.map(function(line,index){
+        var materials=catalog.materials.filter(function(m){return m.active===true&&m.groupId===line.groupId;});
+        var rolls=catalog.rollBalances.filter(function(r){return r.materialId===line.materialId&&Number(r.available)>0;});
+        var groups=catalog.groups.filter(function(g){return g.active===true;});
+        var materialOptions=materials.map(function(m){return {id:m.id,name:(m.name||"")+(m.number?" / "+m.number:"")};});
+        var rollOptions=rolls.map(function(r){return {id:r.rollId,name:"رول "+r.rollId+" — "+money(r.available)+" م — المستودع "+(r.warehouse||"—")};});
+        return '<div class="stock-line" data-ms-line="'+index+'"><div class="stock-line-head"><b>المادة '+(index+1)+'</b>'+(lines.length>1?'<button class="btn danger" type="button" data-ms-remove="'+index+'">حذف</button>':"")+'</div>'+
+          '<label>المجموعة</label><select data-ms-field="groupId">'+options(groups,line.groupId,"المجموعة")+'</select>'+
+          '<label>المادة</label><select data-ms-field="materialId">'+options(materialOptions,line.materialId,"المادة")+'</select>'+
+          '<label>رقم الرول (اختيار يدوي)</label><select data-ms-field="rollId">'+options(rollOptions,line.rollId,"الرول")+'</select>'+
+          '<div class="grid"><div><label>الكمية بالمتر</label><input data-ms-field="quantity" type="number" min="0.01" step="0.01" value="'+esc(line.quantity)+'" placeholder="الكمية"></div><div><label>سعر المتر بالدولار</label><input data-ms-field="salePrice" type="number" min="0.01" step="0.0001" value="'+esc(line.salePrice)+'" placeholder="السعر"></div></div></div>';
+      }).join("");
+      updateTotal();
+    }
+    function updateTotal(){
+      var total=lines.reduce(function(sum,line){return sum+(Number(line.quantity)>0&&Number(line.salePrice)>0?Number(line.quantity)*Number(line.salePrice):0);},0);
+      var node=container.querySelector("#ms-total");
+      if(!node){node=document.createElement("p");node.id="ms-total";node.className="muted";linesNode.parentNode.insertBefore(node,linesNode.nextSibling);}
+      node.textContent="إجمالي الفاتورة التقديري: "+money(total)+" $";
+    }
+    linesNode.addEventListener("change",function(event){
+      var field=event.target.getAttribute("data-ms-field");if(!field)return;
+      var row=event.target.closest("[data-ms-line]");if(!row)return;
+      var index=Number(row.getAttribute("data-ms-line"));if(!lines[index])return;
+      lines[index][field]=event.target.value;
+      if(field==="groupId"){lines[index].materialId="";lines[index].rollId="";lines[index].salePrice="";}
+      if(field==="materialId"){
+        lines[index].rollId="";
+        var material=catalog.materials.find(function(m){return m.id===lines[index].materialId;});
+        lines[index].salePrice=material?(container.querySelector("#ms-kind").value==="wholesale"?material.wholesalePrice:material.retailPrice):"";
+      }
+      drawLines();
+    });
+    linesNode.addEventListener("input",function(event){
+      var field=event.target.getAttribute("data-ms-field");if(field!=="quantity"&&field!=="salePrice")return;
+      var row=event.target.closest("[data-ms-line]");if(!row)return;
+      var index=Number(row.getAttribute("data-ms-line"));if(!lines[index])return;
+      lines[index][field]=event.target.value;updateTotal();
+    });
+    linesNode.addEventListener("click",function(event){
+      var button=event.target.closest("[data-ms-remove]");if(!button)return;
+      lines.splice(Number(button.getAttribute("data-ms-remove")),1);drawLines();
+    });
+    container.querySelector("#ms-kind").addEventListener("change",function(){
+      lines.forEach(function(line){var material=catalog.materials.find(function(m){return m.id===line.materialId;});if(material)line.salePrice=this.value==="wholesale"?material.wholesalePrice:material.retailPrice;},this);
+      drawLines();
+    });
+    container.querySelector("#ms-add").addEventListener("click",function(){if(lines.length>=20){status.textContent="الحد الأقصى 20 سطراً للفاتورة.";return;}lines.push({groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""});drawLines();});
+    submit.addEventListener("click",async function(){
+      if(busy)return;
+      var payload=lines.map(function(line){return {materialId:line.materialId,rollId:line.rollId,quantity:Number(line.quantity),salePrice:Number(line.salePrice)};});
+      if(payload.some(function(line){return !line.materialId||!line.rollId||!Number.isFinite(line.quantity)||line.quantity<=0||!Number.isFinite(line.salePrice)||line.salePrice<=0;})){
+        status.textContent="أكمل اختيار المجموعة والمادة ورقم الرول والكمية والسعر في كل سطر.";return;
+      }
+      busy=true;submit.disabled=true;status.textContent="جارٍ التحقق من الأرصدة وحفظ الفاتورة...";
+      try{
+        var result=await saleService.postSale({saleId:createSaleId(),kind:container.querySelector("#ms-kind").value,customerName:container.querySelector("#ms-customer").value,createdAt:Date.now(),lines:payload});
+        status.textContent="تم حفظ الفاتورة رقم "+result.saleId+" بنجاح. الإجمالي "+money(result.total)+" $. تم خصم "+result.rollCount+" رول/رولات ضمن معاملة واحدة.";
+        lines=[{groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""}];container.querySelector("#ms-customer").value="";
+        catalog=await catalogService.listCatalog();drawLines();
+      }catch(error){status.textContent="لم تُحفظ الفاتورة ولم يُعتمد الخصم: "+(error&&error.code||error&&error.message||"خطأ غير معروف");}
+      busy=false;submit.disabled=false;
+    });
+    catalogService.listCatalog().then(function(data){
+      catalog=data;catalog.groups=catalog.groups.filter(function(g){return g.active===true;});catalog.materials=catalog.materials.filter(function(m){return m.active===true;});
+      status.textContent=catalog.groups.length?"اختر المجموعة لبدء الفاتورة.":"لا توجد مجموعات ومواد بعد. أنشئها من قسم المجموعات والمواد ثم أعد فتح البيع.";
+      drawLines();
+    }).catch(function(error){status.textContent="تعذر تحميل المواد والرولات: "+(error&&error.code||error&&error.message||"خطأ");submit.disabled=true;});
+  }
+  root.KHUSHFA_MANAGER_SALES=Object.freeze({render:render});
+})(window);
