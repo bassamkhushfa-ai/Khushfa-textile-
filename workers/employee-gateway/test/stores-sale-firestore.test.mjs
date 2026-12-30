@@ -342,3 +342,22 @@ test("rejects account invoices with overpayment or retail account link without c
     error => error.code === "customer_account_requires_wholesale_sale");
   assert.deepEqual([...h.documents.entries()], before);
 });
+
+
+test("void reverses a linked customer balance and restore reapplies it in immutable ledger entries", async () => {
+  const h = harness(fixture());
+  const accountPath = "stores/" + STORE + "/customerAccounts/customer-void-01";
+  h.documents.set(accountPath, { accountId:"customer-void-01", name:"عميل", currency:"USD",
+    openingBalance:10, balance:10, revision:1, status:"active" });
+  const service = createStoresSaleService(h.api,h.db,MANAGER);
+  await service.postSale({saleId:"sale-credit-void-01",kind:"wholesale",
+    customerAccountId:"customer-void-01",paidAmount:5,discountAmount:2,lines:[line(5)]});
+  assert.equal(h.documents.get(accountPath).balance,23);
+  const voidResult=await service.voidSale({saleId:"sale-credit-void-01"});
+  assert.equal(voidResult.accountBalance,10);
+  assert.equal(h.documents.get("stores/"+STORE+"/customerAccountEntries/void_sale-credit-void-01").amount,-13);
+  const restoreResult=await service.restoreSale({saleId:"sale-credit-void-01"});
+  assert.equal(restoreResult.accountBalance,23);
+  assert.equal(h.documents.get("stores/"+STORE+"/customerAccountEntries/restore_sale-credit-void-01").amount,13);
+  assert.equal(h.documents.get(accountPath).revision,4);
+});
