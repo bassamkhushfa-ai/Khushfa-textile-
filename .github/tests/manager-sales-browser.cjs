@@ -1,0 +1,98 @@
+"use strict";
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { chromium } = require("playwright");
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = [];
+  const posted = [];
+  page.on("pageerror", error => errors.push(error.message));
+  try {
+    await page.setContent('<!doctype html><html lang="ar"><meta charset="utf-8"><body><main id="khushfaApp"></main></body></html>');
+    await page.evaluate(() => {
+      window.KhushfaMeasurementRecords = { async list() { return []; } };
+      window.KHUSHFA_FIREBASE = {
+        firestoreApi: {}, db: {},
+        managerSession: { uid: "manager-1", storeId: "store-1", role: "manager", email: "manager@example.test", emailVerified: true }
+      };
+      const catalog = {
+        groups: [{ id: "group-1", name: "بالمن", active: true }],
+        materials: [
+          { id: "material-1", groupId: "group-1", name: "بالمن", number: "1", active: true, retailPrice: 5, wholesalePrice: 4 },
+          { id: "material-2", groupId: "group-1", name: "بالمن", number: "2", active: true, retailPrice: 6, wholesalePrice: 5 }
+        ],
+        rollBalances: [
+          { id: "material-1|roll-15", materialId: "material-1", rollId: "roll-15", available: 15, warehouse: 1 },
+          { id: "material-1|roll-10", materialId: "material-1", rollId: "roll-10", available: 10, warehouse: 2 },
+          { id: "material-2|roll-20", materialId: "material-2", rollId: "roll-20", available: 20, warehouse: 3 }
+        ]
+      };
+      window.__postedSales = [];
+      window.KHUSHFA_STORES_CATALOG = {
+        createStoresCatalogService() { return { async listCatalog() { return JSON.parse(JSON.stringify(catalog)); } }; }
+      };
+      window.KHUSHFA_STORES_SALE = {
+        createStoresSaleService() {
+          return { async postSale(args) {
+            window.__postedSales.push(JSON.parse(JSON.stringify(args)));
+            return { saleId: args.saleId, total: args.lines.reduce((sum, line) => sum + line.quantity * line.salePrice, 0), rollCount: 1 };
+          } };
+        }
+      };
+    });
+    await page.addScriptTag({ path: path.resolve("js/measurement-utils.js") });
+    await page.addScriptTag({ path: path.resolve("js/manager-app.js") });
+    await page.addScriptTag({ path: path.resolve("js/manager-sales.js") });
+    await page.locator('button[data-page="sales"]').click();
+    await page.getByText("جارٍ تحميل المواد والرولات...").waitFor({ state: "detached" });
+    await page.locator('[data-ms-field="groupId"]').selectOption("group-1");
+    await page.locator('[data-ms-field="materialId"]').selectOption("material-1");
+    const rollSelect = page.locator('[data-ms-field="rollId"]');
+    await rollSelect.selectOption("roll-10");
+    const rollLabel = await rollSelect.locator('option:checked').innerText();
+    assert.match(rollLabel, /رول roll-10/);
+    assert.match(rollLabel, /10 م/);
+    assert.match(rollLabel, /المستودع 2/);
+
+    const quantity = page.locator('[data-ms-field="quantity"]');
+    assert.equal(await quantity.getAttribute("max"), "10");
+    await quantity.fill("10.01");
+    await page.locator("#ms-submit").click();
+    await page.getByText(/الكمية أكبر من المتبقي في الرول المحدد/).waitFor();
+    assert.equal(await page.evaluate(() => window.__postedSales.length), 0);
+
+    await quantity.fill("7.5");
+    await page.locator("#ms-submit").click();
+    await page.getByText(/تم حفظ الفاتورة رقم/).waitFor();
+    const sale = await page.evaluate(() => window.__postedSales[0]);
+    assert.equal(sale.kind, "retail");
+    assert.equal(sale.lines.length, 1);
+    assert.deepEqual(sale.lines[0], { materialId: "material-1", rollId: "roll-10", quantity: 7.5, salePrice: 5 });
+
+    const layout = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      controlsFit: [...document.querySelectorAll("#manager-sales-root input, #manager-sales-root select, #manager-sales-root button")].every(el => {
+        const rect = el.getBoundingClientRect();
+        return rect.left >= -1 && rect.right <= document.documentElement.clientWidth + 1;
+      })
+    }));
+    assert.ok(layout.document <= layout.viewport + 1, "mobile sales screen should not overflow horizontally: " + JSON.stringify(layout));
+    assert.equal(layout.controlsFit, true, "sales controls should fit mobile viewport");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const desktop = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+    assert.equal(desktop, true, "desktop sales screen should not overflow horizontally");
+    assert.deepEqual(errors, [], "sales screen should not emit uncaught browser errors");
+    console.log("PASS: manager sales group → material → manually selected roll flow");
+    console.log("PASS: selected-roll quantity limit prevents posting an oversell");
+    console.log("PASS: successful sale payload preserves the selected roll and quantity");
+    console.log("PASS: mobile and desktop sales layouts fit without horizontal overflow");
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
