@@ -304,6 +304,33 @@ service cloud.firestore {
         && nextBalance.revision == movement.revision;
     }
 
+
+    function validStoresSaleRestoreMovement(storeId,movementId) {
+      let movement=request.resource.data;
+      let salePath=/databases/$(database)/documents/stores/$(storeId)/sales/$(movement.saleId);
+      let balancePath=/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(movement.balanceDocumentId);
+      let sale=getAfter(salePath).data;
+      let restoreLine=sale.restoreLinesByMovementId[movementId];
+      let originalLine=sale.linesByMovementId[restoreLine.originalMovementId];
+      let reversalLine=sale.reversalLinesByMovementId[restoreLine.reversalMovementId];
+      let oldBalance=get(balancePath).data;
+      let nextBalance=getAfter(balancePath).data;
+      return exists(salePath)&&sale.status=='posted'&&sale.restoredBy==request.auth.uid
+        &&sale.restoreOperationId==movement.operationId&&sale.restoreMovementIds.hasAny([movementId])
+        &&restoreLine is map&&originalLine is map&&reversalLine is map
+        &&restoreLine.materialId==movement.materialId&&restoreLine.rollId==movement.rollId
+        &&restoreLine.quantity==movement.quantity&&restoreLine.balanceDocumentId==movement.balanceDocumentId
+        &&restoreLine.previousAvailable==movement.previousAvailable&&restoreLine.nextAvailable==movement.nextAvailable
+        &&restoreLine.revision==movement.revision
+        &&originalLine.materialId==movement.materialId&&originalLine.rollId==movement.rollId
+        &&originalLine.quantity==movement.quantity&&reversalLine.materialId==movement.materialId
+        &&reversalLine.rollId==movement.rollId&&reversalLine.quantity==movement.quantity
+        &&exists(balancePath)&&oldBalance.available==movement.previousAvailable
+        &&movement.revision==oldBalance.revision+1
+        &&movement.nextAvailable==movement.previousAvailable-movement.quantity&&movement.nextAvailable>=0
+        &&nextBalance.available==movement.nextAvailable&&nextBalance.revision==movement.revision;
+    }
+
     match /stores/{storeId}/stockMovements/{movementId} {
       allow get, list: if isVerifiedStoreManager(storeId);
       allow create: if isVerifiedStoreManager(storeId)
@@ -704,28 +731,3 @@ service cloud.firestore {
     }
   }
 }
-    function validStoresSaleRestoreMovement(storeId,movementId) {
-      let movement=request.resource.data;
-      let salePath=/databases/$(database)/documents/stores/$(storeId)/sales/$(movement.saleId);
-      let balancePath=/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(movement.balanceDocumentId);
-      let sale=getAfter(salePath).data;
-      let restoreLine=sale.restoreLinesByMovementId[movementId];
-      let originalLine=sale.linesByMovementId[restoreLine.originalMovementId];
-      let reversalLine=sale.reversalLinesByMovementId[restoreLine.reversalMovementId];
-      let oldBalance=get(balancePath).data;
-      let nextBalance=getAfter(balancePath).data;
-      return exists(salePath)&&sale.status=='posted'&&sale.restoredBy==request.auth.uid
-        &&sale.restoreOperationId==movement.operationId&&sale.restoreMovementIds.hasAny([movementId])
-        &&restoreLine is map&&originalLine is map&&reversalLine is map
-        &&restoreLine.materialId==movement.materialId&&restoreLine.rollId==movement.rollId
-        &&restoreLine.quantity==movement.quantity&&restoreLine.balanceDocumentId==movement.balanceDocumentId
-        &&restoreLine.previousAvailable==movement.previousAvailable&&restoreLine.nextAvailable==movement.nextAvailable
-        &&restoreLine.revision==movement.revision
-        &&originalLine.materialId==movement.materialId&&originalLine.rollId==movement.rollId
-        &&originalLine.quantity==movement.quantity&&reversalLine.materialId==movement.materialId
-        &&reversalLine.rollId==movement.rollId&&reversalLine.quantity==movement.quantity
-        &&exists(balancePath)&&oldBalance.available==movement.previousAvailable
-        &&movement.revision==oldBalance.revision+1
-        &&movement.nextAvailable==movement.previousAvailable-movement.quantity&&movement.nextAvailable>=0
-        &&nextBalance.available==movement.nextAvailable&&nextBalance.revision==movement.revision;
-    }
