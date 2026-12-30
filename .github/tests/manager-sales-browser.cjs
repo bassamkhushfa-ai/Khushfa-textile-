@@ -9,6 +9,7 @@ const { chromium } = require("playwright");
   const errors = [];
   const posted = [];
   const restored = [];
+  const voided = [];
   page.on("pageerror", error => errors.push(error.message));
   try {
     await page.setContent('<!doctype html><html lang="ar"><meta charset="utf-8"><body><main id="khushfaApp"></main></body></html>');
@@ -35,6 +36,7 @@ const { chromium } = require("playwright");
       };
       window.__postedSales = [];
       window.__restoredSales = [];
+      window.__voidedSales = [];
       window.__salesHistory = [{ saleId: "sale_voided_1", status: "void", kind: "retail", customerName: "عميل تجريبي", total: 30, createdAt: Date.now() }];
       window.confirm = () => true;
       window.KHUSHFA_STORES_CATALOG = {
@@ -53,6 +55,12 @@ const { chromium } = require("playwright");
             const sale = window.__salesHistory.find(item => item.saleId === args.saleId);
             sale.status = "posted";
             return { saleId: args.saleId, deductedQuantity: 7.5 };
+          },
+          async voidSale(args) {
+            window.__voidedSales.push(args.saleId);
+            const sale = window.__salesHistory.find(item => item.saleId === args.saleId);
+            sale.status = "void";
+            return { saleId: args.saleId, restoredQuantity: 7.5 };
           } };
         }
       };
@@ -91,6 +99,15 @@ const { chromium } = require("playwright");
     assert.deepEqual(await page.evaluate(() => window.__restoredSales), ["sale_voided_1"]);
     assert.equal(await page.locator('[data-ms-restore="sale_voided_1"]').count(), 0, "restored invoice should no longer show restore action");
 
+    const newSaleId = sale.saleId;
+    await page.locator('[data-ms-void="' + newSaleId + '"]').click();
+    await page.getByText(new RegExp("تم إلغاء الفاتورة " + newSaleId)).waitFor();
+    await page.locator('[data-ms-void="' + newSaleId + '"]').waitFor({ state: "detached" });
+    assert.deepEqual(await page.evaluate(() => window.__voidedSales), [newSaleId]);
+    await page.locator('[data-ms-restore="' + newSaleId + '"]').click();
+    await page.getByText(new RegExp("تمت استعادة الفاتورة " + newSaleId)).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.__restoredSales), ["sale_voided_1", newSaleId]);
+
     const layout = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
       document: document.documentElement.scrollWidth,
@@ -108,7 +125,8 @@ const { chromium } = require("playwright");
     console.log("PASS: manager sales group → material → manually selected roll flow");
     console.log("PASS: selected-roll quantity limit prevents posting an oversell");
     console.log("PASS: successful sale payload preserves the selected roll and quantity");
-    console.log("PASS: void invoice history exposes restore action and refreshes after restoration");
+    console.log("PASS: posted invoice can be voided and its stock is restored by the service");
+    console.log("PASS: voided invoice can then be restored and deducted again by the service");
     console.log("PASS: mobile and desktop sales layouts fit without horizontal overflow");
   } finally {
     await browser.close();
