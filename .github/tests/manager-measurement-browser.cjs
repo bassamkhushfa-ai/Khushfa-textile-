@@ -10,18 +10,6 @@ const { chromium } = require("playwright");
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.setContent('<!doctype html><html lang="ar"><meta charset="utf-8"><body><main id="khushfaApp"></main></body></html>');
-  await page.evaluate(() => {
-    const records = [];
-    window.__measurementRecords = records;
-    window.KhushfaMeasurementRecords = {
-      async save(record) {
-        const saved = JSON.parse(JSON.stringify({ ...record, id: "record-" + (records.length + 1) }));
-        records.unshift(saved);
-        return saved.id;
-      },
-      async list() { return records.map(record => JSON.parse(JSON.stringify(record))); }
-    };
-  });
   await page.addScriptTag({ path: path.resolve("js/measurement-utils.js") });
   await page.addScriptTag({ path: path.resolve("js/manager-app.js") });
   await page.locator('button[data-page="roller"]').click();
@@ -37,31 +25,13 @@ const { chromium } = require("playwright");
   await page.locator("#rp").fill("20");
   await page.locator("#ri").fill("7");
   await page.locator("#rpProduct").selectOption("zeniz");
-  await page.locator("#roller-title").fill("اختبار رول المتصفح");
-  // Deliberately save without pressing the calculate button.
-  await page.locator("#save-roller").click();
-  await page.getByText("تم حفظ الحساب بنجاح في مساحة المدير.").waitFor();
-  let roller = await page.evaluate(() => window.__measurementRecords[0]);
-  assert.equal(roller.type, "roller");
-  assert.equal(roller.payload.rollerPrice, "20");
-  assert.equal(roller.payload.rollerInstall, "7");
-  assert.equal(roller.payload.rollerUnitCost, "9");
-  assert.equal(roller.result.area, 2);
-  assert.equal(roller.result.value, 40);
-  assert.equal(roller.result.cost, 18);
-  assert.equal(roller.result.total, 47);
-
-  await page.getByRole("button", { name: "الرئيسية" }).click();
-  await page.locator('[data-record="record-1"]').click();
-  assert.equal(await page.locator("#rp").inputValue(), "20");
-  assert.equal(await page.locator("#ri").inputValue(), "7");
-  assert.equal(await page.locator("#rcost").inputValue(), "9");
-  const restoredRollerSummary = await page.locator("#rres").innerText();
-  assert.match(restoredRollerSummary, /40/);
-  assert.match(restoredRollerSummary, /18/);
-  assert.match(restoredRollerSummary, /47/);
-  assert.equal(await page.locator('#rparts [data-w="0"]').inputValue(), "100");
-  assert.equal(await page.locator('#rparts [data-h="0"]').inputValue(), "100");
+  await page.locator("#rcalc").click();
+  const rollerResult = await page.locator("#rres").innerText();
+  assert.match(rollerResult, /40/);
+  assert.match(rollerResult, /18/);
+  assert.match(rollerResult, /47/);
+  assert.equal(await page.locator("#roller-title").count(), 0);
+  assert.equal(await page.locator("#save-roller").count(), 0);
 
   await page.getByRole("button", { name: "الرئيسية" }).click();
   await page.locator('button[data-page="curtain"]').click();
@@ -71,25 +41,13 @@ const { chromium } = require("playwright");
   await page.locator('[data-price="fab"]').fill("10");
   await page.locator('[data-price="tail"]').fill("2");
   await page.locator('[data-price="inst"]').fill("5");
-  await page.locator("#curtain-title").fill("اختبار ستائر المتصفح");
-  await page.locator("#save-curtain").click();
-  await page.getByText("تم حفظ الحساب بنجاح في مساحة المدير.").waitFor();
-  const curtain = await page.evaluate(() => window.__measurementRecords.find(record => record.type === "curtain"));
-  assert.ok(curtain, "curtain snapshot should be saved");
-  assert.equal(curtain.payload.rooms[0].name, "غرفة الاختبار");
-  assert.equal(curtain.payload.rooms[0].wins[0].w, "200");
-  assert.equal(curtain.payload.rooms[0].wins[0].h, "250");
-  assert.equal(curtain.result.fabricMeters, 4);
-  assert.equal(curtain.result.total, 53);
-
+  const curtainSummary = await page.locator("#curtain-summary").innerText();
+  assert.match(curtainSummary, /4/);
+  assert.match(curtainSummary, /53/);
+  assert.equal(await page.locator("#curtain-title").count(), 0);
+  assert.equal(await page.locator("#save-curtain").count(), 0);
   await page.getByRole("button", { name: "الرئيسية" }).click();
-  await page.locator('[data-record="record-2"]').click();
-  assert.equal(await page.locator('[data-room-name]').inputValue(), "غرفة الاختبار");
-  assert.equal(await page.locator('[data-w="0"][data-k="w"]').inputValue(), "200");
-  assert.equal(await page.locator('[data-w="0"][data-k="h"]').inputValue(), "250");
-  assert.equal(await page.locator('[data-price="fab"]').inputValue(), "10");
-  // The restored record is still open; return to home before starting responsive navigation.
-  await page.getByRole("button", { name: "الرئيسية" }).click();
+  assert.equal(await page.locator("#saved-records").count(), 0);
 
   // Responsive regression: exercise both manager screens at phone and desktop widths.
   for (const viewport of [{ width: 390, height: 844, label: "mobile" }, { width: 1440, height: 900, label: "desktop" }]) {
@@ -114,8 +72,8 @@ const { chromium } = require("playwright");
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   assert.deepEqual(errors, [], "browser page should not emit uncaught errors");
-  console.log("PASS: roller save-without-calculate, saved snapshot, and restore");
-  console.log("PASS: curtain calculation, saved snapshot, and restore");
+  console.log("PASS: roller calculation without persistence");
+  console.log("PASS: curtain calculation without persistence");
   } finally {
     await browser.close();
   }
