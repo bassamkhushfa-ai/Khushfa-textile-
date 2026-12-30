@@ -86,6 +86,10 @@ test("posts invoice, outbound movement, stock and private cost atomically", asyn
   assert.equal("costOfGoods" in sale, false);
   assert.equal(privateFinance.grossProfit, 10);
   assert.equal(privateFinance.costOfGoods, 10);
+  assert.deepEqual(privateFinance.rollCostBreakdown["m1|r1"], {
+    materialId: "m1", rollId: "r1", quantity: 2,
+    deductedCostValue: 4, unitCostAtDeduction: 2
+  });
   assert.equal(balance.available, 7);
   assert.equal(balance.revision, 4);
   assert.equal(cost.quantity, 7);
