@@ -55,3 +55,35 @@ The production rules also contain explicit membership/invite authorization and a
 ## Safe next step
 
 Implement the compatibility adapter and its emulator tests on the development branch only. First use the production schema as the source of truth; do not reshape production data to match the candidate implementation, and do not deploy without explicit approval.
+
+
+## Implementation-level inspection (30 December 2026)
+
+A source inspection of the current service adapters confirmed these concrete candidate-only references:
+
+- `stores-stock-movements.mjs`: reads `materials/{materialId}`, `rollBalances/{materialId|rollId}`, `stockMovements/{movementId}`, and `privateFinanceInventory/{materialId|rollId}`.
+- `stores-stock-purchase.mjs`: writes `stockPurchases/{purchaseId}`, `rollBalances/{materialId|rollId}`, `stockMovements/{movementId}`, and per-roll `privateFinanceInventory/{materialId|rollId}`.
+- `stores-opening-stocktake.mjs`: creates `materials`, `rollBalances`, `stockMovements`, `openingStocktakes`, and per-roll private cost documents.
+- `stores-sale-firestore.mjs`: posts sales against `rollBalances` and `stockMovements`; it stores line data in `linesByMovementId` on the sale document and reads private finance documents for void/restore.
+- `stores-sale-price-edit-firestore.mjs`: writes top-level `priceEdits/{editId}` and updates the sale document; it also references `customerAccountEntries/{entryId}`.
+
+The production paths supplied by the owner instead require the service layer to address:
+
+- Material/roll identity through `inventory/{materialId}` and its nested `rolls/{rollId}` documents.
+- Movement history through `movements/{movementId}`.
+- Invoice lines through `sales/{saleId}/lines/{lineId}`.
+- Price-edit audit through `sales/{saleId}/priceEdits/{editId}`.
+- Purchases through `purchases/{purchaseId}`.
+
+This confirms the mismatch is in the actual Firestore adapters, not merely in rules test configuration. A path-only rewrite is insufficient: each transaction's reads, writes, document fields, revision checks, and rules `getAfter` relationships must be changed as one unit.
+
+### Safe implementation order
+
+1. Define and test a production-schema repository adapter for inventory roll reads/writes and immutable movements, including warehouse and revision semantics.
+2. Port opening stocktake and purchase receipts to that adapter; test duplicate IDs, missing material, concurrent roll updates, weighted-average cost, and manager-only cost access.
+3. Port manual stock movements and transfers; verify every writer uses the same transaction/revision contract.
+4. Port sales using nested invoice-line documents and production roll documents; then port void/restore using explicit immutable reversal movements.
+5. Port invoice price edits to the nested per-sale audit path and link account balance deltas without inventing an unruled ledger collection.
+6. Only after all writers use the same schema, run emulator tests against the production rules text plus a separately reviewed minimal candidate delta.
+
+No service was switched to the production paths in this inspection because the production field validators and cross-document rule predicates must be preserved exactly; changing collection paths alone could create writes that are denied or, worse, partially inconsistent. This is a deliberate safety hold, not a claim that the adapter is implemented.
