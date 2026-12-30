@@ -418,6 +418,94 @@ service cloud.firestore {
         && get(memberPath(storeId, request.auth.uid)).data.role == 'employee';
     }
 
+    function validStoresSalePriceEdit(storeId, saleId) {
+      let editId = request.resource.data.lastPriceEditId;
+      let editPath = /databases/$(database)/documents/stores/$(storeId)/priceEdits/$(editId);
+      let edit = getAfter(editPath).data;
+      let line = resource.data.lines[edit.lineIndex];
+      let oldOverrides = resource.data.get('priceOverrides', {});
+      let newOverrides = request.resource.data.priceOverrides;
+      let oldLinePrice = oldOverrides.get(edit.lineId, {
+        'salePrice': line.salePrice, 'lineTotal': line.lineTotal
+      });
+      let newLinePrice = newOverrides.get(edit.lineId, {});
+      let financePath = /databases/$(database)/documents/stores/$(storeId)/privateFinanceSales/$(saleId);
+      let oldFinance = get(financePath).data;
+      let nextFinance = getAfter(financePath).data;
+      return existsAfter(editPath)
+        && resource.data.status == 'posted'
+        && request.resource.data.status == 'posted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'priceOverrides', 'total', 'outstandingAmount', 'lastPriceEditId', 'updatedAt'
+        ])
+        && request.resource.data.saleId == saleId
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.lastPriceEditId == editId
+        && edit.priceEditId == editId
+        && edit.saleId == saleId
+        && edit.actorUid == request.auth.uid
+        && edit.lineIndex is int
+        && edit.lineIndex >= 0
+        && edit.lineIndex < resource.data.lines.size()
+        && edit.lineId == line.lineId
+        && edit.quantity == line.quantity
+        && edit.previousPrice == oldLinePrice.salePrice
+        && edit.previousLineTotal == oldLinePrice.lineTotal
+        && edit.newPrice is number && edit.newPrice > 0
+        && edit.newLineTotal == math.round(edit.quantity * edit.newPrice * 100) / 100
+        && edit.deltaTotal == edit.newLineTotal - edit.previousLineTotal
+        && edit.previousTotal == resource.data.total
+        && edit.newTotal == request.resource.data.total
+        && request.resource.data.total == resource.data.total + edit.deltaTotal
+        && newOverrides is map
+        && newOverrides.diff(oldOverrides).affectedKeys().hasOnly([edit.lineId])
+        && newOverrides.diff(oldOverrides).affectedKeys().hasAny([edit.lineId])
+        && newLinePrice.salePrice == edit.newPrice
+        && newLinePrice.lineTotal == edit.newLineTotal
+        && oldFinance.costOfGoods == nextFinance.costOfGoods
+        && nextFinance.revenue == oldFinance.revenue + edit.deltaTotal
+        && nextFinance.grossProfit == oldFinance.grossProfit + edit.deltaTotal
+        && nextFinance.lastPriceEditId == editId
+        && (('customerAccountId' in resource.data)
+          ? (edit.accountId == resource.data.customerAccountId
+            && edit.previousOutstanding == resource.data.outstandingAmount
+            && edit.nextOutstanding == request.resource.data.outstandingAmount
+            && request.resource.data.outstandingAmount == request.resource.data.total
+              - resource.data.discountAmount - resource.data.paidAmount
+            && edit.customerAccountEntryId == 'price_' + editId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(edit.customerAccountEntryId)).data.priceEditId == editId)
+          : !('outstandingAmount' in request.resource.data));
+    }
+
+    function validStoresPriceEditAccountUpdate(storeId, accountId) {
+      let entryId = request.resource.data.lastEntryId;
+      let entryPath = /databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(entryId);
+      let entry = getAfter(entryPath).data;
+      let editPath = /databases/$(database)/documents/stores/$(storeId)/priceEdits/$(entry.priceEditId);
+      let edit = getAfter(editPath).data;
+      return resource.data.status == 'active'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'balance', 'revision', 'updatedAt', 'updatedBy', 'lastEntryId'
+        ])
+        && request.resource.data.balance is number
+        && request.resource.data.balance >= 0
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.lastEntryId is string
+        && entry.type == 'invoice-price-edit'
+        && entry.actorUid == request.auth.uid
+        && entry.accountId == accountId
+        && entry.previousBalance == resource.data.balance
+        && entry.balance == request.resource.data.balance
+        && entry.revision == request.resource.data.revision
+        && entry.amount == request.resource.data.balance - resource.data.balance
+        && edit.priceEditId == entry.priceEditId
+        && edit.saleId == entry.saleId
+        && edit.accountId == accountId
+        && edit.actorUid == request.auth.uid;
+    }
+
     function validStoreSaleRequestLine(line) {
       return line is map
         && line.keys().hasAll(['materialId', 'rollId', 'quantity', 'salePrice'])
