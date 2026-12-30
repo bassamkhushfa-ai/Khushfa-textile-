@@ -31,6 +31,10 @@ test("plans public invoice, stock deductions and private weighted-average cost t
   ]);
   assert.equal(plan.privateFinanceDocument.costOfGoods, 11.5);
   assert.equal(plan.privateFinanceDocument.grossProfit, 22.5);
+  assert.deepEqual(
+    Object.values(plan.privateFinanceDocument.rollCostBreakdown).map(x => [x.materialId, x.rollId, x.quantity, x.deductedCostValue]),
+    [["m1", "r1", 2, 4], ["m2", "r2", 1.5, 7.5]]
+  );
   assert.equal(Object.hasOwn(plan.saleDocument.lines[0], "unitCost"), false);
   assert.equal(Object.hasOwn(plan.saleDocument.lines[0], "profit"), false);
 });
