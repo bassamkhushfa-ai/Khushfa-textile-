@@ -160,6 +160,11 @@ on:
       - "tests/stores-sale-firestore.rules.test.mjs"
       - "workers/employee-gateway/src/stores-sale-firestore.mjs"
       - "workers/employee-gateway/test/stores-sale-firestore.test.mjs"
+      - "workers/employee-gateway/src/stores-sale-price-edit-plan.mjs"
+      - "workers/employee-gateway/test/stores-sale-price-edit-plan.test.mjs"
+      - "workers/employee-gateway/src/stores-sale-price-edit-firestore.mjs"
+      - "workers/employee-gateway/test/stores-sale-price-edit-firestore.test.mjs"
+      - "tests/stores-sale-price-edit.rules.test.mjs"
   pull_request:
     branches:
       - main
@@ -244,6 +249,12 @@ on:
       - "workers/employee-gateway/test/stores-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/stores-sale-plan.mjs"
       - "workers/employee-gateway/test/stores-sale-plan.test.mjs"
+
+      - "workers/employee-gateway/src/stores-sale-price-edit-plan.mjs"
+      - "workers/employee-gateway/test/stores-sale-price-edit-plan.test.mjs"
+      - "workers/employee-gateway/src/stores-sale-price-edit-firestore.mjs"
+      - "workers/employee-gateway/test/stores-sale-price-edit-firestore.test.mjs"
+      - "tests/stores-sale-price-edit.rules.test.mjs"
 
 # Read-only stock audit identity validation is included in the test suite.
 # Run the complete regression suite for duplicate stock identity fail-closed checks.
@@ -367,6 +378,8 @@ jobs:
         run: npm run test:stores-sale-firestore
       - name: Run stores-native sale Firestore rules tests
         run: npm run test:stores-sale-rules
+      - name: Run employee and manager invoice price edit rules tests
+        run: npm run test:stores-sale-price-edit-rules
       - name: Run stores-native invoice void and restore transaction tests
         run: npm run test:stores-sale-restore-firestore
       - name: Run stores-native sale void/restore rules tests
