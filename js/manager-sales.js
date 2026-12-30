@@ -92,7 +92,7 @@
       var saleId=button.getAttribute("data-ms-restore");
       if(typeof root.confirm==="function"&&!root.confirm("هل تريد استعادة الفاتورة "+saleId+" وإعادة خصم الكمية من الرولات؟"))return;
       historyBusy=true;button.disabled=true;status.textContent="جارٍ استعادة الفاتورة وإعادة خصم المخزون والتكلفة...";
-      try{var result=await saleService.restoreSale({saleId:saleId});status.textContent="تمت استعادة الفاتورة "+result.saleId+" وإعادة خصم "+money(result.deductedQuantity)+" م من المخزون ضمن معاملة واحدة.";catalog=await catalogService.listCatalog();drawLines();await loadHistory();await loadHistory();}
+      try{var result=await saleService.restoreSale({saleId:saleId});status.textContent="تمت استعادة الفاتورة "+result.saleId+" وإعادة خصم "+money(result.deductedQuantity)+" م من المخزون ضمن معاملة واحدة.";catalog=await catalogService.listCatalog();drawLines();await loadHistory();}
       catch(error){status.textContent="لم تتم استعادة الفاتورة ولم يُنفذ الخصم: "+(error&&error.code||error&&error.message||"خطأ غير معروف");}
       historyBusy=false;
     });
@@ -124,7 +124,7 @@
         var result=await saleService.postSale({saleId:createSaleId(),kind:container.querySelector("#ms-kind").value,customerName:container.querySelector("#ms-customer").value,createdAt:Date.now(),lines:payload});
         status.textContent="تم حفظ الفاتورة رقم "+result.saleId+" بنجاح. الإجمالي "+money(result.total)+" $. تم خصم "+result.rollCount+" رول/رولات ضمن معاملة واحدة.";
         lines=[{groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""}];container.querySelector("#ms-customer").value="";
-        catalog=await catalogService.listCatalog();drawLines();
+        catalog=await catalogService.listCatalog();drawLines();await loadHistory();
       }catch(error){status.textContent="لم تُحفظ الفاتورة ولم يُعتمد الخصم: "+(error&&error.code||error&&error.message||"خطأ غير معروف");}
       busy=false;submit.disabled=false;
     });
