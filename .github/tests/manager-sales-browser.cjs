@@ -42,9 +42,17 @@ const { chromium } = require("playwright");
       window.KHUSHFA_STORES_CATALOG = {
         createStoresCatalogService() { return { async listCatalog() { return JSON.parse(JSON.stringify(catalog)); } }; }
       };
+      window.__accounts = [{ id: "account-1", name: "زبون آجل", balance: 120, status: "active" }];
       window.KHUSHFA_STORES_CUSTOMER_ACCOUNTS = {
         createStoresCustomerAccountService() {
-          return { async listAccounts() { return [{ id: "account-1", name: "زبون آجل", balance: 120, status: "active" }]; } };
+          return {
+            async listAccounts() { return JSON.parse(JSON.stringify(window.__accounts)); },
+            async createAccount(args) {
+              const account = { ...args, id: args.accountId, balance: args.openingBalance, status: "active" };
+              window.__accounts.push(account);
+              return { accountId: account.id, name: account.name, balance: account.balance };
+            }
+          };
         }
       };
       window.KHUSHFA_STORES_SALE = {
@@ -133,6 +141,16 @@ const { chromium } = require("playwright");
     assert.equal(creditSale.discountAmount, 1);
     assert.equal(creditSale.lines[0].materialId, "material-2");
     assert.equal(creditSale.lines[0].salePrice, 5);
+
+    await page.locator("#ms-new-account").click();
+    await page.locator("#ms-new-account-name").fill("حساب جديد");
+    await page.locator("#ms-new-account-opening").fill("35");
+    await page.locator("#ms-create-account").click();
+    await page.getByText("تم إنشاء حساب الزبون.").waitFor();
+    const createdAccount = await page.evaluate(() => window.__accounts[1]);
+    assert.equal(createdAccount.name, "حساب جديد");
+    assert.equal(createdAccount.balance, 35);
+    assert.equal(await page.locator("#ms-account").inputValue(), createdAccount.id);
 
     const layout = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
