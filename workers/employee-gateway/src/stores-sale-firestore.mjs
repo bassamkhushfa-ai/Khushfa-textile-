@@ -7,6 +7,7 @@
  * implemented against the same transaction protocol.
  */
 import { planStoresSale } from "./stores-sale-plan.mjs";
+import { planStoresCustomerAccountBalanceChange } from "./stores-customer-account-plan.mjs";
 import { assertRollSalePlanCurrent } from "./roll-stock-ledger.mjs";
 import { planStoresSaleVoid, planStoresSaleRestore } from "./stores-sale-state-plan.mjs";
 
@@ -45,8 +46,17 @@ export function createStoresSaleService(api, db, session) {
     ));
     if (distinct.size > 4) fail("store_sale_exceeds_atomic_roll_limit");
 
+    const accountId = args.customerAccountId ? safeId(args.customerAccountId, "invalid_customer_account_id", 120) : "";
+    if (accountId && args.kind !== "wholesale") fail("customer_account_requires_wholesale_sale");
+    const paidAmount = Number(args.paidAmount ?? 0);
+    const discountAmount = Number(args.discountAmount ?? 0);
+    if (accountId && (!Number.isFinite(paidAmount) || paidAmount < 0 ||
+        !Number.isFinite(discountAmount) || discountAmount < 0)) fail("invalid_customer_account_invoice_amount");
     const saleRef = ref("sales", saleId);
     const financeRef = ref("privateFinanceSales", saleId);
+    const accountRef = accountId ? ref("customerAccounts", accountId) : null;
+    const accountEntryId = "invoice_" + saleId;
+    const accountEntryRef = accountId ? ref("customerAccountEntries", accountEntryId) : null;
     const entries = [...distinct].sort().map(key => {
       const [materialId, rollId] = key.split("|");
       const balanceId = materialId + "|" + rollId;
@@ -59,13 +69,23 @@ export function createStoresSaleService(api, db, session) {
     });
 
     return api.runTransaction(db, async transaction => {
-      const [saleSnap, materialSnaps, balanceSnaps, costSnaps] = await Promise.all([
+      const [saleSnap, materialSnaps, balanceSnaps, costSnaps, accountSnap, accountEntrySnap] = await Promise.all([
         transaction.get(saleRef),
         Promise.all(entries.map(entry => transaction.get(entry.material))),
         Promise.all(entries.map(entry => transaction.get(entry.balance))),
-        Promise.all(entries.map(entry => transaction.get(entry.cost)))
+        Promise.all(entries.map(entry => transaction.get(entry.cost))),
+        accountRef ? transaction.get(accountRef) : Promise.resolve(null),
+        accountEntryRef ? transaction.get(accountEntryRef) : Promise.resolve(null)
       ]);
       if (saleSnap.exists()) fail("store_sale_already_exists");
+      if (accountId && (!accountSnap?.exists() || accountEntrySnap?.exists())) {
+        fail(accountSnap?.exists() ? "customer_account_invoice_entry_exists" : "customer_account_not_found");
+      }
+      const accountData = accountId ? accountSnap.data() : null;
+      if (accountId && (accountData.accountId !== accountId || accountData.status !== "active" ||
+          accountData.currency !== "USD" || !Number.isFinite(Number(accountData.balance)) ||
+          !Number.isSafeInteger(accountData.revision) || accountData.revision < 1 ||
+          typeof accountData.name !== "string" || !accountData.name.trim())) fail("customer_account_invalid");
       if (materialSnaps.some(snap => !snap.exists() || snap.data().active !== true)) {
         fail("store_sale_material_not_found_or_inactive");
       }
@@ -94,9 +114,19 @@ export function createStoresSaleService(api, db, session) {
       const plan = planStoresSale({
         saleId, kind: args.kind, actorUid: session.uid,
         createdAt: Number.isSafeInteger(args.createdAt) ? args.createdAt : Date.now(),
-        customerName: args.customerName || "", lines: args.lines, balances, costs
+        customerName: accountId ? accountData.name : (args.customerName || ""),
+        lines: args.lines, balances, costs
       });
       assertRollSalePlanCurrent(balances, plan.stockUpdates);
+      let accountChange = null, invoiceOutstanding = 0;
+      if (accountId) {
+        const invoiceNet = Math.round((plan.saleDocument.total - discountAmount + Number.EPSILON) * 100) / 100;
+        if (discountAmount > plan.saleDocument.total || paidAmount > invoiceNet) fail("customer_account_invoice_payment_exceeds_total");
+        invoiceOutstanding = Math.round((invoiceNet - paidAmount + Number.EPSILON) * 100) / 100;
+        accountChange = planStoresCustomerAccountBalanceChange(
+          { ...accountData, accountId }, { delta: invoiceOutstanding, expectedRevision: accountData.revision }
+        );
+      }
 
       const movementEntries = plan.stockUpdates.map((update, index) => {
         const entry = entries.find(item => item.key === update.key);
@@ -122,11 +152,22 @@ export function createStoresSaleService(api, db, session) {
       const stamp = api.serverTimestamp();
       transaction.set(saleRef, {
         ...plan.saleDocument,
-        movementIds,
-        linesByMovementId,
-        createdAt: stamp,
-        updatedAt: stamp
+        ...(accountId ? { customerAccountId: accountId, paidAmount, discountAmount, outstandingAmount: invoiceOutstanding } : {}),
+        movementIds, linesByMovementId, createdAt: stamp, updatedAt: stamp
       });
+      if (accountId) {
+        transaction.update(accountRef, {
+          balance: accountChange.balance, revision: accountChange.revision,
+          updatedAt: stamp, updatedBy: session.uid, lastEntryId: accountEntryId
+        });
+        transaction.set(accountEntryRef, {
+          entryId: accountEntryId, accountId, saleId, type: "invoice",
+          invoiceTotal: plan.saleDocument.total, discountAmount, paidAmount, amount: invoiceOutstanding,
+          previousBalance: accountChange.previousBalance, balance: accountChange.balance,
+          previousRevision: accountChange.previousRevision, revision: accountChange.revision,
+          createdAt: stamp, createdBy: session.uid
+        });
+      }
       transaction.set(financeRef, {
         ...plan.privateFinanceDocument,
         createdAt: stamp,
@@ -173,7 +214,8 @@ export function createStoresSaleService(api, db, session) {
         total: plan.saleDocument.total,
         rollCount: plan.stockUpdates.length,
         lineCount: plan.saleDocument.lines.length,
-        status: "posted"
+        status: "posted", customerAccountId: accountId || null,
+        outstandingAmount: invoiceOutstanding, accountBalance: accountChange?.balance ?? null
       });
     });
   }
