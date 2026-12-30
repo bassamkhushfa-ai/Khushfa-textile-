@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from "firebase/firestore";
 import { createStoresSaleService } from "../workers/employee-gateway/src/stores-sale-firestore.mjs";
 
 const PROJECT_ID = "demo-khushfa-stores-sale";
@@ -131,4 +131,32 @@ test("manager restores a voided invoice with a linked outbound movement",async()
  assert.equal(cost.data().remainingCostValue,14); assert.equal(movement.data().reason,"sale-restore-out");
  const employeeDb=env.authenticatedContext("employee-1",{email:"employee@example.test",email_verified:true}).firestore();
  await assertFails(updateDoc(doc(employeeDb,"stores",STORE,"sales","sale-restore-rules"),{status:"void"}));
+});
+
+test("employee can read customer credit accounts but cannot create or change them", async () => {
+  const managerDb = env.authenticatedContext("manager-1", {
+    email: "manager@example.test", email_verified: true
+  }).firestore();
+  const employeeDb = env.authenticatedContext("employee-1", {
+    email: "employee@example.test", email_verified: true
+  }).firestore();
+  const accountRef = doc(managerDb, "stores", STORE, "customerAccounts", "customer-01");
+  await assertSucceeds(setDoc(accountRef, {
+    accountId: "customer-01", name: "عميل الحساب", phone: "",
+    currency: "USD", openingBalance: 40, balance: 40, revision: 1,
+    status: "active", createdAt: new Date(), updatedAt: new Date(),
+    createdBy: "manager-1"
+  }));
+  const rows = await assertSucceeds(getDocs(collection(employeeDb, "stores", STORE, "customerAccounts")));
+  assert.equal(rows.size, 1);
+  assert.equal(rows.docs[0].data().balance, 40);
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "customerAccounts", "employee-created"), {
+    accountId: "employee-created", name: "محاولة", phone: "",
+    currency: "USD", openingBalance: 0, balance: 0, revision: 1,
+    status: "active", createdAt: new Date(), updatedAt: new Date(),
+    createdBy: "employee-1"
+  }));
+  await assertFails(updateDoc(doc(employeeDb, "stores", STORE, "customerAccounts", "customer-01"), {
+    balance: 5
+  }));
 });
