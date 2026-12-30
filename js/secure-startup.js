@@ -283,6 +283,7 @@
     window.KHUSHFA_STORES_CATALOG = await import("../workers/employee-gateway/src/stores-catalog.mjs");
     window.KHUSHFA_STORES_STOCK_PURCHASE = await import("../workers/employee-gateway/src/stores-stock-purchase.mjs");
     window.KHUSHFA_STORES_SALE = await import("../workers/employee-gateway/src/stores-sale-firestore.mjs");
+    window.KHUSHFA_STORES_CUSTOMER_ACCOUNTS = await import("../workers/employee-gateway/src/stores-customer-account-firestore.mjs");
     window.KHUSHFA_FIREBASE = Object.freeze({
       firestoreApi: firestoreApi, db: db,
       session: window.KHUSHFA_WORKSPACE_SESSION,
