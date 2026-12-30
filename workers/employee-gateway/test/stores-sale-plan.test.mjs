@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planStoresSale } from "../src/stores-sale-plan.mjs";
+import { planStoresSale, allocateStoresSaleLines } from "../src/stores-sale-plan.mjs";
 
 const balances = {
   "m1|r1": { available: 10, revision: 3 },
@@ -69,4 +69,35 @@ test("fails closed for malformed sale identity, date, lines and price", () => {
   assert.throws(() => planStoresSale({
     ...base, lines: [{ materialId: "m1", rollId: "r1", quantity: 1, salePrice: 0 }]
   }), { code: "invalid_store_sale_line_amount" });
+});
+
+
+test("allocates sale quantity from the smallest available roll first", () => {
+  const lines = allocateStoresSaleLines({
+    materialId: "fabric-a", quantity: 13, salePrice: 9.5,
+    rolls: [
+      { rollId: "large", available: 20, revision: 2 },
+      { rollId: "small", available: 4, revision: 1 },
+      { rollId: "medium", available: 9, revision: 5 }
+    ]
+  });
+  assert.deepEqual(lines, [
+    { materialId: "fabric-a", rollId: "small", quantity: 4, salePrice: 9.5 },
+    { materialId: "fabric-a", rollId: "medium", quantity: 9, salePrice: 9.5 }
+  ]);
+});
+
+test("allocation uses stable roll ID order for equal quantities and rejects oversell", () => {
+  const lines = allocateStoresSaleLines({
+    materialId: "fabric-a", quantity: 3, salePrice: 2,
+    rolls: [
+      { rollId: "b", available: 5, revision: 1 },
+      { rollId: "a", available: 5, revision: 2 }
+    ]
+  });
+  assert.deepEqual(lines.map(line => line.rollId), ["a"]);
+  assert.throws(() => allocateStoresSaleLines({
+    materialId: "fabric-a", quantity: 11, salePrice: 2,
+    rolls: [{ rollId: "a", available: 5, revision: 1 }]
+  }), { code: "insufficient_material_stock" });
 });
