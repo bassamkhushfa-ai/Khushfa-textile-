@@ -721,7 +721,7 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.createdBy == request.auth.uid;
-      allow update: if isVerifiedStoreManager(storeId)
+      allow update: if (isVerifiedStoreManager(storeId)
         && resource.data.status == 'active'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'revision', 'updatedAt', 'updatedBy', 'lastEntryId'])
         && request.resource.data.balance is number
@@ -732,18 +732,28 @@ service cloud.firestore {
         && request.resource.data.lastEntryId is string
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.accountId == accountId
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.balance == request.resource.data.balance
-        && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.revision == request.resource.data.revision;
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.revision == request.resource.data.revision)
+        || (isVerifiedStoreEmployee(storeId)
+          && validStoresPriceEditAccountUpdate(storeId, accountId));
       allow delete: if false;
     }
 
     match /stores/{storeId}/customerAccountEntries/{entryId} {
       allow get, list: if isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId);
-      allow create: if isVerifiedStoreManager(storeId)
-        && request.resource.data.keys().hasAll(['entryId','accountId','saleId','type','invoiceTotal','discountAmount','paidAmount','amount','previousBalance','balance','previousRevision','revision','createdAt','createdBy'])
-        && request.resource.data.keys().hasOnly(['entryId','accountId','saleId','type','invoiceTotal','discountAmount','paidAmount','amount','previousBalance','balance','previousRevision','revision','createdAt','createdBy'])
+      allow create: if (isVerifiedStoreManager(storeId)
+          || (isVerifiedStoreEmployee(storeId) && request.resource.data.type == 'invoice-price-edit'))
+        && request.resource.data.keys().hasAll([
+          'entryId','accountId','saleId','type','invoiceTotal','discountAmount','paidAmount',
+          'amount','previousBalance','balance','previousRevision','revision','createdAt','createdBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'entryId','accountId','saleId','type','invoiceTotal','discountAmount','paidAmount',
+          'amount','previousBalance','balance','previousRevision','revision','createdAt','createdBy',
+          'priceEditId','previousOutstanding','nextOutstanding'
+        ])
         && request.resource.data.entryId == entryId
         && request.resource.data.accountId is string
-        && request.resource.data.type in ['invoice', 'invoice-void', 'invoice-restore']
+        && request.resource.data.type in ['invoice', 'invoice-void', 'invoice-restore', 'invoice-price-edit']
         && request.resource.data.invoiceTotal is number && request.resource.data.invoiceTotal > 0
         && request.resource.data.discountAmount is number && request.resource.data.discountAmount >= 0
         && request.resource.data.discountAmount <= request.resource.data.invoiceTotal
@@ -753,7 +763,12 @@ service cloud.firestore {
           ? request.resource.data.amount == request.resource.data.invoiceTotal - request.resource.data.discountAmount - request.resource.data.paidAmount
           : request.resource.data.type == 'invoice-void'
             ? request.resource.data.amount == -(request.resource.data.invoiceTotal - request.resource.data.discountAmount - request.resource.data.paidAmount)
-            : request.resource.data.amount == request.resource.data.invoiceTotal - request.resource.data.discountAmount - request.resource.data.paidAmount)
+            : request.resource.data.type == 'invoice-restore'
+              ? request.resource.data.amount == request.resource.data.invoiceTotal - request.resource.data.discountAmount - request.resource.data.paidAmount
+              : (request.resource.data.priceEditId is string
+                && request.resource.data.previousOutstanding is number
+                && request.resource.data.nextOutstanding is number
+                && request.resource.data.amount == request.resource.data.nextOutstanding - request.resource.data.previousOutstanding))
         && request.resource.data.previousBalance is number
         && request.resource.data.balance is number
         && request.resource.data.balance == request.resource.data.previousBalance + request.resource.data.amount
@@ -768,9 +783,56 @@ service cloud.firestore {
           : request.resource.data.type == 'invoice-void'
             ? getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.status == 'void'
               && request.resource.data.amount == -getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.outstandingAmount
-            : getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.status == 'posted'
-              && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.restoreOperationId == entryId
-              && request.resource.data.amount == getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.outstandingAmount);
+            : request.resource.data.type == 'invoice-restore'
+              ? getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.status == 'posted'
+                && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.restoreOperationId == entryId
+                && request.resource.data.amount == getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.outstandingAmount
+              : (getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.status == 'posted'
+                && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.lastPriceEditId == request.resource.data.priceEditId
+                && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.outstandingAmount == request.resource.data.nextOutstanding
+                && getAfter(/databases/$(database)/documents/stores/$(storeId)/priceEdits/$(request.resource.data.priceEditId)).data.saleId == request.resource.data.saleId));
+      allow update, delete: if false;
+    }
+
+    match /stores/{storeId}/priceEdits/{editId} {
+      allow get, list: if isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId);
+      allow create: if (isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId))
+        && request.resource.data.keys().hasAll([
+          'priceEditId','saleId','lineId','lineIndex','quantity','previousPrice','newPrice',
+          'previousLineTotal','newLineTotal','previousTotal','newTotal','deltaTotal',
+          'actorUid','createdAt','updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'priceEditId','saleId','lineId','lineIndex','quantity','previousPrice','newPrice',
+          'previousLineTotal','newLineTotal','previousTotal','newTotal','deltaTotal',
+          'accountId','previousOutstanding','nextOutstanding','customerAccountEntryId',
+          'actorUid','createdAt','updatedAt'
+        ])
+        && request.resource.data.priceEditId == editId
+        && request.resource.data.saleId is string
+        && request.resource.data.lineId is string
+        && request.resource.data.lineIndex is int
+        && request.resource.data.quantity is number && request.resource.data.quantity > 0
+        && request.resource.data.previousPrice is number && request.resource.data.previousPrice > 0
+        && request.resource.data.newPrice is number && request.resource.data.newPrice > 0
+        && request.resource.data.previousLineTotal is number && request.resource.data.previousLineTotal > 0
+        && request.resource.data.newLineTotal is number && request.resource.data.newLineTotal > 0
+        && request.resource.data.previousTotal is number && request.resource.data.previousTotal > 0
+        && request.resource.data.newTotal is number && request.resource.data.newTotal > 0
+        && request.resource.data.deltaTotal == request.resource.data.newLineTotal - request.resource.data.previousLineTotal
+        && request.resource.data.newTotal == request.resource.data.previousTotal + request.resource.data.deltaTotal
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.lastPriceEditId == editId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.total == request.resource.data.newTotal
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/privateFinanceSales/$(request.resource.data.saleId)).data.lastPriceEditId == editId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/privateFinanceSales/$(request.resource.data.saleId)).data.revenue == request.resource.data.newTotal
+        && (!('accountId' in request.resource.data)
+          || (request.resource.data.customerAccountEntryId == 'price_' + editId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.customerAccountId == request.resource.data.accountId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.customerAccountEntryId)).data.priceEditId == editId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccounts/$(request.resource.data.accountId)).data.balance == getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.customerAccountEntryId)).data.balance));
       allow update, delete: if false;
     }
 
