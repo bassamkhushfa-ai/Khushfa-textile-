@@ -9,6 +9,7 @@ on:
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
       - "js/manager-app.js"
+      - "js/manager-sales.js"
       - "workers/employee-gateway/test/manager-app.test.cjs"
       - ".github/tests/manager-measurement-browser.cjs"
       - "js/employee-app.js"
@@ -144,6 +145,7 @@ on:
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
       - "js/manager-app.js"
+      - "js/manager-sales.js"
       - "workers/employee-gateway/test/manager-app.test.cjs"
       - ".github/tests/manager-measurement-browser.cjs"
       - "js/employee-app.js"
@@ -264,6 +266,8 @@ jobs:
         run: npm run test:auth-bootstrap
       - name: Run fresh manager interface tests
         run: npm run test:manager-app
+      - name: Run manager sales screen syntax tests
+        run: npm run test:manager-sales-ui
       - name: Run canonical stores catalog service and manager card tests
         run: npm run test:stores-catalog
       - name: Install Chromium for manager measurement browser test
