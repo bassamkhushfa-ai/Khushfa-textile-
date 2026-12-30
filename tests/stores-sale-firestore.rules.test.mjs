@@ -66,7 +66,7 @@ test("manager posts invoice, stock movement and private cost in one secured tran
   const cost = await getDoc(doc(db, "stores", STORE, "privateFinanceInventory", "fabric-a|roll-1"));
   const finance = await getDoc(doc(db, "stores", STORE, "privateFinanceSales", "sale-rules-1"));
   assert.equal(sale.data().status, "posted");
-  assert.equal(sale.data().linesByMovementId.sale_sale-rules-1_0.quantity, 5);
+  assert.equal(sale.data().linesByMovementId["sale_sale-rules-1_0"].quantity, 5);
   assert.equal(balance.data().available, 7);
   assert.equal(cost.data().quantity, 7);
   assert.equal(finance.data().grossProfit, 10);
