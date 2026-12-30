@@ -114,3 +114,21 @@ test("employee cannot read manager-private sales cost or post a canonical invoic
     linesByMovementId: {}
   }));
 });
+
+test("manager restores a voided invoice with a linked outbound movement",async()=>{
+ const db=env.authenticatedContext("manager-1",{email:"manager@example.test",email_verified:true}).firestore();
+ const api=await import("firebase/firestore");
+ const service=createStoresSaleService(api,db,{uid:"manager-1",storeId:STORE,role:"manager",email:"manager@example.test",emailVerified:true});
+ await service.postSale({saleId:"sale-restore-rules",kind:"retail",lines:[{materialId:"fabric-a",rollId:"roll-1",quantity:5,salePrice:4}]});
+ await service.voidSale({saleId:"sale-restore-rules"});
+ const result=await service.restoreSale({saleId:"sale-restore-rules"});
+ assert.equal(result.status,"posted");
+ const sale=await getDoc(doc(db,"stores",STORE,"sales","sale-restore-rules"));
+ const balance=await getDoc(doc(db,"stores",STORE,"rollBalances","fabric-a|roll-1"));
+ const cost=await getDoc(doc(db,"stores",STORE,"privateFinanceInventory","fabric-a|roll-1"));
+ const movement=await getDoc(doc(db,"stores",STORE,"stockMovements","restore_sale-restore-rules_0"));
+ assert.equal(sale.data().status,"posted"); assert.equal(balance.data().available,7);
+ assert.equal(cost.data().remainingCostValue,14); assert.equal(movement.data().reason,"sale-restore-out");
+ const employeeDb=env.authenticatedContext("employee-1",{email:"employee@example.test",email_verified:true}).firestore();
+ await assertFails(updateDoc(doc(employeeDb,"stores",STORE,"sales","sale-restore-rules"),{status:"void"}));
+});
