@@ -10,7 +10,7 @@ const { chromium } = require("playwright");
   const posted = [];
   const restored = [];
   const voided = [];
-  const priceEdits = [];
+
   page.on("pageerror", error => errors.push(error.message));
   try {
     await page.setContent('<!doctype html><html lang="ar"><meta charset="utf-8"><body><main id="khushfaApp"></main></body></html>');
@@ -38,6 +38,7 @@ const { chromium } = require("playwright");
       window.__postedSales = [];
       window.__restoredSales = [];
       window.__voidedSales = [];
+      window.__priceEdits = [];
       window.__salesHistory = [
         { saleId: "sale_voided_1", status: "void", kind: "retail", customerName: "عميل تجريبي", total: 30, createdAt: Date.now() },
         { saleId: "sale_posted_1", status: "posted", kind: "retail", customerName: "عميل قائم", total: 20, createdAt: Date.now(), lines: [{ lineId: "1", materialId: "material-1", rollId: "roll-15", quantity: 5, salePrice: 4, lineTotal: 20 }] }
@@ -62,7 +63,7 @@ const { chromium } = require("playwright");
       window.KHUSHFA_STORES_SALE_PRICE_EDIT = {
         createStoresSalePriceEditService() {
           return { async editInvoiceLinePrice(args) {
-            priceEdits.push(args);
+            window.__priceEdits.push(args);
             const sale = window.__salesHistory.find(item => item.saleId === args.saleId);
             const line = sale.lines[args.lineIndex];
             const nextLineTotal = Math.round(line.quantity * args.newPrice * 100) / 100;
@@ -130,8 +131,7 @@ const { chromium } = require("playwright");
     await page.locator('[data-ms-price-input="0"]').fill("6");
     await page.locator('[data-ms-price-save="0"]').click();
     await page.getByText(/الإجمالي الجديد: 30/).waitFor();
-    assert.deepEqual(priceEdits.map(edit => ({ saleId: edit.saleId, lineIndex: edit.lineIndex, newPrice: edit.newPrice })),
-      [{ saleId: "sale_posted_1", lineIndex: 0, newPrice: 6 }]);
+    assert.deepEqual(await page.evaluate(() => window.__priceEdits.map(edit => ({ saleId: edit.saleId, lineIndex: edit.lineIndex, newPrice: edit.newPrice }))), [{ saleId: "sale_posted_1", lineIndex: 0, newPrice: 6 }]);
     await page.locator('[data-ms-restore="sale_voided_1"]').click();
     await page.getByText(/تمت استعادة الفاتورة sale_voided_1/).waitFor();
     await page.locator('[data-ms-restore="sale_voided_1"]').waitFor({ state: "detached" });
