@@ -8,7 +8,7 @@
  */
 import { planStoresSale } from "./stores-sale-plan.mjs";
 import { assertRollSalePlanCurrent } from "./roll-stock-ledger.mjs";
-import { planStoresSaleVoid } from "./stores-sale-state-plan.mjs";
+import { planStoresSaleVoid, planStoresSaleRestore } from "./stores-sale-state-plan.mjs";
 
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 const safeId = (value, code, max = 80) => {
@@ -274,7 +274,92 @@ export function createStoresSaleService(api, db, session) {
     });
   }
 
-  return Object.freeze({ postSale, voidSale });
+
+  async function restoreSale(args={}) {
+    const saleId=safeId(args.saleId,"invalid_store_sale_id",60);
+    const saleRef=ref("sales",saleId),financeRef=ref("privateFinanceSales",saleId);
+    const restoreOperationId="restore_"+saleId;
+    return api.runTransaction(db,async transaction=>{
+      const [saleSnap,financeSnap]=await Promise.all([transaction.get(saleRef),transaction.get(financeRef)]);
+      if(!saleSnap.exists()) fail("store_sale_not_found");
+      if(!financeSnap.exists()) fail("store_sale_private_finance_missing");
+      const sale=saleSnap.data(),finance=financeSnap.data();
+      if(sale.status!=="void") fail("store_sale_not_void");
+      if(sale.restoreOperationId) fail("store_sale_already_restored");
+      if(!Array.isArray(sale.reversalMovementIds)||sale.reversalMovementIds.length<1||
+         sale.reversalMovementIds.length>4||!sale.reversalLinesByMovementId||
+         typeof sale.reversalLinesByMovementId!=="object") fail("store_sale_reversal_links_invalid");
+      const keys=Object.keys(finance.rollCostBreakdown||{}).sort();
+      if(!keys.length||keys.length>4) fail("invalid_store_sale_cost_breakdown");
+      const entries=keys.map((key,index)=>{
+        const [materialId,rollId]=key.split("|");
+        if(!materialId||!rollId||key!==materialId+"|"+rollId) fail("invalid_store_sale_cost_key");
+        const original=Object.entries(sale.linesByMovementId||{}).filter(([,line])=>line?.materialId===materialId&&line?.rollId===rollId);
+        const reversal=Object.entries(sale.reversalLinesByMovementId).filter(([,line])=>line?.materialId===materialId&&line?.rollId===rollId);
+        if(original.length!==1||reversal.length!==1) fail("store_sale_reversal_link_mismatch");
+        const [originalMovementId,originalLine]=original[0],[reversalMovementId,reversalLine]=reversal[0];
+        const quantity=Number(finance.rollCostBreakdown[key]?.quantity);
+        if(!sale.movementIds?.includes(originalMovementId)||!sale.reversalMovementIds.includes(reversalMovementId)||
+           Number(originalLine.quantity)!==quantity||Number(reversalLine.quantity)!==quantity)
+          fail("store_sale_reversal_link_mismatch");
+        const movementId="restore_"+saleId+"_"+index;
+        return {key,materialId,rollId,originalMovementId,reversalMovementId,
+          balance:ref("rollBalances",key),cost:ref("privateFinanceInventory",key),
+          originalMovement:ref("stockMovements",originalMovementId),
+          reversalMovement:ref("stockMovements",reversalMovementId),movementId,
+          movement:ref("stockMovements",movementId)};
+      });
+      const [balanceSnaps,costSnaps,originalSnaps,reversalSnaps,restoreSnaps]=await Promise.all([
+        Promise.all(entries.map(x=>transaction.get(x.balance))),Promise.all(entries.map(x=>transaction.get(x.cost))),
+        Promise.all(entries.map(x=>transaction.get(x.originalMovement))),Promise.all(entries.map(x=>transaction.get(x.reversalMovement))),
+        Promise.all(entries.map(x=>transaction.get(x.movement)))]);
+      if(restoreSnaps.some(x=>x.exists())) fail("store_sale_restore_movement_already_exists");
+      const balances=Object.create(null),costs=Object.create(null);
+      for(let i=0;i<entries.length;i++){
+        const e=entries[i];
+        if(!balanceSnaps[i].exists()||!costSnaps[i].exists()||!originalSnaps[i].exists()||!reversalSnaps[i].exists())
+          fail("store_sale_restore_roll_state_missing");
+        const original=originalSnaps[i].data(),reversal=reversalSnaps[i].data();
+        if(original.reason!=="sale-out"||original.type!=="out"||original.operationId!==saleId||
+           original.materialId!==e.materialId||original.rollId!==e.rollId||
+           reversal.reason!=="sale-void-in"||reversal.type!=="in"||reversal.saleId!==saleId||
+           reversal.materialId!==e.materialId||reversal.rollId!==e.rollId||
+           Number(reversal.quantity)!==Number(original.quantity)) fail("store_sale_reversal_movement_invalid");
+        const balance=balanceSnaps[i].data();
+        balances[e.key]={available:Number(balance.available),revision:balance.revision};
+        costs[e.key]=costSnaps[i].data();
+      }
+      const plan=planStoresSaleRestore({sale,finance,balances,costs,actorUid:session.uid,
+        createdAt:Date.now(),operationId:restoreOperationId});
+      const stamp=api.serverTimestamp(),restoreMovementIds=[],restoreLinesByMovementId=Object.create(null);
+      for(const update of plan.stockUpdates){
+        const e=entries.find(x=>x.key===update.key);
+        restoreMovementIds.push(e.movementId);
+        restoreLinesByMovementId[e.movementId]={originalMovementId:e.originalMovementId,
+          reversalMovementId:e.reversalMovementId,materialId:update.materialId,rollId:update.rollId,
+          quantity:update.quantity,balanceDocumentId:update.key,previousAvailable:update.previousAvailable,
+          nextAvailable:update.nextAvailable,revision:update.nextRevision};
+      }
+      transaction.update(saleRef,{status:"posted",updatedAt:stamp,restoreOperationId,
+        restoredAt:stamp,restoredBy:session.uid,restoreMovementIds,restoreLinesByMovementId});
+      for(const update of plan.stockUpdates){
+        const e=entries.find(x=>x.key===update.key),costUpdate=plan.costUpdates.find(x=>x.key===update.key);
+        transaction.update(e.balance,{available:update.nextAvailable,revision:update.nextRevision,
+          updatedAt:stamp,updatedBy:session.uid,lastMovementId:e.movementId});
+        transaction.update(e.cost,{quantity:costUpdate.quantity,remainingCostValue:costUpdate.remainingCostValue,
+          averageUnitCost:costUpdate.averageUnitCost,revision:costUpdate.revision,updatedAt:stamp,updatedBy:session.uid});
+        transaction.set(e.movement,{movementId:e.movementId,operationId:restoreOperationId,saleId,
+          balanceDocumentId:update.key,materialId:update.materialId,rollId:update.rollId,type:"out",
+          quantity:update.quantity,previousAvailable:update.previousAvailable,nextAvailable:update.nextAvailable,
+          revision:update.nextRevision,reason:"sale-restore-out",actorUid:session.uid,createdAt:stamp});
+      }
+      return Object.freeze({saleId,status:"posted",restoreMovementCount:plan.stockUpdates.length,
+        deductedQuantity:plan.stockUpdates.reduce((sum,x)=>sum+x.quantity,0),
+        restoredCostValue:plan.costUpdates.reduce((sum,x)=>sum+x.restoredCostValue,0)});
+    });
+  }
+
+  return Object.freeze({ postSale, voidSale, restoreSale });
 }
 
 if (typeof window !== "undefined") {
