@@ -584,8 +584,12 @@ service cloud.firestore {
           'saleId', 'actorUid', 'costOfGoods', 'grossProfit', 'revenue', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasOnly([
-          'saleId', 'actorUid', 'costOfGoods', 'grossProfit', 'revenue', 'createdAt', 'updatedAt'
+          'saleId', 'actorUid', 'costOfGoods', 'grossProfit', 'revenue',
+          'rollCostBreakdown', 'createdAt', 'updatedAt'
         ])
+        && request.resource.data.rollCostBreakdown is map
+        && request.resource.data.rollCostBreakdown.keys().size() >= 1
+        && request.resource.data.rollCostBreakdown.keys().size() <= 4
         && request.resource.data.saleId == saleId
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.costOfGoods is number
