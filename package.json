@@ -45,7 +45,8 @@
     "test:stores-sale-rules": "firebase emulators:exec --config firebase.stores-measurements.test.json --only firestore --project demo-khushfa-stores-sale \"node --test tests/stores-sale-firestore.rules.test.mjs\"",
     "test:manager-sales-browser": "node .github/tests/manager-sales-browser.cjs",
     "test:stores-sale-state-plan": "node --test workers/employee-gateway/test/stores-sale-state-plan.test.mjs",
-    "test:stores-sale-void-firestore": "node --test workers/employee-gateway/test/stores-sale-firestore.test.mjs"
+    "test:stores-sale-void-firestore": "node --test workers/employee-gateway/test/stores-sale-firestore.test.mjs",
+    "test:stores-sale-restore-firestore": "node --test workers/employee-gateway/test/stores-sale-firestore.test.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
