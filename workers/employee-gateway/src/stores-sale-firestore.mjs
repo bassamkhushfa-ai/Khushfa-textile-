@@ -8,6 +8,7 @@
  */
 import { planStoresSale } from "./stores-sale-plan.mjs";
 import { assertRollSalePlanCurrent } from "./roll-stock-ledger.mjs";
+import { planStoresSaleVoid } from "./stores-sale-state-plan.mjs";
 
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 const safeId = (value, code, max = 80) => {
@@ -177,7 +178,103 @@ export function createStoresSaleService(api, db, session) {
     });
   }
 
-  return Object.freeze({ postSale });
+
+  async function voidSale(args = {}) {
+    const saleId = safeId(args.saleId, "invalid_store_sale_id", 60);
+    const saleRef = ref("sales", saleId);
+    const financeRef = ref("privateFinanceSales", saleId);
+    const voidOperationId = "void_" + saleId;
+    return api.runTransaction(db, async transaction => {
+      const [saleSnap, financeSnap] = await Promise.all([transaction.get(saleRef), transaction.get(financeRef)]);
+      if (!saleSnap.exists()) fail("store_sale_not_found");
+      if (!financeSnap.exists()) fail("store_sale_private_finance_missing");
+      const sale = saleSnap.data(), finance = financeSnap.data();
+      if (sale.status === "void") fail("store_sale_already_void");
+      if (sale.status !== "posted") fail("store_sale_not_posted");
+      if (!Array.isArray(sale.movementIds) || sale.movementIds.length < 1 ||
+          sale.movementIds.length > 4 || !sale.linesByMovementId || typeof sale.linesByMovementId !== "object") {
+        fail("store_sale_movement_links_invalid");
+      }
+      const keys = Object.keys(finance.rollCostBreakdown || {}).sort();
+      if (!keys.length || keys.length > 4) fail("invalid_store_sale_cost_breakdown");
+      const entries = keys.map((key, index) => {
+        const [materialId, rollId] = key.split("|");
+        if (!materialId || !rollId || key !== materialId + "|" + rollId) fail("invalid_store_sale_cost_key");
+        const original = Object.entries(sale.linesByMovementId)
+          .filter(([, line]) => line?.materialId === materialId && line?.rollId === rollId);
+        if (original.length !== 1) fail("store_sale_original_movement_link_missing");
+        const [originalMovementId, originalLine] = original[0];
+        if (!sale.movementIds.includes(originalMovementId) ||
+            Number(originalLine.quantity) !== Number(finance.rollCostBreakdown[key]?.quantity)) {
+          fail("store_sale_original_movement_link_mismatch");
+        }
+        const movementId = "void_" + saleId + "_" + index;
+        return { key, materialId, rollId, originalMovementId, originalLine, movementId,
+          balance: ref("rollBalances", key), cost: ref("privateFinanceInventory", key),
+          originalMovement: ref("stockMovements", originalMovementId),
+          movement: ref("stockMovements", movementId) };
+      });
+      const [balanceSnaps, costSnaps, originalSnaps, reversalSnaps] = await Promise.all([
+        Promise.all(entries.map(x => transaction.get(x.balance))),
+        Promise.all(entries.map(x => transaction.get(x.cost))),
+        Promise.all(entries.map(x => transaction.get(x.originalMovement))),
+        Promise.all(entries.map(x => transaction.get(x.movement)))
+      ]);
+      if (reversalSnaps.some(x => x.exists())) fail("store_sale_void_movement_already_exists");
+      const balances = Object.create(null), costs = Object.create(null);
+      for (let i = 0; i < entries.length; i += 1) {
+        const entry = entries[i];
+        if (!balanceSnaps[i].exists() || !costSnaps[i].exists() || !originalSnaps[i].exists()) {
+          fail("store_sale_void_roll_state_missing");
+        }
+        const originalMovement = originalSnaps[i].data();
+        if (originalMovement.reason !== "sale-out" || originalMovement.type !== "out" ||
+            originalMovement.operationId !== saleId || originalMovement.materialId !== entry.materialId ||
+            originalMovement.rollId !== entry.rollId ||
+            Number(originalMovement.quantity) !== Number(entry.originalLine.quantity)) {
+          fail("store_sale_original_movement_invalid");
+        }
+        const balance = balanceSnaps[i].data();
+        balances[entry.key] = { available: Number(balance.available), revision: balance.revision };
+        costs[entry.key] = costSnaps[i].data();
+      }
+      const plan = planStoresSaleVoid({ sale, finance, balances, costs, actorUid: session.uid,
+        createdAt: Date.now(), operationId: voidOperationId });
+      const stamp = api.serverTimestamp();
+      const reversalMovementIds = [], reversalLinesByMovementId = Object.create(null);
+      for (const update of plan.stockUpdates) {
+        const entry = entries.find(x => x.key === update.key);
+        reversalMovementIds.push(entry.movementId);
+        reversalLinesByMovementId[entry.movementId] = {
+          originalMovementId: entry.originalMovementId, materialId: update.materialId,
+          rollId: update.rollId, quantity: update.quantity, balanceDocumentId: update.key,
+          previousAvailable: update.previousAvailable, nextAvailable: update.nextAvailable,
+          revision: update.nextRevision
+        };
+      }
+      transaction.update(saleRef, { status: "void", updatedAt: stamp, voidOperationId,
+        voidedAt: stamp, voidedBy: session.uid, reversalMovementIds, reversalLinesByMovementId });
+      for (const update of plan.stockUpdates) {
+        const entry = entries.find(x => x.key === update.key);
+        const costUpdate = plan.costUpdates.find(x => x.key === update.key);
+        transaction.update(entry.balance, { available: update.nextAvailable, revision: update.nextRevision,
+          updatedAt: stamp, updatedBy: session.uid, lastMovementId: entry.movementId });
+        transaction.update(entry.cost, { quantity: costUpdate.quantity,
+          remainingCostValue: costUpdate.remainingCostValue, averageUnitCost: costUpdate.averageUnitCost,
+          revision: costUpdate.revision, updatedAt: stamp, updatedBy: session.uid });
+        transaction.set(entry.movement, { movementId: entry.movementId, operationId: voidOperationId,
+          saleId, balanceDocumentId: update.key, materialId: update.materialId, rollId: update.rollId,
+          type: "in", quantity: update.quantity, previousAvailable: update.previousAvailable,
+          nextAvailable: update.nextAvailable, revision: update.nextRevision,
+          reason: "sale-void-in", actorUid: session.uid, createdAt: stamp });
+      }
+      return Object.freeze({ saleId, status: "void", reversalMovementCount: plan.stockUpdates.length,
+        restoredQuantity: plan.stockUpdates.reduce((sum, x) => sum + x.quantity, 0),
+        restoredCostValue: plan.costUpdates.reduce((sum, x) => sum + x.restoredCostValue, 0) });
+    });
+  }
+
+  return Object.freeze({ postSale, voidSale });
 }
 
 if (typeof window !== "undefined") {
