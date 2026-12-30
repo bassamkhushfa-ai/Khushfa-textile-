@@ -353,7 +353,7 @@ service cloud.firestore {
         && request.resource.data.quantity is number
         && ((request.resource.data.type == 'adj' && request.resource.data.quantity != 0)
           || (request.resource.data.type in ['in', 'out'] && request.resource.data.quantity > 0))
-        && request.resource.data.reason in ['opening-stocktake', 'manual-stock-in', 'manual-stock-out', 'manual-stock-adjustment', 'purchase-in', 'sale-out', 'sale-void-in']
+        && request.resource.data.reason in ['opening-stocktake', 'manual-stock-in', 'manual-stock-out', 'manual-stock-adjustment', 'purchase-in', 'sale-out', 'sale-void-in', 'sale-restore-out']
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.createdAt is timestamp
         && existsAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId))
