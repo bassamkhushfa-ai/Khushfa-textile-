@@ -133,6 +133,10 @@ on:
       - "workers/employee-gateway/test/stores-sale-plan.test.mjs"
       - "workers/employee-gateway/src/stores-sale-price-edit-plan.mjs"
       - "workers/employee-gateway/test/stores-sale-price-edit-plan.test.mjs"
+      - "workers/employee-gateway/src/stores-sale-price-edit-firestore.mjs"
+      - "workers/employee-gateway/test/stores-sale-price-edit-firestore.test.mjs"
+      - "workers/employee-gateway/src/stores-sale-price-edit-firestore.mjs"
+      - "workers/employee-gateway/test/stores-sale-price-edit-firestore.test.mjs"
       - "workers/employee-gateway/src/stores-customer-account-firestore.mjs"
       - "workers/employee-gateway/test/stores-customer-account-firestore.test.mjs"
       - "security/firestore.stores-measurements.rules"
@@ -355,6 +359,8 @@ jobs:
         run: npm run test:stores-sale-plan
       - name: Run audited invoice price edit planner tests
         run: npm run test:stores-sale-price-edit-plan
+      - name: Run atomic invoice price edit service tests
+        run: npm run test:stores-sale-price-edit-firestore
       - name: Run stores sale void reversal planner tests
         run: npm run test:stores-sale-state-plan
       - name: Run stores-native sale transaction tests
