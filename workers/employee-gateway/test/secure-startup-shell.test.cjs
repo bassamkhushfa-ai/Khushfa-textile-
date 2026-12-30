@@ -103,6 +103,10 @@ test("employee app is loaded only after trusted membership resolution and never 
   assert.ok(membershipCheck > 0 && employeeCall > membershipCheck);
   assert.ok(ownerStart > membershipCheck);
   assert.ok(startup.includes("window.KHUSHFA_FIREBASE = Object.freeze"));
+  assert.ok(employeeBody.includes("storeId: membership.workspaceId"));
+  assert.ok(employeeBody.includes("emailVerified: true"));
+  assert.ok(employeeBody.includes("KHUSHFA_STORES_SALE_PRICE_EDIT"));
+  assert.ok(employeeBody.includes('js/employee-invoice-prices.js'));
   assert.ok(startup.includes("role: \"employee\""));
 });
 
