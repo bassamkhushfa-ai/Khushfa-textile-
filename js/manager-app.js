@@ -363,7 +363,8 @@
       }
     };
   }
-  function sales(){var v=build('<div class="panel"><h2>المبيعات</h2><p class="muted">فاتورة مبيع مرتبطة بدليل المواد والرولات في مساحة المتجر الجديدة.</p></div><div id="manager-sales-root"></div>');var target=v.body.querySelector("#manager-sales-root");if(!root.KHUSHFA_MANAGER_SALES||typeof root.KHUSHFA_MANAGER_SALES.render!=="function"){target.innerHTML='<div class="stock-note">واجهة البيع غير جاهزة. أعد تحميل التطبيق بعد التحقق من الاتصال.</div>';return;}root.KHUSHFA_MANAGER_SALES.render(target);}\n  function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else if(page==="stocktake")stocktake();else if(page==="catalog")catalog();else if(page==="purchase")purchase();else if(page==="sales")sales();else home();}
+  function sales(){var v=build('<div class="panel"><h2>المبيعات</h2><p class="muted">فاتورة مبيع مرتبطة بدليل المواد والرولات في مساحة المتجر الجديدة.</p></div><div id="manager-sales-root"></div>');var target=v.body.querySelector("#manager-sales-root");if(!root.KHUSHFA_MANAGER_SALES||typeof root.KHUSHFA_MANAGER_SALES.render!=="function"){target.innerHTML='<div class="stock-note">واجهة البيع غير جاهزة. أعد تحميل التطبيق بعد التحقق من الاتصال.</div>';return;}root.KHUSHFA_MANAGER_SALES.render(target);}
+  function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else if(page==="stocktake")stocktake();else if(page==="catalog")catalog();else if(page==="purchase")purchase();else if(page==="sales")sales();else home();}
   root.KhushfaManagerApp=Object.freeze({render:render,calculations:U,rollerProducts:ROLLER_PRODUCTS});
   render();
 })(window);
