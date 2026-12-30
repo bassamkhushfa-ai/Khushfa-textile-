@@ -153,6 +153,8 @@ on:
       - main
     paths:
       - "workers/employee-gateway/src/stores-sale-firestore.mjs"
+      - "workers/employee-gateway/src/stores-customer-account-plan.mjs"
+      - "workers/employee-gateway/test/stores-customer-account-plan.test.mjs"
       - "workers/employee-gateway/src/stores-sale-state-plan.mjs"
       - "workers/employee-gateway/test/stores-sale-firestore.test.mjs"
       - "tests/stores-sale-firestore.rules.test.mjs"
