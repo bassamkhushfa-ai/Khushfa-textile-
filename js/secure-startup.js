@@ -292,7 +292,6 @@
     });
     var scripts = mode === "warehouse" ? ["khushfa-wh-sales.js"] : [
       "js/measurement-utils.js",
-      "js/measurement-records.js",
       "js/manager-app.js",
       "js/manager-sale-requests.js",
       "js/manager-sales.js"
