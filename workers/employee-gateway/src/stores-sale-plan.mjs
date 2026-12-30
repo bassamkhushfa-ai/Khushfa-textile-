@@ -72,9 +72,7 @@ export function planStoresSale({ saleId, kind, actorUid, createdAt, customerName
     rollCostBreakdown[cost.key] = Object.freeze({
       materialId,
       rollId: rollParts.join("|"),
-      quantity: cost.quantity + normalizedLines
-        .filter(line => line.materialId === materialId && line.rollId === rollParts.join("|"))
-        .reduce((sum, line) => sum + line.quantity, 0),
+      quantity: stockUpdates.find(stock => stock.key === cost.key).quantity,
       deductedCostValue: cost.deductedCostValue,
       unitCostAtDeduction: cost.unitCostAtDeduction
     });
