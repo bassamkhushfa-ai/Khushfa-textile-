@@ -10,6 +10,7 @@ const { chromium } = require("playwright");
   const posted = [];
   const restored = [];
   const voided = [];
+  const priceEdits = [];
   page.on("pageerror", error => errors.push(error.message));
   try {
     await page.setContent('<!doctype html><html lang="ar"><meta charset="utf-8"><body><main id="khushfaApp"></main></body></html>');
@@ -37,7 +38,10 @@ const { chromium } = require("playwright");
       window.__postedSales = [];
       window.__restoredSales = [];
       window.__voidedSales = [];
-      window.__salesHistory = [{ saleId: "sale_voided_1", status: "void", kind: "retail", customerName: "عميل تجريبي", total: 30, createdAt: Date.now() }];
+      window.__salesHistory = [
+        { saleId: "sale_voided_1", status: "void", kind: "retail", customerName: "عميل تجريبي", total: 30, createdAt: Date.now() },
+        { saleId: "sale_posted_1", status: "posted", kind: "retail", customerName: "عميل قائم", total: 20, createdAt: Date.now(), lines: [{ lineId: "1", materialId: "material-1", rollId: "roll-15", quantity: 5, salePrice: 4, lineTotal: 20 }] }
+      ];
       window.confirm = () => true;
       window.KHUSHFA_STORES_CATALOG = {
         createStoresCatalogService() { return { async listCatalog() { return JSON.parse(JSON.stringify(catalog)); } }; }
@@ -53,6 +57,22 @@ const { chromium } = require("playwright");
               return { accountId: account.id, name: account.name, balance: account.balance };
             }
           };
+        }
+      };
+      window.KHUSHFA_STORES_SALE_PRICE_EDIT = {
+        createStoresSalePriceEditService() {
+          return { async editInvoiceLinePrice(args) {
+            priceEdits.push(args);
+            const sale = window.__salesHistory.find(item => item.saleId === args.saleId);
+            const line = sale.lines[args.lineIndex];
+            const nextLineTotal = Math.round(line.quantity * args.newPrice * 100) / 100;
+            const delta = nextLineTotal - line.lineTotal;
+            sale.priceOverrides = sale.priceOverrides || {};
+            sale.priceOverrides[line.lineId] = { salePrice: args.newPrice, lineTotal: nextLineTotal };
+            sale.total += delta; line.lineTotal = nextLineTotal;
+            if (sale.customerAccountId) sale.outstandingAmount += delta;
+            return { saleId: sale.saleId, total: sale.total, outstandingAmount: sale.outstandingAmount };
+          } };
         }
       };
       window.KHUSHFA_STORES_SALE = {
@@ -106,6 +126,12 @@ const { chromium } = require("playwright");
     assert.equal(sale.kind, "retail");
     assert.equal(sale.lines.length, 1);
     assert.deepEqual(sale.lines[0], { materialId: "material-1", rollId: "roll-10", quantity: 7.5, salePrice: 5 });
+    await page.locator('[data-ms-edit-prices="sale_posted_1"]').click();
+    await page.locator('[data-ms-price-input="0"]').fill("6");
+    await page.locator('[data-ms-price-save="0"]').click();
+    await page.getByText(/الإجمالي الجديد: 30/).waitFor();
+    assert.deepEqual(priceEdits.map(edit => ({ saleId: edit.saleId, lineIndex: edit.lineIndex, newPrice: edit.newPrice })),
+      [{ saleId: "sale_posted_1", lineIndex: 0, newPrice: 6 }]);
     await page.locator('[data-ms-restore="sale_voided_1"]').click();
     await page.getByText(/تمت استعادة الفاتورة sale_voided_1/).waitFor();
     await page.locator('[data-ms-restore="sale_voided_1"]').waitFor({ state: "detached" });
@@ -169,6 +195,7 @@ const { chromium } = require("playwright");
     console.log("PASS: manager sales group → material → manually selected roll flow");
     console.log("PASS: selected-roll quantity limit prevents posting an oversell");
     console.log("PASS: successful sale payload preserves the selected roll and quantity");
+    console.log("PASS: manager can edit a saved invoice line price without changing stock");
     console.log("PASS: posted invoice can be voided and its stock is restored by the service");
     console.log("PASS: voided invoice can then be restored and deducted again by the service");
     console.log("PASS: mobile and desktop sales layouts fit without horizontal overflow");
