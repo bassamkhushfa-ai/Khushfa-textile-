@@ -23,7 +23,8 @@
     var context=root.KHUSHFA_FIREBASE, catalogModule=root.KHUSHFA_STORES_CATALOG, saleModule=root.KHUSHFA_STORES_SALE;
     if(!container) throw new Error("manager_sales_container_missing");
     container.innerHTML='<section class="panel"><h2>فاتورة مبيع جديدة</h2><p class="muted">اختر المجموعة ثم المادة ثم رقم الرول يدوياً. لا يتم توزيع الكمية تلقائياً على رولات أخرى.</p></section>'+
-      '<section class="panel" style="margin-top:12px"><div class="grid"><div><label>نوع البيع</label><select id="ms-kind"><option value="retail">مفرق</option><option value="wholesale">جملة</option></select></div><div><label>اسم الزبون</label><input id="ms-customer" maxlength="120" placeholder="اختياري"></div></div><div id="ms-lines"></div><div class="actions"><button class="btn alt" id="ms-add" type="button">+ إضافة مادة</button><button class="btn" id="ms-submit" type="button">حفظ الفاتورة وخصم المخزون</button></div><div id="ms-status" class="result" role="status">جارٍ تحميل المواد والرولات...</div></section>'+\n      '<section class="panel" style="margin-top:12px"><h2>سجل الفواتير</h2><div id="ms-history" class="muted">جارٍ تحميل الفواتير...</div></section>';
+      '<section class="panel" style="margin-top:12px"><div class="grid"><div><label>نوع البيع</label><select id="ms-kind"><option value="retail">مفرق</option><option value="wholesale">جملة</option></select></div><div><label>اسم الزبون</label><input id="ms-customer" maxlength="120" placeholder="اختياري"></div></div><div id="ms-lines"></div><div class="actions"><button class="btn alt" id="ms-add" type="button">+ إضافة مادة</button><button class="btn" id="ms-submit" type="button">حفظ الفاتورة وخصم المخزون</button></div><div id="ms-status" class="result" role="status">جارٍ تحميل المواد والرولات...</div></section>'+
+      '<section class="panel" style="margin-top:12px"><h2>سجل الفواتير</h2><div id="ms-history" class="muted">جارٍ تحميل الفواتير...</div></section>';
     var linesNode=container.querySelector("#ms-lines"), status=container.querySelector("#ms-status"), submit=container.querySelector("#ms-submit"), historyNode=container.querySelector("#ms-history");
     var lines=[{groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""}], catalog={groups:[],materials:[],rollBalances:[]}, busy=false, historyBusy=false;
     var ready=context&&context.firestoreApi&&context.db&&context.managerSession&&catalogModule&&saleModule&&typeof saleModule.createStoresSaleService==="function";
@@ -128,7 +129,8 @@
       }catch(error){status.textContent="لم تُحفظ الفاتورة ولم يُعتمد الخصم: "+(error&&error.code||error&&error.message||"خطأ غير معروف");}
       busy=false;submit.disabled=false;
     });
-    loadHistory();\n    catalogService.listCatalog().then(function(data){
+    loadHistory();
+    catalogService.listCatalog().then(function(data){
       catalog=data;catalog.groups=catalog.groups.filter(function(g){return g.active===true;});catalog.materials=catalog.materials.filter(function(m){return m.active===true;});
       status.textContent=catalog.groups.length?"اختر المجموعة لبدء الفاتورة.":"لا توجد مجموعات ومواد بعد. أنشئها من قسم المجموعات والمواد ثم أعد فتح البيع.";
       drawLines();
