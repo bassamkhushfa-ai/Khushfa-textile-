@@ -837,7 +837,7 @@ service cloud.firestore {
     }
 
     match /stores/{storeId}/sales/{saleId} {
-      allow get, list: if isVerifiedStoreManager(storeId);
+      allow get, list: if isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId);
       allow create: if isVerifiedStoreManager(storeId)
         && request.resource.data.keys().hasAll([
           'saleId', 'kind', 'actorUid', 'createdAt', 'updatedAt',
@@ -945,7 +945,9 @@ service cloud.firestore {
           && (!('customerAccountId' in resource.data)
             || (request.resource.data.restoreOperationId is string
               && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.restoreOperationId)).data.accountId == resource.data.customerAccountId
-              && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.restoreOperationId)).data.amount == resource.data.outstandingAmount)));
+              && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.restoreOperationId)).data.amount == resource.data.outstandingAmount)))
+        || ((isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId))
+          && validStoresSalePriceEdit(storeId, saleId));
       allow delete: if false;
     }
 
@@ -975,7 +977,21 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(saleId))
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(saleId)).data.total == request.resource.data.revenue
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(saleId)).data.actorUid == request.auth.uid;
-      allow update, delete: if false;
+      allow update: if (isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'revenue', 'grossProfit', 'updatedAt', 'lastPriceEditId'
+        ])
+        && request.resource.data.costOfGoods == resource.data.costOfGoods
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.lastPriceEditId is string
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/priceEdits/$(request.resource.data.lastPriceEditId)).data.saleId == saleId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/priceEdits/$(request.resource.data.lastPriceEditId)).data.actorUid == request.auth.uid
+        && request.resource.data.revenue == resource.data.revenue
+          + getAfter(/databases/$(database)/documents/stores/$(storeId)/priceEdits/$(request.resource.data.lastPriceEditId)).data.deltaTotal
+        && request.resource.data.grossProfit == resource.data.grossProfit
+          + getAfter(/databases/$(database)/documents/stores/$(storeId)/priceEdits/$(request.resource.data.lastPriceEditId)).data.deltaTotal
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(saleId)).data.total == request.resource.data.revenue;
+      allow delete: if false;
     }
 
     match /stores/{storeId}/{document=**} {
