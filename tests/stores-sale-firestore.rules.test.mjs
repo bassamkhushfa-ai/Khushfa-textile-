@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { createStoresSaleService } from "../workers/employee-gateway/src/stores-sale-firestore.mjs";
 
 const PROJECT_ID = "demo-khushfa-stores-sale";
@@ -70,6 +70,35 @@ test("manager posts invoice, stock movement and private cost in one secured tran
   assert.equal(balance.data().available, 7);
   assert.equal(cost.data().quantity, 7);
   assert.equal(finance.data().grossProfit, 10);
+});
+
+test("manager voids a sale with linked reversal movement; employee cannot void", async () => {
+  const db = env.authenticatedContext("manager-1", {
+    email: "manager@example.test", email_verified: true
+  }).firestore();
+  const api = await import("firebase/firestore");
+  const service = createStoresSaleService(api, db, {
+    uid: "manager-1", storeId: STORE, role: "manager",
+    email: "manager@example.test", emailVerified: true
+  });
+  await service.postSale({ saleId: "sale-void-rules", kind: "retail",
+    lines: [{ materialId: "fabric-a", rollId: "roll-1", quantity: 5, salePrice: 4 }] });
+  const result = await service.voidSale({ saleId: "sale-void-rules" });
+  assert.equal(result.status, "void");
+  const sale = await getDoc(doc(db, "stores", STORE, "sales", "sale-void-rules"));
+  const balance = await getDoc(doc(db, "stores", STORE, "rollBalances", "fabric-a|roll-1"));
+  const cost = await getDoc(doc(db, "stores", STORE, "privateFinanceInventory", "fabric-a|roll-1"));
+  const reversal = await getDoc(doc(db, "stores", STORE, "stockMovements", "void_sale-void-rules_0"));
+  assert.equal(sale.data().status, "void");
+  assert.equal(balance.data().available, 12);
+  assert.equal(cost.data().remainingCostValue, 24);
+  assert.equal(reversal.data().reason, "sale-void-in");
+  const employeeDb = env.authenticatedContext("employee-1", {
+    email: "employee@example.test", email_verified: true
+  }).firestore();
+  await assertFails(updateDoc(doc(employeeDb, "stores", STORE, "sales", "sale-void-rules"), {
+    status: "void", voidedBy: "employee-1"
+  }));
 });
 
 test("employee cannot read manager-private sales cost or post a canonical invoice", async () => {
