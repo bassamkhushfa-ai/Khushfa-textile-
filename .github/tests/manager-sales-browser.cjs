@@ -87,6 +87,7 @@ const { chromium } = require("playwright");
     assert.deepEqual(sale.lines[0], { materialId: "material-1", rollId: "roll-10", quantity: 7.5, salePrice: 5 });
     await page.locator('[data-ms-restore="sale_voided_1"]').click();
     await page.getByText(/تمت استعادة الفاتورة sale_voided_1/).waitFor();
+    await page.locator('[data-ms-restore="sale_voided_1"]').waitFor({ state: "detached" });
     assert.deepEqual(await page.evaluate(() => window.__restoredSales), ["sale_voided_1"]);
     assert.equal(await page.locator('[data-ms-restore="sale_voided_1"]').count(), 0, "restored invoice should no longer show restore action");
 
