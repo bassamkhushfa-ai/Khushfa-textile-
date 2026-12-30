@@ -604,6 +604,38 @@ service cloud.firestore {
 
 
 
+    // Customer credit accounts: employees can read active account data for invoice selection.
+    // Only managers create or alter account records; invoice-linked balance changes
+    // will be introduced with their own audited transaction contract.
+    match /stores/{storeId}/customerAccounts/{accountId} {
+      allow get, list: if isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'accountId', 'name', 'phone', 'currency', 'openingBalance',
+          'balance', 'revision', 'status', 'createdAt', 'updatedAt', 'createdBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'accountId', 'name', 'phone', 'currency', 'openingBalance',
+          'balance', 'revision', 'status', 'createdAt', 'updatedAt', 'createdBy'
+        ])
+        && request.resource.data.accountId == accountId
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() <= 40
+        && request.resource.data.currency == 'USD'
+        && request.resource.data.openingBalance is number
+        && request.resource.data.openingBalance >= 0
+        && request.resource.data.balance == request.resource.data.openingBalance
+        && request.resource.data.revision == 1
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
     match /stores/{storeId}/sales/{saleId} {
       allow get, list: if isVerifiedStoreManager(storeId);
       allow create: if isVerifiedStoreManager(storeId)
