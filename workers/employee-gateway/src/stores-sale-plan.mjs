@@ -66,8 +66,22 @@ export function planStoresSale({ saleId, kind, actorUid, createdAt, customerName
     saleId: id, kind, actorUid: actor, createdAt, customerName: customer,
     status: "posted", total, lines: Object.freeze(normalizedLines)
   });
+  const rollCostBreakdown = Object.create(null);
+  for (const cost of costUpdates) {
+    const [materialId, ...rollParts] = cost.key.split("|");
+    rollCostBreakdown[cost.key] = Object.freeze({
+      materialId,
+      rollId: rollParts.join("|"),
+      quantity: cost.quantity + normalizedLines
+        .filter(line => line.materialId === materialId && line.rollId === rollParts.join("|"))
+        .reduce((sum, line) => sum + line.quantity, 0),
+      deductedCostValue: cost.deductedCostValue,
+      unitCostAtDeduction: cost.unitCostAtDeduction
+    });
+  }
   const privateFinanceDocument = Object.freeze({
     saleId: id, costOfGoods, grossProfit: profit, revenue: total,
+    rollCostBreakdown: Object.freeze(rollCostBreakdown),
     createdAt, actorUid: actor
   });
   return Object.freeze({
