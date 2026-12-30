@@ -193,3 +193,28 @@ test("manager posts wholesale invoice with customer-account balance and immutabl
   assert.equal(rows.size,1);
   assert.equal(rows.docs[0].data().amount,13);
 });
+
+
+test("void and restore update linked customer account with reversal and reapplication ledger records", async () => {
+  const db=env.authenticatedContext("manager-1",{email:"manager@example.test",email_verified:true}).firestore();
+  const api=await import("firebase/firestore");
+  await setDoc(doc(db,"stores",STORE,"customerAccounts","customer-void-rules"),{
+    accountId:"customer-void-rules",name:"عميل",phone:"",currency:"USD",
+    openingBalance:10,balance:10,revision:1,status:"active",
+    createdAt:new Date(),updatedAt:new Date(),createdBy:"manager-1"
+  });
+  const service=createStoresSaleService(api,db,{
+    uid:"manager-1",storeId:STORE,role:"manager",email:"manager@example.test",emailVerified:true
+  });
+  await service.postSale({saleId:"sale-credit-void-rules",kind:"wholesale",
+    customerAccountId:"customer-void-rules",paidAmount:5,discountAmount:2,
+    lines:[{materialId:"fabric-a",rollId:"roll-1",quantity:5,salePrice:4}]});
+  const voided=await service.voidSale({saleId:"sale-credit-void-rules"});
+  assert.equal(voided.accountBalance,10);
+  const voidEntry=await getDoc(doc(db,"stores",STORE,"customerAccountEntries","void_sale-credit-void-rules"));
+  assert.equal(voidEntry.data().amount,-13);
+  const restored=await service.restoreSale({saleId:"sale-credit-void-rules"});
+  assert.equal(restored.accountBalance,23);
+  const restoreEntry=await getDoc(doc(db,"stores",STORE,"customerAccountEntries","restore_sale-credit-void-rules"));
+  assert.equal(restoreEntry.data().amount,13);
+});
