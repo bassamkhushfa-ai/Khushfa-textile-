@@ -309,12 +309,21 @@
 
   async function startEmployeeApp(user, membership) {
     if (started || disposed) return;
-    if (!safeSegment(user.uid) || !safeSegment(membership.workspaceId)) throw new Error("تعذر التحقق من مساحة عمل الموظف.");
-    var session = Object.freeze({ uid: user.uid, workspaceId: membership.workspaceId, role: "employee" });
+    if (!safeSegment(user.uid) || !safeSegment(membership.workspaceId) ||
+        user.emailVerified !== true || typeof user.email !== "string" || !user.email.trim()) {
+      throw new Error("تعذر التحقق من عضوية الموظف في المتجر.");
+    }
+    var session = Object.freeze({
+      uid: user.uid, workspaceId: membership.workspaceId, storeId: membership.workspaceId,
+      role: "employee", email: user.email, emailVerified: true
+    });
     window.KHUSHFA_WORKSPACE_SESSION = session;
+    window.KHUSHFA_STORE_EMPLOYEE_SESSION = session;
+    window.KHUSHFA_STORES_SALE_PRICE_EDIT = await import("../workers/employee-gateway/src/stores-sale-price-edit-firestore.mjs");
     window.KHUSHFA_FIREBASE = Object.freeze({ firestoreApi: firestoreApi, db: db, session: session });
     await loadScript("js/employee-app.js");
     await loadScript("js/employee-request-history.js");
+    await loadScript("js/employee-invoice-prices.js");
     if (disposed) return;
     started = true;
     appRoot.hidden = false;
