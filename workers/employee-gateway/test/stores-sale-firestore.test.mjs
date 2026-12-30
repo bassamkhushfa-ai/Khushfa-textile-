@@ -46,12 +46,12 @@ function harness(seed = {}) {
 function fixture({ available = 12, quantity = 5, cost = 2 } = {}) {
   const key = "fabric-a|roll-1";
   return {
-    "stores/" + STORE + "/materials/fabric-a": { materialId: "fabric-a", active: true },
-    "stores/" + STORE + "/rollBalances/" + key: {
+    ["stores/" + STORE + "/materials/fabric-a"]: { materialId: "fabric-a", active: true },
+    ["stores/" + STORE + "/rollBalances/" + key]: {
       materialId: "fabric-a", rollId: "roll-1", available,
       revision: 3, warehouse: "1", updatedBy: MANAGER.uid
     },
-    "stores/" + STORE + "/privateFinanceInventory/" + key: {
+    ["stores/" + STORE + "/privateFinanceInventory/" + key]: {
       materialId: "fabric-a", rollId: "roll-1", quantity: available,
       remainingCostValue: available * cost, averageUnitCost: cost,
       revision: 3, updatedBy: MANAGER.uid
