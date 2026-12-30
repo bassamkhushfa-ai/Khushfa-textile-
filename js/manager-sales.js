@@ -4,6 +4,21 @@
   function esc(value){return String(value==null?"":value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
   function money(value){return (Number(value)||0).toLocaleString("en-US",{maximumFractionDigits:2});}
   function createSaleId(){return "sale_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,9);}
+  function buildSalePayload(lines,catalog){
+    if(!Array.isArray(lines)||!lines.length)throw new Error("invalid_sale_lines");
+    return lines.map(function(line){
+      var group=catalog.groups.find(function(item){return item.id===line.groupId&&item.active===true;});
+      var material=catalog.materials.find(function(item){return item.id===line.materialId&&item.active===true&&item.groupId===line.groupId;});
+      var roll=catalog.rollBalances.find(function(item){return item.materialId===line.materialId&&item.rollId===line.rollId;});
+      var quantity=Number(line.quantity),salePrice=Number(line.salePrice),available=roll?Number(roll.available):0;
+      if(!group||!material)throw new Error("sale_material_group_mismatch");
+      if(!roll||!Number.isFinite(available)||available<=0)throw new Error("sale_roll_not_available");
+      if(!Number.isFinite(quantity)||quantity<=0)throw new Error("invalid_sale_quantity");
+      if(quantity>available)throw new Error("sale_quantity_exceeds_selected_roll");
+      if(!Number.isFinite(salePrice)||salePrice<=0)throw new Error("invalid_sale_price");
+      return {materialId:material.id,rollId:roll.rollId,quantity:quantity,salePrice:salePrice};
+    });
+  }
   function render(container){
     var context=root.KHUSHFA_FIREBASE, catalogModule=root.KHUSHFA_STORES_CATALOG, saleModule=root.KHUSHFA_STORES_SALE;
     if(!container) throw new Error("manager_sales_container_missing");
@@ -24,12 +39,12 @@
         var rolls=catalog.rollBalances.filter(function(r){return r.materialId===line.materialId&&Number(r.available)>0;});
         var groups=catalog.groups.filter(function(g){return g.active===true;});
         var materialOptions=materials.map(function(m){return {id:m.id,name:(m.name||"")+(m.number?" / "+m.number:"")};});
-        var rollOptions=rolls.map(function(r){return {id:r.rollId,name:"رول "+r.rollId+" — "+money(r.available)+" م — المستودع "+(r.warehouse||"—")};});
+        var rollOptions=rolls.map(function(r){return {id:r.rollId,name:"رول "+r.rollId+" — المتبقي "+money(r.available)+" م — المستودع "+(r.warehouse||"غير محدد")};});
         return '<div class="stock-line" data-ms-line="'+index+'"><div class="stock-line-head"><b>المادة '+(index+1)+'</b>'+(lines.length>1?'<button class="btn danger" type="button" data-ms-remove="'+index+'">حذف</button>':"")+'</div>'+
           '<label>المجموعة</label><select data-ms-field="groupId">'+options(groups,line.groupId,"المجموعة")+'</select>'+
           '<label>المادة</label><select data-ms-field="materialId">'+options(materialOptions,line.materialId,"المادة")+'</select>'+
           '<label>رقم الرول (اختيار يدوي)</label><select data-ms-field="rollId">'+options(rollOptions,line.rollId,"الرول")+'</select>'+
-          '<div class="grid"><div><label>الكمية بالمتر</label><input data-ms-field="quantity" type="number" min="0.01" step="0.01" value="'+esc(line.quantity)+'" placeholder="الكمية"></div><div><label>سعر المتر بالدولار</label><input data-ms-field="salePrice" type="number" min="0.01" step="0.0001" value="'+esc(line.salePrice)+'" placeholder="السعر"></div></div></div>';
+          '<div class="grid"><div><label>الكمية بالمتر</label><input data-ms-field="quantity" type="number" min="0.01" step="0.01" max="'+esc((rolls.find(function(r){return r.rollId===line.rollId;})||{}).available||"")+'" value="'+esc(line.quantity)+'" placeholder="الكمية"></div><div><label>سعر المتر بالدولار</label><input data-ms-field="salePrice" type="number" min="0.01" step="0.0001" value="'+esc(line.salePrice)+'" placeholder="السعر"></div></div></div>';
       }).join("");
       updateTotal();
     }
@@ -69,9 +84,17 @@
     container.querySelector("#ms-add").addEventListener("click",function(){if(lines.length>=20){status.textContent="الحد الأقصى 20 سطراً للفاتورة.";return;}lines.push({groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""});drawLines();});
     submit.addEventListener("click",async function(){
       if(busy)return;
-      var payload=lines.map(function(line){return {materialId:line.materialId,rollId:line.rollId,quantity:Number(line.quantity),salePrice:Number(line.salePrice)};});
-      if(payload.some(function(line){return !line.materialId||!line.rollId||!Number.isFinite(line.quantity)||line.quantity<=0||!Number.isFinite(line.salePrice)||line.salePrice<=0;})){
-        status.textContent="أكمل اختيار المجموعة والمادة ورقم الرول والكمية والسعر في كل سطر.";return;
+      var payload;
+      try{payload=buildSalePayload(lines,catalog);}
+      catch(error){
+        var messages={
+          sale_material_group_mismatch:"المادة المختارة لا تتبع المجموعة المحددة.",
+          sale_roll_not_available:"اختر رولاً متاحاً لهذه المادة.",
+          invalid_sale_quantity:"أدخل كمية صحيحة أكبر من صفر.",
+          sale_quantity_exceeds_selected_roll:"الكمية أكبر من المتبقي في الرول المحدد. اختر رولاً آخر أو خفّض الكمية.",
+          invalid_sale_price:"أدخل سعر متر صحيحاً أكبر من صفر."
+        };
+        status.textContent=messages[error.message]||"أكمل المجموعة والمادة والرول والكمية والسعر في كل سطر.";return;
       }
       busy=true;submit.disabled=true;status.textContent="جارٍ التحقق من الأرصدة وحفظ الفاتورة...";
       try{
@@ -88,5 +111,5 @@
       drawLines();
     }).catch(function(error){status.textContent="تعذر تحميل المواد والرولات: "+(error&&error.code||error&&error.message||"خطأ");submit.disabled=true;});
   }
-  root.KHUSHFA_MANAGER_SALES=Object.freeze({render:render});
+  root.KHUSHFA_MANAGER_SALES=Object.freeze({render:render,buildSalePayload:buildSalePayload});
 })(window);
