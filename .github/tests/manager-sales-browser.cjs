@@ -8,13 +8,17 @@ const { chromium } = require("playwright");
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = [];
   const posted = [];
+  const restored = [];
   page.on("pageerror", error => errors.push(error.message));
   try {
     await page.setContent('<!doctype html><html lang="ar"><meta charset="utf-8"><body><main id="khushfaApp"></main></body></html>');
     await page.evaluate(() => {
       window.KhushfaMeasurementRecords = { async list() { return []; } };
       window.KHUSHFA_FIREBASE = {
-        firestoreApi: {}, db: {},
+        firestoreApi: {
+          collection(_db, ...segments) { return segments.join("/"); },
+          async getDocs() { return { docs: window.__salesHistory.map(sale => ({ id: sale.saleId, data: () => ({ ...sale }) })) }; }
+        }, db: {},
         managerSession: { uid: "manager-1", storeId: "store-1", role: "manager", email: "manager@example.test", emailVerified: true }
       };
       const catalog = {
@@ -30,6 +34,9 @@ const { chromium } = require("playwright");
         ]
       };
       window.__postedSales = [];
+      window.__restoredSales = [];
+      window.__salesHistory = [{ saleId: "sale_voided_1", status: "void", kind: "retail", customerName: "عميل تجريبي", total: 30, createdAt: Date.now() }];
+      window.confirm = () => true;
       window.KHUSHFA_STORES_CATALOG = {
         createStoresCatalogService() { return { async listCatalog() { return JSON.parse(JSON.stringify(catalog)); } }; }
       };
@@ -37,7 +44,15 @@ const { chromium } = require("playwright");
         createStoresSaleService() {
           return { async postSale(args) {
             window.__postedSales.push(JSON.parse(JSON.stringify(args)));
-            return { saleId: args.saleId, total: args.lines.reduce((sum, line) => sum + line.quantity * line.salePrice, 0), rollCount: 1 };
+            const result = { saleId: args.saleId, total: args.lines.reduce((sum, line) => sum + line.quantity * line.salePrice, 0), rollCount: 1 };
+            window.__salesHistory.push({ saleId: result.saleId, status: "posted", kind: args.kind, customerName: args.customerName, total: result.total, createdAt: Date.now() });
+            return result;
+          },
+          async restoreSale(args) {
+            window.__restoredSales.push(args.saleId);
+            const sale = window.__salesHistory.find(item => item.saleId === args.saleId);
+            sale.status = "posted";
+            return { saleId: args.saleId, deductedQuantity: 7.5 };
           } };
         }
       };
@@ -70,6 +85,10 @@ const { chromium } = require("playwright");
     assert.equal(sale.kind, "retail");
     assert.equal(sale.lines.length, 1);
     assert.deepEqual(sale.lines[0], { materialId: "material-1", rollId: "roll-10", quantity: 7.5, salePrice: 5 });
+    await page.locator('[data-ms-restore="sale_voided_1"]').click();
+    await page.getByText(/تمت استعادة الفاتورة sale_voided_1/).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.__restoredSales), ["sale_voided_1"]);
+    assert.equal(await page.locator('[data-ms-restore="sale_voided_1"]').count(), 0, "restored invoice should no longer show restore action");
 
     const layout = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
@@ -88,6 +107,7 @@ const { chromium } = require("playwright");
     console.log("PASS: manager sales group → material → manually selected roll flow");
     console.log("PASS: selected-roll quantity limit prevents posting an oversell");
     console.log("PASS: successful sale payload preserves the selected roll and quantity");
+    console.log("PASS: void invoice history exposes restore action and refreshes after restoration");
     console.log("PASS: mobile and desktop sales layouts fit without horizontal overflow");
   } finally {
     await browser.close();
