@@ -42,7 +42,8 @@
     "test:roll-cost-ledger": "node --test workers/employee-gateway/test/roll-cost-ledger.test.mjs",
     "test:stores-sale-plan": "node --test workers/employee-gateway/test/stores-sale-plan.test.mjs",
     "test:stores-sale-firestore": "node --test workers/employee-gateway/test/stores-sale-firestore.test.mjs",
-    "test:stores-sale-rules": "firebase emulators:exec --config firebase.stores-measurements.test.json --only firestore --project demo-khushfa-stores-sale \"node --test tests/stores-sale-firestore.rules.test.mjs\""
+    "test:stores-sale-rules": "firebase emulators:exec --config firebase.stores-measurements.test.json --only firestore --project demo-khushfa-stores-sale \"node --test tests/stores-sale-firestore.rules.test.mjs\"",
+    "test:manager-sales-browser": "node .github/tests/manager-sales-browser.cjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
