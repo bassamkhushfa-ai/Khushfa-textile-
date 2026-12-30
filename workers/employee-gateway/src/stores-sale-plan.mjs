@@ -66,7 +66,7 @@ export function planStoresSale({ saleId, kind, actorUid, createdAt, customerName
     saleId: id, kind, actorUid: actor, createdAt, customerName: customer,
     status: "posted", total, lines: Object.freeze(normalizedLines)
   });
-  const rollCostBreakdown = Object.create(null);
+  const rollCostBreakdown = {};
   for (const cost of costUpdates) {
     const [materialId, ...rollParts] = cost.key.split("|");
     rollCostBreakdown[cost.key] = Object.freeze({
