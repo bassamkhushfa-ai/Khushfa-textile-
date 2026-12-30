@@ -219,7 +219,7 @@ test("voids a posted invoice atomically and restores the exact roll and historic
   assert.equal(movement.type, "in");
   assert.equal(movement.previousAvailable, 7);
   assert.equal(movement.nextAvailable, 12);
-  assert.equal(h.writes.length, 5);
+  assert.equal(h.writes.length, 4);
 });
 
 test("void restores original sale cost even after later weighted-average stock changes", async () => {
