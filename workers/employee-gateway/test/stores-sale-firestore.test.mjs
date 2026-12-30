@@ -263,3 +263,37 @@ test("refuses employees from voiding canonical invoices", async () => {
   assert.throws(() => createStoresSaleService({}, {}, { ...MANAGER, role: "employee" }),
     error => error.code === "verified_active_store_manager_required");
 });
+
+test("restores a voided invoice atomically and re-deducts exact quantity and historical cost",async()=>{
+ const h=harness(fixture()),service=createStoresSaleService(h.api,h.db,MANAGER);
+ await service.postSale({saleId:"sale-restore-1",kind:"retail",lines:[line(5)]});
+ await service.voidSale({saleId:"sale-restore-1"}); h.writes.length=0;
+ const result=await service.restoreSale({saleId:"sale-restore-1"});
+ assert.equal(result.status,"posted"); assert.equal(result.deductedQuantity,5); assert.equal(result.restoredCostValue,10);
+ const sale=h.documents.get("stores/"+STORE+"/sales/sale-restore-1");
+ const balance=h.documents.get("stores/"+STORE+"/rollBalances/fabric-a|roll-1");
+ const cost=h.documents.get("stores/"+STORE+"/privateFinanceInventory/fabric-a|roll-1");
+ const movement=h.documents.get("stores/"+STORE+"/stockMovements/restore_sale-restore-1_0");
+ assert.equal(sale.status,"posted"); assert.equal(sale.restoredBy,MANAGER.uid);
+ assert.equal(balance.available,7); assert.equal(balance.revision,6);
+ assert.equal(cost.quantity,7); assert.equal(cost.remainingCostValue,14);
+ assert.equal(movement.reason,"sale-restore-out"); assert.equal(movement.type,"out");
+ assert.equal(h.writes.length,4);
+});
+test("restore rejects insufficient stock without writing any document",async()=>{
+ const h=harness(fixture()),service=createStoresSaleService(h.api,h.db,MANAGER);
+ await service.postSale({saleId:"sale-restore-short",kind:"retail",lines:[line(5)]});
+ await service.voidSale({saleId:"sale-restore-short"});
+ const bp="stores/"+STORE+"/rollBalances/fabric-a|roll-1",cp="stores/"+STORE+"/privateFinanceInventory/fabric-a|roll-1";
+ h.documents.set(bp,{...h.documents.get(bp),available:2,revision:6});
+ h.documents.set(cp,{...h.documents.get(cp),quantity:2,remainingCostValue:4,revision:6});
+ const before=structuredClone([...h.documents.entries()]); h.writes.length=0;
+ await assert.rejects(service.restoreSale({saleId:"sale-restore-short"}),e=>e.code==="store_sale_restore_roll_state_mismatch");
+ assert.deepEqual([...h.documents.entries()],before); assert.equal(h.writes.length,0);
+});
+test("restore rejects repeated restoration",async()=>{
+ const h=harness(fixture()),service=createStoresSaleService(h.api,h.db,MANAGER);
+ await service.postSale({saleId:"sale-restore-twice",kind:"retail",lines:[line(5)]});
+ await service.voidSale({saleId:"sale-restore-twice"}); await service.restoreSale({saleId:"sale-restore-twice"});
+ await assert.rejects(service.restoreSale({saleId:"sale-restore-twice"}),e=>e.code==="store_sale_not_void");
+});
