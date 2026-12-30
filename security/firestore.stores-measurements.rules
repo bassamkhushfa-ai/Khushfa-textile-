@@ -637,7 +637,7 @@ service cloud.firestore {
         && resource.data.status == 'active'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'revision', 'updatedAt', 'updatedBy', 'lastEntryId'])
         && request.resource.data.balance is number
-        && request.resource.data.balance >= resource.data.balance
+        && request.resource.data.balance >= 0
         && request.resource.data.revision == resource.data.revision + 1
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.updatedBy == request.auth.uid
@@ -657,13 +657,17 @@ service cloud.firestore {
         && request.resource.data.entryId == entryId
         && entryId == 'invoice_' + request.resource.data.saleId
         && request.resource.data.accountId is string
-        && request.resource.data.type == 'invoice'
+        && request.resource.data.type in ['invoice', 'invoice-void', 'invoice-restore']
         && request.resource.data.invoiceTotal is number && request.resource.data.invoiceTotal > 0
         && request.resource.data.discountAmount is number && request.resource.data.discountAmount >= 0
         && request.resource.data.discountAmount <= request.resource.data.invoiceTotal
         && request.resource.data.paidAmount is number && request.resource.data.paidAmount >= 0
         && request.resource.data.amount is number
-        && request.resource.data.amount == request.resource.data.invoiceTotal - request.resource.data.discountAmount - request.resource.data.paidAmount
+        && (request.resource.data.type == 'invoice'
+          ? request.resource.data.amount == request.resource.data.invoiceTotal - request.resource.data.discountAmount - request.resource.data.paidAmount
+          : request.resource.data.type == 'invoice-void'
+            ? request.resource.data.amount == -(request.resource.data.invoiceTotal - request.resource.data.discountAmount - request.resource.data.paidAmount)
+            : request.resource.data.amount == request.resource.data.invoiceTotal - request.resource.data.discountAmount - request.resource.data.paidAmount)
         && request.resource.data.previousBalance is number
         && request.resource.data.balance is number
         && request.resource.data.balance == request.resource.data.previousBalance + request.resource.data.amount
@@ -673,7 +677,16 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && existsAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId))
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.customerAccountId == request.resource.data.accountId
-        && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.outstandingAmount == request.resource.data.amount
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.customerAccountId == request.resource.data.accountId
+        && (request.resource.data.type == 'invoice'
+          ? getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.status == 'posted'
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.outstandingAmount == request.resource.data.amount
+          : request.resource.data.type == 'invoice-void'
+            ? getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.status == 'void'
+              && request.resource.data.amount == -getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.outstandingAmount
+            : getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.status == 'posted'
+              && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.restoreOperationId == 'restore_' + request.resource.data.saleId
+              && request.resource.data.amount == getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.outstandingAmount)
         && existsAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccounts/$(request.resource.data.accountId))
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccounts/$(request.resource.data.accountId)).data.balance == request.resource.data.balance
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccounts/$(request.resource.data.accountId)).data.revision == request.resource.data.revision;
