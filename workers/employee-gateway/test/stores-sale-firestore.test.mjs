@@ -152,3 +152,41 @@ test("refuses employee sessions and sales spanning more than four distinct rolls
   );
   assert.equal(h.writes.length, 0);
 });
+
+
+test("deducts only the roll explicitly selected on the invoice line", async () => {
+  const seed = {
+    ...fixture(),
+    ["stores/" + STORE + "/rollBalances/fabric-a|roll-2"]: {
+      materialId: "fabric-a", rollId: "roll-2", available: 8,
+      revision: 1, warehouse: "2", updatedBy: MANAGER.uid
+    },
+    ["stores/" + STORE + "/privateFinanceInventory/fabric-a|roll-2"]: {
+      materialId: "fabric-a", rollId: "roll-2", quantity: 8,
+      remainingCostValue: 24, averageUnitCost: 3,
+      revision: 1, updatedBy: MANAGER.uid
+    }
+  };
+  const h = harness(seed);
+  const service = createStoresSaleService(h.api, h.db, MANAGER);
+  await service.postSale({
+    saleId: "sale-selected-roll", kind: "retail",
+    lines: [{ materialId: "fabric-a", rollId: "roll-2", quantity: 2, salePrice: 6 }]
+  });
+  assert.equal(h.documents.get("stores/" + STORE + "/rollBalances/fabric-a|roll-1").available, 12);
+  assert.equal(h.documents.get("stores/" + STORE + "/rollBalances/fabric-a|roll-2").available, 6);
+  assert.equal(h.documents.get("stores/" + STORE + "/privateFinanceInventory/fabric-a|roll-2").quantity, 6);
+});
+
+test("requires an explicit roll ID for every invoice line", async () => {
+  const h = harness(fixture());
+  const service = createStoresSaleService(h.api, h.db, MANAGER);
+  await assert.rejects(
+    service.postSale({
+      saleId: "sale-no-roll", kind: "retail",
+      lines: [{ materialId: "fabric-a", quantity: 1, salePrice: 4 }]
+    }),
+    error => error.code === "invalid_store_sale_roll"
+  );
+  assert.equal(h.writes.length, 0);
+});
