@@ -20,18 +20,22 @@
     });
   }
   function render(container){
-    var context=root.KHUSHFA_FIREBASE, catalogModule=root.KHUSHFA_STORES_CATALOG, saleModule=root.KHUSHFA_STORES_SALE;
+    var context=root.KHUSHFA_FIREBASE, catalogModule=root.KHUSHFA_STORES_CATALOG, saleModule=root.KHUSHFA_STORES_SALE, accountModule=root.KHUSHFA_STORES_CUSTOMER_ACCOUNTS;
     if(!container) throw new Error("manager_sales_container_missing");
     container.innerHTML='<section class="panel"><h2>فاتورة مبيع جديدة</h2><p class="muted">اختر المجموعة ثم المادة ثم رقم الرول يدوياً. لا يتم توزيع الكمية تلقائياً على رولات أخرى.</p></section>'+
-      '<section class="panel" style="margin-top:12px"><div class="grid"><div><label>نوع البيع</label><select id="ms-kind"><option value="retail">مفرق</option><option value="wholesale">جملة</option></select></div><div><label>اسم الزبون</label><input id="ms-customer" maxlength="120" placeholder="اختياري"></div></div><div id="ms-lines"></div><div class="actions"><button class="btn alt" id="ms-add" type="button">+ إضافة مادة</button><button class="btn" id="ms-submit" type="button">حفظ الفاتورة وخصم المخزون</button></div><div id="ms-status" class="result" role="status">جارٍ تحميل المواد والرولات...</div></section>'+
+      '<section class="panel" style="margin-top:12px"><div class="grid"><div><label>نوع البيع</label><select id="ms-kind"><option value="retail">مفرق</option><option value="wholesale">جملة</option></select></div><div><label>اسم الزبون</label><input id="ms-customer" maxlength="120" placeholder="اختياري"></div></div><div id="ms-credit-fields" hidden style="margin-top:12px"><label>حساب الزبون الآجل (اختياري)</label><select id="ms-account"><option value="">بيع جملة نقدي — دون ربط بحساب</option></select><div id="ms-account-balance" class="muted" aria-live="polite"></div><div class="grid"><div><label>الدفعة المستلمة ($)</label><input id="ms-paid" type="number" min="0" step="0.01" value="0"></div><div><label>الحسم ($)</label><input id="ms-discount" type="number" min="0" step="0.01" value="0"></div></div></div><div id="ms-lines"></div><div class="actions"><button class="btn alt" id="ms-add" type="button">+ إضافة مادة</button><button class="btn" id="ms-submit" type="button">حفظ الفاتورة وخصم المخزون</button></div><div id="ms-status" class="result" role="status">جارٍ تحميل المواد والرولات...</div></section>'+
       '<section class="panel" style="margin-top:12px"><h2>سجل الفواتير</h2><div id="ms-history" class="muted">جارٍ تحميل الفواتير...</div></section>';
-    var linesNode=container.querySelector("#ms-lines"), status=container.querySelector("#ms-status"), submit=container.querySelector("#ms-submit"), historyNode=container.querySelector("#ms-history");
-    var lines=[{groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""}], catalog={groups:[],materials:[],rollBalances:[]}, busy=false, historyBusy=false;
-    var ready=context&&context.firestoreApi&&context.db&&context.managerSession&&catalogModule&&saleModule&&typeof saleModule.createStoresSaleService==="function";
+    var linesNode=container.querySelector("#ms-lines"), status=container.querySelector("#ms-status"), submit=container.querySelector("#ms-submit"), historyNode=container.querySelector("#ms-history"), creditFields=container.querySelector("#ms-credit-fields"), accountSelect=container.querySelector("#ms-account"), accountBalance=container.querySelector("#ms-account-balance");
+    var lines=[{groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""}], catalog={groups:[],materials:[],rollBalances:[]}, accounts=[], busy=false, historyBusy=false;
+    var ready=context&&context.firestoreApi&&context.db&&context.managerSession&&catalogModule&&saleModule&&accountModule&&typeof saleModule.createStoresSaleService==="function"&&typeof accountModule.createStoresCustomerAccountService==="function";
     if(!ready){status.textContent="خدمة البيع غير جاهزة أو جلسة المدير غير متاحة.";submit.disabled=true;return;}
     var api=context.firestoreApi, session=context.managerSession;
     var catalogService=catalogModule.createStoresCatalogService(api,context.db,session);
     var saleService=saleModule.createStoresSaleService({doc:api.doc,runTransaction:api.runTransaction,serverTimestamp:api.serverTimestamp},context.db,session);
+    var accountService=accountModule.createStoresCustomerAccountService(api,context.db,session);
+    function drawAccounts(){accountSelect.innerHTML="<option value=\"\">بيع جملة نقدي — دون ربط بحساب</option>"+accounts.map(function(a){return "<option value=\""+esc(a.id)+"\">"+esc(a.name)+" — الرصيد "+money(a.balance)+" $</option>";}).join("");updateAccountBalance();}
+    function updateAccountBalance(){var selected=accounts.find(function(a){return a.id===accountSelect.value;});accountBalance.textContent=selected?"الرصيد الحالي: "+money(selected.balance)+" $":"لن يُضاف هذا البيع إلى حساب آجل.";}
+    async function loadAccounts(){accounts=await accountService.listAccounts();drawAccounts();}
     function dateLabel(value){var date=value&&typeof value.toDate==="function"?value.toDate():value instanceof Date?value:new Date(value&&value.seconds?value.seconds*1000:value||0);return Number.isNaN(date.getTime())?"—":date.toLocaleString("ar");}
     async function loadHistory(){
       if(!api||typeof api.collection!=="function"||typeof api.getDocs!=="function"){historyNode.textContent="سجل الفواتير غير متاح في واجهة Firestore الحالية.";return;}
@@ -108,9 +112,11 @@
       lines.splice(Number(button.getAttribute("data-ms-remove")),1);drawLines();
     });
     container.querySelector("#ms-kind").addEventListener("change",function(){
+      creditFields.hidden=this.value!=="wholesale";
       lines.forEach(function(line){var material=catalog.materials.find(function(m){return m.id===line.materialId;});if(material)line.salePrice=this.value==="wholesale"?material.wholesalePrice:material.retailPrice;},this);
       drawLines();
     });
+    accountSelect.addEventListener("change",updateAccountBalance);
     container.querySelector("#ms-add").addEventListener("click",function(){if(lines.length>=20){status.textContent="الحد الأقصى 20 سطراً للفاتورة.";return;}lines.push({groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""});drawLines();});
     submit.addEventListener("click",async function(){
       if(busy)return;
@@ -128,14 +134,17 @@
       }
       busy=true;submit.disabled=true;status.textContent="جارٍ التحقق من الأرصدة وحفظ الفاتورة...";
       try{
-        var result=await saleService.postSale({saleId:createSaleId(),kind:container.querySelector("#ms-kind").value,customerName:container.querySelector("#ms-customer").value,createdAt:Date.now(),lines:payload});
+        var selectedAccount=container.querySelector("#ms-kind").value==="wholesale"?accounts.find(function(a){return a.id===accountSelect.value;}):null;
+        var result=await saleService.postSale({saleId:createSaleId(),kind:container.querySelector("#ms-kind").value,customerName:selectedAccount?selectedAccount.name:container.querySelector("#ms-customer").value,customerAccountId:selectedAccount?selectedAccount.id:undefined,paidAmount:selectedAccount?Number(container.querySelector("#ms-paid").value||0):undefined,discountAmount:selectedAccount?Number(container.querySelector("#ms-discount").value||0):undefined,createdAt:Date.now(),lines:payload});
         status.textContent="تم حفظ الفاتورة رقم "+result.saleId+" بنجاح. الإجمالي "+money(result.total)+" $. تم خصم "+result.rollCount+" رول/رولات ضمن معاملة واحدة.";
-        lines=[{groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""}];container.querySelector("#ms-customer").value="";
-        catalog=await catalogService.listCatalog();drawLines();await loadHistory();
+        lines=[{groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""}];container.querySelector("#ms-customer").value="";accountSelect.value="";container.querySelector("#ms-paid").value="0";container.querySelector("#ms-discount").value="0";
+        catalog=await catalogService.listCatalog();drawLines();await loadHistory();await loadAccounts();
       }catch(error){status.textContent="لم تُحفظ الفاتورة ولم يُعتمد الخصم: "+(error&&error.code||error&&error.message||"خطأ غير معروف");}
       busy=false;submit.disabled=false;
     });
     loadHistory();
+    loadAccounts().catch(function(error){accountBalance.textContent="تعذر تحميل حسابات الزبائن: "+(error&&error.code||error&&error.message||"خطأ");});
+    container.querySelector("#ms-kind").dispatchEvent(new Event("change"));
     catalogService.listCatalog().then(function(data){
       catalog=data;catalog.groups=catalog.groups.filter(function(g){return g.active===true;});catalog.materials=catalog.materials.filter(function(m){return m.active===true;});
       status.textContent=catalog.groups.length?"اختر المجموعة لبدء الفاتورة.":"لا توجد مجموعات ومواد بعد. أنشئها من قسم المجموعات والمواد ثم أعد فتح البيع.";
