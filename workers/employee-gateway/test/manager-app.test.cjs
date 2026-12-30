@@ -182,12 +182,8 @@ test("measurement record adapter fails closed for employees and oversized snapsh
  assert.equal(writes,0);
 });
 
-test("roller save reads current price and installation inputs even when calculate was not pressed",()=>{
- const start=app.indexOf('app.app.querySelector("#save-roller").onclick=async function(){');
- const end=app.indexOf("};",start);
- const handler=app.slice(start,end);
+test("roller calculation reads current price and installation inputs without a save action",()=>{
  assert.match(app,/function syncRollerInputs\(\)\{rollerPrice=app\.app\.querySelector\("#rp"\)\.value;rollerInstall=app\.app\.querySelector\("#ri"\)\.value;rollerUnitCost=app\.app\.querySelector\("#rcost"\)\.value;\}/);
- assert.ok(handler.indexOf("syncRollerInputs();")>=0);
- assert.ok(handler.indexOf("syncRollerInputs();")<handler.indexOf("var area=U.rollerFabric(pieces)"));
  assert.match(app,/querySelector\("#rcalc"\)\.onclick=function\(\)\{syncRollerInputs\(\);/);
+ assert.doesNotMatch(app,/save-roller|roller-title|KhushfaMeasurementRecords/);
 });
