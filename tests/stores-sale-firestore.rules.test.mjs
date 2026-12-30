@@ -160,3 +160,36 @@ test("employee can read customer credit accounts but cannot create or change the
     balance: 5
   }));
 });
+
+
+test("manager posts wholesale invoice with customer-account balance and immutable ledger entry atomically", async () => {
+  const db = env.authenticatedContext("manager-1", { email:"manager@example.test", email_verified:true }).firestore();
+  const api = await import("firebase/firestore");
+  await setDoc(doc(db,"stores",STORE,"customerAccounts","customer-credit-01"), {
+    accountId:"customer-credit-01", name:"عميل الجملة", phone:"", currency:"USD",
+    openingBalance:40, balance:40, revision:1, status:"active",
+    createdAt:new Date(), updatedAt:new Date(), createdBy:"manager-1"
+  });
+  const service = createStoresSaleService(api,db,{
+    uid:"manager-1",storeId:STORE,role:"manager",email:"manager@example.test",emailVerified:true
+  });
+  const result = await service.postSale({
+    saleId:"sale-credit-rules-01",kind:"wholesale",customerAccountId:"customer-credit-01",
+    paidAmount:5,discountAmount:2,
+    lines:[{materialId:"fabric-a",rollId:"roll-1",quantity:5,salePrice:4}]
+  });
+  assert.equal(result.outstandingAmount,13);
+  assert.equal(result.accountBalance,53);
+  const sale=await getDoc(doc(db,"stores",STORE,"sales","sale-credit-rules-01"));
+  const account=await getDoc(doc(db,"stores",STORE,"customerAccounts","customer-credit-01"));
+  const entry=await getDoc(doc(db,"stores",STORE,"customerAccountEntries","invoice_sale-credit-rules-01"));
+  assert.equal(sale.data().customerAccountId,"customer-credit-01");
+  assert.equal(sale.data().outstandingAmount,13);
+  assert.equal(account.data().balance,53);
+  assert.equal(entry.data().previousBalance,40);
+  assert.equal(entry.data().balance,53);
+  const employeeDb=env.authenticatedContext("employee-1",{email:"employee@example.test",email_verified:true}).firestore();
+  const rows=await assertSucceeds(getDocs(collection(employeeDb,"stores",STORE,"customerAccountEntries")));
+  assert.equal(rows.size,1);
+  assert.equal(rows.docs[0].data().amount,13);
+});
