@@ -50,7 +50,8 @@
     "test:stores-customer-account-plan": "node --test workers/employee-gateway/test/stores-customer-account-plan.test.mjs",
     "test:stores-customer-account-firestore": "node --test workers/employee-gateway/test/stores-customer-account-firestore.test.mjs",
     "test:stores-sale-price-edit-plan": "node --test workers/employee-gateway/test/stores-sale-price-edit-plan.test.mjs",
-    "test:stores-sale-price-edit-firestore": "node --test workers/employee-gateway/test/stores-sale-price-edit-firestore.test.mjs"
+    "test:stores-sale-price-edit-firestore": "node --test workers/employee-gateway/test/stores-sale-price-edit-firestore.test.mjs",
+    "test:stores-sale-price-edit-rules": "firebase emulators:exec --config firebase.stores-measurements.test.json --only firestore --project demo-khushfa-sale-price-edits \"node --test tests/stores-sale-price-edit.rules.test.mjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
