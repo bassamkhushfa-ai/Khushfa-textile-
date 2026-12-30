@@ -200,7 +200,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.previousAvailable == resource.data.available
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.nextAvailable == request.resource.data.available
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.revision == request.resource.data.revision
-        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.reason in ['manual-stock-in', 'manual-stock-out', 'manual-stock-adjustment', 'purchase-in', 'sale-out'];
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.reason in ['manual-stock-in', 'manual-stock-out', 'manual-stock-adjustment', 'purchase-in', 'sale-out', 'sale-void-in'];
       allow delete: if false;
     }
 
@@ -274,6 +274,36 @@ service cloud.firestore {
         && get(materialPath).data.active == true;
     }
 
+    function validStoresSaleVoidMovement(storeId, movementId) {
+      let movement = request.resource.data;
+      let salePath = /databases/$(database)/documents/stores/$(storeId)/sales/$(movement.saleId);
+      let balancePath = /databases/$(database)/documents/stores/$(storeId)/rollBalances/$(movement.balanceDocumentId);
+      let sale = getAfter(salePath).data;
+      let reversalLine = sale.reversalLinesByMovementId[movementId];
+      let originalLine = sale.linesByMovementId[reversalLine.originalMovementId];
+      let oldBalance = get(balancePath).data;
+      let nextBalance = getAfter(balancePath).data;
+      return exists(salePath) && sale.status == 'void' && sale.voidedBy == request.auth.uid
+        && sale.voidOperationId == movement.operationId
+        && sale.reversalMovementIds.hasAny([movementId])
+        && reversalLine is map && originalLine is map
+        && reversalLine.materialId == movement.materialId
+        && reversalLine.rollId == movement.rollId
+        && reversalLine.quantity == movement.quantity
+        && reversalLine.balanceDocumentId == movement.balanceDocumentId
+        && reversalLine.previousAvailable == movement.previousAvailable
+        && reversalLine.nextAvailable == movement.nextAvailable
+        && reversalLine.revision == movement.revision
+        && originalLine.materialId == movement.materialId
+        && originalLine.rollId == movement.rollId
+        && originalLine.quantity == movement.quantity
+        && exists(balancePath) && oldBalance.available == movement.previousAvailable
+        && movement.revision == oldBalance.revision + 1
+        && movement.nextAvailable == movement.previousAvailable + movement.quantity
+        && nextBalance.available == movement.nextAvailable
+        && nextBalance.revision == movement.revision;
+    }
+
     match /stores/{storeId}/stockMovements/{movementId} {
       allow get, list: if isVerifiedStoreManager(storeId);
       allow create: if isVerifiedStoreManager(storeId)
@@ -283,7 +313,7 @@ service cloud.firestore {
           'reason', 'actorUid', 'createdAt'
         ])
         && request.resource.data.keys().hasOnly([
-          'movementId', 'operationId', 'balanceDocumentId', 'materialId', 'rollId',
+          'movementId', 'operationId', 'saleId', 'balanceDocumentId', 'materialId', 'rollId',
           'type', 'quantity', 'previousAvailable', 'nextAvailable', 'revision',
           'reason', 'actorUid', 'createdAt'
         ])
@@ -296,7 +326,7 @@ service cloud.firestore {
         && request.resource.data.quantity is number
         && ((request.resource.data.type == 'adj' && request.resource.data.quantity != 0)
           || (request.resource.data.type in ['in', 'out'] && request.resource.data.quantity > 0))
-        && request.resource.data.reason in ['opening-stocktake', 'manual-stock-in', 'manual-stock-out', 'manual-stock-adjustment', 'purchase-in', 'sale-out']
+        && request.resource.data.reason in ['opening-stocktake', 'manual-stock-in', 'manual-stock-out', 'manual-stock-adjustment', 'purchase-in', 'sale-out', 'sale-void-in']
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.createdAt is timestamp
         && existsAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId))
@@ -341,6 +371,10 @@ service cloud.firestore {
           || (request.resource.data.reason == 'sale-out'
             && request.resource.data.type == 'out'
             && validStoresSaleMovement(storeId, movementId))
+          || (request.resource.data.reason == 'sale-void-in'
+            && request.resource.data.type == 'in'
+            && request.resource.data.saleId is string
+            && validStoresSaleVoidMovement(storeId, movementId))
         );
       allow update, delete: if false;
     }
@@ -574,7 +608,34 @@ service cloud.firestore {
         && (request.resource.data.movementIds.size() < 2 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.movementIds[1])))
         && (request.resource.data.movementIds.size() < 3 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.movementIds[2])))
         && (request.resource.data.movementIds.size() < 4 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.movementIds[3])));
-      allow update, delete: if false;
+      allow update: if isVerifiedStoreManager(storeId)
+        && resource.data.status == 'posted'
+        && request.resource.data.status == 'void'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'updatedAt', 'voidOperationId', 'voidedAt', 'voidedBy',
+          'reversalMovementIds', 'reversalLinesByMovementId'
+        ])
+        && request.resource.data.saleId == resource.data.saleId
+        && request.resource.data.actorUid == resource.data.actorUid
+        && request.resource.data.total == resource.data.total
+        && request.resource.data.lines == resource.data.lines
+        && request.resource.data.movementIds == resource.data.movementIds
+        && request.resource.data.linesByMovementId == resource.data.linesByMovementId
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.voidOperationId == 'void_' + saleId
+        && request.resource.data.voidedAt is timestamp
+        && request.resource.data.voidedBy == request.auth.uid
+        && request.resource.data.reversalMovementIds is list
+        && request.resource.data.reversalMovementIds.size() >= 1
+        && request.resource.data.reversalMovementIds.size() <= 4
+        && request.resource.data.reversalLinesByMovementId is map
+        && request.resource.data.reversalLinesByMovementId.keys().size() == request.resource.data.reversalMovementIds.size()
+        && request.resource.data.reversalLinesByMovementId.keys().hasOnly(request.resource.data.reversalMovementIds)
+        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.reversalMovementIds[0]))
+        && (request.resource.data.reversalMovementIds.size() < 2 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.reversalMovementIds[1])))
+        && (request.resource.data.reversalMovementIds.size() < 3 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.reversalMovementIds[2])))
+        && (request.resource.data.reversalMovementIds.size() < 4 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.reversalMovementIds[3])));
+      allow delete: if false;
     }
 
     match /stores/{storeId}/privateFinanceSales/{saleId} {
