@@ -655,7 +655,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(['entryId','accountId','saleId','type','invoiceTotal','discountAmount','paidAmount','amount','previousBalance','balance','previousRevision','revision','createdAt','createdBy'])
         && request.resource.data.keys().hasOnly(['entryId','accountId','saleId','type','invoiceTotal','discountAmount','paidAmount','amount','previousBalance','balance','previousRevision','revision','createdAt','createdBy'])
         && request.resource.data.entryId == entryId
-        && entryId == 'invoice_' + request.resource.data.saleId
+        && entryId == (request.resource.data.type == 'invoice' ? 'invoice_' + request.resource.data.saleId : request.resource.data.type == 'invoice-void' ? 'void_' + request.resource.data.saleId : 'restore_' + request.resource.data.saleId)
         && request.resource.data.accountId is string
         && request.resource.data.type in ['invoice', 'invoice-void', 'invoice-restore']
         && request.resource.data.invoiceTotal is number && request.resource.data.invoiceTotal > 0
@@ -676,7 +676,6 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && request.resource.data.createdBy == request.auth.uid
         && existsAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId))
-        && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.customerAccountId == request.resource.data.accountId
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.customerAccountId == request.resource.data.accountId
         && (request.resource.data.type == 'invoice'
           ? getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.status == 'posted'
@@ -768,6 +767,12 @@ service cloud.firestore {
         && (request.resource.data.reversalMovementIds.size() < 2 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.reversalMovementIds[1])))
         && (request.resource.data.reversalMovementIds.size() < 3 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.reversalMovementIds[2])))
         && (request.resource.data.reversalMovementIds.size() < 4 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.reversalMovementIds[3])))
+        && (!('customerAccountId' in resource.data)
+          || (existsAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/('void_' + saleId))
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/('void_' + saleId)).data.accountId == resource.data.customerAccountId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/('void_' + saleId)).data.amount == -resource.data.outstandingAmount
+            && existsAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccounts/$(resource.data.customerAccountId))
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccounts/$(resource.data.customerAccountId)).data.balance == getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/('void_' + saleId)).data.balance))
         || (isVerifiedStoreManager(storeId)
           && resource.data.status == 'void' && request.resource.data.status == 'posted'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -795,7 +800,13 @@ service cloud.firestore {
           && existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.restoreMovementIds[0]))
           && (request.resource.data.restoreMovementIds.size() < 2 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.restoreMovementIds[1])))
           && (request.resource.data.restoreMovementIds.size() < 3 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.restoreMovementIds[2])))
-          && (request.resource.data.restoreMovementIds.size() < 4 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.restoreMovementIds[3]))));
+          && (request.resource.data.restoreMovementIds.size() < 4 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.restoreMovementIds[3])))
+          && (!('customerAccountId' in resource.data)
+            || (existsAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/('restore_' + saleId))
+              && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/('restore_' + saleId)).data.accountId == resource.data.customerAccountId
+              && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/('restore_' + saleId)).data.amount == resource.data.outstandingAmount
+              && existsAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccounts/$(resource.data.customerAccountId))
+              && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccounts/$(resource.data.customerAccountId)).data.balance == getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/('restore_' + saleId)).data.balance)));
       allow delete: if false;
     }
 
