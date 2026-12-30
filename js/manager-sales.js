@@ -3,7 +3,7 @@
   "use strict";
   function esc(value){return String(value==null?"":value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
   function money(value){return (Number(value)||0).toLocaleString("en-US",{maximumFractionDigits:2});}
-  function createSaleId(){return "sale_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,9);}
+  function createSaleId(){return "sale_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,9);}\n  function createAccountId(){return "account_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,9);}
   function buildSalePayload(lines,catalog){
     if(!Array.isArray(lines)||!lines.length)throw new Error("invalid_sale_lines");
     return lines.map(function(line){
@@ -23,7 +23,7 @@
     var context=root.KHUSHFA_FIREBASE, catalogModule=root.KHUSHFA_STORES_CATALOG, saleModule=root.KHUSHFA_STORES_SALE, accountModule=root.KHUSHFA_STORES_CUSTOMER_ACCOUNTS;
     if(!container) throw new Error("manager_sales_container_missing");
     container.innerHTML='<section class="panel"><h2>فاتورة مبيع جديدة</h2><p class="muted">اختر المجموعة ثم المادة ثم رقم الرول يدوياً. لا يتم توزيع الكمية تلقائياً على رولات أخرى.</p></section>'+
-      '<section class="panel" style="margin-top:12px"><div class="grid"><div><label>نوع البيع</label><select id="ms-kind"><option value="retail">مفرق</option><option value="wholesale">جملة</option></select></div><div><label>اسم الزبون</label><input id="ms-customer" maxlength="120" placeholder="اختياري"></div></div><div id="ms-credit-fields" hidden style="margin-top:12px"><label>حساب الزبون الآجل (اختياري)</label><select id="ms-account"><option value="">بيع جملة نقدي — دون ربط بحساب</option></select><div id="ms-account-balance" class="muted" aria-live="polite"></div><div id="ms-account-amounts" class="grid" hidden><div><label>الدفعة المستلمة ($)</label><input id="ms-paid" type="number" min="0" step="0.01" value="0"></div><div><label>الحسم ($)</label><input id="ms-discount" type="number" min="0" step="0.01" value="0"></div></div></div><div id="ms-lines"></div><div class="actions"><button class="btn alt" id="ms-add" type="button">+ إضافة مادة</button><button class="btn" id="ms-submit" type="button">حفظ الفاتورة وخصم المخزون</button></div><div id="ms-status" class="result" role="status">جارٍ تحميل المواد والرولات...</div></section>'+
+      '<section class="panel" style="margin-top:12px"><div class="grid"><div><label>نوع البيع</label><select id="ms-kind"><option value="retail">مفرق</option><option value="wholesale">جملة</option></select></div><div><label>اسم الزبون</label><input id="ms-customer" maxlength="120" placeholder="اختياري"></div></div><div id="ms-credit-fields" hidden style="margin-top:12px"><label>حساب الزبون الآجل (اختياري)</label><select id="ms-account"><option value="">بيع جملة نقدي — دون ربط بحساب</option></select><button class="btn alt" id="ms-new-account" type="button">+ إضافة حساب زبون</button><div id="ms-new-account-form" hidden><label>اسم الزبون</label><input id="ms-new-account-name" maxlength="120"><label>رقم الهاتف (اختياري)</label><input id="ms-new-account-phone" maxlength="40"><label>الرصيد الافتتاحي بالدولار</label><input id="ms-new-account-opening" type="number" min="0" step="0.01" value="0"><div class="actions"><button class="btn" id="ms-create-account" type="button">حفظ الحساب</button><button class="btn alt" id="ms-cancel-account" type="button">إلغاء</button></div><div id="ms-account-create-status" class="muted" role="status"></div></div><div id="ms-account-balance" class="muted" aria-live="polite"></div><div id="ms-account-amounts" class="grid" hidden><div><label>الدفعة المستلمة ($)</label><input id="ms-paid" type="number" min="0" step="0.01" value="0"></div><div><label>الحسم ($)</label><input id="ms-discount" type="number" min="0" step="0.01" value="0"></div></div></div><div id="ms-lines"></div><div class="actions"><button class="btn alt" id="ms-add" type="button">+ إضافة مادة</button><button class="btn" id="ms-submit" type="button">حفظ الفاتورة وخصم المخزون</button></div><div id="ms-status" class="result" role="status">جارٍ تحميل المواد والرولات...</div></section>'+
       '<section class="panel" style="margin-top:12px"><h2>سجل الفواتير</h2><div id="ms-history" class="muted">جارٍ تحميل الفواتير...</div></section>';
     var linesNode=container.querySelector("#ms-lines"), status=container.querySelector("#ms-status"), submit=container.querySelector("#ms-submit"), historyNode=container.querySelector("#ms-history"), creditFields=container.querySelector("#ms-credit-fields"), accountSelect=container.querySelector("#ms-account"), accountBalance=container.querySelector("#ms-account-balance");
     var lines=[{groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""}], catalog={groups:[],materials:[],rollBalances:[]}, accounts=[], busy=false, historyBusy=false;
@@ -117,6 +117,24 @@
       drawLines();
     });
     accountSelect.addEventListener("change",updateAccountBalance);
+    container.querySelector("#ms-new-account").addEventListener("click",function(){container.querySelector("#ms-new-account-form").hidden=false;});
+    container.querySelector("#ms-cancel-account").addEventListener("click",function(){container.querySelector("#ms-new-account-form").hidden=true;});
+    container.querySelector("#ms-create-account").addEventListener("click",async function(){
+      var createButton=this,name=container.querySelector("#ms-new-account-name").value.trim();
+      var phone=container.querySelector("#ms-new-account-phone").value.trim();
+      var opening=Number(container.querySelector("#ms-new-account-opening").value||0);
+      var createStatus=container.querySelector("#ms-account-create-status");
+      if(!name||!Number.isFinite(opening)||opening<0){createStatus.textContent="أدخل اسم الزبون ورصيداً افتتاحياً صحيحاً.";return;}
+      createButton.disabled=true;createStatus.textContent="جارٍ حفظ الحساب...";
+      try{
+        var created=await accountService.createAccount({accountId:createAccountId(),name:name,phone:phone,openingBalance:opening,createdAt:Date.now()});
+        await loadAccounts();accountSelect.value=created.accountId;updateAccountBalance();
+        container.querySelector("#ms-new-account-form").hidden=true;
+        container.querySelector("#ms-new-account-name").value="";container.querySelector("#ms-new-account-phone").value="";
+        container.querySelector("#ms-new-account-opening").value="0";createStatus.textContent="تم إنشاء حساب الزبون.";
+      }catch(error){createStatus.textContent="تعذر إنشاء الحساب: "+(error&&error.code||error&&error.message||"خطأ");}
+      createButton.disabled=false;
+    });
     container.querySelector("#ms-add").addEventListener("click",function(){if(lines.length>=20){status.textContent="الحد الأقصى 20 سطراً للفاتورة.";return;}lines.push({groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""});drawLines();});
     submit.addEventListener("click",async function(){
       if(busy)return;
