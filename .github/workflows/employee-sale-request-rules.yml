@@ -15,6 +15,7 @@ on:
       - ".github/tests/manager-measurement-browser.cjs"
       - ".github/tests/manager-sales-browser.cjs"
       - "js/employee-app.js"
+      - "js/employee-invoice-prices.js"
       - "js/employee-request-history.js"
       - "workers/employee-gateway/test/employee-app.test.cjs"
       - "js/employee-request-history.js"
@@ -189,6 +190,7 @@ on:
       - ".github/tests/manager-measurement-browser.cjs"
       - ".github/tests/manager-sales-browser.cjs"
       - "js/employee-app.js"
+      - "js/employee-invoice-prices.js"
       - "js/employee-catalog-publisher.js"
       - "js/manager-sale-requests.js"
       - "workers/employee-gateway/test/manager-sale-requests.test.cjs"
@@ -279,7 +281,7 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Run employee app syntax check
-        run: node --check js/employee-app.js && node --check js/employee-request-history.js && node --check js/manager-sale-requests.js && node --test workers/employee-gateway/test/employee-app.test.cjs
+        run: node --check js/employee-app.js && node --check js/employee-request-history.js && node --check js/employee-invoice-prices.js && node --check js/manager-sale-requests.js && node --test workers/employee-gateway/test/employee-app.test.cjs
       - name: Run curtain and roller calculation regression tests
         run: npm run test:measurement-calculations
       - name: Run stock action binding regression tests
