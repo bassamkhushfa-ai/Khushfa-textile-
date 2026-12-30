@@ -231,6 +231,19 @@ export function createStoresSaleService(api, db, session) {
       if (!saleSnap.exists()) fail("store_sale_not_found");
       if (!financeSnap.exists()) fail("store_sale_private_finance_missing");
       const sale = saleSnap.data(), finance = financeSnap.data();
+      let accountSnap = null, accountEntrySnap = null, accountChange = null;
+      const accountEntryId = "void_" + saleId;
+      const accountRef = sale.customerAccountId ? ref("customerAccounts", sale.customerAccountId) : null;
+      const accountEntryRef = sale.customerAccountId ? ref("customerAccountEntries", accountEntryId) : null;
+      if (accountRef) {
+        [accountSnap, accountEntrySnap] = await Promise.all([transaction.get(accountRef), transaction.get(accountEntryRef)]);
+        if (!accountSnap.exists() || accountEntrySnap.exists()) fail("store_sale_customer_account_state_invalid");
+        const account = accountSnap.data();
+        if (account.status !== "active" || account.accountId !== sale.customerAccountId) fail("store_sale_customer_account_inactive");
+        accountChange = planStoresCustomerAccountBalanceChange(
+          account, { delta: -Number(sale.outstandingAmount || 0), expectedRevision: account.revision }
+        );
+      }
       if (sale.status === "void") fail("store_sale_already_void");
       if (sale.status !== "posted") fail("store_sale_not_posted");
       if (!Array.isArray(sale.movementIds) || sale.movementIds.length < 1 ||
@@ -296,6 +309,17 @@ export function createStoresSaleService(api, db, session) {
       }
       transaction.update(saleRef, { status: "void", updatedAt: stamp, voidOperationId,
         voidedAt: stamp, voidedBy: session.uid, reversalMovementIds, reversalLinesByMovementId });
+      if (accountRef) {
+        transaction.update(accountRef, { balance: accountChange.balance, revision: accountChange.revision,
+          updatedAt: stamp, updatedBy: session.uid, lastEntryId: accountEntryId });
+        transaction.set(accountEntryRef, {
+          entryId: accountEntryId, accountId: sale.customerAccountId, saleId, type: "invoice-void",
+          invoiceTotal: sale.total, discountAmount: sale.discountAmount || 0, paidAmount: sale.paidAmount || 0,
+          amount: -Number(sale.outstandingAmount || 0), previousBalance: accountChange.previousBalance,
+          balance: accountChange.balance, previousRevision: accountChange.previousRevision,
+          revision: accountChange.revision, createdAt: stamp, createdBy: session.uid
+        });
+      }
       for (const update of plan.stockUpdates) {
         const entry = entries.find(x => x.key === update.key);
         const costUpdate = plan.costUpdates.find(x => x.key === update.key);
@@ -312,7 +336,8 @@ export function createStoresSaleService(api, db, session) {
       }
       return Object.freeze({ saleId, status: "void", reversalMovementCount: plan.stockUpdates.length,
         restoredQuantity: plan.stockUpdates.reduce((sum, x) => sum + x.quantity, 0),
-        restoredCostValue: plan.costUpdates.reduce((sum, x) => sum + x.restoredCostValue, 0) });
+        restoredCostValue: plan.costUpdates.reduce((sum, x) => sum + x.restoredCostValue, 0),
+        accountBalance: accountChange?.balance ?? null });
     });
   }
 
@@ -326,6 +351,19 @@ export function createStoresSaleService(api, db, session) {
       if(!saleSnap.exists()) fail("store_sale_not_found");
       if(!financeSnap.exists()) fail("store_sale_private_finance_missing");
       const sale=saleSnap.data(),finance=financeSnap.data();
+      let accountSnap=null,accountEntrySnap=null,accountChange=null;
+      const accountEntryId="restore_"+saleId;
+      const accountRef=sale.customerAccountId?ref("customerAccounts",sale.customerAccountId):null;
+      const accountEntryRef=sale.customerAccountId?ref("customerAccountEntries",accountEntryId):null;
+      if(accountRef){
+        [accountSnap,accountEntrySnap]=await Promise.all([transaction.get(accountRef),transaction.get(accountEntryRef)]);
+        if(!accountSnap.exists()||accountEntrySnap.exists()) fail("store_sale_customer_account_state_invalid");
+        const account=accountSnap.data();
+        if(account.status!=="active"||account.accountId!==sale.customerAccountId) fail("store_sale_customer_account_inactive");
+        accountChange=planStoresCustomerAccountBalanceChange(account,{
+          delta:Number(sale.outstandingAmount||0),expectedRevision:account.revision
+        });
+      }
       if(sale.status!=="void") fail("store_sale_not_void");
       if(sale.restoreOperationId) fail("store_sale_already_restored");
       if(!Array.isArray(sale.reversalMovementIds)||sale.reversalMovementIds.length<1||
@@ -384,6 +422,17 @@ export function createStoresSaleService(api, db, session) {
       }
       transaction.update(saleRef,{status:"posted",updatedAt:stamp,restoreOperationId,
         restoredAt:stamp,restoredBy:session.uid,restoreMovementIds,restoreLinesByMovementId});
+      if(accountRef){
+        transaction.update(accountRef,{balance:accountChange.balance,revision:accountChange.revision,
+          updatedAt:stamp,updatedBy:session.uid,lastEntryId:accountEntryId});
+        transaction.set(accountEntryRef,{
+          entryId:accountEntryId,accountId:sale.customerAccountId,saleId,type:"invoice-restore",
+          invoiceTotal:sale.total,discountAmount:sale.discountAmount||0,paidAmount:sale.paidAmount||0,
+          amount:Number(sale.outstandingAmount||0),previousBalance:accountChange.previousBalance,
+          balance:accountChange.balance,previousRevision:accountChange.previousRevision,
+          revision:accountChange.revision,createdAt:stamp,createdBy:session.uid
+        });
+      }
       for(const update of plan.stockUpdates){
         const e=entries.find(x=>x.key===update.key),costUpdate=plan.costUpdates.find(x=>x.key===update.key);
         transaction.update(e.balance,{available:update.nextAvailable,revision:update.nextRevision,
@@ -397,7 +446,8 @@ export function createStoresSaleService(api, db, session) {
       }
       return Object.freeze({saleId,status:"posted",restoreMovementCount:plan.stockUpdates.length,
         deductedQuantity:plan.stockUpdates.reduce((sum,x)=>sum+x.quantity,0),
-        restoredCostValue:plan.costUpdates.reduce((sum,x)=>sum+x.restoredCostValue,0)});
+        restoredCostValue:plan.costUpdates.reduce((sum,x)=>sum+x.restoredCostValue,0),
+        accountBalance:accountChange?.balance??null});
     });
   }
 
