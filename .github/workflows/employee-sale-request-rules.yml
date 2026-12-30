@@ -13,6 +13,7 @@ on:
       - "workers/employee-gateway/test/manager-sales-ui.test.cjs"
       - "workers/employee-gateway/test/manager-app.test.cjs"
       - ".github/tests/manager-measurement-browser.cjs"
+      - ".github/tests/manager-sales-browser.cjs"
       - "js/employee-app.js"
       - "js/employee-request-history.js"
       - "workers/employee-gateway/test/employee-app.test.cjs"
@@ -150,6 +151,7 @@ on:
       - "workers/employee-gateway/test/manager-sales-ui.test.cjs"
       - "workers/employee-gateway/test/manager-app.test.cjs"
       - ".github/tests/manager-measurement-browser.cjs"
+      - ".github/tests/manager-sales-browser.cjs"
       - "js/employee-app.js"
       - "js/employee-catalog-publisher.js"
       - "js/manager-sale-requests.js"
@@ -274,6 +276,8 @@ jobs:
         run: npm run test:stores-catalog
       - name: Install Chromium for manager measurement browser test
         run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Test manager sales screen in Chromium with in-memory catalog and sale service
+        run: npm run test:manager-sales-browser
       - name: Test manager curtain and roller screens in Chromium with in-memory records
         run: node .github/tests/manager-measurement-browser.cjs
       - name: Run manager measurement Firestore adapter tests
