@@ -21,36 +21,56 @@
     });
   }
   function render(container){
-    var context=root.KHUSHFA_FIREBASE, catalogModule=root.KHUSHFA_STORES_CATALOG, saleModule=root.KHUSHFA_STORES_SALE, accountModule=root.KHUSHFA_STORES_CUSTOMER_ACCOUNTS;
+    var context=root.KHUSHFA_FIREBASE, catalogModule=root.KHUSHFA_STORES_CATALOG, saleModule=root.KHUSHFA_STORES_SALE, accountModule=root.KHUSHFA_STORES_CUSTOMER_ACCOUNTS, priceEditModule=root.KHUSHFA_STORES_SALE_PRICE_EDIT;
     if(!container) throw new Error("manager_sales_container_missing");
     container.innerHTML='<section class="panel"><h2>فاتورة مبيع جديدة</h2><p class="muted">اختر المجموعة ثم المادة ثم رقم الرول يدوياً. لا يتم توزيع الكمية تلقائياً على رولات أخرى.</p></section>'+
       '<section class="panel" style="margin-top:12px"><div class="grid"><div><label>نوع البيع</label><select id="ms-kind"><option value="retail">مفرق</option><option value="wholesale">جملة</option></select></div><div><label>اسم الزبون</label><input id="ms-customer" maxlength="120" placeholder="اختياري"></div></div><div id="ms-credit-fields" hidden style="margin-top:12px"><label>حساب الزبون الآجل (اختياري)</label><select id="ms-account"><option value="">بيع جملة نقدي — دون ربط بحساب</option></select><button class="btn alt" id="ms-new-account" type="button">+ إضافة حساب زبون</button><div id="ms-new-account-form" hidden><label>اسم الزبون</label><input id="ms-new-account-name" maxlength="120"><label>رقم الهاتف (اختياري)</label><input id="ms-new-account-phone" maxlength="40"><label>الرصيد الافتتاحي بالدولار</label><input id="ms-new-account-opening" type="number" min="0" step="0.01" value="0"><div class="actions"><button class="btn" id="ms-create-account" type="button">حفظ الحساب</button><button class="btn alt" id="ms-cancel-account" type="button">إلغاء</button></div></div><div id="ms-account-create-status" class="muted" role="status" aria-live="polite"></div><div id="ms-account-balance" class="muted" aria-live="polite"></div><div id="ms-account-amounts" class="grid" hidden><div><label>الدفعة المستلمة ($)</label><input id="ms-paid" type="number" min="0" step="0.01" value="0"></div><div><label>الحسم ($)</label><input id="ms-discount" type="number" min="0" step="0.01" value="0"></div></div></div><div id="ms-lines"></div><div class="actions"><button class="btn alt" id="ms-add" type="button">+ إضافة مادة</button><button class="btn" id="ms-submit" type="button">حفظ الفاتورة وخصم المخزون</button></div><div id="ms-status" class="result" role="status">جارٍ تحميل المواد والرولات...</div></section>'+
       '<section class="panel" style="margin-top:12px"><h2>سجل الفواتير</h2><div id="ms-history" class="muted">جارٍ تحميل الفواتير...</div></section>';
     var linesNode=container.querySelector("#ms-lines"), status=container.querySelector("#ms-status"), submit=container.querySelector("#ms-submit"), historyNode=container.querySelector("#ms-history"), creditFields=container.querySelector("#ms-credit-fields"), accountSelect=container.querySelector("#ms-account"), accountBalance=container.querySelector("#ms-account-balance");
-    var lines=[{groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""}], catalog={groups:[],materials:[],rollBalances:[]}, accounts=[], busy=false, historyBusy=false;
-    var ready=context&&context.firestoreApi&&context.db&&context.managerSession&&catalogModule&&saleModule&&accountModule&&typeof saleModule.createStoresSaleService==="function"&&typeof accountModule.createStoresCustomerAccountService==="function";
+    var lines=[{groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""}], catalog={groups:[],materials:[],rollBalances:[]}, accounts=[], historySales=[], activePriceEditSaleId=null, busy=false, historyBusy=false;
+    var ready=context&&context.firestoreApi&&context.db&&context.managerSession&&catalogModule&&saleModule&&accountModule&&priceEditModule&&typeof saleModule.createStoresSaleService==="function"&&typeof accountModule.createStoresCustomerAccountService==="function"&&typeof priceEditModule.createStoresSalePriceEditService==="function";
     if(!ready){status.textContent="خدمة البيع غير جاهزة أو جلسة المدير غير متاحة.";submit.disabled=true;return;}
     var api=context.firestoreApi, session=context.managerSession;
     var catalogService=catalogModule.createStoresCatalogService(api,context.db,session);
     var saleService=saleModule.createStoresSaleService({doc:api.doc,runTransaction:api.runTransaction,serverTimestamp:api.serverTimestamp},context.db,session);
     var accountService=accountModule.createStoresCustomerAccountService(api,context.db,session);
+    var priceEditService=priceEditModule.createStoresSalePriceEditService(api,context.db,session);
     function drawAccounts(){accountSelect.innerHTML="<option value=\"\">بيع جملة نقدي — دون ربط بحساب</option>"+accounts.map(function(a){return "<option value=\""+esc(a.id)+"\">"+esc(a.name)+" — الرصيد "+money(a.balance)+" $</option>";}).join("");updateAccountBalance();}
     function updateAccountBalance(){var selected=accounts.find(function(a){return a.id===accountSelect.value;});accountBalance.textContent=selected?"الرصيد الحالي: "+money(selected.balance)+" $":"لن يُضاف هذا البيع إلى حساب آجل.";container.querySelector("#ms-account-amounts").hidden=!selected;container.querySelector("#ms-customer").disabled=!!selected;if(selected)container.querySelector("#ms-customer").value=selected.name;}
     async function loadAccounts(){accounts=await accountService.listAccounts();drawAccounts();}
     function dateLabel(value){var date=value&&typeof value.toDate==="function"?value.toDate():value instanceof Date?value:new Date(value&&value.seconds?value.seconds*1000:value||0);return Number.isNaN(date.getTime())?"—":date.toLocaleString("ar");}
+    function drawHistory(){
+      if(!historySales.length){historyNode.textContent="لا توجد فواتير محفوظة حتى الآن.";return;}
+      historyNode.innerHTML=historySales.map(function(sale){
+        var saleId=sale.saleId||sale.id;
+        var statusLabel=sale.status==="void"?"ملغاة":sale.status==="posted"?"معتمدة":esc(sale.status||"غير معروف");
+        var actionButton=sale.status==="void"
+          ?'<button class="btn alt" type="button" data-ms-restore="'+esc(saleId)+'">استعادة الفاتورة</button>'
+          :sale.status==="posted"
+            ?'<button class="btn danger" type="button" data-ms-void="'+esc(saleId)+'">إلغاء الفاتورة</button>'
+            :'';
+        if(sale.status==="posted")actionButton+='<button class="btn alt" type="button" data-ms-edit-prices="'+esc(saleId)+'">'+(activePriceEditSaleId===saleId?"إخفاء تعديل الأسعار":"تعديل الأسعار")+'</button>';
+        var lineHtml=activePriceEditSaleId===saleId&&sale.status==="posted"?(sale.lines||[]).map(function(line,index){
+          var override=sale.priceOverrides&&sale.priceOverrides[line.lineId];
+          var price=override&&Number.isFinite(Number(override.salePrice))?Number(override.salePrice):Number(line.salePrice);
+          var lineTotal=override&&Number.isFinite(Number(override.lineTotal))?Number(override.lineTotal):Number(line.lineTotal);
+          return '<div class="stock-line" style="margin-top:7px"><div class="muted">المادة '+esc(line.materialId)+' — الرول '+esc(line.rollId)+' — الكمية '+money(line.quantity)+' م</div><div class="grid"><label>السعر الحالي: '+money(price)+' $<input data-ms-price-input="'+index+'" type="number" min="0.0001" step="0.0001" value="'+esc(price)+'"></label><div class="muted">إجمالي السطر: '+money(lineTotal)+' $<button class="btn" type="button" data-ms-price-save="'+index+'" data-sale="'+esc(saleId)+'">حفظ السعر الجديد</button></div></div></div>';
+        }).join(""):"";
+        return '<article class="stock-line"><div class="stock-line-head"><b>'+esc(saleId)+'</b><span>'+statusLabel+'</span></div><div class="muted">'+(sale.kind==="wholesale"?"جملة":"مفرق")+' — '+esc(sale.customerName||"زبون نقدي")+' — '+dateLabel(sale.createdAt)+'</div><div class="muted">الإجمالي: '+money(sale.total)+' $</div><div class="actions">'+actionButton+'</div>'+lineHtml+'</article>';
+      }).join("");
+    }
     async function loadHistory(){
       if(!api||typeof api.collection!=="function"||typeof api.getDocs!=="function"){historyNode.textContent="سجل الفواتير غير متاح في واجهة Firestore الحالية.";return;}
       historyNode.textContent="جارٍ تحديث سجل الفواتير...";
       try{
         var snapshot=await api.getDocs(api.collection(context.db,"stores",session.storeId,"sales"));
-        var sales=snapshot.docs.map(function(doc){return Object.assign({id:doc.id},doc.data());});
-        sales.sort(function(a,b){var av=a.createdAt&&a.createdAt.seconds?a.createdAt.seconds*1000:new Date(a.createdAt||0).getTime();var bv=b.createdAt&&b.createdAt.seconds?b.createdAt.seconds*1000:new Date(b.createdAt||0).getTime();return bv-av;});
-        sales=sales.slice(0,50);
-        if(!sales.length){historyNode.textContent="لا توجد فواتير محفوظة حتى الآن.";return;}
-        historyNode.innerHTML=sales.map(function(sale){var statusLabel=sale.status==="void"?"ملغاة":sale.status==="posted"?"معتمدة":esc(sale.status||"غير معروف");var actionButton=sale.status==="void"?'<button class="btn alt" type="button" data-ms-restore="'+esc(sale.saleId||sale.id)+'">استعادة الفاتورة</button>':sale.status==="posted"?'<button class="btn danger" type="button" data-ms-void="'+esc(sale.saleId||sale.id)+'">إلغاء الفاتورة</button>':"";return '<article class="stock-line"><div class="stock-line-head"><b>'+esc(sale.saleId||sale.id)+'</b><span>'+statusLabel+'</span></div><div class="muted">'+(sale.kind==="wholesale"?"جملة":"مفرق")+' — '+esc(sale.customerName||"زبون نقدي")+' — '+dateLabel(sale.createdAt)+'</div><div class="muted">الإجمالي: '+money(sale.total)+' $</div><div class="actions">'+actionButton+'</div></article>';}).join("");
+        historySales=snapshot.docs.map(function(doc){return Object.assign({id:doc.id},doc.data());});
+        historySales.sort(function(a,b){var av=a.createdAt&&a.createdAt.seconds?a.createdAt.seconds*1000:new Date(a.createdAt||0).getTime();var bv=b.createdAt&&b.createdAt.seconds?b.createdAt.seconds*1000:new Date(b.createdAt||0).getTime();return bv-av;});
+        historySales=historySales.slice(0,50);
+        drawHistory();
       }catch(error){historyNode.textContent="تعذر تحميل سجل الفواتير: "+(error&&error.code||error&&error.message||"خطأ");}
     }
-    function options(rows,value,label){return '<option value="">اختر '+label+'</option>'+rows.map(function(row){return '<option value="'+esc(row.id)+'"'+(row.id===value?' selected':'')+'>'+esc(row.name)+'</option>';}).join("");}
+        function options(rows,value,label){return '<option value="">اختر '+label+'</option>'+rows.map(function(row){return '<option value="'+esc(row.id)+'"'+(row.id===value?' selected':'')+'>'+esc(row.name)+'</option>';}).join("");}
     function drawLines(){
       var kind=container.querySelector("#ms-kind").value;
       linesNode.innerHTML=lines.map(function(line,index){
@@ -93,6 +113,26 @@
       lines[index][field]=event.target.value;updateTotal();
     });
     historyNode.addEventListener("click",async function(event){
+      var editToggle=event.target.closest("[data-ms-edit-prices]");
+      if(editToggle&&!historyBusy){
+        var targetId=editToggle.getAttribute("data-ms-edit-prices");
+        activePriceEditSaleId=activePriceEditSaleId===targetId?null:targetId;
+        drawHistory();return;
+      }
+      var priceSave=event.target.closest("[data-ms-price-save]");
+      if(priceSave&&!historyBusy){
+        var saleId=priceSave.getAttribute("data-sale"),lineIndex=Number(priceSave.getAttribute("data-ms-price-save"));
+        var priceInput=priceSave.parentElement.parentElement.querySelector('[data-ms-price-input="'+lineIndex+'"]');
+        var newPrice=Number(priceInput&&priceInput.value);
+        if(!Number.isFinite(newPrice)||newPrice<=0){status.textContent="أدخل سعراً صحيحاً أكبر من صفر.";return;}
+        historyBusy=true;priceSave.disabled=true;status.textContent="جارٍ تحديث سعر الفاتورة وحساب الزبون...";
+        try{
+          var edited=await priceEditService.editInvoiceLinePrice({saleId:saleId,priceEditId:createPriceEditId(),lineIndex:lineIndex,newPrice:newPrice,createdAt:Date.now()});
+          status.textContent="تم تعديل سعر الفاتورة "+saleId+". الإجمالي الجديد: "+money(edited.total)+" $."+(edited.outstandingAmount==null?"":" المتبقي على حساب الزبون: "+money(edited.outstandingAmount)+" $.");
+          activePriceEditSaleId=null;await loadHistory();await loadAccounts();
+        }catch(error){status.textContent="لم يتم تعديل السعر: "+(error&&error.code||error&&error.message||"خطأ غير معروف");}
+        historyBusy=false;drawHistory();return;
+      }
       var restoreButton=event.target.closest("[data-ms-restore]"),voidButton=event.target.closest("[data-ms-void]");
       if(historyBusy||(!restoreButton&&!voidButton))return;
       var isRestore=!!restoreButton,button=restoreButton||voidButton,saleId=button.getAttribute(isRestore?"data-ms-restore":"data-ms-void");
