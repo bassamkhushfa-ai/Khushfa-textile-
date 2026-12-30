@@ -42,6 +42,11 @@ const { chromium } = require("playwright");
       window.KHUSHFA_STORES_CATALOG = {
         createStoresCatalogService() { return { async listCatalog() { return JSON.parse(JSON.stringify(catalog)); } }; }
       };
+      window.KHUSHFA_STORES_CUSTOMER_ACCOUNTS = {
+        createStoresCustomerAccountService() {
+          return { async listAccounts() { return [{ id: "account-1", name: "زبون آجل", balance: 120, status: "active" }]; } };
+        }
+      };
       window.KHUSHFA_STORES_SALE = {
         createStoresSaleService() {
           return { async postSale(args) {
@@ -107,6 +112,27 @@ const { chromium } = require("playwright");
     await page.locator('[data-ms-restore="' + newSaleId + '"]').click();
     await page.getByText(new RegExp("تمت استعادة الفاتورة " + newSaleId)).waitFor();
     assert.deepEqual(await page.evaluate(() => window.__restoredSales), ["sale_voided_1", newSaleId]);
+
+    await page.locator("#ms-kind").selectOption("wholesale");
+    await page.locator("#ms-credit-fields").waitFor({ state: "visible" });
+    await page.locator("#ms-account").selectOption("account-1");
+    assert.match(await page.locator("#ms-account-balance").innerText(), /120/);
+    await page.locator("#ms-paid").fill("2");
+    await page.locator("#ms-discount").fill("1");
+    await page.locator('[data-ms-field="groupId"]').selectOption("group-1");
+    await page.locator('[data-ms-field="materialId"]').selectOption("material-2");
+    await page.locator('[data-ms-field="rollId"]').selectOption("roll-20");
+    await page.locator('[data-ms-field="quantity"]').fill("2");
+    await page.locator("#ms-submit").click();
+    await page.getByText(/تم حفظ الفاتورة رقم/).waitFor();
+    const creditSale = await page.evaluate(() => window.__postedSales[1]);
+    assert.equal(creditSale.kind, "wholesale");
+    assert.equal(creditSale.customerAccountId, "account-1");
+    assert.equal(creditSale.customerName, "زبون آجل");
+    assert.equal(creditSale.paidAmount, 2);
+    assert.equal(creditSale.discountAmount, 1);
+    assert.equal(creditSale.lines[0].materialId, "material-2");
+    assert.equal(creditSale.lines[0].salePrice, 5);
 
     const layout = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
