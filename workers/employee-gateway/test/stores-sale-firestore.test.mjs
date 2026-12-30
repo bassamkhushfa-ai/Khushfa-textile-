@@ -297,3 +297,48 @@ test("restore rejects repeated restoration",async()=>{
  await service.voidSale({saleId:"sale-restore-twice"}); await service.restoreSale({saleId:"sale-restore-twice"});
  await assert.rejects(service.restoreSale({saleId:"sale-restore-twice"}),e=>e.code==="store_sale_not_void");
 });
+
+
+test("links wholesale invoice to customer account and updates its USD balance exactly once", async () => {
+  const h = harness(fixture());
+  const accountPath = "stores/" + STORE + "/customerAccounts/customer-01";
+  h.documents.set(accountPath, { accountId:"customer-01", name:"عميل الجملة", currency:"USD",
+    openingBalance:40, balance:40, revision:1, status:"active" });
+  const service = createStoresSaleService(h.api, h.db, MANAGER);
+  const result = await service.postSale({ saleId:"sale-credit-01", kind:"wholesale",
+    customerAccountId:"customer-01", paidAmount:5, discountAmount:2, lines:[line(5)] });
+  assert.equal(result.customerAccountId, "customer-01");
+  assert.equal(result.outstandingAmount, 13);
+  assert.equal(result.accountBalance, 53);
+  const sale = h.documents.get("stores/" + STORE + "/sales/sale-credit-01");
+  const account = h.documents.get(accountPath);
+  const entry = h.documents.get("stores/" + STORE + "/customerAccountEntries/invoice_sale-credit-01");
+  assert.equal(sale.customerAccountId, "customer-01");
+  assert.equal(sale.paidAmount, 5);
+  assert.equal(sale.discountAmount, 2);
+  assert.equal(sale.outstandingAmount, 13);
+  assert.equal(account.balance, 53);
+  assert.equal(account.revision, 2);
+  assert.equal(entry.amount, 13);
+  assert.equal(entry.previousBalance, 40);
+  assert.equal(entry.balance, 53);
+  await assert.rejects(service.postSale({ saleId:"sale-credit-01", kind:"wholesale",
+    customerAccountId:"customer-01", paidAmount:5, discountAmount:2, lines:[line(5)] }),
+    error => error.code === "store_sale_already_exists");
+});
+
+test("rejects account invoices with overpayment or retail account link without changing stock", async () => {
+  const h = harness(fixture());
+  h.documents.set("stores/" + STORE + "/customerAccounts/customer-01", {
+    accountId:"customer-01", name:"عميل الجملة", currency:"USD",
+    openingBalance:0, balance:0, revision:1, status:"active" });
+  const service = createStoresSaleService(h.api, h.db, MANAGER);
+  const before = structuredClone([...h.documents.entries()]);
+  await assert.rejects(service.postSale({ saleId:"sale-credit-over", kind:"wholesale",
+    customerAccountId:"customer-01", paidAmount:100, lines:[line(5)] }),
+    error => error.code === "customer_account_invoice_payment_exceeds_total");
+  await assert.rejects(service.postSale({ saleId:"sale-credit-invalid", kind:"retail",
+    customerAccountId:"customer-01", lines:[line(5)] }),
+    error => error.code === "customer_account_requires_wholesale_sale");
+  assert.deepEqual([...h.documents.entries()], before);
+});
