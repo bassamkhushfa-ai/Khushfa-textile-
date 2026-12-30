@@ -152,7 +152,7 @@ export function createStoresSaleService(api, db, session) {
       const stamp = api.serverTimestamp();
       transaction.set(saleRef, {
         ...plan.saleDocument,
-        ...(accountId ? { customerAccountId: accountId, paidAmount, discountAmount, outstandingAmount: invoiceOutstanding } : {}),
+        ...(accountId ? { customerAccountId: accountId, customerAccountEntryId: accountEntryId, paidAmount, discountAmount, outstandingAmount: invoiceOutstanding } : {}),
         movementIds, linesByMovementId, createdAt: stamp, updatedAt: stamp
       });
       if (accountId) {
