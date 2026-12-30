@@ -214,8 +214,12 @@ export function createStoresSaleService(api, db, session) {
         total: plan.saleDocument.total,
         rollCount: plan.stockUpdates.length,
         lineCount: plan.saleDocument.lines.length,
-        status: "posted", customerAccountId: accountId || null,
-        outstandingAmount: invoiceOutstanding, accountBalance: accountChange?.balance ?? null
+        status: "posted",
+        ...(accountId ? {
+          customerAccountId: accountId,
+          outstandingAmount: invoiceOutstanding,
+          accountBalance: accountChange.balance
+        } : {})
       });
     });
   }
