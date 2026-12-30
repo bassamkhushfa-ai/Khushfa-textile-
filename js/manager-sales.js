@@ -3,7 +3,8 @@
   "use strict";
   function esc(value){return String(value==null?"":value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
   function money(value){return (Number(value)||0).toLocaleString("en-US",{maximumFractionDigits:2});}
-  function createSaleId(){return "sale_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,9);}\n  function createAccountId(){return "account_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,9);}
+  function createSaleId(){return "sale_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,9);}
+  function createAccountId(){return "account_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,9);}
   function buildSalePayload(lines,catalog){
     if(!Array.isArray(lines)||!lines.length)throw new Error("invalid_sale_lines");
     return lines.map(function(line){
