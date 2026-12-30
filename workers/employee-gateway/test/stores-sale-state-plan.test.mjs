@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planStoresSaleVoid } from "../src/stores-sale-state-plan.mjs";
+import { planStoresSaleVoid, planStoresSaleRestore } from "../src/stores-sale-state-plan.mjs";
 
 const sale = { saleId: "sale_12345678", status: "posted" };
 const finance = {
@@ -59,4 +59,25 @@ test("rejects repeated void, non-posted invoices, missing historical cost and mi
   assert.throws(() => planStoresSaleVoid({
     ...base, costs: { ...costs, "m1|r1": { ...costs["m1|r1"], quantity: 7 } }
   }), { code: "store_sale_void_roll_state_mismatch" });
+});
+
+test("restore plan deducts the original quantity and historical cost",()=>{
+ const plan=planStoresSaleRestore({...base,sale:{...sale,status:"void"},operationId:"restore_sale_12345678"});
+ assert.deepEqual(plan.stockUpdates.map(x=>[x.key,x.previousAvailable,x.nextAvailable]),[["m1|r1",8,6],["m2|r2",3.5,2]]);
+ assert.deepEqual(plan.costUpdates.map(x=>[x.key,x.quantity,x.remainingCostValue,x.averageUnitCost]),[["m1|r1",6,12,2],["m2|r2",2,10,5]]);
+ assert.equal(plan.saleStateDocument.status,"posted");
+});
+test("restore plan subtracts exact historical cost after later weighted-average purchases",()=>{
+ const plan=planStoresSaleRestore({...base,sale:{...sale,status:"void"},operationId:"restore_sale_12345678",
+ balances:{"m1|r1":{available:12,revision:7},"m2|r2":balances["m2|r2"]},
+ costs:{"m1|r1":{materialId:"m1",rollId:"r1",quantity:12,remainingCostValue:30,averageUnitCost:2.5,revision:6},"m2|r2":costs["m2|r2"]}});
+ assert.equal(plan.stockUpdates[0].nextAvailable,10);
+ assert.equal(plan.costUpdates[0].remainingCostValue,26);
+ assert.equal(plan.costUpdates[0].averageUnitCost,2.6);
+});
+test("restore plan rejects non-void, repeated restore, insufficient stock and cost mismatch",()=>{
+ assert.throws(()=>planStoresSaleRestore({...base,sale:{...sale,status:"posted"},operationId:"restore_sale_12345678"}),{code:"store_sale_not_void"});
+ assert.throws(()=>planStoresSaleRestore({...base,sale:{...sale,status:"void",restoreOperationId:"done"},operationId:"restore_sale_12345678"}),{code:"store_sale_already_restored"});
+ assert.throws(()=>planStoresSaleRestore({...base,sale:{...sale,status:"void"},operationId:"restore_sale_12345678",balances:{...balances,"m1|r1":{available:1,revision:4}}}),{code:"store_sale_restore_roll_state_mismatch"});
+ assert.throws(()=>planStoresSaleRestore({...base,sale:{...sale,status:"void"},operationId:"restore_sale_12345678",costs:{...costs,"m1|r1":{...costs["m1|r1"],remainingCostValue:1}}}),{code:"store_sale_restore_roll_state_mismatch"});
 });
