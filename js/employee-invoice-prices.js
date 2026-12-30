@@ -140,10 +140,11 @@
           newPrice: newPrice, createdAt: Date.now()
         });
         activeEdit = null;
-        status.textContent = "تم تعديل السعر. إجمالي الفاتورة الجديد: " + money(result.total) +
+        var successMessage = "تم تعديل السعر. إجمالي الفاتورة الجديد: " + money(result.total) +
           " $." + (result.outstandingAmount == null ? "" :
             " المتبقي على حساب الزبون: " + money(result.outstandingAmount) + " $.");
         await load();
+        status.textContent = successMessage;
       } catch (error) {
         status.textContent = "لم يتم تعديل الفاتورة: " + (error && (error.code || error.message) || "خطأ غير معروف");
       } finally {
