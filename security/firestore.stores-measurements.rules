@@ -733,6 +733,30 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.accountId == accountId
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.balance == request.resource.data.balance
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.revision == request.resource.data.revision)
+        || (isVerifiedStoreManager(storeId)
+          && resource.data.status == 'active'
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.balance == resource.data.balance
+          && request.resource.data.openingBalance == resource.data.openingBalance
+          && request.resource.data.revision == resource.data.revision
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'updatedAt', 'updatedBy'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 120
+          && request.resource.data.phone is string
+          && request.resource.data.phone.size() <= 40
+          && request.resource.data.updatedAt is timestamp
+          && request.resource.data.updatedBy == request.auth.uid)
+        || (isVerifiedStoreManager(storeId)
+          && resource.data.status == 'active'
+          && resource.data.balance == 0
+          && request.resource.data.status == 'archived'
+          && request.resource.data.balance == resource.data.balance
+          && request.resource.data.openingBalance == resource.data.openingBalance
+          && request.resource.data.revision == resource.data.revision
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'updatedBy'])
+          && request.resource.data.updatedAt is timestamp
+          && request.resource.data.updatedBy == request.auth.uid)
         || (isVerifiedStoreEmployee(storeId)
           && validStoresPriceEditAccountUpdate(storeId, accountId));
       allow delete: if false;
