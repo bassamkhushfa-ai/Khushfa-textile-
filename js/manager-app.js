@@ -203,7 +203,8 @@
       (!ready?'<div class="stock-note">خدمة المشتريات المتوافقة غير جاهزة؛ لم يتم تنفيذ أي كتابة.</div>':'')+
       '<div class="panel"><div class="grid">'+
       '<div><label>المادة</label><select id="purchase-material"><option value="">جارٍ تحميل المواد...</option></select></div>'+
-      '<div><label>رقم الرول</label><input id="purchase-roll" maxlength="120" placeholder="رقم الرول أو رقم جديد"></div>'+
+      '<div><label>رقم الرول</label><input id="purchase-roll" maxlength="120" placeholder="رقم رول موجود"></div>'+
+      '<div class="full check"><label><input id="purchase-new-roll" type="checkbox"> إنشاء رول جديد بهذا الرقم (تأكيد صريح)</label></div>'+
       '<div><label>اسم الرول الجديد (اختياري)</label><input id="purchase-roll-name" maxlength="120" placeholder="يستخدم للرول الجديد فقط"></div>'+
       '<div><label>الكمية المشتراة (متر)</label><input id="purchase-quantity" type="number" min="0.01" step="0.01"></div>'+
       '<div><label>تكلفة شراء المتر ($)</label><input id="purchase-unit-cost" type="number" min="0" step="0.0001"></div>'+
@@ -250,6 +251,13 @@
         status.textContent="أكمل المادة ورقم الرول والكمية وتكلفة المتر والمستودع والتاريخ بشكل صحيح.";return;
       }
       var existingRoll=(material.rolls||[]).filter(function(r){return r.rollId===rollId;})[0];
+      var createNewRoll=body.querySelector("#purchase-new-roll").checked;
+      if((!existingRoll&&!createNewRoll)||(existingRoll&&createNewRoll)){
+        status.textContent=existingRoll?
+          "هذا الرول موجود بالفعل؛ أزل علامة إنشاء رول جديد لإضافة الكمية إليه.":
+          "رقم الرول غير موجود. أكد خيار إنشاء رول جديد إذا كنت تقصد ذلك.";
+        return;
+      }
       var line={
         materialId:material.materialId,rollId:rollId,
         rollName:existingRoll?existingRoll.name:(body.querySelector("#purchase-roll-name").value.trim()||"رول"),
@@ -267,6 +275,7 @@
         });
         status.textContent="تم تسجيل الشراء: "+fmt(result.totalQuantity)+" متر. حُدثت تكلفة الرول بالمتوسط المرجّح.";
         body.querySelector("#purchase-roll").value="";
+        body.querySelector("#purchase-new-roll").checked=false;
         body.querySelector("#purchase-roll-name").value="";
         body.querySelector("#purchase-quantity").value="";
         body.querySelector("#purchase-unit-cost").value="";
