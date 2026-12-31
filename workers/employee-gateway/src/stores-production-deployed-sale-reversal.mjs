@@ -257,7 +257,8 @@ export function createDeployedSchemaSaleReversal(api, db, session) {
       transaction.update(saleRef(saleId), { void: operation === "void" });
       return Object.freeze({
         saleId, operation, status: operation === "void" ? "void" : "posted",
-        rollCount: keys.length, lineCount: normalized.length
+        rollCount: keys.length, lineCount: normalized.length,
+        quantity: round([...keyQuantities.values()].reduce((sum, value) => sum + value, 0), 2)
       });
     });
   }
