@@ -83,15 +83,23 @@ test("manager sales navigation mounts the dedicated sales screen",()=>{
  assert.ok(app.includes("root.KHUSHFA_MANAGER_SALES.render(target)"));
  assert.ok(app.includes('else if(page==="sales")sales()'));
 });
-test("manager purchase screen stays disabled until every stock writer is migrated",()=>{
+test("manager purchase screen posts to deployed-schema weighted-cost transaction",()=>{
  assert.ok(app.includes('data-page="purchase"'));
  assert.ok(app.includes("function purchase()"));
  const purchase=app.slice(app.indexOf("function purchase()"),app.indexOf("function stocktake()"));
- assert.ok(purchase.includes("تسجيل المشتريات متوقف مؤقتاً"));
- assert.ok(purchase.includes("ترحيل جميع مسارات البيع والخصم والتسوية"));
- assert.ok(!purchase.includes("createProductionStockPurchase"));
- assert.ok(!purchase.includes("service.postPurchase"));
- assert.ok(!purchase.includes("purchaseLines"));
+ assert.ok(purchase.includes("createDeployedSchemaStockPurchase"));
+ assert.ok(purchase.includes("createProductionStoresInventoryCatalogReader"));
+ assert.ok(purchase.includes("service.postPurchase"));
+ assert.ok(purchase.includes('id="purchase-material"'));
+ assert.ok(purchase.includes('id="purchase-roll"'));
+ assert.ok(purchase.includes('id="purchase-quantity"'));
+ assert.ok(purchase.includes('id="purchase-unit-cost"'));
+ assert.ok(purchase.includes('id="purchase-warehouse"'));
+ assert.ok(purchase.includes("existingRoll?String(existingRoll.warehouse):warehouse"));
+ assert.ok(purchase.includes("date:{day:dateValue,timestamp:timestamp}"));
+ assert.ok(purchase.includes("المتوسط المرجّح"));
+ assert.ok(!purchase.includes("تسجيل المشتريات متوقف مؤقتاً"));
+ assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-deployed-stock-purchase.mjs")'));
  assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-deployed-opening-stocktake.mjs")'));
 });
 
