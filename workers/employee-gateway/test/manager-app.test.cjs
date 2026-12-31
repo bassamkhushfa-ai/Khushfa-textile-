@@ -46,7 +46,7 @@ test("manager opening stocktake uses the production nested-roll transaction and 
  assert.ok(app.includes("result.rollIds"));
  assert.ok(app.includes("تم حفظ "));
  assert.ok(app.includes("stocktakeLines.length>=8"));
- assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-opening-stocktake.mjs")'));
+ assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-deployed-opening-stocktake.mjs")'));
  assert.ok(!app.includes("createStoresOpeningStocktake"));
  assert.ok(!app.slice(app.indexOf("function stocktake()"),app.indexOf("function render()")).includes("catalogService.listCatalog()"));
  assert.ok(!startup.includes('await import("../workers/employee-gateway/src/stores-opening-stocktake.mjs")'));
