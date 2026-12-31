@@ -79,7 +79,8 @@ const { chromium } = require("playwright");
   assert.equal(await page.locator("#roller-title").count(), 0);
   assert.equal(await page.locator("#save-roller").count(), 0);
 
-  await page.getByRole("button", { name: "الرئيسية" }).click();
+  await page.locator("#khManager header.top button.back").click();
+  await page.waitForSelector('button[data-page="curtain"]');
   await page.locator('button[data-page="curtain"]').click();
   await page.locator('[data-room-name]').fill("غرفة الاختبار");
   await page.locator('[data-w="0"][data-k="w"]').fill("200");
@@ -92,7 +93,8 @@ const { chromium } = require("playwright");
   assert.match(curtainSummary, /53/);
   assert.equal(await page.locator("#curtain-title").count(), 0);
   assert.equal(await page.locator("#save-curtain").count(), 0);
-  await page.getByRole("button", { name: "الرئيسية" }).click();
+  await page.locator("#khManager header.top button.back").click();
+  await page.waitForSelector('button[data-page="curtain"]');
   assert.equal(await page.locator("#saved-records").count(), 0);
 
   // Manager purchase UI uses the deployed-schema weighted-cost adapter.
@@ -137,7 +139,8 @@ const { chromium } = require("playwright");
   assert.equal(purchaseCall.lines[0].unitCost, 2.75);
 
   // Manager manual movement requires explicit cost for positive stock-in.
-  await page.getByRole("button", { name: "الرئيسية" }).click();
+  await page.locator("#khManager header.top button.back").click();
+  await page.waitForSelector('button[data-page="curtain"]');
   await page.locator('button[data-page="movements"]').click();
   await page.waitForFunction(() => document.querySelector('#movement-material option[value="mat-1"]'));
   await page.locator("#movement-material").selectOption("mat-1");
@@ -159,7 +162,8 @@ const { chromium } = require("playwright");
   assert.equal(movementCall.unitCost, 2.5);
 
   // Transfer requires two distinct rolls in different warehouses.
-  await page.getByRole("button", { name: "الرئيسية" }).click();
+  await page.locator("#khManager header.top button.back").click();
+  await page.waitForSelector('button[data-page="curtain"]');
   await page.locator('button[data-page="transfer"]').click();
   await page.waitForFunction(() => document.querySelector('#transfer-material option[value="mat-1"]'));
   await page.locator("#transfer-material").selectOption("mat-1");
@@ -192,7 +196,8 @@ const { chromium } = require("playwright");
       assert.ok(layout.manager <= layout.viewport + 1, viewport.label + " " + screen + " manager shell should fit viewport");
       assert.equal(layout.controls, true, viewport.label + " " + screen + " controls should remain within viewport");
       // Each screen is opened from home; return home before opening the next one.
-      await page.getByRole("button", { name: "الرئيسية" }).click();
+      await page.locator("#khManager header.top button.back").click();
+  await page.waitForSelector('button[data-page="curtain"]');
     }
   }
   await page.setViewportSize({ width: 1280, height: 720 });
