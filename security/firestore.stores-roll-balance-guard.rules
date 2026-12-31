@@ -157,6 +157,60 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    function validSaleHeader(saleId) {
+      return request.resource.data.keys().hasAll(['id', 'no', 'ts'])
+        && request.resource.data.keys().hasOnly([
+          'id', 'no', 'ts', 'd', 'cust', 'customerKey', 'phone',
+          'kind', 'type', 'currency', 'disc', 'note', 'void', 'rollerJobId'
+        ])
+        && request.resource.data.id == saleId
+        && request.resource.data.no is string
+        && request.resource.data.ts is number
+        && (!('d' in request.resource.data) || request.resource.data.d is string)
+        && (!('cust' in request.resource.data) || request.resource.data.cust is string)
+        && (!('disc' in request.resource.data) || request.resource.data.disc is number)
+        && (!('void' in request.resource.data) || request.resource.data.void is bool);
+    }
+    function validSaleLine(saleId) {
+      let parent = /databases/$(database)/documents/stores/$(storeId)/sales/$(saleId);
+      return existsAfter(parent)
+        && request.resource.data.keys().hasAll(['name', 'q', 'p'])
+        && request.resource.data.keys().hasOnly([
+          'mid', 'rid', 'name', 'num', 'roll', 'external', 'q', 'p'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.q is number
+        && request.resource.data.q > 0
+        && request.resource.data.p is number
+        && request.resource.data.p > 0
+        && (!('mid' in request.resource.data) || request.resource.data.mid is string)
+        && (!('rid' in request.resource.data) || request.resource.data.rid is string)
+        && (!('external' in request.resource.data) || request.resource.data.external is bool);
+    }
+
+    match /stores/{storeId}/sales/{saleId} {
+      allow get, list: if activeMember(storeId);
+      allow create: if manager(storeId) && validSaleHeader(saleId);
+      allow update, delete: if false;
+
+      match /lines/{lineId} {
+        allow get, list: if activeMember(storeId);
+        allow create: if manager(storeId) && validSaleLine(saleId);
+        allow update, delete: if false;
+      }
+    }
+
+    match /stores/{storeId}/privateFinanceSales/{saleId} {
+      allow get, list: if manager(storeId);
+      allow create: if manager(storeId)
+        && request.resource.data.saleId == saleId
+        && request.resource.data.costOfGoods is number
+        && request.resource.data.grossProfit is number
+        && request.resource.data.revenue is number;
+      allow update, delete: if false;
+    }
+
     match /stores/{storeId}/privateFinanceInventory/{materialId} {
       allow get, list: if manager(storeId);
       allow create, update: if manager(storeId)
