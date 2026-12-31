@@ -1,0 +1,140 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
+import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { createRollBalanceGuardService } from "../workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs";
+
+const PROJECT_ID = "demo-khushfa-roll-balance-guard";
+const STORE = "guard-store";
+let env;
+let managerDb;
+let employeeDb;
+const managerSession = {
+  uid: "manager-1", storeId: STORE, role: "manager",
+  email: "manager@example.test", emailVerified: true
+};
+
+test.beforeEach(async () => {
+  env = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules: readFileSync(new URL("../security/firestore.stores-roll-balance-guard.rules", import.meta.url), "utf8")
+    }
+  });
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "stores", STORE, "members", "manager-1"), {
+      uid: "manager-1", email: "manager@example.test", role: "manager", active: true
+    });
+    await setDoc(doc(db, "stores", STORE, "members", "employee-1"), {
+      uid: "employee-1", email: "employee@example.test", role: "employee", active: true
+    });
+    await setDoc(doc(db, "stores", STORE, "inventory", "fabric-1"), {
+      id: "fabric-1", name: "بالمن 1"
+    });
+  });
+  managerDb = env.authenticatedContext("manager-1", {
+    email: "manager@example.test", email_verified: true
+  }).firestore();
+  employeeDb = env.authenticatedContext("employee-1", {
+    email: "employee@example.test", email_verified: true
+  }).firestore();
+});
+
+test.afterEach(async () => { if (env) { await env.cleanup(); env = null; } });
+
+test("opening roll stores open and available equally with revision one", async () => {
+  const service = createRollBalanceGuardService(await import("firebase/firestore"), managerDb, managerSession);
+  const result = await service.createOpeningRoll({
+    materialId: "fabric-1", rollId: "roll-1", name: "رول 1",
+    quantity: 26.7, warehouse: "2"
+  });
+  assert.deepEqual(result, {
+    materialId: "fabric-1", rollId: "roll-1",
+    open: 26.7, available: 26.7, revision: 1
+  });
+  const roll = await getDoc(doc(managerDb, "stores", STORE, "inventory", "fabric-1", "rolls", "roll-1"));
+  assert.deepEqual(roll.data(), {
+    id: "roll-1", name: "رول 1", open: 26.7, warehouse: "2",
+    available: 26.7, revision: 1, lastMovementId: ""
+  });
+});
+
+test("in, out and signed adjustment atomically update roll and immutable movement", async () => {
+  const service = createRollBalanceGuardService(await import("firebase/firestore"), managerDb, managerSession);
+  await service.createOpeningRoll({ materialId: "fabric-1", rollId: "roll-1", name: "رول 1", quantity: 20 });
+  const date = { timestamp: 1798700000000, day: "2026-12-31" };
+  const out = await service.applyMovement({ materialId: "fabric-1", rollId: "roll-1", type: "out", quantity: 3, date });
+  const incoming = await service.applyMovement({ materialId: "fabric-1", rollId: "roll-1", type: "in", quantity: 5, date });
+  const adjustment = await service.applyMovement({ materialId: "fabric-1", rollId: "roll-1", type: "adj", quantity: -2, date });
+  assert.equal(out.available, 17);
+  assert.equal(incoming.available, 22);
+  assert.equal(adjustment.available, 20);
+  assert.equal(adjustment.revision, 4);
+  const roll = await getDoc(doc(managerDb, "stores", STORE, "inventory", "fabric-1", "rolls", "roll-1"));
+  const movement = await getDoc(doc(managerDb, "stores", STORE, "movements", adjustment.movementId));
+  assert.equal(roll.data().open, 20);
+  assert.equal(roll.data().available, 20);
+  assert.equal(roll.data().revision, 4);
+  assert.deepEqual(movement.data(), {
+    id: adjustment.movementId, mid: "fabric-1", rid: "roll-1",
+    t: "adj", q: -2, ts: date.timestamp, d: date.day
+  });
+  await assertFails(updateDoc(doc(managerDb, "stores", STORE, "movements", adjustment.movementId), { q: 200 }));
+});
+
+test("concurrent withdrawals serialize on the same roll and cannot oversell", async () => {
+  const service = createRollBalanceGuardService(await import("firebase/firestore"), managerDb, managerSession);
+  await service.createOpeningRoll({ materialId: "fabric-1", rollId: "roll-race", name: "رول اختبار", quantity: 10 });
+  const date = { timestamp: 1798700000000, day: "2026-12-31" };
+  const results = await Promise.allSettled([
+    service.applyMovement({ materialId: "fabric-1", rollId: "roll-race", type: "out", quantity: 7, date }),
+    service.applyMovement({ materialId: "fabric-1", rollId: "roll-race", type: "out", quantity: 6, date })
+  ]);
+  assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
+  assert.equal(results.filter(result => result.status === "rejected").length, 1);
+  const roll = await getDoc(doc(managerDb, "stores", STORE, "inventory", "fabric-1", "rolls", "roll-race"));
+  assert.ok([3, 4].includes(roll.data().available));
+  assert.equal(roll.data().revision, 2);
+});
+
+test("direct balance edits, orphan movements, and employee writes are denied", async () => {
+  const service = createRollBalanceGuardService(await import("firebase/firestore"), managerDb, managerSession);
+  await service.createOpeningRoll({ materialId: "fabric-1", rollId: "roll-guard", name: "رول محمي", quantity: 9 });
+  const rollRef = doc(managerDb, "stores", STORE, "inventory", "fabric-1", "rolls", "roll-guard");
+  await assertFails(updateDoc(rollRef, { available: 900 }));
+  await assertFails(updateDoc(rollRef, { revision: 2 }));
+  await assertFails(setDoc(doc(managerDb, "stores", STORE, "movements", "orphan"), {
+    id: "orphan", mid: "fabric-1", rid: "roll-guard",
+    t: "in", q: 5, ts: 1798700000000, d: "2026-12-31"
+  }));
+  const employeeService = createRollBalanceGuardService(await import("firebase/firestore"), employeeDb, {
+    ...managerSession, uid: "employee-1", email: "employee@example.test"
+  });
+  await assert.rejects(employeeService.applyMovement({
+    materialId: "fabric-1", rollId: "roll-guard", type: "out", quantity: 1,
+    date: { timestamp: 1798700000000, day: "2026-12-31" }
+  }));
+  await assertFails(updateDoc(doc(employeeDb, "stores", STORE, "inventory", "fabric-1", "rolls", "roll-guard"), {
+    available: 8, revision: 2, lastMovementId: "forged"
+  }));
+});
+
+test("missing materials, duplicate rolls, invalid quantities and invalid warehouse fail closed", async () => {
+  const service = createRollBalanceGuardService(await import("firebase/firestore"), managerDb, managerSession);
+  await assert.rejects(service.createOpeningRoll({
+    materialId: "missing", rollId: "roll-1", name: "رول", quantity: 4
+  }), { code: "roll_material_not_found" });
+  await service.createOpeningRoll({ materialId: "fabric-1", rollId: "roll-1", name: "رول", quantity: 4 });
+  await assert.rejects(service.createOpeningRoll({
+    materialId: "fabric-1", rollId: "roll-1", name: "رول", quantity: 4
+  }), { code: "roll_already_exists" });
+  await assert.rejects(service.createOpeningRoll({
+    materialId: "fabric-1", rollId: "roll-2", name: "رول", quantity: 4, warehouse: "4"
+  }), { code: "invalid_roll_warehouse" });
+  await assert.rejects(service.applyMovement({
+    materialId: "fabric-1", rollId: "roll-1", type: "out", quantity: 5,
+    date: { timestamp: 1798700000000, day: "2026-12-31" }
+  }), { code: "insufficient_roll_stock" });
+});
