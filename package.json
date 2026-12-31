@@ -55,7 +55,8 @@
     "test:stores-production-paths": "node --test workers/employee-gateway/test/stores-production-paths.test.mjs",
     "test:stores-production-stock-schema": "node --test workers/employee-gateway/test/stores-production-stock-schema.test.mjs",
     "test:stores-production-opening-stocktake": "node --test workers/employee-gateway/test/stores-production-opening-stocktake.test.mjs",
-    "test:stores-production-stock-purchase-plan": "node --test workers/employee-gateway/test/stores-production-stock-purchase-plan.test.mjs"
+    "test:stores-production-stock-purchase-plan": "node --test workers/employee-gateway/test/stores-production-stock-purchase-plan.test.mjs",
+    "test:stores-production-roll-available": "node --test workers/employee-gateway/test/stores-production-roll-available.test.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
