@@ -26,6 +26,10 @@ function normalizeMaterial(snapshot) {
   return Object.freeze({
     id: materialId, materialId, groupId: raw.gid == null ? "" : String(raw.gid),
     name, number: raw.num == null ? "" : String(raw.num),
+    // Production inventory schema stores the configured wholesale/retail
+    // prices in ws/rt; keep the original scalar values for the catalog mapper.
+    ws: raw.ws == null ? null : raw.ws,
+    rt: raw.rt == null ? null : raw.rt,
     external: raw.external === true
   });
 }
