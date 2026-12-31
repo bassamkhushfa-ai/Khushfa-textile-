@@ -88,6 +88,8 @@ test("manager purchase screen posts to deployed-schema weighted-cost transaction
  assert.ok(app.includes("function purchase()"));
  const purchase=app.slice(app.indexOf("function purchase()"),app.indexOf("function stocktake()"));
  assert.ok(purchase.includes("createDeployedSchemaStockPurchase"));
+ assert.ok(purchase.includes('firebase.managerSession.role==="manager"'));
+ assert.ok(purchase.includes("firebase.managerSession.emailVerified===true"));
  assert.ok(purchase.includes("createProductionStoresInventoryCatalogReader"));
  assert.ok(purchase.includes("service.postPurchase"));
  assert.ok(purchase.includes('id="purchase-material"'));
