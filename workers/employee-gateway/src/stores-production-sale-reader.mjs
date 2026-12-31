@@ -18,6 +18,12 @@ const finiteAmount = (value, code, { positive = false } = {}) => {
   return number;
 };
 const round = value => Math.round((value + Number.EPSILON) * 100) / 100;
+const timestampMillis = value => {
+  if (value instanceof Date) return value.getTime();
+  if (value && typeof value.toMillis === "function") return value.toMillis();
+  if (value && Number.isFinite(Number(value.seconds))) return Number(value.seconds) * 1000;
+  return finiteAmount(value, "invalid_store_sale_timestamp", { positive: true });
+};
 
 function normalizeLine(snapshot) {
   const raw = snapshot.data() || {};
@@ -27,6 +33,7 @@ function normalizeLine(snapshot) {
   if (!name || salePrice < 0) fail("invalid_store_sale_line");
   return Object.freeze({
     id: snapshot.id,
+    lineId: snapshot.id,
     materialId: raw.mid == null ? null : String(raw.mid),
     rollId: raw.rid == null ? null : String(raw.rid),
     name,
@@ -45,7 +52,7 @@ function normalizeHeader(snapshot, lines) {
   const raw = snapshot.data() || {};
   const id = safeId(raw.id ?? snapshot.id, "invalid_store_sale_id");
   if (id !== snapshot.id) fail("store_sale_document_id_mismatch");
-  const timestamp = finiteAmount(raw.ts, "invalid_store_sale_timestamp", { positive: true });
+  const timestamp = timestampMillis(raw.ts);
   const discount = finiteAmount(raw.disc ?? 0, "invalid_store_sale_discount");
   if (discount < 0) fail("invalid_store_sale_discount");
   const total = round(lines.reduce((sum, line) => sum + line.lineTotal, 0));
@@ -104,7 +111,11 @@ export function createProductionStoresSaleReader(api, db, session) {
   async function listSales({ limit = 50 } = {}) {
     const count = Number(limit);
     if (!Number.isInteger(count) || count < 1 || count > 100) fail("invalid_store_sale_read_limit");
-    const snapshot = await api.getDocs(api.collection(db, ...root, "sales"));
+    const salesRef = api.collection(db, ...root, "sales");
+    const salesQuery = typeof api.query === "function" && typeof api.orderBy === "function" && typeof api.limit === "function"
+      ? api.query(salesRef, api.orderBy("ts", "desc"), api.limit(count))
+      : salesRef;
+    const snapshot = await api.getDocs(salesQuery);
     const sales = await Promise.all(snapshot.docs.map(readSale));
     sales.sort((a, b) => b.timestamp - a.timestamp || b.id.localeCompare(a.id));
     return Object.freeze(sales.slice(0, count));
