@@ -84,7 +84,8 @@ test("posts deployed invoice, nested lines, immutable movement and private cost 
   assert.deepEqual(h.data.get(rollPath), { id: "roll-1", name: "رول 1", open: 12, warehouse: "1" });
   assert.equal(h.data.get(costPath).rolls["roll-1"].quantity, 7);
   assert.equal(h.data.get(costPath).rolls["roll-1"].remainingCostValue, 14);
-  assert.equal(h.data.get(financePath).grossProfit, 10);
+  assert.equal(h.data.get(financePath).revenue, 19);
+  assert.equal(h.data.get(financePath).grossProfit, 9);
   assert.equal(h.writes.some(write => write.path === rollPath), false);
 });
 
@@ -120,6 +121,9 @@ test("fails closed on movement/cost mismatch, oversell, and external stock lines
     materialId: "fabric-1", rollId: "roll-1", name: "طلب خارجي",
     quantity: 1, salePrice: 4, external: true
   }])), { code: "external_line_not_supported_by_deployed_stock_sale" });
+  await assert.rejects(service.postSale({
+    ...args("credit-sale"), customerKey: "customer-1"
+  }), { code: "customer_account_ledger_not_supported_by_deployed_sale" });
   assert.equal(h.writes.length, 0);
 });
 
