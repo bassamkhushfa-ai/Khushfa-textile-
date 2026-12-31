@@ -108,6 +108,16 @@ test("manager purchase screen posts to deployed-schema weighted-cost transaction
  assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-deployed-opening-stocktake.mjs")'));
 });
 
+
+test("manager employee screen uses the deployed membership service and only toggles employee activation",()=>{
+ assert.ok(app.includes('data-page="employees"'));
+ assert.ok(app.includes("function employees()"));
+ assert.ok(app.includes("service.listEmployees()"));
+ assert.ok(app.includes("service.setEmployeeActive({uid:uid,active:active})"));
+ assert.ok(app.includes("تعطيل الموظف")&&app.includes("إعادة تفعيل الموظف"));
+ assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-employee-membership-firestore.mjs")'));
+});
+
 test("fresh calculator examples match the established algorithms",()=>{
  const f=U.curtainFabric(200,2);assert.equal(f,4);
  const c=U.curtainRoomPrice({fab:10,tail:2,inst:5,chf:0,vel:0,lin:0,ltail:0,ring:0,bases:0,basev:0},
