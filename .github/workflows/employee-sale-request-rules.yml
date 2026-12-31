@@ -189,6 +189,12 @@ on:
       - main
     paths:
       - "security/firestore.stores-roll-balance-guard.rules"
+      - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
+      - "workers/employee-gateway/test/stores-production-stock-purchase.test.mjs"
+      - "workers/employee-gateway/src/stores-production-sale.mjs"
+      - "workers/employee-gateway/test/stores-production-sale.test.mjs"
+      - "tests/stores-roll-balance-guard.rules.test.mjs"
+      - "package.json"
       - "firebase.stores-roll-balance-guard.test.json"
       - "workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs"
       - "tests/stores-roll-balance-guard.rules.test.mjs"
