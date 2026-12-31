@@ -375,6 +375,9 @@
       return;
     }
     root.KHUSHFA_MANAGER_SALES.render(target);
+    if(root.KHUSHFA_MANAGER_PRICE_RECONCILIATION&&typeof root.KHUSHFA_MANAGER_PRICE_RECONCILIATION.render==="function"){
+      root.KHUSHFA_MANAGER_PRICE_RECONCILIATION.render(target);
+    }
   }
   function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else if(page==="stocktake")stocktake();else if(page==="catalog")catalog();else if(page==="purchase")purchase();else if(page==="sales")sales();else home();}
   root.KhushfaManagerApp=Object.freeze({render:render,calculations:U,rollerProducts:ROLLER_PRODUCTS});

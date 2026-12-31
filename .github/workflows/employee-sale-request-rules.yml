@@ -16,6 +16,9 @@ on:
       - "workers/employee-gateway/src/stores-production-sale-price-reconciliation-firestore.mjs"
       - "workers/employee-gateway/test/stores-production-sale-price-edit-firestore.test.mjs"
       - "workers/employee-gateway/test/stores-production-sale-price-reconciliation-firestore.test.mjs"
+      - "js/manager-sale-price-reconciliation.js"
+      - "workers/employee-gateway/test/manager-sale-price-reconciliation-browser.test.cjs"
+      - ".github/tests/manager-price-reconciliation-browser.cjs"
       - "workers/employee-gateway/test/stores-production-sale-price-edit-plan.test.mjs"
       - ".github/workflows/employee-sale-request-rules.yml"
       - "workers/employee-gateway/src/stores-production-inventory-reader.mjs"
@@ -207,6 +210,8 @@ on:
       - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
       - "workers/employee-gateway/test/stores-production-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/stores-production-sale.mjs"
+      - "js/manager-sale-price-reconciliation.js"
+      - ".github/tests/manager-price-reconciliation-browser.cjs"
       - "workers/employee-gateway/src/stores-production-sale-price-reconciliation-firestore.mjs"
       - "workers/employee-gateway/test/stores-production-sale-price-reconciliation-firestore.test.mjs"
       - "workers/employee-gateway/src/stores-production-sale-reader.mjs"
@@ -411,6 +416,8 @@ jobs:
         run: npm run test:manager-sales-browser
       - name: Test employee saved invoice price editing UI in Chromium
         run: node .github/tests/employee-invoice-prices-browser.cjs
+      - name: Test manager invoice price reconciliation panel in Chromium
+        run: node .github/tests/manager-price-reconciliation-browser.cjs
       - name: Test manager curtain and roller screens in Chromium with in-memory records
         run: node .github/tests/manager-measurement-browser.cjs
       - name: Run manager measurement Firestore adapter tests

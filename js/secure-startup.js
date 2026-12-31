@@ -286,6 +286,7 @@
     window.KHUSHFA_STORES_PRODUCTION_STOCK_PURCHASE = await import("../workers/employee-gateway/src/stores-production-stock-purchase.mjs");
     window.KHUSHFA_STORES_SALE = await import("../workers/employee-gateway/src/stores-sale-firestore.mjs");
     window.KHUSHFA_STORES_SALE_PRICE_EDIT = await import("../workers/employee-gateway/src/stores-sale-price-edit-firestore.mjs");
+    window.KHUSHFA_STORES_PRODUCTION_PRICE_RECONCILIATION = await import("../workers/employee-gateway/src/stores-production-sale-price-reconciliation-firestore.mjs");
     window.KHUSHFA_STORES_CUSTOMER_ACCOUNTS = await import("../workers/employee-gateway/src/stores-customer-account-firestore.mjs");
     window.KHUSHFA_FIREBASE = Object.freeze({
       firestoreApi: firestoreApi, db: db,
@@ -296,7 +297,8 @@
       "js/measurement-utils.js",
       "js/manager-app.js",
       "js/manager-sale-requests.js",
-      "js/manager-sales.js"
+      "js/manager-sales.js",
+      "js/manager-sale-price-reconciliation.js"
     ];
     for (var i = 0; i < scripts.length; i++) {
       await loadScript(scripts[i]);
