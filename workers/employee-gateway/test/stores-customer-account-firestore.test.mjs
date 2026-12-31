@@ -34,6 +34,13 @@ function harness(seed = {}) {
         set(path, value) {
           staged.set(path, structuredClone(value));
           writes.push({ path, value: structuredClone(value) });
+        },
+        update(path, value) {
+          const current = staged.has(path) ? staged.get(path) : docs.get(path);
+          if (current === undefined) throw new Error("document_missing");
+          const next = { ...current, ...structuredClone(value) };
+          staged.set(path, next);
+          writes.push({ path, value: structuredClone(value), operation: "update" });
         }
       };
       const result = await callback(transaction);
@@ -100,5 +107,59 @@ test("duplicate IDs and invalid member sessions fail closed", async () => {
   assert.throws(() => createStoresCustomerAccountService(h.api, h.db, {
     ...EMPLOYEE, emailVerified: false
   }), error => error.code === "verified_active_store_member_required");
+  assert.equal(h.writes.length, 0);
+});
+
+
+test("manager can update account contact details without changing financial fields", async () => {
+  const path = "stores/" + STORE + "/customerAccounts/customer-01";
+  const h = harness({ [path]: {
+    accountId: "customer-01", name: "قديم", phone: "1", currency: "USD",
+    openingBalance: 30, balance: 12, revision: 3, status: "active"
+  }});
+  const service = createStoresCustomerAccountService(h.api, h.db, MANAGER);
+  const result = await service.updateAccountDetails({
+    accountId: "customer-01", name: "الاسم الجديد", phone: "00963"
+  });
+  const stored = h.docs.get(path);
+  assert.equal(result.name, "الاسم الجديد");
+  assert.equal(stored.name, "الاسم الجديد");
+  assert.equal(stored.phone, "00963");
+  assert.equal(stored.openingBalance, 30);
+  assert.equal(stored.balance, 12);
+  assert.equal(stored.revision, 3);
+  assert.equal(stored.status, "active");
+});
+
+test("manager can archive only a zero-balance account; financial history is retained", async () => {
+  const path = "stores/" + STORE + "/customerAccounts/customer-01";
+  const h = harness({ [path]: {
+    accountId: "customer-01", name: "زبون", phone: "", currency: "USD",
+    openingBalance: 20, balance: 0, revision: 4, status: "active"
+  }});
+  const service = createStoresCustomerAccountService(h.api, h.db, MANAGER);
+  const result = await service.archiveAccount({ accountId: "customer-01" });
+  const stored = h.docs.get(path);
+  assert.equal(result.status, "archived");
+  assert.equal(stored.status, "archived");
+  assert.equal(stored.openingBalance, 20);
+  assert.equal(stored.balance, 0);
+  assert.equal(stored.revision, 4);
+  assert.equal(h.writes.length, 1);
+});
+
+test("account with an outstanding balance cannot be archived and employees cannot maintain accounts", async () => {
+  const path = "stores/" + STORE + "/customerAccounts/customer-01";
+  const h = harness({ [path]: {
+    accountId: "customer-01", name: "زبون", phone: "", currency: "USD",
+    openingBalance: 20, balance: 5, revision: 2, status: "active"
+  }});
+  const managerService = createStoresCustomerAccountService(h.api, h.db, MANAGER);
+  await assert.rejects(managerService.archiveAccount({ accountId: "customer-01" }),
+    error => error.code === "customer_account_has_outstanding_balance");
+  const employeeService = createStoresCustomerAccountService(h.api, h.db, EMPLOYEE);
+  await assert.rejects(employeeService.updateAccountDetails({
+    accountId: "customer-01", name: "محاولة", phone: ""
+  }), error => error.code === "verified_active_store_manager_required");
   assert.equal(h.writes.length, 0);
 });
