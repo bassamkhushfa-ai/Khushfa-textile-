@@ -30,7 +30,8 @@ function orderedLines(lines) {
     const name = String(line?.name ?? "").trim();
     if (!name || name.length > 160) fail("invalid_store_sale_line_name");
     const quantity = amount(line.q, "invalid_store_sale_line_quantity", { positive: true });
-    const price = amount(line.p, "invalid_store_sale_line_price", { positive: true });
+    const price = amount(line.p, "invalid_store_sale_line_price");
+    if (price < 0) fail("invalid_store_sale_line_price");
     return { id, name, quantity, price, lineTotal: round(quantity * price) };
   }).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
 }

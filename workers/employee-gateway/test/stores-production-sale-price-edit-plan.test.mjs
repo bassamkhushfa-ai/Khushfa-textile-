@@ -50,3 +50,15 @@ test("rejects duplicate line IDs and discounts larger than the edited invoice to
     lines, lineIndex: 0, newPrice: 1, priceEditId: "edit", at: 1 }),
     { code: "price_edit_invalid_invoice_total" });
 });
+
+test("supports a zero-priced existing line, matching the production sale reader", () => {
+  const plan = planProductionSalePriceEdit({
+    saleHeader: { id: "sale-free", disc: 0, void: false },
+    lines: [{ id: "1", name: "هدية", q: 1, p: 0 }],
+    lineIndex: 0, newPrice: 5, priceEditId: "edit-free", at: 1
+  });
+  assert.equal(plan.oldPrice, 0);
+  assert.equal(plan.newPrice, 5);
+  assert.equal(plan.total, 5);
+  assert.deepEqual(plan.lineUpdate, { p: 5 });
+});
