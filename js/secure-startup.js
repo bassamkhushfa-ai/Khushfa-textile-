@@ -295,6 +295,7 @@
     window.KHUSHFA_STORES_SALE_PRICE_EDIT = await import("../workers/employee-gateway/src/stores-sale-price-edit-firestore.mjs");
     window.KHUSHFA_STORES_PRODUCTION_PRICE_RECONCILIATION = await import("../workers/employee-gateway/src/stores-production-sale-price-reconciliation-firestore.mjs");
     window.KHUSHFA_STORES_CUSTOMER_ACCOUNTS = await import("../workers/employee-gateway/src/stores-customer-account-firestore.mjs");
+    window.KHUSHFA_STORES_EMPLOYEE_MEMBERS = await import("../workers/employee-gateway/src/stores-employee-membership-firestore.mjs");
     window.KHUSHFA_FIREBASE = Object.freeze({
       firestoreApi: firestoreApi, db: db,
       session: window.KHUSHFA_WORKSPACE_SESSION,
