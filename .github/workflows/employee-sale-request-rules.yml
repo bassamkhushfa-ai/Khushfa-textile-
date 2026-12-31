@@ -322,6 +322,8 @@ jobs:
         run: npm run test:manager-sales-ui
       - name: Run canonical stores catalog service and manager card tests
         run: npm run test:stores-catalog
+      - name: Run production-compatible stores stock schema planner tests
+        run: npm run test:stores-production-stock-schema
       - name: Install Chromium for manager measurement browser test
         run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - name: Test manager sales screen in Chromium with in-memory catalog and sale service
