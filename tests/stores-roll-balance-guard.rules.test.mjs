@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
 import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { createRollBalanceGuardService } from "../workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs";
+import { createProductionStockPurchase } from "../workers/employee-gateway/src/stores-production-stock-purchase.mjs";
 
 const PROJECT_ID = "demo-khushfa-roll-balance-guard";
 const STORE = "guard-store";
@@ -138,4 +139,58 @@ test("missing materials, duplicate rolls, invalid quantities and invalid warehou
     materialId: "fabric-1", rollId: "roll-1", type: "out", quantity: 5,
     date: { timestamp: 1798700000000, day: "2026-12-31" }
   }), { code: "insufficient_roll_stock" });
+});
+
+
+test("purchase can atomically create a new guarded roll with exactly one inbound movement", async () => {
+  const service = createProductionStockPurchase(await import("firebase/firestore"), managerDb, managerSession);
+  const date = { timestamp: 1798700000000, day: "2026-12-31" };
+  const result = await service.postPurchase({
+    purchaseId: "purchase-new-roll", supplier: "Supplier A", date,
+    lines: [{ materialId: "fabric-1", rollId: "purchased-roll", rollName: "رول مشتريات",
+      name: "بالمن/1", quantity: 12.5, unitCost: 3.2, warehouse: "3" }]
+  });
+  assert.equal(result.totalQuantity, 12.5);
+  const roll = await getDoc(doc(managerDb, "stores", STORE, "inventory", "fabric-1", "rolls", "purchased-roll"));
+  assert.deepEqual(roll.data(), {
+    id: "purchased-roll", name: "رول مشتريات", open: 0, warehouse: "3",
+    available: 12.5, revision: 1, lastMovementId: "purchase_purchase-new-roll_0"
+  });
+  const movement = await getDoc(doc(managerDb, "stores", STORE, "movements", "purchase_purchase-new-roll_0"));
+  assert.deepEqual(movement.data(), {
+    id: "purchase_purchase-new-roll_0", mid: "fabric-1", rid: "purchased-roll",
+    t: "in", q: 12.5, ts: date.timestamp, d: date.day
+  });
+  const purchase = await getDoc(doc(managerDb, "stores", STORE, "purchases", "purchase-new-roll"));
+  assert.equal(purchase.data().lines.length, 1);
+  const costs = await getDoc(doc(managerDb, "stores", STORE, "privateFinanceInventory", "fabric-1"));
+  assert.equal(costs.data().rolls["purchased-roll"].remainingCostValue, 40);
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "privateFinanceInventory", "fabric-1")));
+});
+
+test("purchase replenishment updates an existing guarded roll and weighted average cost", async () => {
+  const opening = createRollBalanceGuardService(await import("firebase/firestore"), managerDb, managerSession);
+  await opening.createOpeningRoll({ materialId: "fabric-1", rollId: "existing-purchase-roll", name: "رول قائم", quantity: 10, warehouse: "1" });
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "stores", STORE, "privateFinanceInventory", "fabric-1"), {
+      materialId: "fabric-1",
+      rolls: { "existing-purchase-roll": {
+        quantity: 10, remainingCostValue: 20, averageUnitCost: 2, revision: 1
+      } }
+    });
+  });
+  const service = createProductionStockPurchase(await import("firebase/firestore"), managerDb, managerSession);
+  const date = { timestamp: 1798700000000, day: "2026-12-31" };
+  await service.postPurchase({
+    purchaseId: "purchase-replenish", date,
+    lines: [{ materialId: "fabric-1", rollId: "existing-purchase-roll", name: "بالمن/1",
+      quantity: 4, unitCost: 1.5, warehouse: "1" }]
+  });
+  const roll = await getDoc(doc(managerDb, "stores", STORE, "inventory", "fabric-1", "rolls", "existing-purchase-roll"));
+  assert.equal(roll.data().available, 14);
+  assert.equal(roll.data().revision, 2);
+  const costs = await getDoc(doc(managerDb, "stores", STORE, "privateFinanceInventory", "fabric-1"));
+  assert.equal(costs.data().rolls["existing-purchase-roll"].quantity, 14);
+  assert.equal(costs.data().rolls["existing-purchase-roll"].remainingCostValue, 26);
+  assert.equal(costs.data().rolls["existing-purchase-roll"].averageUnitCost, 1.8571);
 });
