@@ -93,6 +93,9 @@ test("manager purchase screen posts to deployed-schema weighted-cost transaction
  assert.ok(purchase.includes("createProductionStoresInventoryCatalogReader"));
  assert.ok(purchase.includes("service.postPurchase"));
  assert.ok(purchase.includes('id="purchase-material"'));
+ assert.ok(purchase.includes('id="purchase-new-roll"'));
+ assert.ok(purchase.includes("createNewRoll"));
+ assert.ok(purchase.includes("أكد خيار إنشاء رول جديد"));
  assert.ok(purchase.includes('id="purchase-roll"'));
  assert.ok(purchase.includes('id="purchase-quantity"'));
  assert.ok(purchase.includes('id="purchase-unit-cost"'));
