@@ -62,6 +62,7 @@
     "test:stores-production-sale": "node --test workers/employee-gateway/test/stores-production-sale.test.mjs",
     "test:stores-production-sale-state-plan": "node --test workers/employee-gateway/test/stores-production-sale-state-plan.test.mjs",
     "test:stores-production-sale-state-firestore": "node --test workers/employee-gateway/test/stores-production-sale-state-firestore.test.mjs",
+    "test:stores-production-sale-state-rules": "firebase emulators:exec --config firebase.stores-roll-balance-guard.test.json --only firestore --project demo-khushfa-sale-state \"node --test tests/stores-production-sale-state.rules.test.mjs\"",
     "test:stores-production-sale-reader": "node --test workers/employee-gateway/test/stores-production-sale-reader.test.mjs",
     "test:stores-production-inventory-reader": "node --test workers/employee-gateway/test/stores-production-inventory-reader.test.mjs",
     "test:stores-production-catalog-reader": "node --test workers/employee-gateway/test/stores-production-catalog-reader.test.mjs",
