@@ -10,6 +10,8 @@ on:
       - "workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs"
       - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
       - "workers/employee-gateway/src/stores-production-sale.mjs"
+      - "workers/employee-gateway/src/stores-production-sale-state-plan.mjs"
+      - "workers/employee-gateway/test/stores-production-sale-state-plan.test.mjs"
       - "workers/employee-gateway/src/stores-production-sale-reader.mjs"
       - "workers/employee-gateway/src/stores-production-sale-price-edit-plan.mjs"
       - "workers/employee-gateway/src/stores-production-sale-price-edit-firestore.mjs"
