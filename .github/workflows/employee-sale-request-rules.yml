@@ -394,6 +394,8 @@ jobs:
         run: npm run test:stores-production-stock-purchase
       - name: Run atomic production-native nested-roll sale transaction tests
         run: npm run test:stores-production-sale
+      - name: Run nested production sale void and restore planner tests
+        run: npm run test:stores-production-sale-state-plan
       - name: Run production nested invoice read adapter tests
         run: npm run test:stores-production-sale-reader
       - name: Run deployed-schema invoice price edit planner tests
