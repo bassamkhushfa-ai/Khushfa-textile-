@@ -5,6 +5,10 @@ on:
     branches:
       - feature/employee-spark-sale-requests-clean
     paths:
+      - "security/firestore.stores-roll-balance-guard.rules"
+      - "firebase.stores-roll-balance-guard.test.json"
+      - "workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs"
+      - "tests/stores-roll-balance-guard.rules.test.mjs"
       - "index.html"
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
@@ -173,6 +177,10 @@ on:
     branches:
       - main
     paths:
+      - "security/firestore.stores-roll-balance-guard.rules"
+      - "firebase.stores-roll-balance-guard.test.json"
+      - "workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs"
+      - "tests/stores-roll-balance-guard.rules.test.mjs"
       - "workers/employee-gateway/src/stores-sale-firestore.mjs"
       - "workers/employee-gateway/src/stores-customer-account-firestore.mjs"
       - "workers/employee-gateway/test/stores-customer-account-firestore.test.mjs"
@@ -326,6 +334,8 @@ jobs:
         run: npm run test:stores-catalog
       - name: Run production-compatible stores stock schema planner tests
         run: npm run test:stores-production-stock-schema
+      - name: Run guarded nested roll balance emulator and concurrency tests
+        run: npm run test:stores-roll-balance-guard
       - name: Run production-native opening stocktake transaction tests
         run: npm run test:stores-production-opening-stocktake
       - name: Run production-schema weighted average purchase planner tests
