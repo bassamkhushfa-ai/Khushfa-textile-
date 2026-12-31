@@ -28,6 +28,8 @@ on:
       - "workers/employee-gateway/test/stores-production-sale-price-edit-plan.test.mjs"
       - ".github/workflows/employee-sale-request-rules.yml"
       - "workers/employee-gateway/src/stores-production-inventory-reader.mjs"
+      - "workers/employee-gateway/src/stores-production-inventory-catalog-reader.mjs"
+      - "workers/employee-gateway/test/stores-production-inventory-catalog-reader.test.mjs"
       - "workers/employee-gateway/test/stores-production-inventory-reader.test.mjs"
       - "workers/employee-gateway/src/stores-production-catalog-reader.mjs"
       - "workers/employee-gateway/test/stores-production-catalog-reader.test.mjs"
@@ -222,6 +224,8 @@ on:
       - "workers/employee-gateway/test/stores-production-sale-price-reconciliation-firestore.test.mjs"
       - "workers/employee-gateway/src/stores-production-sale-reader.mjs"
       - "workers/employee-gateway/src/stores-production-inventory-reader.mjs"
+      - "workers/employee-gateway/src/stores-production-inventory-catalog-reader.mjs"
+      - "workers/employee-gateway/test/stores-production-inventory-catalog-reader.test.mjs"
       - "workers/employee-gateway/test/stores-production-inventory-reader.test.mjs"
       - "workers/employee-gateway/src/stores-production-catalog-reader.mjs"
       - "workers/employee-gateway/test/stores-production-catalog-reader.test.mjs"
@@ -414,6 +418,8 @@ jobs:
         run: npm run test:stores-production-sale-price-reconciliation
       - name: Run guarded production inventory read adapter tests
         run: npm run test:stores-production-inventory-reader
+      - name: Run deployed-schema inventory catalog compatibility tests
+        run: npm run test:stores-production-inventory-catalog-reader
       - name: Run candidate canonical catalog and nested stock join tests
         run: npm run test:stores-production-catalog-reader
       - name: Run production catalog writer transaction tests
