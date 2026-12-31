@@ -722,18 +722,6 @@ service cloud.firestore {
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.createdBy == request.auth.uid;
       allow update: if (isVerifiedStoreManager(storeId)
-        && resource.data.status == 'active'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'revision', 'updatedAt', 'updatedBy', 'lastEntryId'])
-        && request.resource.data.balance is number
-        && request.resource.data.balance >= 0
-        && request.resource.data.revision == resource.data.revision + 1
-        && request.resource.data.updatedAt is timestamp
-        && request.resource.data.updatedBy == request.auth.uid
-        && request.resource.data.lastEntryId is string
-        && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.accountId == accountId
-        && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.balance == request.resource.data.balance
-        && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.revision == request.resource.data.revision)
-        || (isVerifiedStoreManager(storeId)
           && resource.data.status == 'active'
           && request.resource.data.status == resource.data.status
           && request.resource.data.balance == resource.data.balance
@@ -757,6 +745,19 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'updatedBy'])
           && request.resource.data.updatedAt is timestamp
           && request.resource.data.updatedBy == request.auth.uid)
+        || (isVerifiedStoreManager(storeId)
+          && resource.data.status == 'active'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'revision', 'updatedAt', 'updatedBy', 'lastEntryId'])
+          && request.resource.data.balance is number
+          && request.resource.data.balance >= 0
+          && request.resource.data.revision == resource.data.revision + 1
+          && request.resource.data.updatedAt is timestamp
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.lastEntryId is string
+          && existsAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId))
+          && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.accountId == accountId
+          && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.balance == request.resource.data.balance
+          && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.revision == request.resource.data.revision)
         || (isVerifiedStoreEmployee(storeId)
           && validStoresPriceEditAccountUpdate(storeId, accountId));
       allow delete: if false;
