@@ -173,7 +173,7 @@ test("manager startup loads the production opening stocktake adapter only in the
   const employeeStart = startup.indexOf("async function startEmployeeApp");
   const employeeEnd = startup.indexOf("async function handleUser", employeeStart);
   const employeeBody = startup.slice(employeeStart, employeeEnd);
-  assert.ok(ownerBody.includes('await import("../workers/employee-gateway/src/stores-production-opening-stocktake.mjs")'));
+  assert.ok(ownerBody.includes('await import("../workers/employee-gateway/src/stores-production-deployed-opening-stocktake.mjs")'));
   assert.ok(!employeeBody.includes("STORES_PRODUCTION_OPENING_STOCKTAKE"));
 });
 
