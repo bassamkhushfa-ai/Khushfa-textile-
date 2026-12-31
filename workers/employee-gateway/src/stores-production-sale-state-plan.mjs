@@ -10,9 +10,10 @@ const id = (v, code, max=100) => {
   if(!x||x.length>max||x.includes("/")||x.includes("|")) fail(code);
   return x;
 };
-function prepare({sale,finance,balances,costs,actorUid,timestamp,date,operation}={}) {
+function prepare({sale,finance,balances,costs,actorUid,timestamp,date,operationId}={}) {
   const saleId=id(sale?.id,"invalid_store_sale_id",60);
   id(actorUid,"invalid_store_sale_actor");
+  const operation = id(operationId,"invalid_store_sale_state_operation",40);
   if(!Number.isSafeInteger(timestamp)||timestamp<=0) fail("invalid_store_sale_timestamp");
   if(typeof date!=="string"||!date.trim()||date.length>20) fail("invalid_store_sale_date");
   if(!finance||finance.saleId!==saleId||!finance.rollCostBreakdown||
@@ -39,9 +40,9 @@ function prepare({sale,finance,balances,costs,actorUid,timestamp,date,operation}
       fail("store_sale_roll_state_mismatch");
     return {key,materialId,rollId,quantity,costValue,balance,cost,index};
   });
-  return {saleId,rows};
+  return {saleId,rows,operationId:operation};
 }
-function updates(rows, direction) {
+function updates(rows, direction, operationId) {
   return rows.map(row=>{
     const current=round(Number(row.balance.available));
     const currentCost=round(Number(row.cost.remainingCostValue),4);
@@ -56,18 +57,19 @@ function updates(rows, direction) {
       costQuantity:next,remainingCostValue:Math.max(0,nextCost),
       averageUnitCost:next===0?0:round(Math.max(0,nextCost)/next,4),
       expectedCostRevision:row.cost.revision,nextCostRevision:row.cost.revision+1,
-      movementId:direction==="in"?"void_"+row.saleId+"_"+row.index:"restore_"+row.saleId+"_"+row.index,
+      movementId:(direction==="in"?"void_":"restore_")+row.saleId+"_"+operationId+"_"+row.index,
       movementType:direction
     });
   });
 }
-export function planProductionSaleVoid({sale,finance,balances,costs,actorUid,timestamp,date}={}) {
+export function planProductionSaleVoid({sale,finance,balances,costs,actorUid,timestamp,date,operationId}={}) {
   if(sale?.void!==false) fail(sale?.void===true?"store_sale_already_void":"store_sale_not_posted");
-  const prepared=prepare({sale,finance,balances,costs,actorUid,timestamp,date});
+  const prepared=prepare({sale,finance,balances,costs,actorUid,timestamp,date,operationId});
   for(const row of prepared.rows) row.saleId=prepared.saleId;
-  const stockUpdates=updates(prepared.rows,"in");
+  const stockUpdates=updates(prepared.rows,"in",prepared.operationId);
   return Object.freeze({
     saleId:prepared.saleId,
+    operationId:prepared.operationId,
     saleHeaderPatch:Object.freeze({void:true}),
     stockUpdates:Object.freeze(stockUpdates),
     movements:Object.freeze(stockUpdates.map(x=>Object.freeze({
@@ -75,13 +77,14 @@ export function planProductionSaleVoid({sale,finance,balances,costs,actorUid,tim
     })))
   });
 }
-export function planProductionSaleRestore({sale,finance,balances,costs,actorUid,timestamp,date}={}) {
+export function planProductionSaleRestore({sale,finance,balances,costs,actorUid,timestamp,date,operationId}={}) {
   if(sale?.void!==true) fail("store_sale_not_void");
-  const prepared=prepare({sale,finance,balances,costs,actorUid,timestamp,date});
+  const prepared=prepare({sale,finance,balances,costs,actorUid,timestamp,date,operationId});
   for(const row of prepared.rows) row.saleId=prepared.saleId;
-  const stockUpdates=updates(prepared.rows,"out");
+  const stockUpdates=updates(prepared.rows,"out",prepared.operationId);
   return Object.freeze({
     saleId:prepared.saleId,
+    operationId:prepared.operationId,
     saleHeaderPatch:Object.freeze({void:false}),
     stockUpdates:Object.freeze(stockUpdates),
     movements:Object.freeze(stockUpdates.map(x=>Object.freeze({
