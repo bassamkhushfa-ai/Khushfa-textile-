@@ -97,7 +97,7 @@ test("invoice ledger entry increases account balance by net outstanding", () => 
 
 test("void entry reverses only the outstanding amount; restore adds it back", () => {
   const voidEntry = planStoresCustomerAccountInvoiceEntry({
-    account: { ...account, balance: 95.5 }, entryId: "entry-void-1",
+    account: { ...account, balance: 95.5, revision: 2 }, entryId: "entry-void-1",
     saleId: "sale-100", type: "invoice-void", invoiceTotal: 100,
     discountAmount: 10, paidAmount: 20, actorUid: "manager1",
     createdAt: 300, expectedRevision: 2
@@ -113,6 +113,7 @@ test("void entry reverses only the outstanding amount; restore adds it back", ()
   });
   assert.equal(restoreEntry.entryDocument.amount, 70);
   assert.equal(restoreEntry.entryDocument.balance, 95.5);
+  assert.equal(restoreEntry.entryDocument.revision, 4);
 });
 
 test("invoice ledger planner rejects unsupported payment type and fully settled invoices", () => {
