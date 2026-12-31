@@ -283,7 +283,7 @@
     window.KHUSHFA_STORES_CATALOG = await import("../workers/employee-gateway/src/stores-catalog.mjs");
     window.KHUSHFA_STORES_PRODUCTION_CATALOG = await import("../workers/employee-gateway/src/stores-production-catalog.mjs");
     window.KHUSHFA_STORES_PRODUCTION_CATALOG_READER = await import("../workers/employee-gateway/src/stores-production-catalog-reader.mjs");
-    window.KHUSHFA_STORES_STOCK_PURCHASE = await import("../workers/employee-gateway/src/stores-stock-purchase.mjs");
+    window.KHUSHFA_STORES_PRODUCTION_STOCK_PURCHASE = await import("../workers/employee-gateway/src/stores-production-stock-purchase.mjs");
     window.KHUSHFA_STORES_SALE = await import("../workers/employee-gateway/src/stores-sale-firestore.mjs");
     window.KHUSHFA_STORES_SALE_PRICE_EDIT = await import("../workers/employee-gateway/src/stores-sale-price-edit-firestore.mjs");
     window.KHUSHFA_STORES_CUSTOMER_ACCOUNTS = await import("../workers/employee-gateway/src/stores-customer-account-firestore.mjs");
