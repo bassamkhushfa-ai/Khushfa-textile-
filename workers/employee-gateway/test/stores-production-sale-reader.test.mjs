@@ -78,3 +78,23 @@ test("requires a verified manager session", () => {
   assert.throws(() => createProductionStoresSaleReader(h.api, {}, { ...session, role: "employee" }),
     { code: "verified_active_store_manager_required" });
 });
+
+test("normalizes Firestore Timestamp values and applies a bounded descending query when supported", async () => {
+  let queryShape = null;
+  const api = {
+    collection: (_db, ...parts) => parts.join("/"),
+    orderBy: (field, direction) => ({ field, direction }),
+    limit: count => ({ limit: count }),
+    query: (ref, order, cap) => { queryShape = { ref, order, cap }; return ref; },
+    getDocs: async path => ({ docs: path === salesPath
+      ? [{ id: "timestamp-sale", data: () => ({ id: "timestamp-sale", ts: { toMillis: () => 5000 }, disc: 0 }) }]
+      : [{ id: "1", data: () => ({ name: "مادة", q: 1, p: 2 }) }] })
+  };
+  const rows = await createProductionStoresSaleReader(api, {}, session).listSales({ limit: 12 });
+  assert.equal(rows[0].timestamp, 5000);
+  assert.deepEqual(queryShape, {
+    ref: salesPath,
+    order: { field: "ts", direction: "desc" },
+    cap: { limit: 12 }
+  });
+});
