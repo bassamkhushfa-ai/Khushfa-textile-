@@ -61,7 +61,9 @@ test("employee startup is selected only after verified workspace role resolution
 test("employee request history queries only the signed-in employee's own requests", () => {
   const history = fs.readFileSync(path.join(root, "js/employee-request-history.js"), "utf8");
   assert.ok(startup.includes('await loadScript("js/employee-request-history.js")'));
+  assert.ok(history.includes('api.collection(context.db, "stores", session.workspaceId, "saleRequests")'));
   assert.ok(history.includes('api.where("createdBy", "==", session.uid)'));
+  assert.ok(!history.includes('api.collection(context.db, "workspaces", session.workspaceId, "saleRequests")'));
   assert.ok(history.includes('api.orderBy("createdAt", "desc")'));
   assert.ok(history.includes('api.limit(30)'));
   assert.ok(history.includes('data.createdBy !== session.uid'));
