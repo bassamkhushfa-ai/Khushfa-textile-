@@ -112,6 +112,11 @@ export function createDeployedSchemaStoresSale(api, db, session) {
     const phone = String(args.phone ?? "");
     const note = String(args.note ?? "");
     const customerKey = args.customerKey == null ? undefined : String(args.customerKey);
+    // Deployed customerAccounts contains identity fields only; no published
+    // ledger path exists for atomically updating a credit balance yet.
+    if (customerKey !== undefined && customerKey.trim()) {
+      fail("customer_account_ledger_not_supported_by_deployed_sale");
+    }
     const discount = Number(args.discount ?? 0);
     const currency = String(args.currency ?? "USD");
     const kind = args.kind ?? "retail";
@@ -267,12 +272,16 @@ export function createDeployedSchemaStoresSale(api, db, session) {
           materialId, rolls, updatedAt: stamp, updatedBy: session.uid
         });
       }
+      const netTotal = round(total - discount);
+      const costOfGoods = plan.privateFinanceDocument.costOfGoods;
       transaction.set(financeRef(saleId), {
         ...plan.privateFinanceDocument,
+        revenue: netTotal,
+        grossProfit: round(netTotal - costOfGoods, 4),
         createdAt: stamp, updatedAt: stamp, actorUid: session.uid
       });
       return Object.freeze({
-        saleId, invoiceNo, total, discount, netTotal: round(total - discount),
+        saleId, invoiceNo, total, discount, netTotal,
         lineCount: normalized.length, rollCount: movementEntries.length,
         status: "posted"
       });
