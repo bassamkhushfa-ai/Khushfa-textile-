@@ -57,6 +57,16 @@ const { chromium } = require("playwright");
     };
   });
   await page.addScriptTag({ path: path.resolve("js/measurement-utils.js") });
+  await page.addScriptTag({ path: path.resolve("js/manager-customer-accounts.js") });
+  await page.evaluate(() => {
+    window.__customerAccountServiceCalls = 0;
+    window.KHUSHFA_STORES_CUSTOMER_ACCOUNTS = {
+      createStoresCustomerAccountService: () => {
+        window.__customerAccountServiceCalls++;
+        throw new Error("candidate customer account service must remain disabled");
+      }
+    };
+  });
   await page.addScriptTag({ path: path.resolve("js/manager-app.js") });
   await page.locator('button[data-page="roller"]').click();
   await page.locator('#rparts [data-w="0"]').fill("100");
@@ -178,6 +188,15 @@ const { chromium } = require("playwright");
   assert.equal(transferCall.toRollId, "roll-2");
   assert.equal(transferCall.quantity, 3);
 
+  await page.locator("#khManager header.top button.back").click();
+  await page.waitForSelector('button[data-page="curtain"]');
+
+  // Customer account UI must fail closed until production rules support the
+  // account balance ledger; the candidate service must never be instantiated.
+  await page.locator('button[data-page="customer-accounts"]').click();
+  assert.match(await page.locator("#manager-customer-accounts").innerText(), /غير مفعّلة حالياً على قاعدة الإنتاج/);
+  assert.match(await page.locator("#manager-customer-accounts").innerText(), /لا تسمح بدفتر الأرصدة/);
+  assert.equal(await page.evaluate(() => window.__customerAccountServiceCalls), 0);
   await page.locator("#khManager header.top button.back").click();
   await page.waitForSelector('button[data-page="curtain"]');
 
