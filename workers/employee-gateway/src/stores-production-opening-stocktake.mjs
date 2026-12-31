@@ -60,7 +60,12 @@ export function createProductionOpeningStocktake(api, db, session) {
       const snapshots = await Promise.all(refs.map(ref => transaction.get(ref)));
       if (snapshots.some(snapshot => snapshot.exists())) fail("opening_material_or_roll_already_exists");
       transaction.set(mRef, plan.material);
-      for (let i = 0; i < rRefs.length; i++) transaction.set(rRefs[i], plan.rolls[i]);
+      for (let i = 0; i < rRefs.length; i++) transaction.set(rRefs[i], {
+        ...plan.rolls[i],
+        available: plan.rolls[i].open,
+        revision: 1,
+        lastMovementId: ""
+      });
       transaction.set(cRef, {
         materialId: plan.material.id,
         rolls: costs,
