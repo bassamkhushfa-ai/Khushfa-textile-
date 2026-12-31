@@ -73,5 +73,42 @@ export function createStoresCustomerAccountService(api, db, session) {
     });
   }
 
-  return Object.freeze({ listAccounts, createAccount });
+
+  async function updateAccountDetails(input = {}) {
+    if (actor.role !== "manager") fail("verified_active_store_manager_required");
+    const id = safeStoreId(input.accountId);
+    const name = String(input.name ?? "").trim();
+    const phone = String(input.phone ?? "").trim();
+    if (!name || name.length > 120 || phone.length > 40) fail("invalid_customer_account_details");
+    const target = accountRef(id);
+    return api.runTransaction(db, async transaction => {
+      const snapshot = await transaction.get(target);
+      if (!snapshot.exists()) fail("customer_account_not_found");
+      const current = snapshot.data();
+      if (current.accountId !== id || current.status !== "active") fail("customer_account_not_active");
+      const stamp = api.serverTimestamp();
+      transaction.update(target, { name, phone, updatedAt: stamp, updatedBy: actor.uid });
+      return Object.freeze({ accountId: id, name, phone, status: current.status });
+    });
+  }
+
+  async function archiveAccount(input = {}) {
+    if (actor.role !== "manager") fail("verified_active_store_manager_required");
+    const id = safeStoreId(input.accountId);
+    const target = accountRef(id);
+    return api.runTransaction(db, async transaction => {
+      const snapshot = await transaction.get(target);
+      if (!snapshot.exists()) fail("customer_account_not_found");
+      const current = snapshot.data();
+      if (current.accountId !== id || current.status !== "active") fail("customer_account_not_active");
+      if (!Number.isFinite(Number(current.balance)) || Number(current.balance) !== 0) {
+        fail("customer_account_has_outstanding_balance");
+      }
+      const stamp = api.serverTimestamp();
+      transaction.update(target, { status: "archived", updatedAt: stamp, updatedBy: actor.uid });
+      return Object.freeze({ accountId: id, status: "archived", balance: 0 });
+    });
+  }
+
+  return Object.freeze({ listAccounts, createAccount, updateAccountDetails, archiveAccount });
 }
