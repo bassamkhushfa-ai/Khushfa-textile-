@@ -16,7 +16,7 @@ test("void restores exact sold quantity and historical cost as nested-contract m
  const p=planProductionSaleVoid(base);
  assert.deepEqual(p.stockUpdates.map(x=>[x.key,x.nextAvailable,x.remainingCostValue,x.nextRevision]),[["m1|r1",10,20,5],["m2|r2",5,25,10]]);
  assert.deepEqual(p.movements.map(x=>[x.id,x.t,x.q]),[["void_sale_12345678_op-001_0","in",2],["void_sale_12345678_op-001_1","in",1.5]]);
- assert.deepEqual(p.saleHeaderPatch,{void:true});
+ assert.deepEqual(p.saleHeaderPatch,{void:true,stateOperationId:"op-001"});
 });
 test("void restores historical cost after a later weighted-average purchase",()=>{
  const p=planProductionSaleVoid({...base,balances:{"m1|r1":{available:12,revision:7},"m2|r2":balances["m2|r2"]},
@@ -29,7 +29,7 @@ test("restore deducts original quantity and historical cost",()=>{
  const p=planProductionSaleRestore({...base,sale:{...sale,void:true}});
  assert.deepEqual(p.stockUpdates.map(x=>[x.key,x.nextAvailable,x.remainingCostValue]),[["m1|r1",6,12],["m2|r2",2,10]]);
  assert.deepEqual(p.movements.map(x=>[x.t,x.q]),[["out",2],["out",1.5]]);
- assert.deepEqual(p.saleHeaderPatch,{void:false});
+ assert.deepEqual(p.saleHeaderPatch,{void:false,stateOperationId:"op-001"});
 });
 test("rejects repeated void, restore of posted invoice, insufficient stock and cost",()=>{
  assert.throws(()=>planProductionSaleVoid({...base,sale:{...sale,void:true}}),{code:"store_sale_already_void"});
