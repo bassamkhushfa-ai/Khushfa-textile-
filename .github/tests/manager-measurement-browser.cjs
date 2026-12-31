@@ -178,6 +178,9 @@ const { chromium } = require("playwright");
   assert.equal(transferCall.toRollId, "roll-2");
   assert.equal(transferCall.quantity, 3);
 
+  await page.locator("#khManager header.top button.back").click();
+  await page.waitForSelector('button[data-page="curtain"]');
+
   // Responsive regression: exercise manager screens at phone and desktop widths.
   for (const viewport of [{ width: 390, height: 844, label: "mobile" }, { width: 1440, height: 900, label: "desktop" }]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
