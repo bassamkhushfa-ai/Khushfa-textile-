@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
 import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import * as firestore from "firebase/firestore";
 import { createRollBalanceGuardService } from "../workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs";
 import { createProductionStockPurchase } from "../workers/employee-gateway/src/stores-production-stock-purchase.mjs";
 import { createProductionStoresSale } from "../workers/employee-gateway/src/stores-production-sale.mjs";
@@ -207,7 +208,7 @@ test("nested production sale writes invoice lines, guarded roll, movement and pr
       } }
     });
   });
-  const service = createProductionStoresSale(await import("firebase/firestore"), managerDb, managerSession);
+  const service = createProductionStoresSale(firestore, managerDb, managerSession);
   const result = await service.postSale({
     saleId: "nested-sale-001", invoiceNo: "INV-001", kind: "retail",
     date: "2026-12-31", timestamp: 1798700000000, currency: "USD",
@@ -253,7 +254,7 @@ test("employee cannot create a manager-only guarded nested sale", async () => {
       } }
     });
   });
-  assert.throws(() => createProductionStoresSale(await import("firebase/firestore"), employeeDb, {
+  assert.throws(() => createProductionStoresSale(firestore, employeeDb, {
     ...managerSession, uid: "employee-1", email: "employee@example.test", role: "employee"
   }), { code: "verified_active_store_manager_required" });
 
