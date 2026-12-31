@@ -33,7 +33,7 @@ test("writes material, nested opening rolls and manager-only per-roll costs atom
   const material = h.writes.find(x => x.path.endsWith("/inventory/fabric-1"));
   assert.equal(material.data.open, 77.7);
   const roll1 = h.writes.find(x => x.path.endsWith("/rolls/roll-1"));
-  assert.deepEqual(roll1.data, { id: "roll-1", name: "رول 1", open: 26.7, warehouse: "1" });
+  assert.deepEqual(roll1.data, { id: "roll-1", name: "رول 1", open: 26.7, warehouse: "1", available: 26.7, revision: 1, lastMovementId: "" });
   const costs = h.writes.find(x => x.path.endsWith("/privateFinanceInventory/fabric-1"));
   assert.equal(costs.data.rolls["roll-1"].quantity, 26.7);
   assert.equal(costs.data.rolls["roll-1"].averageUnitCost, 3.25);
