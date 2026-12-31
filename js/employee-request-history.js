@@ -55,7 +55,7 @@
     refresh.disabled = true;
     status.textContent = "جارٍ تحميل طلباتك...";
     try {
-      var ref = api.collection(context.db, "workspaces", session.workspaceId, "saleRequests");
+      var ref = api.collection(context.db, "stores", session.workspaceId, "saleRequests");
       // Firestore rules require employees to constrain list reads to their own UID.
       var requestQuery = api.query(ref,
         api.where("createdBy", "==", session.uid),
