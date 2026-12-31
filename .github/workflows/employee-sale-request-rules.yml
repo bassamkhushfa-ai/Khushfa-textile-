@@ -260,6 +260,8 @@ on:
       - "workers/employee-gateway/test/stores-sale-price-edit-plan.test.mjs"
       - "workers/employee-gateway/src/stores-sale-price-edit-firestore.mjs"
       - "workers/employee-gateway/test/stores-sale-price-edit-firestore.test.mjs"
+      - "workers/employee-gateway/src/stores-production-roll-available.mjs"
+      - "workers/employee-gateway/test/stores-production-roll-available.test.mjs"
       - "tests/stores-sale-price-edit.rules.test.mjs"
 
 # Read-only stock audit identity validation is included in the test suite.
@@ -328,6 +330,8 @@ jobs:
         run: npm run test:stores-production-opening-stocktake
       - name: Run production-schema weighted average purchase planner tests
         run: npm run test:stores-production-stock-purchase-plan
+      - name: Run production-schema roll availability reconciliation tests
+        run: npm run test:stores-production-roll-available
       - name: Install Chromium for manager measurement browser test
         run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - name: Test manager sales screen in Chromium with in-memory catalog and sale service
