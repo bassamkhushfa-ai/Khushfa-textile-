@@ -8,6 +8,7 @@ const { chromium } = require("playwright");
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
+  page.on("dialog", dialog => dialog.accept());
   try {
     await page.setContent('<!doctype html><html lang="ar"><meta charset="utf-8"><body><main id="khushfaApp"></main></body></html>');
     await page.evaluate(() => {
@@ -40,6 +41,22 @@ const { chromium } = require("playwright");
       };
       window.KHUSHFA_STORES_PRODUCTION_SALE_READER = {
         createProductionStoresSaleReader() { return { async listSales() { return JSON.parse(JSON.stringify(window.__salesHistory)); } }; }
+      };
+      window.KHUSHFA_STORES_PRODUCTION_DEPLOYED_SALE_REVERSAL = {
+        createDeployedSchemaSaleReversal() {
+          return {
+            async voidSale({ saleId }) {
+              const sale = window.__salesHistory.find(item => item.saleId === saleId);
+              sale.status = "void";
+              return { saleId, quantity: sale.lines.reduce((sum, line) => sum + line.quantity, 0) };
+            },
+            async restoreSale({ saleId }) {
+              const sale = window.__salesHistory.find(item => item.saleId === saleId);
+              sale.status = "posted";
+              return { saleId, quantity: sale.lines.reduce((sum, line) => sum + line.quantity, 0) };
+            }
+          };
+        }
       };
       window.KHUSHFA_STORES_PRODUCTION_SALE_PRICE_EDIT = {
         createProductionStoresSalePriceEditService() {
@@ -116,8 +133,18 @@ const { chromium } = require("playwright");
       saleId: edit.saleId, lineIndex: edit.lineIndex, newPrice: edit.newPrice
     }))), [{ saleId: "sale_posted_1", lineIndex: 0, newPrice: 6 }]);
 
-    assert.equal(await page.locator('[data-ms-void="sale_voided_1"]').count(), 0);
-    assert.equal(await page.locator('[data-ms-restore="sale_voided_1"]').count(), 0);
+    assert.equal(await page.locator('[data-ms-restore="sale_voided_1"]').count(), 1);
+    await page.locator('[data-ms-restore="sale_voided_1"]').click();
+    await page.getByText(/تمت استعادة الفاتورة sale_voided_1/).waitFor();
+    assert.equal(await page.locator('[data-ms-void="sale_voided_1"]').count(), 1);
+
+    await page.locator('[data-ms-void="sale_posted_1"]').click();
+    await page.getByText(/تم إلغاء الفاتورة sale_posted_1/).waitFor();
+    assert.equal(await page.locator('[data-ms-restore="sale_posted_1"]').count(), 1);
+    await page.locator('[data-ms-restore="sale_posted_1"]').click();
+    await page.getByText(/تمت استعادة الفاتورة sale_posted_1/).waitFor();
+    assert.equal(await page.locator('[data-ms-void="sale_posted_1"]').count(), 1);
+
     await page.locator("#ms-kind").selectOption("wholesale");
     assert.equal(await page.locator("#ms-credit-fields").isHidden(), true);
     await page.locator("#ms-sale-discount").fill("1");
@@ -151,7 +178,8 @@ const { chromium } = require("playwright");
     console.log("PASS: manager sales uses deployed-schema catalog, invoice, stock and price-edit adapters");
     console.log("PASS: selected-roll quantity limit prevents posting an oversell");
     console.log("PASS: invoice discounts are submitted separately from line prices");
-    console.log("PASS: credit-account and void/restore controls remain disabled without deployed-schema support");
+    console.log("PASS: manager can void and restore invoices through the deployed-schema reversal adapter");
+    console.log("PASS: credit-account controls remain disabled without deployed ledger support");
     console.log("PASS: mobile and desktop sales layouts fit without horizontal overflow");
   } finally {
     await browser.close();
