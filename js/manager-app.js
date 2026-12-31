@@ -223,11 +223,16 @@
     async function refresh(){
       status.textContent="جارٍ تحميل المواد والرولات المسجلة...";
       try{
+        var selector=body.querySelector("#purchase-material");
+        var selectedMaterialId=selector.value;
         var data=await catalog.listCatalog();materials=data.materials||[];
-        body.querySelector("#purchase-material").innerHTML='<option value="">اختر المادة</option>'+materials.map(function(m){
+        selector.innerHTML='<option value="">اختر المادة</option>'+materials.map(function(m){
           var label=m.groupName+" / "+m.name+(m.number?" / "+m.number:"");
           return '<option value="'+esc(m.materialId)+'">'+esc(label)+'</option>';
         }).join("");
+        if(materials.some(function(m){return m.materialId===selectedMaterialId;})){
+          selector.value=selectedMaterialId;
+        }
         status.textContent=materials.length?"تم تحميل "+materials.length+" مادة.":"لا توجد مواد؛ ابدأ بالجرد الافتتاحي أولاً.";
       }catch(error){status.textContent="تعذر تحميل المواد: "+(error.code||error.message||"خطأ غير معروف");}
     }
