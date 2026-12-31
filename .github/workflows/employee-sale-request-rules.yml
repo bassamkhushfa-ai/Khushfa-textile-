@@ -423,7 +423,7 @@ jobs:
       - name: Run fail-closed auth bootstrap tests
         run: npm run test:auth-bootstrap
       - name: Run fresh manager interface tests
-        run: npm run test:manager-app
+        run: node --check js/manager-customer-accounts.js && npm run test:manager-app
       - name: Run manager sales manual roll selection tests
         run: npm run test:manager-sales-ui
       - name: Run canonical stores catalog service and manager card tests
