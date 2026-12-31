@@ -9,7 +9,6 @@ const session = {
 const inventoryPath = "stores/store-1/inventory";
 const rollsPath = materialId => inventoryPath + "/" + materialId + "/rolls";
 const movementsPath = "stores/store-1/movements";
-const movementsPath = "stores/store-1/movements";
 
 function harness() {
   const collections = new Map([
