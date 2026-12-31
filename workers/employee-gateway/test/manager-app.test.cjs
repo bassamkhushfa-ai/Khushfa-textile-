@@ -210,3 +210,18 @@ test("roller calculation reads current price and installation inputs without a s
  assert.match(app,/querySelector\("#rcalc"\)\.onclick=function\(\)\{syncRollerInputs\(\);/);
  assert.doesNotMatch(app,/save-roller|roller-title|KhushfaMeasurementRecords/);
 });
+
+
+test("manager home exposes the customer account maintenance screen",()=>{
+ const accountUi=fs.readFileSync(path.join(root,"js/manager-customer-accounts.js"),"utf8");
+ assert.ok(app.includes('data-page="customer-accounts"'));
+ assert.ok(app.includes('else if(page==="customer-accounts")customerAccounts()'));
+ assert.ok(app.includes("KHUSHFA_MANAGER_CUSTOMER_ACCOUNTS.render(target)"));
+ assert.ok(startup.includes('"js/manager-customer-accounts.js"'));
+ assert.ok(accountUi.includes("createStoresCustomerAccountService"));
+ assert.ok(accountUi.includes("service.createAccount"));
+ assert.ok(accountUi.includes("service.updateAccountDetails"));
+ assert.ok(accountUi.includes("service.archiveAccount"));
+ assert.ok(accountUi.includes('Number(a.balance)===0'));
+ assert.ok(accountUi.includes("لا توجد فواتير أو أرصدة قديمة مستوردة"));
+});
