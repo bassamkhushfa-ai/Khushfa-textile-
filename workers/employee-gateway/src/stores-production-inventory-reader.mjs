@@ -38,8 +38,10 @@ function normalizeMovement(snapshot) {
   const rollId = idOf(raw.rid, "invalid_store_movement_roll");
   const type = String(raw.t ?? "");
   if (!["in", "out", "adj"].includes(type)) fail("invalid_store_movement_type");
-  const quantity = finite(raw.q, "invalid_store_movement_quantity");
-  if (quantity === 0 || (type !== "adj" && quantity <= 0)) fail("invalid_store_movement_quantity");
+  const quantity = type === "adj" ? Number(raw.q) : finite(raw.q, "invalid_store_movement_quantity");
+  if (!Number.isFinite(quantity) || quantity === 0 || (type !== "adj" && quantity <= 0)) {
+    fail("invalid_store_movement_quantity");
+  }
   return { materialId, rollId, type, quantity };
 }
 
@@ -57,7 +59,7 @@ function normalizeRoll(snapshot, materialId, movementsByRoll) {
       : movement.type === "out" ? -movement.quantity : movement.quantity);
   }, 0));
   if (movementBalance < 0) fail("store_roll_movement_history_oversold");
-  const guarded = raw.available != null;
+  const guarded = Object.prototype.hasOwnProperty.call(raw, "available");
   const available = guarded
     ? finite(raw.available, "invalid_store_roll_available")
     : movementBalance;
