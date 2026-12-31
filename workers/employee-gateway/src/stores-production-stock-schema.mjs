@@ -30,6 +30,8 @@ function quantity(value, code) {
  */
 export function planProductionOpeningInventory({ material, rolls, stocktakeId, date } = {}) {
   const materialId = id(material?.id, "invalid_material_id");
+  const groupId = id(material?.groupId, "invalid_material_group_id");
+  if (groupId.length > 80) fail("invalid_material_group_id");
   const name = String(material?.name ?? "").trim();
   if (!name || name.length > 160) fail("invalid_material_name");
   if (!Array.isArray(rolls) || !rolls.length || rolls.length > 40) fail("invalid_opening_rolls");
@@ -61,7 +63,7 @@ export function planProductionOpeningInventory({ material, rolls, stocktakeId, d
   if (!movements.every(item => item.d && item.d.length <= 20)) fail("invalid_movement_date");
   const materialDocument = {
     id: materialId,
-    gid: scalar(material.groupId ?? null, "invalid_material_group_id"),
+    gid: groupId,
     name,
     num: scalar(material.number ?? null, "invalid_material_number"),
     warehouse: scalar(material.warehouse ?? null, "invalid_material_warehouse"),
