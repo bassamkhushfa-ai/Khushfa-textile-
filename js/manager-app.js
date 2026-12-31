@@ -39,7 +39,7 @@
     return {app:app,body:body};
   }
   function home(){
-    var v=build('<div class="panel"><h2>مرحباً بك</h2><p class="muted">بداية جديدة دون استيراد فواتير أو أرصدة أو حركات مخزون قديمة.</p></div><div class="cards" style="margin-top:12px"><button class="card" data-page="curtain"><span>🪟</span><b>الستائر القماشية</b><small>حساب متعدد الغرف والنوافذ مع تفاصيل القماش والبطانة والمخمل والسيخ والتكلفة.</small></button><button class="card" data-page="roller"><span>▤</span><b>ستائر الرول</b><small>حساب مساحة القطع والحد الأدنى للمساحة والتكلفة.</small></button><button class="card" data-page="sales"><span>🧾</span><b>المبيعات</b><small>فاتورة جديدة مع اختيار رقم الرول يدوياً وحفظ ذري.</small></button><button class="card" data-page="catalog"><span>▦</span><b>المجموعات والمواد</b><small>بطاقات المجموعات ثم بطاقات المواد التابعة لكل مجموعة.</small></button><button class="card" data-page="stocktake"><span>▤</span><b>الجرد الافتتاحي</b><small>إدخال رولات الجرد الجديد وإنشاء أرصدة البداية دون استيراد المخزون القديم.</small></button><button class="card" data-page="purchase"><span>＋</span><b>إدخال مشتريات المخزون</b><small>إضافة رول جديد أو زيادة كمية رول قائم مع حفظ تكلفة الشراء.</small></button><button class="card" data-page="customer-accounts"><span>👤</span><b>حسابات الزبائن</b><small>إنشاء الحسابات وتعديل بياناتها وأرشفة الحسابات المسددة.</small></button></div>');
+    var v=build('<div class="panel"><h2>مرحباً بك</h2><p class="muted">بداية جديدة دون استيراد فواتير أو أرصدة أو حركات مخزون قديمة.</p></div><div class="cards" style="margin-top:12px"><button class="card" data-page="curtain"><span>🪟</span><b>الستائر القماشية</b><small>حساب متعدد الغرف والنوافذ مع تفاصيل القماش والبطانة والمخمل والسيخ والتكلفة.</small></button><button class="card" data-page="roller"><span>▤</span><b>ستائر الرول</b><small>حساب مساحة القطع والحد الأدنى للمساحة والتكلفة.</small></button><button class="card" data-page="sales"><span>🧾</span><b>المبيعات</b><small>فاتورة جديدة مع اختيار رقم الرول يدوياً وحفظ ذري.</small></button><button class="card" data-page="catalog"><span>▦</span><b>المجموعات والمواد</b><small>بطاقات المجموعات ثم بطاقات المواد التابعة لكل مجموعة.</small></button><button class="card" data-page="stocktake"><span>▤</span><b>الجرد الافتتاحي</b><small>إدخال رولات الجرد الجديد وإنشاء أرصدة البداية دون استيراد المخزون القديم.</small></button><button class="card" data-page="purchase"><span>＋</span><b>إدخال مشتريات المخزون</b><small>إضافة رول جديد أو زيادة كمية رول قائم مع حفظ تكلفة الشراء.</small></button><button class="card" data-page="movements"><span>↕</span><b>تسوية حركة مخزون</b><small>إدخال أو إخراج أو تسوية كمية رول مع تحديث التكلفة المحاسبية.</small></button><button class="card" data-page="transfer"><span>⇄</span><b>نقل بين المستودعات</b><small>نقل كمية بين رولين للمادة نفسها مع الحفاظ على قيمة التكلفة.</small></button><button class="card" data-page="customer-accounts"><span>👤</span><b>حسابات الزبائن</b><small>إنشاء الحسابات وتعديل بياناتها وأرشفة الحسابات المسددة.</small></button></div>');
     v.body.querySelectorAll("[data-page]").forEach(function(b){b.onclick=function(){page=b.getAttribute("data-page");if(page==="roller")rollerSavedResult=null;render();};});
 
   }
@@ -287,6 +287,146 @@
     };
     refresh();
   }
+  function movements(){
+    var module=root.KHUSHFA_STORES_PRODUCTION_DEPLOYED_STOCK_MOVEMENTS;
+    var reader=root.KHUSHFA_STORES_PRODUCTION_INVENTORY_CATALOG_READER;
+    var firebase=root.KHUSHFA_FIREBASE||{};
+    var ready=module&&typeof module.createDeployedSchemaStockMovements==="function"&&
+      reader&&typeof reader.createProductionStoresInventoryCatalogReader==="function"&&
+      firebase.firestoreApi&&firebase.db&&firebase.managerSession&&firebase.managerSession.role==="manager"&&firebase.managerSession.emailVerified===true;
+    var html='<div class="panel"><h2>تسوية حركة المخزون</h2><p class="muted">تسجيل إدخال أو إخراج أو تسوية كمية لرول موجود. كل حركة وتحديث التكلفة يحفظان معاً.</p></div>'+
+      '<div class="stock-note">الإدخال الإيجابي يتطلب تكلفة متر مؤكدة. الإخراج والتسوية السالبة يخصمان بالتكلفة المتوسطة المرجّحة. هذه الشاشة للمدير فقط.</div>'+
+      (!ready?'<div class="stock-note">خدمة الحركات غير جاهزة؛ لم يتم تنفيذ أي كتابة.</div>':'')+
+      '<div class="panel"><div class="grid">'+
+      '<div class="full"><label>المادة</label><select id="movement-material"><option value="">جارٍ تحميل المواد...</option></select></div>'+
+      '<div class="full"><label>الرول</label><select id="movement-roll" disabled><option value="">اختر المادة أولاً</option></select></div>'+
+      '<div><label>نوع الحركة</label><select id="movement-type"><option value="in">إدخال كمية</option><option value="out">إخراج كمية</option><option value="adj">تسوية (+ أو -)</option></select></div>'+
+      '<div><label>الكمية بالمتر</label><input id="movement-quantity" type="number" step="0.01" placeholder="مثال: 5 أو -2 للتسوية"></div>'+
+      '<div><label>تكلفة المتر ($) — للإدخال الموجب</label><input id="movement-unit-cost" type="number" min="0" step="0.0001" placeholder="مطلوبة عند زيادة المخزون"></div>'+
+      '<div><label>التاريخ</label><input id="movement-date" type="date"></div></div>'+
+      '<div class="actions"><button class="btn" id="movement-save" type="button" '+(!ready?'disabled':'')+'>حفظ الحركة</button></div>'+
+      '<div id="movement-status" class="muted" role="status" aria-live="polite"></div></div>';
+    var v=build(html),body=v.body;if(!ready)return;
+    var api=firebase.firestoreApi,db=firebase.db,session=firebase.managerSession;
+    var service=module.createDeployedSchemaStockMovements(api,db,session);
+    var catalog=reader.createProductionStoresInventoryCatalogReader(api,db,session);
+    var materials=[];
+    var now=new Date(),today=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+    body.querySelector("#movement-date").value=today;
+    function selectedMaterial(){return materials.filter(function(m){return m.materialId===body.querySelector("#movement-material").value;})[0];}
+    function drawRolls(){
+      var material=selectedMaterial(),select=body.querySelector("#movement-roll");
+      select.innerHTML=material?'<option value="">اختر الرول</option>'+(material.rolls||[]).map(function(r){
+        return '<option value="'+esc(r.rollId)+'">'+esc(r.name||r.rollId)+' — '+esc(r.rollId)+' — '+fmt(r.available)+' م — المستودع '+esc(r.warehouse||"؟")+'</option>';
+      }).join(""):'<option value="">اختر المادة أولاً</option>';
+      select.disabled=!material||!(material.rolls||[]).length;
+    }
+    body.querySelector("#movement-material").addEventListener("change",drawRolls);
+    body.querySelector("#movement-save").onclick=async function(){
+      var button=this,status=body.querySelector("#movement-status"),material=selectedMaterial();
+      var rollId=body.querySelector("#movement-roll").value,type=body.querySelector("#movement-type").value;
+      var raw=body.querySelector("#movement-quantity").value.trim(),quantity=Number(raw);
+      var costRaw=body.querySelector("#movement-unit-cost").value.trim(),unitCost=costRaw===""?undefined:Number(costRaw);
+      var dateValue=body.querySelector("#movement-date").value;
+      if(!material||!rollId||raw===""||!Number.isFinite(quantity)||!dateValue||
+        (type==="adj"?quantity===0:quantity<=0)||((type==="in"||(type==="adj"&&quantity>0))&&(unitCost===undefined||!Number.isFinite(unitCost)||unitCost<0))){
+        status.textContent="اختر المادة والرول، وأدخل كمية صحيحة وتاريخاً. الإدخال الموجب يحتاج تكلفة متر مؤكدة.";return;
+      }
+      button.disabled=true;status.textContent="جارٍ التحقق من دفتر الحركات والتكلفة...";
+      try{
+        var timestamp=new Date(dateValue+"T12:00:00").getTime();
+        var result=await service.postMovement({
+          movementId:"manual-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8),
+          materialId:material.materialId,rollId:rollId,type:type,quantity:quantity,unitCost:unitCost,
+          date:{day:dateValue,timestamp:timestamp}
+        });
+        status.textContent="تم حفظ الحركة. الرصيد الجديد: "+fmt(result.available)+" متر.";
+        body.querySelector("#movement-quantity").value="";
+        body.querySelector("#movement-unit-cost").value="";
+        await refresh();
+      }catch(error){status.textContent="لم تُحفظ الحركة: "+(error.code||error.message||"خطأ غير معروف")+". لم يتم اعتماد تعديل جزئي.";}
+      finally{button.disabled=false;}
+    };
+    async function refresh(){
+      try{
+        var data=await catalog.listCatalog();materials=data.materials||[];
+        body.querySelector("#movement-material").innerHTML='<option value="">اختر المادة</option>'+materials.map(function(m){
+          return '<option value="'+esc(m.materialId)+'">'+esc(m.groupName+" / "+m.name+(m.number?" / "+m.number:""))+'</option>';
+        }).join("");
+        drawRolls();
+      }catch(error){body.querySelector("#movement-status").textContent="تعذر تحميل المواد: "+(error.code||error.message||"خطأ");}
+    }
+    refresh();
+  }
+  function warehouseTransfer(){
+    var module=root.KHUSHFA_STORES_PRODUCTION_DEPLOYED_WAREHOUSE_TRANSFER;
+    var reader=root.KHUSHFA_STORES_PRODUCTION_INVENTORY_CATALOG_READER;
+    var firebase=root.KHUSHFA_FIREBASE||{};
+    var ready=module&&typeof module.createDeployedSchemaWarehouseTransfer==="function"&&
+      reader&&typeof reader.createProductionStoresInventoryCatalogReader==="function"&&
+      firebase.firestoreApi&&firebase.db&&firebase.managerSession&&firebase.managerSession.role==="manager"&&firebase.managerSession.emailVerified===true;
+    var html='<div class="panel"><h2>نقل الكمية بين المستودعات</h2><p class="muted">انقل كمية من رول إلى رول آخر للمادة نفسها، بشرط اختلاف المستودعين.</p></div>'+
+      '<div class="stock-note">يسجل النظام حركتي إخراج وإدخال في معاملة واحدة، وينقل التكلفة المتبقية بنسبة الكمية دون اعتبارها عملية شراء جديدة.</div>'+
+      (!ready?'<div class="stock-note">خدمة النقل غير جاهزة؛ لم يتم تنفيذ أي كتابة.</div>':'')+
+      '<div class="panel"><div class="grid">'+
+      '<div class="full"><label>المادة</label><select id="transfer-material"><option value="">جارٍ تحميل المواد...</option></select></div>'+
+      '<div><label>الرول المصدر</label><select id="transfer-from" disabled><option value="">اختر المادة أولاً</option></select></div>'+
+      '<div><label>الرول الوجهة</label><select id="transfer-to" disabled><option value="">اختر المادة أولاً</option></select></div>'+
+      '<div><label>الكمية المنقولة (متر)</label><input id="transfer-quantity" type="number" min="0.01" step="0.01"></div>'+
+      '<div><label>التاريخ</label><input id="transfer-date" type="date"></div></div>'+
+      '<div class="actions"><button class="btn" id="transfer-save" type="button" '+(!ready?'disabled':'')+'>تنفيذ النقل</button></div>'+
+      '<div id="transfer-status" class="muted" role="status" aria-live="polite"></div></div>';
+    var v=build(html),body=v.body;if(!ready)return;
+    var api=firebase.firestoreApi,db=firebase.db,session=firebase.managerSession;
+    var service=module.createDeployedSchemaWarehouseTransfer(api,db,session);
+    var catalog=reader.createProductionStoresInventoryCatalogReader(api,db,session);
+    var materials=[];
+    var now=new Date(),today=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+    body.querySelector("#transfer-date").value=today;
+    function selectedMaterial(){return materials.filter(function(m){return m.materialId===body.querySelector("#transfer-material").value;})[0];}
+    function drawRolls(){
+      var material=selectedMaterial(),from=body.querySelector("#transfer-from"),to=body.querySelector("#transfer-to");
+      var html=material?'<option value="">اختر الرول</option>'+(material.rolls||[]).map(function(r){
+        return '<option value="'+esc(r.rollId)+'">'+esc(r.name||r.rollId)+' — '+esc(r.rollId)+' — '+fmt(r.available)+' م — المستودع '+esc(r.warehouse||"؟")+'</option>';
+      }).join(""):'<option value="">اختر المادة أولاً</option>';
+      from.innerHTML=html;to.innerHTML=html;from.disabled=!material||!(material.rolls||[]).length;to.disabled=from.disabled;
+    }
+    body.querySelector("#transfer-material").addEventListener("change",drawRolls);
+    body.querySelector("#transfer-save").onclick=async function(){
+      var button=this,status=body.querySelector("#transfer-status"),material=selectedMaterial();
+      var from=body.querySelector("#transfer-from").value,to=body.querySelector("#transfer-to").value;
+      var raw=body.querySelector("#transfer-quantity").value.trim(),quantity=Number(raw),dateValue=body.querySelector("#transfer-date").value;
+      var rolls=material&&material.rolls||[],source=rolls.filter(function(r){return r.rollId===from;})[0],target=rolls.filter(function(r){return r.rollId===to;})[0];
+      if(!material||!source||!target||from===to||String(source.warehouse)===String(target.warehouse)||
+        raw===""||!Number.isFinite(quantity)||quantity<=0||!dateValue){
+        status.textContent="اختر رولين مختلفين للمادة نفسها ومن مستودعين مختلفين، وأدخل كمية وتاريخاً صحيحين.";return;
+      }
+      if(quantity>Number(source.available)){status.textContent="الكمية أكبر من رصيد الرول المصدر ("+fmt(source.available)+" متر).";return;}
+      button.disabled=true;status.textContent="جارٍ التحقق من الرصيدين والتكلفة وتنفيذ النقل...";
+      try{
+        var timestamp=new Date(dateValue+"T12:00:00").getTime();
+        var result=await service.transfer({
+          transferId:"transfer-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8),
+          materialId:material.materialId,fromRollId:from,toRollId:to,quantity:quantity,
+          date:{day:dateValue,timestamp:timestamp}
+        });
+        status.textContent="تم النقل. رصيد المصدر: "+fmt(result.from.available)+" م، ورصيد الوجهة: "+fmt(result.to.available)+" م.";
+        body.querySelector("#transfer-quantity").value="";
+        await refresh();
+      }catch(error){status.textContent="لم يتم النقل: "+(error.code||error.message||"خطأ غير معروف")+". لم يتم اعتماد حركة منفردة.";}
+      finally{button.disabled=false;}
+    };
+    async function refresh(){
+      try{
+        var data=await catalog.listCatalog();materials=data.materials||[];
+        body.querySelector("#transfer-material").innerHTML='<option value="">اختر المادة</option>'+materials.map(function(m){
+          return '<option value="'+esc(m.materialId)+'">'+esc(m.groupName+" / "+m.name+(m.number?" / "+m.number:""))+'</option>';
+        }).join("");
+        drawRolls();
+      }catch(error){body.querySelector("#transfer-status").textContent="تعذر تحميل المواد: "+(error.code||error.message||"خطأ");}
+    }
+    refresh();
+  }
   function stocktake(){
     var module=root.KHUSHFA_STORES_PRODUCTION_OPENING_STOCKTAKE;
     var ready=module&&typeof module.createDeployedSchemaOpeningStocktake==="function"&&
@@ -406,7 +546,7 @@
       root.KHUSHFA_MANAGER_PRICE_RECONCILIATION.render(target);
     }
   }
-  function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else if(page==="stocktake")stocktake();else if(page==="catalog")catalog();else if(page==="purchase")purchase();else if(page==="sales")sales();else if(page==="customer-accounts")customerAccounts();else home();}
+  function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else if(page==="stocktake")stocktake();else if(page==="catalog")catalog();else if(page==="purchase")purchase();else if(page==="movements")movements();else if(page==="transfer")warehouseTransfer();else if(page==="sales")sales();else if(page==="customer-accounts")customerAccounts();else home();}
   root.KhushfaManagerApp=Object.freeze({render:render,calculations:U,rollerProducts:ROLLER_PRODUCTS});
   render();
 })(window);
