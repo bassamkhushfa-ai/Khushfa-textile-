@@ -39,10 +39,10 @@ test("production opening documents do not introduce unsupported balance, revisio
   }
 });
 
-test("invalid or duplicate rolls and unsupported warehouse numbers fail closed", () => {
+test("missing or unsafe group identity is rejected before creating a material", () => {\n  assert.throws(() => planProductionOpeningInventory({\n    stocktakeId: "x", date: { timestamp: 1, day: "2026-12-31" },\n    material: { id: "m", name: "Fabric" },\n    rolls: [{ id: "r", name: "Roll", quantity: 2 }]\n  }), { code: "invalid_material_group_id" });\n  assert.throws(() => planProductionOpeningInventory({\n    stocktakeId: "x", date: { timestamp: 1, day: "2026-12-31" },\n    material: { id: "m", groupId: "bad/group", name: "Fabric" },\n    rolls: [{ id: "r", name: "Roll", quantity: 2 }]\n  }), { code: "invalid_material_group_id" });\n});\n\ntest("invalid or duplicate rolls and unsupported warehouse numbers fail closed", () => {
   assert.throws(() => planProductionOpeningInventory({
     stocktakeId: "x", date: { timestamp: 1, day: "2026-12-31" },
-    material: { id: "m", name: "Fabric" },
+    material: { id: "m", groupId: "group-1", name: "Fabric" },
     rolls: [{ id: "r", name: "Roll", quantity: 2 }, { id: "r", name: "Roll 2", quantity: 3 }]
   }), { code: "duplicate_roll_id" });
   assert.throws(() => planProductionOpeningInventory({
