@@ -102,7 +102,7 @@ const { chromium } = require("playwright");
     assert.equal(sale.kind, "retail");
     assert.equal(sale.lines.length, 1);
     assert.deepEqual(sale.lines[0], {
-      materialId: "material-1", rollId: "roll-10", name: "بالمن / 1",
+      materialId: "material-1", rollId: "roll-10", name: "بالمن",
       num: "1", roll: "roll-10", quantity: 7.5, salePrice: 5
     });
     assert.equal(sale.currency, "USD");
