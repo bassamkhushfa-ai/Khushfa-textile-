@@ -36,13 +36,20 @@ export function createProductionOpeningStocktake(api, db, session) {
   );
 
   async function createOpeningStocktake({ material, rolls, stocktakeId } = {}) {
+    const groupId = String(material?.groupId ?? "").trim();
+    if (!groupId || groupId.length > 80 || groupId.includes("/") || groupId === "." || groupId === "..") {
+      fail("opening_catalog_group_required");
+    }
+    const normalizedMaterial = {
+      ...material, groupId, number: String(material?.number ?? "")
+    };
     const plan = planProductionOpeningInventory({
-      material, rolls, stocktakeId,
+      material: normalizedMaterial, rolls, stocktakeId,
       date: { timestamp: 0, day: "opening" }
     });
     const mRef = materialRef(plan.material.id);
     const catalogRef = catalogMaterialRef(plan.material.id);
-    const groupRef = catalogGroupRef(String(material?.groupId ?? ""));
+    const groupRef = catalogGroupRef(groupId);
     const cRef = privateCostRef(plan.material.id);
     const rRefs = plan.rolls.map(roll => rollRef(plan.material.id, roll.id));
     const costs = {};
@@ -69,8 +76,8 @@ export function createProductionOpeningStocktake(api, db, session) {
         fail("opening_catalog_material_not_found");
       }
       const catalog = catalogSnap.data();
-      if (catalog.materialId !== plan.material.id || catalog.groupId !== String(material?.groupId ?? "") ||
-          catalog.name !== plan.material.name || catalog.number !== String(material?.number ?? "")) {
+      if (catalog.materialId !== plan.material.id || catalog.groupId !== groupId ||
+          catalog.name !== plan.material.name || catalog.number !== normalizedMaterial.number) {
         fail("opening_catalog_material_mismatch");
       }
       if (existingSnapshots.some(snapshot => snapshot.exists())) fail("opening_material_or_roll_already_exists");

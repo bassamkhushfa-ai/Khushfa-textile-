@@ -59,6 +59,15 @@ test("rejects duplicate material or roll paths before any write", async () => {
   assert.equal(h.writes.length, 0);
 });
 
+test("rejects opening stock without a catalog group identity", async () => {
+  const h = harness();
+  const service = createProductionOpeningStocktake(h.api, {}, session);
+  await assert.rejects(service.createOpeningStocktake({
+    ...input, material: { ...input.material, groupId: "" }
+  }), { code: "opening_catalog_group_required" });
+  assert.equal(h.writes.length, 0);
+});
+
 test("rejects opening stock when catalog material is absent", async () => {
   const h = harness(new Set(), new Map());
   const service = createProductionOpeningStocktake(h.api, {}, session);
