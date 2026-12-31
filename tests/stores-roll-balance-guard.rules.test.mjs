@@ -22,6 +22,7 @@ test.beforeEach(async () => {
       rules: readFileSync(new URL("../security/firestore.stores-roll-balance-guard.rules", import.meta.url), "utf8")
     }
   });
+  await env.clearFirestore();
   await env.withSecurityRulesDisabled(async context => {
     const db = context.firestore();
     await setDoc(doc(db, "stores", STORE, "members", "manager-1"), {
