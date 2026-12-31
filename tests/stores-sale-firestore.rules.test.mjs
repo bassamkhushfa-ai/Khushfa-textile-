@@ -218,3 +218,66 @@ test("void and restore update linked customer account with reversal and reapplic
   const restoreEntry=await getDoc(doc(db,"stores",STORE,"customerAccountEntries","restore_sale-credit-void-rules"));
   assert.equal(restoreEntry.data().amount,13);
 });
+
+
+test("manager may edit customer contact details but cannot rewrite financial history", async () => {
+  const managerDb = env.authenticatedContext("manager-1", {
+    email: "manager@example.test", email_verified: true
+  }).firestore();
+  const employeeDb = env.authenticatedContext("employee-1", {
+    email: "employee@example.test", email_verified: true
+  }).firestore();
+  const accountRef = doc(managerDb, "stores", STORE, "customerAccounts", "profile-01");
+  await assertSucceeds(setDoc(accountRef, {
+    accountId: "profile-01", name: "اسم قديم", phone: "1",
+    currency: "USD", openingBalance: 50, balance: 15, revision: 3,
+    status: "active", createdAt: new Date(), updatedAt: new Date(),
+    createdBy: "manager-1"
+  }));
+  await assertSucceeds(updateDoc(accountRef, {
+    name: "اسم جديد", phone: "00963", updatedAt: new Date(), updatedBy: "manager-1"
+  }));
+  const saved = await getDoc(accountRef);
+  assert.equal(saved.data().name, "اسم جديد");
+  assert.equal(saved.data().openingBalance, 50);
+  assert.equal(saved.data().balance, 15);
+  assert.equal(saved.data().revision, 3);
+  await assertFails(updateDoc(accountRef, {
+    openingBalance: 0, updatedAt: new Date(), updatedBy: "manager-1"
+  }));
+  await assertFails(updateDoc(doc(employeeDb, "stores", STORE, "customerAccounts", "profile-01"), {
+    name: "تغيير موظف", phone: "", updatedAt: new Date(), updatedBy: "employee-1"
+  }));
+});
+
+test("manager can archive a zero-balance account but cannot archive outstanding credit", async () => {
+  const managerDb = env.authenticatedContext("manager-1", {
+    email: "manager@example.test", email_verified: true
+  }).firestore();
+  const zeroRef = doc(managerDb, "stores", STORE, "customerAccounts", "archive-zero");
+  await assertSucceeds(setDoc(zeroRef, {
+    accountId: "archive-zero", name: "تمت تسويته", phone: "",
+    currency: "USD", openingBalance: 25, balance: 0, revision: 4,
+    status: "active", createdAt: new Date(), updatedAt: new Date(),
+    createdBy: "manager-1"
+  }));
+  await assertSucceeds(updateDoc(zeroRef, {
+    status: "archived", updatedAt: new Date(), updatedBy: "manager-1"
+  }));
+  const archived = await getDoc(zeroRef);
+  assert.equal(archived.data().status, "archived");
+  assert.equal(archived.data().openingBalance, 25);
+  assert.equal(archived.data().balance, 0);
+  assert.equal(archived.data().revision, 4);
+
+  const owingRef = doc(managerDb, "stores", STORE, "customerAccounts", "archive-owing");
+  await assertSucceeds(setDoc(owingRef, {
+    accountId: "archive-owing", name: "عليه رصيد", phone: "",
+    currency: "USD", openingBalance: 10, balance: 2, revision: 2,
+    status: "active", createdAt: new Date(), updatedAt: new Date(),
+    createdBy: "manager-1"
+  }));
+  await assertFails(updateDoc(owingRef, {
+    status: "archived", updatedAt: new Date(), updatedBy: "manager-1"
+  }));
+});
