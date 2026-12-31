@@ -70,7 +70,7 @@ export function planProductionSaleVoid({sale,finance,balances,costs,actorUid,tim
   return Object.freeze({
     saleId:prepared.saleId,
     operationId:prepared.operationId,
-    saleHeaderPatch:Object.freeze({void:true}),
+    saleHeaderPatch:Object.freeze({void:true,stateOperationId:prepared.operationId}),
     stockUpdates:Object.freeze(stockUpdates),
     movements:Object.freeze(stockUpdates.map(x=>Object.freeze({
       id:x.movementId,mid:x.materialId,rid:x.rollId,t:"in",q:x.quantity,ts:timestamp,d:date
@@ -85,7 +85,7 @@ export function planProductionSaleRestore({sale,finance,balances,costs,actorUid,
   return Object.freeze({
     saleId:prepared.saleId,
     operationId:prepared.operationId,
-    saleHeaderPatch:Object.freeze({void:false}),
+    saleHeaderPatch:Object.freeze({void:false,stateOperationId:prepared.operationId}),
     stockUpdates:Object.freeze(stockUpdates),
     movements:Object.freeze(stockUpdates.map(x=>Object.freeze({
       id:x.movementId,mid:x.materialId,rid:x.rollId,t:"out",q:x.quantity,ts:timestamp,d:date
