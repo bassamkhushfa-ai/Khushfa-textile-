@@ -284,6 +284,9 @@
     window.KHUSHFA_STORES_PRODUCTION_CATALOG = await import("../workers/employee-gateway/src/stores-production-catalog.mjs");
     window.KHUSHFA_STORES_PRODUCTION_CATALOG_READER = await import("../workers/employee-gateway/src/stores-production-catalog-reader.mjs");
     window.KHUSHFA_STORES_PRODUCTION_INVENTORY_CATALOG_READER = await import("../workers/employee-gateway/src/stores-production-inventory-catalog-reader.mjs");
+    window.KHUSHFA_STORES_PRODUCTION_DEPLOYED_SALE = await import("../workers/employee-gateway/src/stores-production-deployed-sale.mjs");
+    window.KHUSHFA_STORES_PRODUCTION_SALE_READER = await import("../workers/employee-gateway/src/stores-production-sale-reader.mjs");
+    window.KHUSHFA_STORES_PRODUCTION_SALE_PRICE_EDIT = await import("../workers/employee-gateway/src/stores-production-sale-price-edit-firestore.mjs");
     window.KHUSHFA_STORES_SALE = await import("../workers/employee-gateway/src/stores-sale-firestore.mjs");
     window.KHUSHFA_STORES_SALE_PRICE_EDIT = await import("../workers/employee-gateway/src/stores-sale-price-edit-firestore.mjs");
     window.KHUSHFA_STORES_PRODUCTION_PRICE_RECONCILIATION = await import("../workers/employee-gateway/src/stores-production-sale-price-reconciliation-firestore.mjs");
