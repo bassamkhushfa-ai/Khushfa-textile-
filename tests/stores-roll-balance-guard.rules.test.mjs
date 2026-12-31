@@ -5,6 +5,7 @@ import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebas
 import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { createRollBalanceGuardService } from "../workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs";
 import { createProductionStockPurchase } from "../workers/employee-gateway/src/stores-production-stock-purchase.mjs";
+import { createProductionStoresSale } from "../workers/employee-gateway/src/stores-production-sale.mjs";
 
 const PROJECT_ID = "demo-khushfa-roll-balance-guard";
 const STORE = "guard-store";
@@ -193,4 +194,71 @@ test("purchase replenishment updates an existing guarded roll and weighted avera
   assert.equal(costs.data().rolls["existing-purchase-roll"].quantity, 14);
   assert.equal(costs.data().rolls["existing-purchase-roll"].remainingCostValue, 26);
   assert.equal(costs.data().rolls["existing-purchase-roll"].averageUnitCost, 1.8571);
+});
+
+
+test("nested production sale writes invoice lines, guarded roll, movement and private costs atomically", async () => {
+  const opening = createRollBalanceGuardService(await import("firebase/firestore"), managerDb, managerSession);
+  await opening.createOpeningRoll({ materialId: "fabric-1", rollId: "sale-roll", name: "رول البيع", quantity: 20, warehouse: "1" });
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "stores", STORE, "privateFinanceInventory", "fabric-1"), {
+      materialId: "fabric-1", rolls: { "sale-roll": {
+        quantity: 20, remainingCostValue: 40, averageUnitCost: 2, revision: 1
+      } }
+    });
+  });
+  const service = createProductionStoresSale(await import("firebase/firestore"), managerDb, managerSession);
+  const result = await service.postSale({
+    saleId: "nested-sale-001", invoiceNo: "INV-001", kind: "retail",
+    date: "2026-12-31", timestamp: 1798700000000, currency: "USD",
+    customerName: "عميل", discount: 1,
+    lines: [{ materialId: "fabric-1", rollId: "sale-roll", name: "بالمن/1",
+      quantity: 5, salePrice: 4 }]
+  });
+  assert.equal(result.total, 20);
+  assert.equal(result.netTotal, 19);
+  const header = await getDoc(doc(managerDb, "stores", STORE, "sales", "nested-sale-001"));
+  assert.deepEqual(header.data(), {
+    id: "nested-sale-001", no: "INV-001", ts: 1798700000000,
+    d: "2026-12-31", cust: "عميل", kind: "retail", type: "retail",
+    currency: "USD", disc: 1, note: "", void: false
+  });
+  const line = await getDoc(doc(managerDb, "stores", STORE, "sales", "nested-sale-001", "lines", "1"));
+  assert.deepEqual(line.data(), {
+    mid: "fabric-1", rid: "sale-roll", name: "بالمن/1", q: 5, p: 4, external: false
+  });
+  const roll = await getDoc(doc(managerDb, "stores", STORE, "inventory", "fabric-1", "rolls", "sale-roll"));
+  assert.equal(roll.data().available, 15);
+  assert.equal(roll.data().revision, 2);
+  const movement = await getDoc(doc(managerDb, "stores", STORE, "movements", "sale_nested-sale-001_0"));
+  assert.deepEqual(movement.data(), {
+    id: "sale_nested-sale-001_0", mid: "fabric-1", rid: "sale-roll",
+    t: "out", q: 5, ts: 1798700000000, d: "2026-12-31"
+  });
+  const costs = await getDoc(doc(managerDb, "stores", STORE, "privateFinanceInventory", "fabric-1"));
+  assert.equal(costs.data().rolls["sale-roll"].quantity, 15);
+  assert.equal(costs.data().rolls["sale-roll"].remainingCostValue, 30);
+  const finance = await getDoc(doc(managerDb, "stores", STORE, "privateFinanceSales", "nested-sale-001"));
+  assert.equal(finance.data().grossProfit, 10);
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "privateFinanceSales", "nested-sale-001")));
+});
+
+test("employee cannot create a manager-only guarded nested sale", async () => {
+  const opening = createRollBalanceGuardService(await import("firebase/firestore"), managerDb, managerSession);
+  await opening.createOpeningRoll({ materialId: "fabric-1", rollId: "employee-sale-roll", name: "رول", quantity: 5 });
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "stores", STORE, "privateFinanceInventory", "fabric-1"), {
+      materialId: "fabric-1", rolls: { "employee-sale-roll": {
+        quantity: 5, remainingCostValue: 10, averageUnitCost: 2, revision: 1
+      } }
+    });
+  });
+  const employeeService = createProductionStoresSale(await import("firebase/firestore"), employeeDb, {
+    ...managerSession, uid: "employee-1", email: "employee@example.test", role: "employee"
+  });
+  await assert.rejects(employeeService.postSale({
+    saleId: "employee-sale-denied", kind: "retail", date: "2026-12-31",
+    timestamp: 1798700000000, lines: [{ materialId: "fabric-1", rollId: "employee-sale-roll",
+      name: "بالمن/1", quantity: 1, salePrice: 3 }]
+  }));
 });
