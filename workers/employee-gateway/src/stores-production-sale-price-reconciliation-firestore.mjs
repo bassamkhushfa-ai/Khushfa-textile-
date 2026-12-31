@@ -76,15 +76,16 @@ export function createProductionSalePriceReconciliationService(api, db, session)
       if (String(finance.saleId ?? "") !== saleId) fail("store_sale_private_finance_id_mismatch");
       const costOfGoods = finite(finance.costOfGoods, "invalid_store_sale_cost_of_goods");
       if (costOfGoods < 0) fail("invalid_store_sale_cost_of_goods");
-      const grossProfit = round(revenue - costOfGoods, 4);
+      const netRevenue = round(revenue - discount);
+      const grossProfit = round(netRevenue - costOfGoods, 4);
       const oldRevenue = finite(finance.revenue, "invalid_store_sale_finance_revenue");
       const oldProfit = finite(finance.grossProfit, "invalid_store_sale_finance_profit");
-      const alreadyReconciled = round(oldRevenue, 2) === revenue &&
+      const alreadyReconciled = round(oldRevenue, 2) === netRevenue &&
         round(oldProfit, 4) === grossProfit;
       if (!alreadyReconciled) {
         const stamp = api.serverTimestamp();
         transaction.update(financeRef(saleId), {
-          revenue,
+          revenue: netRevenue,
           grossProfit,
           priceReconciledAt: stamp,
           priceReconciledBy: session.uid,
@@ -93,7 +94,8 @@ export function createProductionSalePriceReconciliationService(api, db, session)
         });
       }
       return Object.freeze({
-        saleId, auditCount: editDocs.length, revenue, costOfGoods, grossProfit,
+        saleId, auditCount: editDocs.length, revenue: netRevenue, grossRevenue: revenue,
+        discount, costOfGoods, grossProfit,
         changed: !alreadyReconciled,
         customerAccountStatus: header.customerKey
           ? "requires_separate_account_reconciliation"
