@@ -98,13 +98,17 @@ export function createProductionStoresSale(api, db, session) {
     const costsRefs = materials.map(costRef);
 
     return api.runTransaction(db, async transaction => {
-      const [saleSnap, materialSnaps, rollSnaps, costSnaps] = await Promise.all([
+      const [saleSnap, lineSnaps, financeSnap, materialSnaps, rollSnaps, costSnaps] = await Promise.all([
         transaction.get(saleDocumentRef),
+        Promise.all(lineRefs.map(ref => transaction.get(ref))),
+        transaction.get(financeRef(saleId)),
         Promise.all(materialsRefs.map(ref => transaction.get(ref))),
         Promise.all(rollsRefs.map(ref => transaction.get(ref))),
         Promise.all(costsRefs.map(ref => transaction.get(ref)))
       ]);
       if (saleSnap.exists()) fail("store_sale_already_exists");
+      if (lineSnaps.some(snap => snap.exists())) fail("store_sale_line_already_exists");
+      if (financeSnap.exists()) fail("store_sale_private_finance_already_exists");
       if (materialSnaps.some(snap => !snap.exists())) fail("store_sale_material_not_found");
       if (rollSnaps.some(snap => !snap.exists())) fail("store_sale_roll_not_found");
       if (costSnaps.some(snap => !snap.exists())) fail("store_sale_roll_cost_missing");
