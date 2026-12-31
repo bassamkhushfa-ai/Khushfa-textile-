@@ -74,11 +74,13 @@ test("manager catalog screen uses production-native group/material writer and re
 test("manager can register stock purchases through the stores-native atomic purchase service",()=>{
  assert.ok(app.includes('data-page="purchase"'));
  assert.ok(app.includes("function purchase()"));
- assert.ok(app.includes("createStoresStockPurchaseService"));
- assert.ok(app.includes("service.postPurchase({purchaseId:purchaseId,lines:lines})"));
+ assert.ok(app.includes("createProductionStockPurchase"));
+ assert.ok(app.includes("service.postPurchase({"));
+ assert.ok(app.includes("weighted-average")||app.includes("المتوسط"));
  assert.ok(app.includes("purchaseLines.length>=4"));
  assert.ok(app.includes("تكلفة شراء المتر"));
- assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-stock-purchase.mjs")'));
+ assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-stock-purchase.mjs")'));
+ assert.ok(!startup.includes('await import("../workers/employee-gateway/src/stores-stock-purchase.mjs")'));
 });
 test("fresh calculator examples match the established algorithms",()=>{
  const f=U.curtainFabric(200,2);assert.equal(f,4);
