@@ -25,6 +25,8 @@ export function createProductionOpeningStocktake(api, db, session) {
   }
   const storeId = session.storeId.trim();
   const root = ["stores", storeId];
+  const catalogMaterialRef = materialId => api.doc(db, ...root, "materials", materialId);
+  const catalogGroupRef = groupId => api.doc(db, ...root, "materialGroups", groupId);
   const materialRef = materialId => api.doc(db, ...root, "inventory", materialId);
   const rollRef = (materialId, rollId) => api.doc(
     db, ...root, "inventory", materialId, "rolls", rollId
@@ -39,6 +41,8 @@ export function createProductionOpeningStocktake(api, db, session) {
       date: { timestamp: 0, day: "opening" }
     });
     const mRef = materialRef(plan.material.id);
+    const catalogRef = catalogMaterialRef(plan.material.id);
+    const groupRef = catalogGroupRef(String(material?.groupId ?? ""));
     const cRef = privateCostRef(plan.material.id);
     const rRefs = plan.rolls.map(roll => rollRef(plan.material.id, roll.id));
     const costs = {};
@@ -57,8 +61,19 @@ export function createProductionOpeningStocktake(api, db, session) {
     }
     const refs = [mRef, ...rRefs, cRef];
     return api.runTransaction(db, async transaction => {
-      const snapshots = await Promise.all(refs.map(ref => transaction.get(ref)));
-      if (snapshots.some(snapshot => snapshot.exists())) fail("opening_material_or_roll_already_exists");
+      const [catalogSnap, groupSnap, ...existingSnapshots] = await Promise.all([
+        transaction.get(catalogRef), transaction.get(groupRef),
+        ...refs.map(ref => transaction.get(ref))
+      ]);
+      if (!catalogSnap.exists() || !groupSnap.exists() || groupSnap.data().active !== true) {
+        fail("opening_catalog_material_not_found");
+      }
+      const catalog = catalogSnap.data();
+      if (catalog.materialId !== plan.material.id || catalog.groupId !== String(material?.groupId ?? "") ||
+          catalog.name !== plan.material.name || catalog.number !== String(material?.number ?? "")) {
+        fail("opening_catalog_material_mismatch");
+      }
+      if (existingSnapshots.some(snapshot => snapshot.exists())) fail("opening_material_or_roll_already_exists");
       transaction.set(mRef, plan.material);
       for (let i = 0; i < rRefs.length; i++) transaction.set(rRefs[i], {
         ...plan.rolls[i],

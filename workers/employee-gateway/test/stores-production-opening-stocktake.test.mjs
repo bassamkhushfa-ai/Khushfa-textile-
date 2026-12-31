@@ -2,14 +2,25 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createProductionOpeningStocktake } from "../src/stores-production-opening-stocktake.mjs";
 
-function harness(existing = new Set()) {
+function harness(existing = new Set(), data = new Map([
+  ["stores/store-1/materials/fabric-1", {
+    materialId: "fabric-1", groupId: "group-1", name: "رومان", number: "1",
+    wholesalePrice: 4, retailPrice: 5, unit: "m", active: true
+  }],
+  ["stores/store-1/materialGroups/group-1", {
+    groupId: "group-1", name: "مجموعة", active: true
+  }]
+])) {
   const writes = [];
   const api = {
     doc: (_db, ...parts) => ({ path: parts.join("/") }),
     serverTimestamp: () => "SERVER_TIME",
     runTransaction: async (_db, callback) => callback({
-      get: async ref => ({ exists: () => existing.has(ref.path) }),
-      set: (ref, data) => writes.push({ path: ref.path, data })
+      get: async ref => ({
+        exists: () => existing.has(ref.path) || data.has(ref.path),
+        data: () => data.get(ref.path)
+      }),
+      set: (ref, value) => writes.push({ path: ref.path, data: value })
     })
   };
   return { api, writes };
@@ -45,6 +56,13 @@ test("rejects duplicate material or roll paths before any write", async () => {
   const h = harness(new Set(["stores/store-1/inventory/fabric-1/rolls/roll-2"]));
   const service = createProductionOpeningStocktake(h.api, {}, session);
   await assert.rejects(service.createOpeningStocktake(input), { code: "opening_material_or_roll_already_exists" });
+  assert.equal(h.writes.length, 0);
+});
+
+test("rejects opening stock when catalog material is absent", async () => {
+  const h = harness(new Set(), new Map());
+  const service = createProductionOpeningStocktake(h.api, {}, session);
+  await assert.rejects(service.createOpeningStocktake(input), { code: "opening_catalog_material_not_found" });
   assert.equal(h.writes.length, 0);
 });
 

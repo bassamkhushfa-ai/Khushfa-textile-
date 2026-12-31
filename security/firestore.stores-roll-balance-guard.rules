@@ -88,9 +88,79 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /stores/{storeId}/materialGroups/{groupId} {
+      allow get, list: if manager(storeId);
+      allow create: if manager(storeId)
+        && request.resource.data.keys().hasAll([
+          'groupId', 'name', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'groupId', 'name', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.groupId == groupId
+        && groupId.size() > 0 && groupId.size() <= 80
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.active == true
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /stores/{storeId}/materials/{materialId} {
+      allow get, list: if manager(storeId);
+      allow create: if manager(storeId)
+        && request.resource.data.keys().hasAll([
+          'materialId', 'groupId', 'name', 'number', 'wholesalePrice',
+          'retailPrice', 'unit', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'materialId', 'groupId', 'name', 'number', 'wholesalePrice',
+          'retailPrice', 'unit', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.materialId == materialId
+        && materialId.size() > 0 && materialId.size() <= 80
+        && request.resource.data.groupId is string
+        && exists(/databases/$(database)/documents/stores/$(storeId)/materialGroups/$(request.resource.data.groupId))
+        && get(/databases/$(database)/documents/stores/$(storeId)/materialGroups/$(request.resource.data.groupId)).data.active == true
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 160
+        && request.resource.data.number is string && request.resource.data.number.size() <= 80
+        && request.resource.data.wholesalePrice is number && request.resource.data.wholesalePrice > 0
+        && request.resource.data.retailPrice is number && request.resource.data.retailPrice > 0
+        && request.resource.data.unit == 'm'
+        && request.resource.data.active == true
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
     match /stores/{storeId}/inventory/{materialId} {
       allow get, list: if manager(storeId);
-      allow write: if false;
+      allow create: if manager(storeId)
+        && request.resource.data.keys().hasAll([
+          'id', 'gid', 'name', 'num', 'warehouse', 'open', 'ws', 'rt', 'min', 'external'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'id', 'gid', 'name', 'num', 'warehouse', 'open', 'ws', 'rt', 'min', 'external'
+        ])
+        && request.resource.data.id == materialId
+        && request.resource.data.gid is string
+        && exists(/databases/$(database)/documents/stores/$(storeId)/materials/$(materialId))
+        && get(/databases/$(database)/documents/stores/$(storeId)/materials/$(materialId)).data.groupId == request.resource.data.gid
+        && get(/databases/$(database)/documents/stores/$(storeId)/materials/$(materialId)).data.name == request.resource.data.name
+        && get(/databases/$(database)/documents/stores/$(storeId)/materials/$(materialId)).data.number == request.resource.data.num
+        && request.resource.data.name is string
+        && request.resource.data.open is number && request.resource.data.open >= 0
+        && request.resource.data.external is bool
+        && (request.resource.data.warehouse == null || request.resource.data.warehouse in ['1', '2', '3'])
+        && (request.resource.data.num == null || request.resource.data.num is string)
+        && (request.resource.data.ws == null || request.resource.data.ws is string || request.resource.data.ws is number)
+        && (request.resource.data.rt == null || request.resource.data.rt is string || request.resource.data.rt is number)
+        && (request.resource.data.min == null || request.resource.data.min is string || request.resource.data.min is number);
+      allow update, delete: if false;
     }
 
     match /stores/{storeId}/inventory/{materialId}/rolls/{rollId} {

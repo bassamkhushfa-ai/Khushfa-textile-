@@ -38,3 +38,19 @@ The development candidate also stores `lastMovementId` to bind each balance upda
 `tests/stores-roll-balance-guard.rules.test.mjs` verifies opening quantity initialization, inbound/outbound/signed adjustment, immutable movements, authorization, tamper rejection, insufficient stock, concurrent withdrawals, new-roll purchase creation, existing-roll replenishment, and private-cost access restrictions. `workers/employee-gateway/test/stores-production-stock-purchase.test.mjs` verifies the purchase transaction adapter and weighted-average calculations with a transaction harness. `workers/employee-gateway/test/stores-production-sale.test.mjs` verifies nested sale headers/lines, guarded balance deductions, immutable movement shape, cost/profit updates, repeated-line aggregation, over-selling rejection, and manager-only access. The emulator suite also exercises the nested sale transaction against the isolated candidate rules.
 
 The emulator rules are a focused proposal for this contract, not a verbatim copy of the complete production ruleset. Before any production change, reconcile this delta against the full deployed rules and test all existing membership, catalog, sales, account, and finance permissions.
+
+ 
+## Canonical catalog development contract
+
+- Group definitions are immutable manager-created documents at
+  `stores/{storeId}/materialGroups/{groupId}`.
+- Material names, group identity, meter unit and wholesale/retail prices are
+  immutable manager-created documents at `stores/{storeId}/materials/{materialId}`.
+- Catalog creation does not create or import any stock.
+- Opening stocktake requires a matching active catalog material and group,
+  then creates `inventory/{materialId}`, nested guarded rolls and private
+  weighted-average costs atomically.
+- The isolated emulator rules now cover group/material creation and validate
+  that an inventory material's group/name/number match its catalog metadata.
+- These remain development-only candidate rules. No production rules or live
+  Firebase data were changed.

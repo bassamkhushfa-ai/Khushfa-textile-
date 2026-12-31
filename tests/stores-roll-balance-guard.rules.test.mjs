@@ -7,6 +7,8 @@ import * as firestore from "firebase/firestore";
 import { createRollBalanceGuardService } from "../workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs";
 import { createProductionStockPurchase } from "../workers/employee-gateway/src/stores-production-stock-purchase.mjs";
 import { createProductionStoresSale } from "../workers/employee-gateway/src/stores-production-sale.mjs";
+import { createProductionOpeningStocktake } from "../workers/employee-gateway/src/stores-production-opening-stocktake.mjs";
+import { createProductionStoresCatalog } from "../workers/employee-gateway/src/stores-production-catalog.mjs";
 
 const PROJECT_ID = "demo-khushfa-roll-balance-guard";
 const STORE = "guard-store";
@@ -47,6 +49,49 @@ test.beforeEach(async () => {
 });
 
 test.afterEach(async () => { if (env) { await env.cleanup(); env = null; } });
+
+test("manager can create canonical group and material metadata; employee cannot", async () => {
+  const catalog = createProductionStoresCatalog(firestore, managerDb, managerSession);
+  await catalog.createGroup({ groupId: "catalog-group", name: "بالمن" });
+  await catalog.createMaterial({
+    materialId: "catalog-material", groupId: "catalog-group",
+    name: "بالمن رقم ١", number: "1", wholesalePrice: 3, retailPrice: 4
+  });
+  const group = await getDoc(doc(managerDb, "stores", STORE, "materialGroups", "catalog-group"));
+  const material = await getDoc(doc(managerDb, "stores", STORE, "materials", "catalog-material"));
+  assert.equal(group.data().name, "بالمن");
+  assert.equal(material.data().groupId, "catalog-group");
+  assert.equal(material.data().unit, "m");
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "materialGroups", "employee-group"), {
+    groupId: "employee-group", name: "ممنوع", active: true,
+    createdAt: new Date(), updatedAt: new Date(), updatedBy: "employee-1"
+  }));
+});
+
+test("opening stocktake creates inventory only when catalog metadata matches", async () => {
+  const catalog = createProductionStoresCatalog(firestore, managerDb, managerSession);
+  await catalog.createGroup({ groupId: "opening-group", name: "بالمن" });
+  await catalog.createMaterial({
+    materialId: "opening-material", groupId: "opening-group",
+    name: "بالمن رقم ١", number: "1", wholesalePrice: 3, retailPrice: 4
+  });
+  const stocktake = createProductionOpeningStocktake(firestore, managerDb, managerSession);
+  const result = await stocktake.createOpeningStocktake({
+    stocktakeId: "opening-catalog-1",
+    material: { id: "opening-material", groupId: "opening-group", name: "بالمن رقم ١", number: "1" },
+    rolls: [{ id: "opening-roll", name: "لفة ١", quantity: 15, warehouse: "1", unitCost: 2 }]
+  });
+  assert.equal(result.totalOpeningQuantity, 15);
+  const material = await getDoc(doc(managerDb, "stores", STORE, "inventory", "opening-material"));
+  assert.equal(material.data().gid, "opening-group");
+  assert.equal(material.data().open, 15);
+  const roll = await getDoc(doc(managerDb, "stores", STORE, "inventory", "opening-material", "rolls", "opening-roll"));
+  assert.equal(roll.data().available, 15);
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "inventory", "opening-material-employee"), {
+    id: "opening-material-employee", gid: "opening-group", name: "مادة", num: "",
+    warehouse: null, open: 0, ws: null, rt: null, min: null, external: false
+  }));
+});
 
 test("opening roll stores open and available equally with revision one", async () => {
   const service = createRollBalanceGuardService(await import("firebase/firestore"), managerDb, managerSession);
