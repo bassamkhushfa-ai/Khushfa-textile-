@@ -39,7 +39,7 @@
     return {app:app,body:body};
   }
   function home(){
-    var v=build('<div class="panel"><h2>مرحباً بك</h2><p class="muted">بداية جديدة دون استيراد فواتير أو أرصدة أو حركات مخزون قديمة.</p></div><div class="cards" style="margin-top:12px"><button class="card" data-page="curtain"><span>🪟</span><b>الستائر القماشية</b><small>حساب متعدد الغرف والنوافذ مع تفاصيل القماش والبطانة والمخمل والسيخ والتكلفة.</small></button><button class="card" data-page="roller"><span>▤</span><b>ستائر الرول</b><small>حساب مساحة القطع والحد الأدنى للمساحة والتكلفة.</small></button><button class="card" data-page="sales"><span>🧾</span><b>المبيعات</b><small>فاتورة جديدة مع اختيار رقم الرول يدوياً وحفظ ذري.</small></button><button class="card" data-page="catalog"><span>▦</span><b>المجموعات والمواد</b><small>بطاقات المجموعات ثم بطاقات المواد التابعة لكل مجموعة.</small></button><button class="card" data-page="stocktake"><span>▤</span><b>الجرد الافتتاحي</b><small>إدخال رولات الجرد الجديد وإنشاء أرصدة البداية دون استيراد المخزون القديم.</small></button><button class="card" data-page="purchase"><span>＋</span><b>إدخال مشتريات المخزون</b><small>إضافة رول جديد أو زيادة كمية رول قائم مع حفظ تكلفة الشراء.</small></button><button class="card" data-page="movements"><span>↕</span><b>تسوية حركة مخزون</b><small>إدخال أو إخراج أو تسوية كمية رول مع تحديث التكلفة المحاسبية.</small></button><button class="card" data-page="transfer"><span>⇄</span><b>نقل بين المستودعات</b><small>نقل كمية بين رولين للمادة نفسها مع الحفاظ على قيمة التكلفة.</small></button><button class="card" data-page="customer-accounts"><span>👤</span><b>حسابات الزبائن</b><small>إنشاء الحسابات وتعديل بياناتها وأرشفة الحسابات المسددة.</small></button></div>');
+    var v=build('<div class="panel"><h2>مرحباً بك</h2><p class="muted">بداية جديدة دون استيراد فواتير أو أرصدة أو حركات مخزون قديمة.</p></div><div class="cards" style="margin-top:12px"><button class="card" data-page="curtain"><span>🪟</span><b>الستائر القماشية</b><small>حساب متعدد الغرف والنوافذ مع تفاصيل القماش والبطانة والمخمل والسيخ والتكلفة.</small></button><button class="card" data-page="roller"><span>▤</span><b>ستائر الرول</b><small>حساب مساحة القطع والحد الأدنى للمساحة والتكلفة.</small></button><button class="card" data-page="sales"><span>🧾</span><b>المبيعات</b><small>فاتورة جديدة مع اختيار رقم الرول يدوياً وحفظ ذري.</small></button><button class="card" data-page="catalog"><span>▦</span><b>المجموعات والمواد</b><small>بطاقات المجموعات ثم بطاقات المواد التابعة لكل مجموعة.</small></button><button class="card" data-page="stocktake"><span>▤</span><b>الجرد الافتتاحي</b><small>إدخال رولات الجرد الجديد وإنشاء أرصدة البداية دون استيراد المخزون القديم.</small></button><button class="card" data-page="purchase"><span>＋</span><b>إدخال مشتريات المخزون</b><small>إضافة رول جديد أو زيادة كمية رول قائم مع حفظ تكلفة الشراء.</small></button><button class="card" data-page="movements"><span>↕</span><b>تسوية حركة مخزون</b><small>إدخال أو إخراج أو تسوية كمية رول مع تحديث التكلفة المحاسبية.</small></button><button class="card" data-page="transfer"><span>⇄</span><b>نقل بين المستودعات</b><small>نقل كمية بين رولين للمادة نفسها مع الحفاظ على قيمة التكلفة.</small></button><button class="card" data-page="customer-accounts"><span>👤</span><b>حسابات الزبائن</b><small>إنشاء الحسابات وتعديل بياناتها وأرشفة الحسابات المسددة.</small></button><button class="card" data-page="employees"><span>🛡️</span><b>إدارة الموظفين</b><small>عرض الموظفين وتفعيل أو تعطيل صلاحية الدخول.</small></button></div>');
     v.body.querySelectorAll("[data-page]").forEach(function(b){b.onclick=function(){page=b.getAttribute("data-page");if(page==="roller")rollerSavedResult=null;render();};});
 
   }
@@ -546,7 +546,54 @@
       root.KHUSHFA_MANAGER_PRICE_RECONCILIATION.render(target);
     }
   }
-  function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else if(page==="stocktake")stocktake();else if(page==="catalog")catalog();else if(page==="purchase")purchase();else if(page==="movements")movements();else if(page==="transfer")warehouseTransfer();else if(page==="sales")sales();else if(page==="customer-accounts")customerAccounts();else home();}
+  function employees(){
+    var module=root.KHUSHFA_STORES_EMPLOYEE_MEMBERS;
+    var firebase=root.KHUSHFA_FIREBASE||{};
+    var ready=module&&typeof module.createStoresEmployeeMembershipService==="function"&&
+      firebase.firestoreApi&&firebase.db&&firebase.managerSession&&
+      firebase.managerSession.role==="manager"&&firebase.managerSession.emailVerified===true;
+    var v=build('<div class="panel"><h2>إدارة الموظفين</h2>'+
+      '<p class="muted">اعرض حسابات الموظفين المسجلة في هذا المتجر، ويمكنك تفعيل أو تعطيل عضوية الموظف. لا يمكن تغيير دور المدير أو بيانات هوية العضو من هذه الشاشة.</p></div>'+
+      (!ready?'<div class="stock-note">خدمة إدارة الموظفين غير جاهزة؛ لم يتم تنفيذ أي تغيير.</div>':'')+
+      '<div class="panel"><div class="actions"><button class="btn" id="employee-refresh" type="button" '+(!ready?'disabled':'')+'>تحديث القائمة</button></div>'+
+      '<div id="employee-status" class="muted" role="status" aria-live="polite"></div>'+
+      '<div id="employee-list"></div></div>');
+    if(!ready)return;
+    var service=module.createStoresEmployeeMembershipService(firebase.firestoreApi,firebase.db,firebase.managerSession);
+    var list=v.body.querySelector("#employee-list"),status=v.body.querySelector("#employee-status");
+    async function refresh(){
+      status.textContent="جارٍ تحميل عضويات الموظفين...";
+      list.innerHTML="";
+      try{
+        var employees=await service.listEmployees();
+        if(!employees.length){status.textContent="لا توجد حسابات موظفين مسجلة حالياً.";return;}
+        status.textContent="عدد الموظفين: "+employees.length;
+        list.innerHTML=employees.map(function(employee){
+          return '<div class="stock-line"><div class="stock-line-head"><strong>'+esc(employee.email)+'</strong><span class="badge">'+(employee.active?"نشط":"معطل")+'</span></div>'+
+            '<div class="muted">معرّف العضوية: '+esc(employee.uid)+'</div>'+
+            '<div class="actions"><button class="btn '+(employee.active?"danger":"alt")+'" type="button" data-toggle-uid="'+esc(employee.uid)+'" data-next-active="'+(!employee.active)+'">'+
+            (employee.active?"تعطيل الموظف":"إعادة تفعيل الموظف")+'</button></div></div>';
+        }).join("");
+      }catch(error){status.textContent="تعذر تحميل الموظفين: "+(error.code||error.message||"خطأ غير معروف");}
+    }
+    v.body.querySelector("#employee-refresh").onclick=refresh;
+    list.addEventListener("click",async function(event){
+      var button=event.target.closest("[data-toggle-uid]");
+      if(!button)return;
+      var uid=button.getAttribute("data-toggle-uid"),active=button.getAttribute("data-next-active")==="true";
+      button.disabled=true;status.textContent=active?"جارٍ تفعيل عضوية الموظف...":"جارٍ تعطيل عضوية الموظف...";
+      try{
+        await service.setEmployeeActive({uid:uid,active:active});
+        status.textContent=active?"تم تفعيل العضوية.":"تم تعطيل العضوية.";
+        await refresh();
+      }catch(error){
+        status.textContent="لم يتغير وضع الموظف: "+(error.code||error.message||"خطأ غير معروف");
+        button.disabled=false;
+      }
+    });
+    refresh();
+  }
+  function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else if(page==="stocktake")stocktake();else if(page==="catalog")catalog();else if(page==="purchase")purchase();else if(page==="movements")movements();else if(page==="transfer")warehouseTransfer();else if(page==="sales")sales();else if(page==="customer-accounts")customerAccounts();else if(page==="employees")employees();else home();}
   root.KhushfaManagerApp=Object.freeze({render:render,calculations:U,rollerProducts:ROLLER_PRODUCTS});
   render();
 })(window);
