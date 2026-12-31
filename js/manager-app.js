@@ -146,7 +146,7 @@
     var reader=root.KHUSHFA_STORES_PRODUCTION_INVENTORY_CATALOG_READER;
     var ready=reader&&typeof reader.createProductionStoresInventoryCatalogReader==="function"&&
       root.KHUSHFA_FIREBASE&&root.KHUSHFA_FIREBASE.managerSession;
-    var v=build('<div class="panel"><h2>المجموعات والمواد</h2><p class="muted">عرض قراءة فقط من مخزون المتجر وفق بنية Firestore المنشورة حالياً. لا يتم إنشاء مجموعات أو مواد من هذه الشاشة.</p></div>'+
+    var v=build('<div class="panel"><h2>المجموعات والمواد</h2><p class="muted">عرض قراءة فقط من مخزون المتجر وفق بنية Firestore المنشورة حالياً. لا يتم إنشاء مجموعات أو مواد من هذه الشاشة.</p><div class="actions"><button class="btn" id="catalog-new-stocktake" type="button">+ إضافة مادة عبر الجرد الافتتاحي</button></div></div>'+
       '<div class="stock-note">ملاحظة توافق: قواعد الإنتاج الحالية لا تسمح بمسارات مستقلة لأسماء المجموعات والمواد. لذلك يظهر معرّف المجموعة المخزّن كما هو، وتظهر الأسعار غير الصالحة على أنها غير متاحة. لم نستخدم مسارات قد تُرفض أو توسّع الصلاحيات.</div>'+
       (!ready?'<div class="stock-note">قارئ المخزون المتوافق غير جاهز. لم يتم استخدام مسارات الكتالوج التطويرية.</div>':'')+
       '<div id="catalog-status" class="muted" role="status" aria-live="polite" style="margin:10px 0"></div>'+
@@ -155,13 +155,14 @@
     var api=root.KHUSHFA_FIREBASE.firestoreApi,db=root.KHUSHFA_FIREBASE.db,session=root.KHUSHFA_FIREBASE.managerSession;
     var service=reader.createProductionStoresInventoryCatalogReader(api,db,session);
     var body=v.body,status=body.querySelector("#catalog-status"),groups=[],materials=[];
+    body.querySelector("#catalog-new-stocktake").onclick=function(){page="stocktake";render();};
     function price(value){return value==null?"غير متاح":fmt(value)+" $/م";}
     function draw(){
       var groupNode=body.querySelector("#catalog-groups");
       groupNode.innerHTML=groups.map(function(g){
         var count=materials.filter(function(m){return m.groupId===g.id;}).length;
         return '<button class="card" type="button" data-catalog-group="'+esc(g.id)+'"><span>▦</span><b>'+esc(g.name)+'</b><small>'+count+' مادة</small><small>معرّف المجموعة'+(g.nameSource==="stored-group-id"?" (لا يتوفر اسم وصفي محفوظ)":"")+'</small></button>';
-      }).join("")||'<div class="panel muted">لا توجد مواد مسجلة في مخزون المتجر حالياً. يمكنك البدء بالجرد الجديد بعد استكمال توافق مسارات الكتابة.</div>';
+      }).join("")||'<div class="panel muted">لا توجد مواد مسجلة بعد. ابدأ بإضافة أول مادة من خلال الجرد الافتتاحي الجديد.</div>';
       body.querySelectorAll("[data-catalog-group]").forEach(function(card){
         card.onclick=function(){
           var id=card.getAttribute("data-catalog-group");
