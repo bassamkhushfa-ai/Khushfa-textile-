@@ -93,6 +93,7 @@ const { chromium } = require("playwright");
   assert.equal(purchaseCall.supplier, "مورد اختبار");
 
   await page.locator("#purchase-roll").fill("roll-new");
+  await page.locator("#purchase-new-roll").check();
   await page.locator("#purchase-roll-name").fill("رول جديد");
   await page.locator("#purchase-quantity").fill("5");
   await page.locator("#purchase-unit-cost").fill("2.75");
