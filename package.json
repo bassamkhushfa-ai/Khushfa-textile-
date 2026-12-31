@@ -60,7 +60,8 @@
     "test:stores-roll-balance-guard": "firebase emulators:exec --config firebase.stores-roll-balance-guard.test.json --only firestore --project demo-khushfa-roll-balance-guard \"node --test tests/stores-roll-balance-guard.rules.test.mjs\"",
     "test:stores-production-stock-purchase": "node --test workers/employee-gateway/test/stores-production-stock-purchase.test.mjs",
     "test:stores-production-sale": "node --test workers/employee-gateway/test/stores-production-sale.test.mjs",
-    "test:stores-production-sale-reader": "node --test workers/employee-gateway/test/stores-production-sale-reader.test.mjs"
+    "test:stores-production-sale-reader": "node --test workers/employee-gateway/test/stores-production-sale-reader.test.mjs",
+    "test:stores-production-inventory-reader": "node --test workers/employee-gateway/test/stores-production-inventory-reader.test.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
