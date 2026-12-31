@@ -47,20 +47,23 @@ test("manager has a fresh opening stocktake screen limited to eight rolls",()=>{
  assert.ok(app.includes("لم تُعتمد العملية"));
  assert.ok(!app.includes("legacyStock")&&!app.includes("importHistorical"));
 });
-test("manager has separate group and material cards backed by the stores catalog service",()=>{
+test("manager catalog screen uses production-native group/material writer and reader only",()=>{
  assert.ok(app.includes('data-page="catalog"'));
  assert.ok(app.includes("function catalog()"));
  assert.ok(app.includes("بطاقات المجموعات"));
  assert.ok(app.includes("مواد مجموعة "));
- assert.ok(app.includes("createGroup"));
- assert.ok(app.includes("createMaterial"));
- assert.ok(app.includes('id="catalog-publish"'));
- assert.ok(app.includes("service.publishEmployeeCatalog()"));
- assert.ok(app.includes("نشر المواد المتاحة في واجهة الموظف"));
- assert.ok(app.includes("rollBalances=data.rollBalances||[]"));
+ assert.ok(app.includes("createProductionStoresCatalog"));
+ assert.ok(app.includes("createProductionStoresCatalogReader"));
+ assert.ok(app.includes("catalogReader.listCatalog()"));
+ assert.ok(app.includes("service.createGroup"));
+ assert.ok(app.includes("service.createMaterial"));
+ assert.ok(app.includes("المخزون"));
  assert.ok(app.includes("الرولات: "));
  assert.ok(app.includes("المستودع "));
- assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-catalog.mjs")'));
+ assert.ok(!app.includes('id="catalog-publish"'));
+ assert.ok(!app.includes("publishEmployeeCatalog"));
+ assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-catalog.mjs")'));
+ assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-catalog-reader.mjs")'));
  assert.ok(app.includes("catalog-material-group"));
 });
 test("manager can register stock purchases through the stores-native atomic purchase service",()=>{
