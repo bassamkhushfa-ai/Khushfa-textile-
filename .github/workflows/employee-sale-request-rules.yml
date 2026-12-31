@@ -37,8 +37,10 @@ on:
       - "workers/employee-gateway/src/stores-production-inventory-catalog-reader.mjs"
       - "workers/employee-gateway/src/stores-production-deployed-opening-stocktake.mjs"
       - "workers/employee-gateway/src/stores-production-deployed-stock-movements.mjs"
+      - "workers/employee-gateway/src/stores-production-deployed-warehouse-transfer.mjs"
       - "workers/employee-gateway/test/stores-production-deployed-opening-stocktake.test.mjs"
       - "workers/employee-gateway/test/stores-production-deployed-stock-movements.test.mjs"
+      - "workers/employee-gateway/test/stores-production-deployed-warehouse-transfer.test.mjs"
       - "workers/employee-gateway/test/stores-production-inventory-catalog-reader.test.mjs"
       - "workers/employee-gateway/test/stores-production-inventory-reader.test.mjs"
       - "workers/employee-gateway/src/stores-production-catalog-reader.mjs"
@@ -249,8 +251,10 @@ on:
       - "workers/employee-gateway/src/stores-production-inventory-catalog-reader.mjs"
       - "workers/employee-gateway/src/stores-production-deployed-opening-stocktake.mjs"
       - "workers/employee-gateway/src/stores-production-deployed-stock-movements.mjs"
+      - "workers/employee-gateway/src/stores-production-deployed-warehouse-transfer.mjs"
       - "workers/employee-gateway/test/stores-production-deployed-opening-stocktake.test.mjs"
       - "workers/employee-gateway/test/stores-production-deployed-stock-movements.test.mjs"
+      - "workers/employee-gateway/test/stores-production-deployed-warehouse-transfer.test.mjs"
       - "workers/employee-gateway/test/stores-production-inventory-catalog-reader.test.mjs"
       - "workers/employee-gateway/test/stores-production-inventory-reader.test.mjs"
       - "workers/employee-gateway/src/stores-production-catalog-reader.mjs"
@@ -450,6 +454,8 @@ jobs:
         run: npm run test:stores-production-deployed-opening-stocktake
       - name: Run deployed-schema manual stock movement compatibility tests
         run: npm run test:stores-production-deployed-stock-movements
+      - name: Run deployed-schema warehouse transfer compatibility tests
+        run: npm run test:stores-production-deployed-warehouse-transfer
       - name: Run candidate canonical catalog and nested stock join tests
         run: npm run test:stores-production-catalog-reader
       - name: Run production catalog writer transaction tests
