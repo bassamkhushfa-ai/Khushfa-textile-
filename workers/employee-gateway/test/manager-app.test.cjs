@@ -71,6 +71,9 @@ test("manager catalog screen uses the deployed-schema read-only inventory catalo
  assert.ok(app.includes("المستودع "));
  assert.ok(app.includes("غير متاح"));
  assert.ok(app.includes("قراءة فقط"));
+ assert.ok(app.includes("catalog-new-stocktake"));
+ assert.ok(app.includes('page="stocktake";render()'));
+ assert.ok(app.includes("ابدأ بإضافة أول مادة"));
  assert.doesNotMatch(app,/service\.createGroup|service\.createMaterial/);
  assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-inventory-catalog-reader.mjs")'));
 });
