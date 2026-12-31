@@ -53,3 +53,19 @@ test("rejects cost/balance mismatch, warehouse changes, duplicate rolls and malf
   assert.throws(() => planProductionStockPurchase({ purchaseId: "p", date,
     lines: [{ ...base, quantity: 0 }] }), { code: "invalid_purchase_quantity" });
 });
+
+
+test("replenishing a depleted roll restarts weighted-average cost at the new purchase price", () => {
+  const plan = planProductionStockPurchase({
+    purchaseId: "p-refill", date,
+    lines: [{ materialId: "m-1", rollId: "r-1", name: "لاتينا/5",
+      quantity: 6, unitCost: 2.25, warehouse: "1", rollExists: true,
+      currentWarehouse: "1", currentAvailable: 0,
+      currentCost: { quantity: 0, remainingCostValue: 0, averageUnitCost: 0, revision: 4 } }]
+  });
+  assert.equal(plan.newRolls.length, 0);
+  assert.equal(plan.costs["m-1"]["r-1"].quantity, 6);
+  assert.equal(plan.costs["m-1"]["r-1"].remainingCostValue, 13.5);
+  assert.equal(plan.costs["m-1"]["r-1"].averageUnitCost, 2.25);
+  assert.equal(plan.costs["m-1"]["r-1"].revision, 5);
+});
