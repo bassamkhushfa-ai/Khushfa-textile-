@@ -191,10 +191,87 @@
     refresh();
   }
   function purchase(){
+    var module=root.KHUSHFA_STORES_PRODUCTION_DEPLOYED_STOCK_PURCHASE;
+    var reader=root.KHUSHFA_STORES_PRODUCTION_INVENTORY_CATALOG_READER;
+    var firebase=root.KHUSHFA_FIREBASE||{};
+    var ready=module&&typeof module.createDeployedSchemaStockPurchase==="function"&&
+      reader&&typeof reader.createProductionStoresInventoryCatalogReader==="function"&&
+      firebase.firestoreApi&&firebase.db&&firebase.managerSession;
     var html='<div class="panel"><h2>إدخال مشتريات المخزون</h2>'+
-      '<div class="stock-note">تسجيل المشتريات متوقف مؤقتاً في هذه النسخة. يجري تجهيز الخدمة المتوافقة مع مخطط Firestore المنشور، ولا يجوز تفعيلها قبل ترحيل جميع مسارات البيع والخصم والتسوية إلى دفتر الحركات والتكلفة الذرّي. لن يتم تنفيذ أي كتابة من هذه الشاشة حالياً.</div>'+
-      '<p class="muted">سيبقى متوسط تكلفة المتر المرجّح معتمداً عند إعادة تفعيل المشتريات. لا تُحمّل هذه الشاشة أي فواتير أو مشتريات قديمة.</p></div>';
-    build(html);
+      '<p class="muted">سجّل كمية الشراء وتكلفة المتر بالدولار لمادة موجودة. يمكنك زيادة رول قائم أو إنشاء رول جديد. لا يتم استيراد مشتريات أو فواتير قديمة.</p></div>'+
+      '<div class="stock-note">تُسجل الكمية في دفتر الحركات وتُحدّث تكلفة الرول بالمتوسط المرجّح داخل معاملة واحدة. الرول القائم يحتفظ بمستودعه المسجل، أما الرول الجديد فتحدد مستودعه هنا. هذه الشاشة لا تسجل دفعة نقدية للمورد.</div>'+
+      (!ready?'<div class="stock-note">خدمة المشتريات المتوافقة غير جاهزة؛ لم يتم تنفيذ أي كتابة.</div>':'')+
+      '<div class="panel"><div class="grid">'+
+      '<div><label>المادة</label><select id="purchase-material"><option value="">جارٍ تحميل المواد...</option></select></div>'+
+      '<div><label>رقم الرول</label><input id="purchase-roll" maxlength="120" placeholder="رقم الرول أو رقم جديد"></div>'+
+      '<div><label>اسم الرول الجديد (اختياري)</label><input id="purchase-roll-name" maxlength="120" placeholder="يستخدم للرول الجديد فقط"></div>'+
+      '<div><label>الكمية المشتراة (متر)</label><input id="purchase-quantity" type="number" min="0.01" step="0.01"></div>'+
+      '<div><label>تكلفة شراء المتر ($)</label><input id="purchase-unit-cost" type="number" min="0" step="0.0001"></div>'+
+      '<div><label>مستودع الرول الجديد</label><select id="purchase-warehouse">'+options(["1","2","3"],"1")+'</select></div>'+
+      '<div><label>المورد (اختياري)</label><input id="purchase-supplier" maxlength="160"></div>'+
+      '<div><label>تاريخ الشراء</label><input id="purchase-date" type="date"></div></div>'+
+      '<div class="actions"><button class="btn" id="purchase-save" type="button" '+(!ready?'disabled':'')+'>حفظ المشتريات</button></div>'+
+      '<div id="purchase-status" class="muted" role="status" aria-live="polite"></div></div>';
+    var v=build(html),body=v.body;
+    if(!ready)return;
+    var api=firebase.firestoreApi,db=firebase.db,session=firebase.managerSession;
+    var status=body.querySelector("#purchase-status"),materials=[];
+    var service=module.createDeployedSchemaStockPurchase(api,db,session);
+    var catalog=reader.createProductionStoresInventoryCatalogReader(api,db,session);
+    var today=new Date(),day=today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
+    body.querySelector("#purchase-date").value=day;
+    async function refresh(){
+      status.textContent="جارٍ تحميل المواد والرولات المسجلة...";
+      try{
+        var data=await catalog.listCatalog();materials=data.materials||[];
+        body.querySelector("#purchase-material").innerHTML='<option value="">اختر المادة</option>'+materials.map(function(m){
+          var label=m.groupName+" / "+m.name+(m.number?" / "+m.number:"");
+          return '<option value="'+esc(m.materialId)+'">'+esc(label)+'</option>';
+        }).join("");
+        status.textContent=materials.length?"تم تحميل "+materials.length+" مادة.":"لا توجد مواد؛ ابدأ بالجرد الافتتاحي أولاً.";
+      }catch(error){status.textContent="تعذر تحميل المواد: "+(error.code||error.message||"خطأ غير معروف");}
+    }
+    body.querySelector("#purchase-save").onclick=async function(){
+      var button=this,materialId=body.querySelector("#purchase-material").value;
+      var material=materials.filter(function(m){return m.materialId===materialId;})[0];
+      var rollId=body.querySelector("#purchase-roll").value.trim();
+      var quantity=body.querySelector("#purchase-quantity").value.trim();
+      var unitCost=body.querySelector("#purchase-unit-cost").value.trim();
+      var warehouse=body.querySelector("#purchase-warehouse").value;
+      var dateValue=body.querySelector("#purchase-date").value;
+      if(!material||!rollId||!quantity||!Number.isFinite(Number(quantity))||Number(quantity)<=0||
+          unitCost===""||!Number.isFinite(Number(unitCost))||Number(unitCost)<0||
+          !["1","2","3"].includes(warehouse)||!dateValue){
+        status.textContent="أكمل المادة ورقم الرول والكمية وتكلفة المتر والمستودع والتاريخ بشكل صحيح.";return;
+      }
+      var existingRoll=(material.rolls||[]).filter(function(r){return r.rollId===rollId;})[0];
+      var line={
+        materialId:material.materialId,rollId:rollId,
+        rollName:existingRoll?existingRoll.name:(body.querySelector("#purchase-roll-name").value.trim()||"رول"),
+        name:material.name+(material.number?" / "+material.number:""),
+        quantity:Number(quantity),unitCost:Number(unitCost),
+        warehouse:existingRoll?String(existingRoll.warehouse):warehouse
+      };
+      button.disabled=true;status.textContent="جارٍ التحقق من رصيد الرول وتكلفته وحفظ الشراء...";
+      try{
+        var purchaseId="pur-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);
+        var timestamp=new Date(dateValue+"T12:00:00").getTime();
+        var result=await service.postPurchase({
+          purchaseId:purchaseId,supplier:body.querySelector("#purchase-supplier").value.trim(),
+          date:{day:dateValue,timestamp:timestamp},lines:[line]
+        });
+        status.textContent="تم تسجيل الشراء: "+fmt(result.totalQuantity)+" متر. حُدثت تكلفة الرول بالمتوسط المرجّح.";
+        body.querySelector("#purchase-roll").value="";
+        body.querySelector("#purchase-roll-name").value="";
+        body.querySelector("#purchase-quantity").value="";
+        body.querySelector("#purchase-unit-cost").value="";
+        body.querySelector("#purchase-supplier").value="";
+        await refresh();
+      }catch(error){
+        status.textContent="لم يتم تسجيل الشراء: "+(error.code||error.message||"خطأ غير معروف")+". لم تُعتمد العملية؛ راجع الرول والتكلفة والمستودع.";
+      }finally{button.disabled=false;}
+    };
+    refresh();
   }
   function stocktake(){
     var module=root.KHUSHFA_STORES_PRODUCTION_OPENING_STOCKTAKE;
