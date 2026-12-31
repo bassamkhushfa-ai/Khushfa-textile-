@@ -253,12 +253,8 @@ test("employee cannot create a manager-only guarded nested sale", async () => {
       } }
     });
   });
-  const employeeService = createProductionStoresSale(await import("firebase/firestore"), employeeDb, {
+  assert.throws(() => createProductionStoresSale(await import("firebase/firestore"), employeeDb, {
     ...managerSession, uid: "employee-1", email: "employee@example.test", role: "employee"
-  });
-  await assert.rejects(employeeService.postSale({
-    saleId: "employee-sale-denied", kind: "retail", date: "2026-12-31",
-    timestamp: 1798700000000, lines: [{ materialId: "fabric-1", rollId: "employee-sale-roll",
-      name: "بالمن/1", quantity: 1, salePrice: 3 }]
-  }));
+  }), { code: "verified_active_store_manager_required" });
+
 });
