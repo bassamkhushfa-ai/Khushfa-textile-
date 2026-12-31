@@ -10,6 +10,8 @@ on:
       - "workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs"
       - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
       - "workers/employee-gateway/src/stores-production-sale.mjs"
+      - "workers/employee-gateway/src/stores-production-sale-reader.mjs"
+      - "workers/employee-gateway/test/stores-production-sale-reader.test.mjs"
       - "workers/employee-gateway/test/stores-production-sale.test.mjs"
       - "tests/stores-roll-balance-guard.rules.test.mjs"
       - "security/firestore.stores-roll-balance-guard.rules"
@@ -192,6 +194,8 @@ on:
       - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
       - "workers/employee-gateway/test/stores-production-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/stores-production-sale.mjs"
+      - "workers/employee-gateway/src/stores-production-sale-reader.mjs"
+      - "workers/employee-gateway/test/stores-production-sale-reader.test.mjs"
       - "workers/employee-gateway/test/stores-production-sale.test.mjs"
       - "tests/stores-roll-balance-guard.rules.test.mjs"
       - "package.json"
@@ -362,6 +366,8 @@ jobs:
         run: npm run test:stores-production-stock-purchase
       - name: Run atomic production-native nested-roll sale transaction tests
         run: npm run test:stores-production-sale
+      - name: Run production nested invoice read adapter tests
+        run: npm run test:stores-production-sale-reader
       - name: Run production-schema weighted average purchase planner tests
         run: npm run test:stores-production-stock-purchase-plan
       - name: Run production-schema roll availability reconciliation tests
