@@ -114,9 +114,10 @@
       status.textContent = "جارٍ تسوية الإيرادات والأرباح...";
       try {
         var result = await service.reconcileSalePriceEdits({ saleId: button.getAttribute("data-reconcile") });
-        status.textContent = "تمت تسوية أرباح الفاتورة. الإيراد: " + money(result.revenue) +
+        var successMessage = "تمت تسوية أرباح الفاتورة. الإيراد: " + money(result.revenue) +
           " $، الربح: " + money(result.grossProfit) + " $.";
         await load();
+        status.textContent = successMessage;
       } catch (error) {
         status.textContent = "لم تتم التسوية: " + (error && (error.code || error.message) || "خطأ");
         button.disabled = false;
