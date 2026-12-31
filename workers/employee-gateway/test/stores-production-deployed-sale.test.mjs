@@ -151,3 +151,14 @@ test("requires a verified manager and all deployed query APIs", () => {
   assert.throws(() => createDeployedSchemaStoresSale(apiWithoutQuery, {}, session),
     { code: "firestore_api_missing_required_method" });
 });
+
+
+test("rejects a discount equal to invoice total before any writes", async () => {
+  const h = harness(seed());
+  const service = createDeployedSchemaStoresSale(h.api, {}, session);
+  await assert.rejects(
+    service.postSale({ ...args(), discount: 20 }),
+    { code: "store_sale_discount_must_be_less_than_total" }
+  );
+  assert.equal(h.writes.length, 0);
+});
