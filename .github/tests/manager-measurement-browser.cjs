@@ -10,6 +10,31 @@ const { chromium } = require("playwright");
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.setContent('<!doctype html><html lang="ar"><meta charset="utf-8"><body><main id="khushfaApp"></main></body></html>');
+  await page.evaluate(() => {
+    window.__purchaseCalls = [];
+    window.KHUSHFA_FIREBASE = {
+      firestoreApi: {}, db: {},
+      managerSession: { uid: "manager-1", storeId: "store-1", role: "manager", emailVerified: true, email: "manager@example.test" }
+    };
+    window.KHUSHFA_STORES_PRODUCTION_DEPLOYED_STOCK_PURCHASE = {
+      createDeployedSchemaStockPurchase: () => ({
+        postPurchase: async args => {
+          window.__purchaseCalls.push(args);
+          return { totalQuantity: Number(args.lines[0].quantity), rollCount: 1 };
+        }
+      })
+    };
+    window.KHUSHFA_STORES_PRODUCTION_INVENTORY_CATALOG_READER = {
+      createProductionStoresInventoryCatalogReader: () => ({
+        listCatalog: async () => ({
+          materials: [{
+            materialId: "mat-1", groupName: "بالمن", name: "بالمن", number: "1",
+            rolls: [{ rollId: "roll-1", name: "الرول القائم", warehouse: "1", available: 12 }]
+          }]
+        })
+      })
+    };
+  });
   await page.addScriptTag({ path: path.resolve("js/measurement-utils.js") });
   await page.addScriptTag({ path: path.resolve("js/manager-app.js") });
   await page.locator('button[data-page="roller"]').click();
@@ -49,10 +74,42 @@ const { chromium } = require("playwright");
   await page.getByRole("button", { name: "الرئيسية" }).click();
   assert.equal(await page.locator("#saved-records").count(), 0);
 
-  // Responsive regression: exercise both manager screens at phone and desktop widths.
+  // Manager purchase UI uses the deployed-schema weighted-cost adapter.
+  await page.locator('button[data-page="purchase"]').click();
+  await page.waitForFunction(() => document.querySelector('#purchase-material option[value="mat-1"]'));
+  await page.locator("#purchase-material").selectOption("mat-1");
+  await page.locator("#purchase-roll").fill("roll-1");
+  await page.locator("#purchase-quantity").fill("8.5");
+  await page.locator("#purchase-unit-cost").fill("3.25");
+  await page.locator("#purchase-supplier").fill("مورد اختبار");
+  await page.locator("#purchase-save").click();
+  await page.waitForFunction(() => window.__purchaseCalls.length === 1);
+  let purchaseCall = await page.evaluate(() => window.__purchaseCalls[0]);
+  assert.equal(purchaseCall.lines[0].materialId, "mat-1");
+  assert.equal(purchaseCall.lines[0].rollId, "roll-1");
+  assert.equal(purchaseCall.lines[0].warehouse, "1");
+  assert.equal(purchaseCall.lines[0].quantity, 8.5);
+  assert.equal(purchaseCall.lines[0].unitCost, 3.25);
+  assert.equal(purchaseCall.supplier, "مورد اختبار");
+
+  await page.locator("#purchase-roll").fill("roll-new");
+  await page.locator("#purchase-roll-name").fill("رول جديد");
+  await page.locator("#purchase-quantity").fill("5");
+  await page.locator("#purchase-unit-cost").fill("2.75");
+  await page.locator("#purchase-warehouse").selectOption("2");
+  await page.locator("#purchase-save").click();
+  await page.waitForFunction(() => window.__purchaseCalls.length === 2);
+  purchaseCall = await page.evaluate(() => window.__purchaseCalls[1]);
+  assert.equal(purchaseCall.lines[0].rollId, "roll-new");
+  assert.equal(purchaseCall.lines[0].rollName, "رول جديد");
+  assert.equal(purchaseCall.lines[0].warehouse, "2");
+  assert.equal(purchaseCall.lines[0].quantity, 5);
+  assert.equal(purchaseCall.lines[0].unitCost, 2.75);
+
+  // Responsive regression: exercise manager screens at phone and desktop widths.
   for (const viewport of [{ width: 390, height: 844, label: "mobile" }, { width: 1440, height: 900, label: "desktop" }]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    for (const screen of ["curtain", "roller"]) {
+    for (const screen of ["curtain", "roller", "purchase"]) {
       await page.locator('button[data-page="' + screen + '"]').click();
       const layout = await page.evaluate(() => ({
         viewport: document.documentElement.clientWidth,
@@ -74,6 +131,7 @@ const { chromium } = require("playwright");
   assert.deepEqual(errors, [], "browser page should not emit uncaught errors");
   console.log("PASS: roller calculation without persistence");
   console.log("PASS: curtain calculation without persistence");
+  console.log("PASS: manager purchase UI existing and new roll flows");
   } finally {
     await browser.close();
   }
