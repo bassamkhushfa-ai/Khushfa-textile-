@@ -63,7 +63,8 @@
     "test:stores-production-sale-reader": "node --test workers/employee-gateway/test/stores-production-sale-reader.test.mjs",
     "test:stores-production-inventory-reader": "node --test workers/employee-gateway/test/stores-production-inventory-reader.test.mjs",
     "test:stores-production-catalog-reader": "node --test workers/employee-gateway/test/stores-production-catalog-reader.test.mjs",
-    "test:stores-production-catalog": "node --test workers/employee-gateway/test/stores-production-catalog.test.mjs"
+    "test:stores-production-catalog": "node --test workers/employee-gateway/test/stores-production-catalog.test.mjs",
+    "test:stores-production-sale-price-edit-plan": "node --test workers/employee-gateway/test/stores-production-sale-price-edit-plan.test.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
