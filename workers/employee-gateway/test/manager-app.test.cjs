@@ -238,3 +238,23 @@ test("manager home exposes the customer account maintenance screen",()=>{
  assert.ok(accountUi.includes('Number(a.balance)===0'));
  assert.ok(accountUi.includes("لا توجد فواتير أو أرصدة قديمة مستوردة"));
 });
+
+test("manager manual stock movement and warehouse transfer screens use deployed atomic adapters",()=>{
+ assert.ok(app.includes('data-page="movements"')&&app.includes('data-page="transfer"'));
+ assert.ok(app.includes("function movements()")&&app.includes("function warehouseTransfer()"));
+ assert.ok(app.includes("createDeployedSchemaStockMovements"));
+ assert.ok(app.includes("service.postMovement"));
+ assert.ok(app.includes("createDeployedSchemaWarehouseTransfer"));
+ assert.ok(app.includes("service.transfer"));
+ assert.ok(app.includes("movement-unit-cost"));
+ assert.ok(app.includes("transfer-from")&&app.includes("transfer-to"));
+ assert.ok(app.includes("source.warehouse)===String(target.warehouse)"));
+ assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-deployed-stock-movements.mjs")'));
+ assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-deployed-warehouse-transfer.mjs")'));
+ const movement=app.slice(app.indexOf("function movements()"),app.indexOf("function warehouseTransfer()"));
+ assert.ok(movement.includes("الإدخال الموجب يحتاج تكلفة متر مؤكدة"));
+ assert.ok(movement.includes("managerSession.role===\"manager\""));
+ const transfer=app.slice(app.indexOf("function warehouseTransfer()"),app.indexOf("function stocktake()"));
+ assert.ok(transfer.includes("from===to"));
+ assert.ok(transfer.includes("quantity>Number(source.available)"));
+});
