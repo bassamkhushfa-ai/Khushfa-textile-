@@ -139,6 +139,7 @@ service cloud.firestore {
       let before = get(path).data;
       let after = getAfter(path).data;
       return exists(path)
+        && !('saleId' in data) && !('operationId' in data) && !('reason' in data)
         && after.lastMovementId == movementId
         && after.revision == before.revision + 1
         && after.available == before.available
@@ -149,6 +150,7 @@ service cloud.firestore {
       let path = rollPath(storeId, data.mid, data.rid);
       let after = getAfter(path).data;
       return !exists(path) && existsAfter(path)
+        && !('saleId' in data) && !('operationId' in data) && !('reason' in data)
         && after.open == 0
         && after.available == data.q
         && after.revision == 1
