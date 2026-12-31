@@ -26,7 +26,7 @@ test("keeps the manually selected roll and never auto-allocates to another roll"
     quantity: "7.5", salePrice: "4.25"
   }], catalog);
   assert.deepEqual(result, [{
-    materialId: "fabric-1", rollId: "roll-10", name: "بالمن / 1",
+    materialId: "fabric-1", rollId: "roll-10", name: "بالمن",
     num: "1", roll: "roll-10", quantity: 7.5, salePrice: 4.25
   }]);
 });
