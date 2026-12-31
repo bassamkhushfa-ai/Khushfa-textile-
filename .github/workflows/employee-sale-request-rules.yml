@@ -420,6 +420,8 @@ jobs:
         run: npm run test:stores-production-inventory-reader
       - name: Run deployed-schema inventory catalog compatibility tests
         run: npm run test:stores-production-inventory-catalog-reader
+      - name: Run deployed-schema opening stocktake compatibility tests
+        run: npm run test:stores-production-deployed-opening-stocktake
       - name: Run candidate canonical catalog and nested stock join tests
         run: npm run test:stores-production-catalog-reader
       - name: Run production catalog writer transaction tests

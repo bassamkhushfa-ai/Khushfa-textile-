@@ -70,7 +70,8 @@
     "test:stores-production-catalog": "node --test workers/employee-gateway/test/stores-production-catalog.test.mjs",
     "test:stores-production-sale-price-edit-plan": "node --test workers/employee-gateway/test/stores-production-sale-price-edit-plan.test.mjs",
     "test:stores-production-sale-price-edit-firestore": "node --test workers/employee-gateway/test/stores-production-sale-price-edit-firestore.test.mjs",
-    "test:stores-production-sale-price-reconciliation": "node --test workers/employee-gateway/test/stores-production-sale-price-reconciliation-firestore.test.mjs"
+    "test:stores-production-sale-price-reconciliation": "node --test workers/employee-gateway/test/stores-production-sale-price-reconciliation-firestore.test.mjs",
+    "test:stores-production-deployed-opening-stocktake": "node --test workers/employee-gateway/test/stores-production-deployed-opening-stocktake.test.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",
