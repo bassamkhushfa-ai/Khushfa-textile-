@@ -80,17 +80,18 @@ test("manager sales navigation mounts the dedicated sales screen",()=>{
  assert.ok(app.includes("root.KHUSHFA_MANAGER_SALES.render(target)"));
  assert.ok(app.includes('else if(page==="sales")sales()'));
 });
-test("manager can register stock purchases through the stores-native atomic purchase service",()=>{
+test("manager purchase screen stays disabled until every stock writer is migrated",()=>{
  assert.ok(app.includes('data-page="purchase"'));
  assert.ok(app.includes("function purchase()"));
- assert.ok(app.includes("createProductionStockPurchase"));
- assert.ok(app.includes("service.postPurchase({"));
- assert.ok(app.includes("متوسط تكلفة المتر المرجّح"));
- assert.ok(app.includes("purchaseLines.length>=4"));
- assert.ok(app.includes("تكلفة شراء المتر"));
- assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-stock-purchase.mjs")'));
- assert.ok(!startup.includes('await import("../workers/employee-gateway/src/stores-stock-purchase.mjs")'));
+ const purchase=app.slice(app.indexOf("function purchase()"),app.indexOf("function stocktake()"));
+ assert.ok(purchase.includes("تسجيل المشتريات متوقف مؤقتاً"));
+ assert.ok(purchase.includes("ترحيل جميع مسارات البيع والخصم والتسوية"));
+ assert.ok(!purchase.includes("createProductionStockPurchase"));
+ assert.ok(!purchase.includes("service.postPurchase"));
+ assert.ok(!purchase.includes("purchaseLines"));
+ assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-deployed-opening-stocktake.mjs")'));
 });
+
 test("fresh calculator examples match the established algorithms",()=>{
  const f=U.curtainFabric(200,2);assert.equal(f,4);
  const c=U.curtainRoomPrice({fab:10,tail:2,inst:5,chf:0,vel:0,lin:0,ltail:0,ring:0,bases:0,basev:0},
