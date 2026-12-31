@@ -12,6 +12,7 @@ const safeId = (value, code) => {
   return id;
 };
 const finiteAmount = (value, code, { positive = false } = {}) => {
+  if (value == null || (typeof value === "string" && !value.trim())) fail(code);
   const number = Number(value);
   if (!Number.isFinite(number) || (positive && number <= 0)) fail(code);
   return number;
