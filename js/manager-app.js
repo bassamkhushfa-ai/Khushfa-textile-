@@ -196,7 +196,7 @@
     var firebase=root.KHUSHFA_FIREBASE||{};
     var ready=module&&typeof module.createDeployedSchemaStockPurchase==="function"&&
       reader&&typeof reader.createProductionStoresInventoryCatalogReader==="function"&&
-      firebase.firestoreApi&&firebase.db&&firebase.managerSession;
+      firebase.firestoreApi&&firebase.db&&firebase.managerSession&&firebase.managerSession.role==="manager"&&firebase.managerSession.emailVerified===true;
     var html='<div class="panel"><h2>إدخال مشتريات المخزون</h2>'+
       '<p class="muted">سجّل كمية الشراء وتكلفة المتر بالدولار لمادة موجودة. يمكنك زيادة رول قائم أو إنشاء رول جديد. لا يتم استيراد مشتريات أو فواتير قديمة.</p></div>'+
       '<div class="stock-note">تُسجل الكمية في دفتر الحركات وتُحدّث تكلفة الرول بالمتوسط المرجّح داخل معاملة واحدة. الرول القائم يحتفظ بمستودعه المسجل، أما الرول الجديد فتحدد مستودعه هنا. هذه الشاشة لا تسجل دفعة نقدية للمورد.</div>'+
