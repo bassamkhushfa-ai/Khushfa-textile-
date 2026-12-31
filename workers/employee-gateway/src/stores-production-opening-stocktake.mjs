@@ -1,11 +1,11 @@
 /**
- * Production-native fresh opening stocktake.
+ * Development candidate for a fresh opening stocktake using the proposed
+ * balance-guarded nested-roll schema. It is not compatible with the currently
+ * deployed production rules until the approved field delta is reviewed there.
  *
- * Stores the opening quantity in inventory/{materialId}/rolls/{rollId}.open.
- * It deliberately does NOT also create an "in" movement: stock is derived as
- * opening quantity plus subsequent movements, so doing both would double it.
- * Private costs are stored in the manager-only material-keyed
- * privateFinanceInventory document, with a per-roll map.
+ * The opening amount initializes both open and available; it deliberately does
+ * NOT also create an "in" movement, which would double-count opening stock.
+ * Private costs remain in the manager-only material-keyed finance document.
  */
 import { planOpeningRollCost } from "./roll-cost-ledger.mjs";
 import { planProductionOpeningInventory } from "./stores-production-stock-schema.mjs";
