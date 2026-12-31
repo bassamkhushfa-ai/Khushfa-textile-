@@ -18,7 +18,7 @@
       if(!Number.isFinite(quantity)||quantity<=0)throw new Error("invalid_sale_quantity");
       if(quantity>available)throw new Error("sale_quantity_exceeds_selected_roll");
       if(!Number.isFinite(salePrice)||salePrice<=0)throw new Error("invalid_sale_price");
-      return {materialId:material.id,rollId:roll.rollId,name:(material.name||"مادة")+(material.number?" / "+material.number:""),num:material.number||undefined,roll:roll.rollId,quantity:quantity,salePrice:salePrice};
+      return {materialId:material.id,rollId:roll.rollId,name:material.name||"مادة",num:material.number||undefined,roll:roll.rollId,quantity:quantity,salePrice:salePrice};
     });
   }
   function render(container){
@@ -188,8 +188,9 @@
       }
       busy=true;submit.disabled=true;status.textContent="جارٍ التحقق من الأرصدة وحفظ الفاتورة...";
       try{
-        var saleId=createSaleId(), now=Date.now(), discount=Number(container.querySelector("#ms-sale-discount").value||0);
-        var result=await saleService.postSale({saleId:saleId,invoiceNo:saleId,kind:container.querySelector("#ms-kind").value,customerName:container.querySelector("#ms-customer").value,discount:discount,currency:"USD",timestamp:now,date:new Date(now).toISOString().slice(0,10),lines:payload});
+        var saleId=createSaleId(), now=Date.now(), discount=Number(container.querySelector("#ms-sale-discount").value||0), localDate=new Date(now);
+        var dateValue=localDate.getFullYear()+"-"+String(localDate.getMonth()+1).padStart(2,"0")+"-"+String(localDate.getDate()).padStart(2,"0");
+        var result=await saleService.postSale({saleId:saleId,invoiceNo:saleId,kind:container.querySelector("#ms-kind").value,customerName:container.querySelector("#ms-customer").value,discount:discount,currency:"USD",timestamp:now,date:dateValue,lines:payload});
         status.textContent="تم حفظ الفاتورة رقم "+result.invoiceNo+" بنجاح. الإجمالي "+money(result.total)+" $، الحسم "+money(result.discount)+" $، الصافي "+money(result.netTotal)+" $. تم خصم "+result.rollCount+" رول/رولات ضمن معاملة واحدة.";
         lines=[{groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""}];container.querySelector("#ms-customer").value="";container.querySelector("#ms-sale-discount").value="0";
         catalog=await catalogService.listCatalog();drawLines();await loadHistory();
