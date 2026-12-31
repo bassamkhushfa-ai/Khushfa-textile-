@@ -51,6 +51,16 @@ test("rejects malformed line values, discounts and unsafe read limits", async ()
   const h = harness();
   const reader = createProductionStoresSaleReader(h.api, {}, session);
   await assert.rejects(reader.listSales({ limit: 101 }), { code: "invalid_store_sale_read_limit" });
+  const nullPrice = {
+    collection: (_db, ...parts) => parts.join("/"),
+    getDocs: async path => ({ docs: path === salesPath
+      ? [{ id: "null-price", data: () => ({ id: "null-price", ts: 10, disc: 0 }) }]
+      : [{ id: "1", data: () => ({ name: "مادة", q: 1, p: null }) }] })
+  };
+  await assert.rejects(
+    createProductionStoresSaleReader(nullPrice, {}, session).listSales(),
+    { code: "invalid_store_sale_line_price" }
+  );
   const bad = {
     collection: (_db, ...parts) => parts.join("/"),
     getDocs: async path => ({ docs: path === salesPath
