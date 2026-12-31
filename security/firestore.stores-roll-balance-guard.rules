@@ -25,8 +25,7 @@ service cloud.firestore {
     function movementPath(storeId, movementId) {
       return /databases/$(database)/documents/stores/$(storeId)/movements/$(movementId);
     }
-    function validMovementForRoll(storeId, materialId, rollId) {
-      let movementId = request.resource.data.lastMovementId;
+    function movementMatchesRoll(storeId, materialId, rollId, movementId) {
       let path = movementPath(storeId, movementId);
       let movement = getAfter(path).data;
       return movementId is string && movementId.size() > 0
@@ -36,10 +35,50 @@ service cloud.firestore {
         && movement.rid == rollId
         && movement.t in ['in', 'out', 'adj']
         && movement.q is number && movement.q != 0
-        && (movement.t == 'out' ? movement.q > 0 : true)
+        && (movement.t == 'out' ? movement.q > 0 : true);
+    }
+    function validMovementForRoll(storeId, materialId, rollId) {
+      let movementId = request.resource.data.lastMovementId;
+      let path = movementPath(storeId, movementId);
+      let movement = getAfter(path).data;
+      return movementMatchesRoll(storeId, materialId, rollId, movementId)
         && request.resource.data.available
           == resource.data.available + (movement.t == 'out' ? -movement.q : movement.q)
         && request.resource.data.revision == resource.data.revision + 1;
+    }
+    function validPurchasedRollCreate(storeId, materialId, rollId) {
+      let movementId = request.resource.data.lastMovementId;
+      let path = movementPath(storeId, movementId);
+      let movement = getAfter(path).data;
+      return request.resource.data.open == 0
+        && request.resource.data.available is number
+        && request.resource.data.available > 0
+        && request.resource.data.revision == 1
+        && movementMatchesRoll(storeId, materialId, rollId, movementId)
+        && movement.t == 'in'
+        && movement.q == request.resource.data.available;
+    }
+    function validMovementCreateForExistingRoll(storeId, movementId) {
+      let data = request.resource.data;
+      let path = rollPath(storeId, data.mid, data.rid);
+      let before = get(path).data;
+      let after = getAfter(path).data;
+      return exists(path)
+        && after.lastMovementId == movementId
+        && after.revision == before.revision + 1
+        && after.available == before.available
+          + (data.t == 'out' ? -data.q : data.q);
+    }
+    function validMovementCreateForPurchasedRoll(storeId, movementId) {
+      let data = request.resource.data;
+      let path = rollPath(storeId, data.mid, data.rid);
+      let after = getAfter(path).data;
+      return !exists(path) && existsAfter(path)
+        && after.open == 0
+        && after.available == data.q
+        && after.revision == 1
+        && after.lastMovementId == movementId
+        && data.t == 'in';
     }
 
     match /stores/{storeId}/members/{memberUid} {
@@ -67,11 +106,15 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.open is number
-        && request.resource.data.open > 0
-        && request.resource.data.available == request.resource.data.open
-        && request.resource.data.revision == 1
-        && request.resource.data.lastMovementId == ''
-        && request.resource.data.warehouse in [null, '1', '2', '3'];
+        && request.resource.data.open >= 0
+        && request.resource.data.warehouse in [null, '1', '2', '3']
+        && (
+          (request.resource.data.open > 0
+            && request.resource.data.available == request.resource.data.open
+            && request.resource.data.revision == 1
+            && request.resource.data.lastMovementId == '')
+          || validPurchasedRollCreate(storeId, materialId, rollId)
+        );
       allow update: if manager(storeId)
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['available', 'revision', 'lastMovementId'])
@@ -97,14 +140,29 @@ service cloud.firestore {
         && request.resource.data.ts is number
         && request.resource.data.d is string
         && request.resource.data.d.size() > 0
-        && exists(rollPath(storeId, request.resource.data.mid, request.resource.data.rid))
-        && getAfter(rollPath(storeId, request.resource.data.mid, request.resource.data.rid)).data.lastMovementId == movementId
-        && getAfter(rollPath(storeId, request.resource.data.mid, request.resource.data.rid)).data.revision
-          == get(rollPath(storeId, request.resource.data.mid, request.resource.data.rid)).data.revision + 1
-        && getAfter(rollPath(storeId, request.resource.data.mid, request.resource.data.rid)).data.available
-          == get(rollPath(storeId, request.resource.data.mid, request.resource.data.rid)).data.available
-            + (request.resource.data.t == 'out' ? -request.resource.data.q : request.resource.data.q);
+        && (
+          validMovementCreateForExistingRoll(storeId, movementId)
+          || validMovementCreateForPurchasedRoll(storeId, movementId)
+        );
       allow update, delete: if false;
+    }
+
+    match /stores/{storeId}/purchases/{purchaseId} {
+      allow get, list: if manager(storeId);
+      allow create: if manager(storeId)
+        && request.resource.data.id == purchaseId
+        && request.resource.data.lines is list
+        && request.resource.data.lines.size() > 0
+        && request.resource.data.lines.size() <= 4;
+      allow update, delete: if false;
+    }
+
+    match /stores/{storeId}/privateFinanceInventory/{materialId} {
+      allow get, list: if manager(storeId);
+      allow create, update: if manager(storeId)
+        && request.resource.data.materialId == materialId
+        && request.resource.data.rolls is map;
+      allow delete: if false;
     }
 
     match /stores/{storeId}/{document=**} {
