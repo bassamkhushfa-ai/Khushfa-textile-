@@ -75,6 +75,8 @@ on:
       - "js/secure-startup.js"
       - "js/manager-app.js"
       - "js/manager-customer-accounts.js"
+      - "workers/employee-gateway/src/stores-employee-membership-firestore.mjs"
+      - "workers/employee-gateway/test/stores-employee-membership-firestore.test.mjs"
       - "js/manager-sales.js"
       - "workers/employee-gateway/test/manager-sales-ui.test.cjs"
       - "workers/employee-gateway/test/manager-app.test.cjs"
@@ -493,6 +495,8 @@ jobs:
         run: node .github/tests/manager-measurement-browser.cjs
       - name: Run manager measurement Firestore adapter tests
         run: npm run test:measurement-records
+      - name: Run manager employee membership service tests
+        run: node --test workers/employee-gateway/test/stores-employee-membership-firestore.test.mjs
       - name: Run secure startup shell regression tests
         run: npm run test:secure-startup-shell
       - name: Run per-user local storage isolation tests
