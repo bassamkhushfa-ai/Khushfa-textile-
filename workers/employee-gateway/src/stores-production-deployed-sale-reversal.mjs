@@ -155,8 +155,21 @@ export function createDeployedSchemaSaleReversal(api, db, session) {
       }
       const finance = financeSnapshot.data() || {};
       const breakdown = finance.rollCostBreakdown;
-      if (!breakdown || typeof breakdown !== "object" || Array.isArray(breakdown)) {
+      if (finance.saleId !== saleId ||
+          !Number.isFinite(Number(finance.costOfGoods)) || Number(finance.costOfGoods) < 0 ||
+          !breakdown || typeof breakdown !== "object" || Array.isArray(breakdown)) {
         fail("sale_reversal_cost_breakdown_invalid");
+      }
+      const breakdownEntries = Object.entries(breakdown);
+      const breakdownTotal = round(breakdownEntries.reduce((sum, [, item]) => {
+        const value = Number(item && item.deductedCostValue);
+        return sum + (Number.isFinite(value) && value >= 0 ? value : NaN);
+      }, 0), 4);
+      if (breakdownEntries.length !== keys.length ||
+          !Number.isFinite(breakdownTotal) ||
+          Math.abs(breakdownTotal - Number(finance.costOfGoods)) > 0.0001 ||
+          breakdownEntries.some(([key]) => !keyQuantities.has(key))) {
+        fail("sale_reversal_cost_breakdown_mismatch");
       }
       const materialById = new Map(materials.map((id, i) => [id, materialSnapshots[i].data()]));
       const costByMaterial = new Map(materials.map((id, i) => [id, costSnapshots[i].data()]));
@@ -189,7 +202,8 @@ export function createDeployedSchemaSaleReversal(api, db, session) {
         const available = balanceFromHistory(roll.open, history, materialId, rollId);
         const costDoc = costByMaterial.get(materialId);
         const currentCost = costDoc.rolls?.[rollId];
-        if (!currentCost || Number(currentCost.quantity) !== available ||
+        if (costDoc.materialId !== materialId ||
+            !currentCost || Number(currentCost.quantity) !== available ||
             !Number.isSafeInteger(currentCost.revision) || currentCost.revision < 1 ||
             !Number.isFinite(Number(currentCost.remainingCostValue)) ||
             Number(currentCost.remainingCostValue) < 0) {
