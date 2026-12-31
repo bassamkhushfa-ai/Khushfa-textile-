@@ -67,3 +67,62 @@ export function planStoresCustomerAccountInvoiceDelta({
     accountChange: planStoresCustomerAccountBalanceChange(account, { delta, expectedRevision })
   });
 }
+
+
+/**
+ * Build an immutable customer-account ledger entry for invoice posting,
+ * voiding, or restoring. Persistence and Firestore authorization remain
+ * the responsibility of a transaction adapter.
+ */
+export function planStoresCustomerAccountInvoiceEntry({
+  account, entryId, saleId, type = "invoice", invoiceTotal,
+  discountAmount = 0, paidAmount = 0, actorUid, createdAt,
+  expectedRevision
+} = {}) {
+  const id = safeId(entryId, "invalid_customer_account_entry_id");
+  const invoice = safeId(saleId, "invalid_customer_account_invoice_id");
+  const actor = safeId(actorUid, "invalid_customer_account_actor");
+  if (!["invoice", "invoice-void", "invoice-restore"].includes(type)) {
+    fail("invalid_customer_account_entry_type");
+  }
+  if (!Number.isSafeInteger(createdAt) || createdAt < 0) {
+    fail("invalid_customer_account_entry_date");
+  }
+  const total = amount(invoiceTotal, "invalid_customer_account_invoice_total");
+  const discount = amount(discountAmount, "invalid_customer_account_discount");
+  const paid = amount(paidAmount, "invalid_customer_account_paid_amount");
+  if (total <= 0 || discount > total || paid > total - discount) {
+    fail("invalid_customer_account_invoice_amounts");
+  }
+  const outstanding = roundMoney(total - discount - paid);
+  if (outstanding <= 0) fail("customer_account_invoice_has_no_outstanding");
+  const delta = type === "invoice-void" ? -outstanding : outstanding;
+  const change = planStoresCustomerAccountBalanceChange(account, {
+    delta, expectedRevision
+  });
+  return Object.freeze({
+    entryDocument: Object.freeze({
+      entryId: id,
+      accountId: change.accountId,
+      saleId: invoice,
+      type,
+      invoiceTotal: total,
+      discountAmount: discount,
+      paidAmount: paid,
+      amount: delta,
+      previousBalance: change.previousBalance,
+      balance: change.balance,
+      previousRevision: change.previousRevision,
+      revision: change.revision,
+      createdAt,
+      createdBy: actor
+    }),
+    accountUpdate: Object.freeze({
+      balance: change.balance,
+      revision: change.revision,
+      updatedAt: createdAt,
+      updatedBy: actor,
+      lastEntryId: id
+    })
+  });
+}
