@@ -74,6 +74,7 @@ on:
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
       - "js/manager-app.js"
+      - "js/manager-customer-accounts.js"
       - "js/manager-sales.js"
       - "workers/employee-gateway/test/manager-sales-ui.test.cjs"
       - "workers/employee-gateway/test/manager-app.test.cjs"
