@@ -56,19 +56,21 @@ test("manager reconciles private revenue and profit from current nested invoice 
   const h = harness();
   const service = createProductionSalePriceReconciliationService(h.api, {}, session);
   const result = await service.reconcileSalePriceEdits({ saleId: "sale-1" });
-  assert.equal(result.revenue, 16);
+  assert.equal(result.revenue, 15);
+  assert.equal(result.grossRevenue, 16);
+  assert.equal(result.discount, 1);
   assert.equal(result.costOfGoods, 5);
-  assert.equal(result.grossProfit, 11);
+  assert.equal(result.grossProfit, 10);
   assert.equal(result.changed, true);
-  assert.equal(h.docs.get(finance).revenue, 16);
-  assert.equal(h.docs.get(finance).grossProfit, 11);
+  assert.equal(h.docs.get(finance).revenue, 15);
+  assert.equal(h.docs.get(finance).grossProfit, 10);
   assert.equal(h.docs.get(finance).priceReconciliationRevision, 1);
   assert.equal(h.writes.length, 1);
   assert.equal(h.writes[0].path, finance);
 });
 test("reconciliation is idempotent and does not create repeated writes", async () => {
   const h = harness();
-  h.docs.set(finance, { saleId: "sale-1", revenue: 16, costOfGoods: 5, grossProfit: 11,
+  h.docs.set(finance, { saleId: "sale-1", revenue: 15, costOfGoods: 5, grossProfit: 10,
     priceReconciliationRevision: 1 });
   const result = await createProductionSalePriceReconciliationService(h.api, {}, session)
     .reconcileSalePriceEdits({ saleId: "sale-1" });
