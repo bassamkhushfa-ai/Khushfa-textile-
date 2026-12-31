@@ -281,6 +281,8 @@
     window.KHUSHFA_STORE_MANAGER_SESSION = managerSession;
     window.KHUSHFA_STORES_PRODUCTION_OPENING_STOCKTAKE = await import("../workers/employee-gateway/src/stores-production-deployed-opening-stocktake.mjs");
     window.KHUSHFA_STORES_PRODUCTION_DEPLOYED_STOCK_PURCHASE = await import("../workers/employee-gateway/src/stores-production-deployed-stock-purchase.mjs");
+    window.KHUSHFA_STORES_PRODUCTION_DEPLOYED_STOCK_MOVEMENTS = await import("../workers/employee-gateway/src/stores-production-deployed-stock-movements.mjs");
+    window.KHUSHFA_STORES_PRODUCTION_DEPLOYED_WAREHOUSE_TRANSFER = await import("../workers/employee-gateway/src/stores-production-deployed-warehouse-transfer.mjs");
     window.KHUSHFA_STORES_CATALOG = await import("../workers/employee-gateway/src/stores-catalog.mjs");
     window.KHUSHFA_STORES_PRODUCTION_CATALOG = await import("../workers/employee-gateway/src/stores-production-catalog.mjs");
     window.KHUSHFA_STORES_PRODUCTION_CATALOG_READER = await import("../workers/employee-gateway/src/stores-production-catalog-reader.mjs");
