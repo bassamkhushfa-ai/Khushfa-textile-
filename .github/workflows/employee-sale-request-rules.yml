@@ -8,9 +8,13 @@ on:
       - "security/firestore.stores-roll-balance-guard.rules"
       - "firebase.stores-roll-balance-guard.test.json"
       - "workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs"
+      - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
+      - "workers/employee-gateway/test/stores-production-stock-purchase.test.mjs"
       - "tests/stores-roll-balance-guard.rules.test.mjs"
       - "workers/employee-gateway/src/stores-production-opening-stocktake.mjs"
       - "workers/employee-gateway/test/stores-production-opening-stocktake.test.mjs"
+      - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
+      - "workers/employee-gateway/test/stores-production-stock-purchase.test.mjs"
       - "docs/roll-balance-guard-development-proposal.md"
       - "index.html"
       - "khushfa-wh-sales.html"
@@ -344,6 +348,8 @@ jobs:
         run: npm run test:stores-roll-balance-guard
       - name: Run production-native opening stocktake transaction tests
         run: npm run test:stores-production-opening-stocktake
+      - name: Run atomic production-native stock purchase transaction tests
+        run: npm run test:stores-production-stock-purchase
       - name: Run production-schema weighted average purchase planner tests
         run: npm run test:stores-production-stock-purchase-plan
       - name: Run production-schema roll availability reconciliation tests
