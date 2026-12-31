@@ -215,7 +215,7 @@ export function createDeployedSchemaStoresSale(api, db, session) {
         balances, costs
       });
       const total = plan.saleDocument.total;
-      if (discount > total) fail("store_sale_discount_exceeds_total");
+      if (discount >= total) fail("store_sale_discount_must_be_less_than_total");
       const updateByKey = new Map(plan.stockUpdates.map(update => [update.key, update]));
       const movementEntries = distinctKeys.map((key, index) => {
         const update = updateByKey.get(key);
