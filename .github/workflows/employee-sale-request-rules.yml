@@ -13,10 +13,10 @@ on:
       - "workers/employee-gateway/src/stores-production-sale-reader.mjs"
       - "workers/employee-gateway/src/stores-production-sale-price-edit-plan.mjs"
       - "workers/employee-gateway/src/stores-production-sale-price-edit-firestore.mjs"
-      - "workers/employee-gateway/test/stores-production-sale-price-edit-firestore.test.mjs"
-      - "workers/employee-gateway/test/stores-production-sale-price-edit-plan.test.mjs"
       - "workers/employee-gateway/src/stores-production-sale-price-reconciliation-firestore.mjs"
+      - "workers/employee-gateway/test/stores-production-sale-price-edit-firestore.test.mjs"
       - "workers/employee-gateway/test/stores-production-sale-price-reconciliation-firestore.test.mjs"
+      - "workers/employee-gateway/test/stores-production-sale-price-edit-plan.test.mjs"
       - ".github/workflows/employee-sale-request-rules.yml"
       - "workers/employee-gateway/src/stores-production-inventory-reader.mjs"
       - "workers/employee-gateway/test/stores-production-inventory-reader.test.mjs"
@@ -206,28 +206,10 @@ on:
       - "security/firestore.stores-roll-balance-guard.rules"
       - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
       - "workers/employee-gateway/test/stores-production-stock-purchase.test.mjs"
-name: Employee sale request rules tests
-
-on:
-  push:
-    branches:
-      - feature/employee-spark-sale-requests-clean
-    paths:
-      - "security/firestore.stores-roll-balance-guard.rules"
-      - "firebase.stores-roll-balance-guard.test.json"
-      - "workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs"
-      - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
       - "workers/employee-gateway/src/stores-production-sale.mjs"
       - "workers/employee-gateway/src/stores-production-sale-price-reconciliation-firestore.mjs"
       - "workers/employee-gateway/test/stores-production-sale-price-reconciliation-firestore.test.mjs"
       - "workers/employee-gateway/src/stores-production-sale-reader.mjs"
-      - "workers/employee-gateway/src/stores-production-sale-price-edit-plan.mjs"
-      - "workers/employee-gateway/src/stores-production-sale-price-edit-firestore.mjs"
-      - "workers/employee-gateway/test/stores-production-sale-price-edit-firestore.test.mjs"
-      - "workers/employee-gateway/test/stores-production-sale-price-edit-plan.test.mjs"
-      - "workers/employee-gateway/src/stores-production-sale-price-reconciliation-firestore.mjs"
-      - "workers/employee-gateway/test/stores-production-sale-price-reconciliation-firestore.test.mjs"
-      - ".github/workflows/employee-sale-request-rules.yml"
       - "workers/employee-gateway/src/stores-production-inventory-reader.mjs"
       - "workers/employee-gateway/test/stores-production-inventory-reader.test.mjs"
       - "workers/employee-gateway/src/stores-production-catalog-reader.mjs"
@@ -237,14 +219,23 @@ on:
       - "workers/employee-gateway/test/stores-production-sale-reader.test.mjs"
       - "workers/employee-gateway/test/stores-production-sale.test.mjs"
       - "tests/stores-roll-balance-guard.rules.test.mjs"
-      - "security/firestore.stores-roll-balance-guard.rules"
-      - "workers/employee-gateway/test/stores-production-stock-purchase.test.mjs"
+      - "package.json"
+      - "firebase.stores-roll-balance-guard.test.json"
+      - "workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs"
       - "tests/stores-roll-balance-guard.rules.test.mjs"
       - "workers/employee-gateway/src/stores-production-opening-stocktake.mjs"
       - "workers/employee-gateway/test/stores-production-opening-stocktake.test.mjs"
-      - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
-      - "workers/employee-gateway/test/stores-production-stock-purchase.test.mjs"
       - "docs/roll-balance-guard-development-proposal.md"
+      - "workers/employee-gateway/src/stores-sale-firestore.mjs"
+      - "workers/employee-gateway/src/stores-customer-account-firestore.mjs"
+      - "workers/employee-gateway/test/stores-customer-account-firestore.test.mjs"
+      - "security/firestore.stores-measurements.rules"
+      - "tests/stores-sale-firestore.rules.test.mjs"
+      - "workers/employee-gateway/src/stores-customer-account-plan.mjs"
+      - "workers/employee-gateway/test/stores-customer-account-plan.test.mjs"
+      - "workers/employee-gateway/src/stores-sale-state-plan.mjs"
+      - "workers/employee-gateway/test/stores-sale-firestore.test.mjs"
+      - "tests/stores-sale-firestore.rules.test.mjs"
       - "index.html"
       - "khushfa-wh-sales.html"
       - "js/secure-startup.js"
@@ -257,18 +248,8 @@ on:
       - ".github/tests/employee-invoice-prices-browser.cjs"
       - "js/employee-app.js"
       - "js/employee-invoice-prices.js"
-      - "js/employee-request-history.js"
-      - "workers/employee-gateway/test/employee-app.test.cjs"
-      - "js/employee-request-history.js"
-      - "workers/employee-gateway/test/employee-app.test.cjs"
       - "js/employee-catalog-publisher.js"
-      - "js/employee-catalog-stock-audit.js"
-      - "js/employee-catalog-mapper.js"
-      - "workers/employee-gateway/test/employee-catalog-browser-integration.test.cjs"
       - "js/manager-sale-requests.js"
-      - "js/employee-catalog-stock-audit.js"
-      - "js/employee-catalog-mapper.js"
-      - "workers/employee-gateway/test/employee-catalog-browser-integration.test.cjs"
       - "workers/employee-gateway/test/manager-sale-requests.test.cjs"
       - "js/measurement-app.js"
       - "js/measurement-utils.js"
@@ -277,16 +258,6 @@ on:
       - "workers/employee-gateway/test/measurement-calculations.test.cjs"
       - "js/photo-store.js"
       - "js/firebase-sync.js"
-      - "workers/employee-gateway/test/firebase-sync-owner-guard.test.cjs"
-      - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
-      - "index.html"
-      - "khushfa-wh-sales.html"
-      - "js/secure-startup.js"
-      - "js/manager-app.js"
-      - "workers/employee-gateway/test/manager-app.test.cjs"
-      - ".github/tests/manager-measurement-browser.cjs"
-      - "js/firebase-sync.js"
-      - "workers/employee-gateway/test/firebase-sync-owner-guard.test.cjs"
       - "workers/employee-gateway/test/secure-startup-shell.test.cjs"
       - "workers/employee-gateway/src/workspace-storage.cjs"
       - "workers/employee-gateway/test/workspace-storage.test.cjs"
@@ -294,125 +265,215 @@ on:
       - "workers/employee-gateway/test/auth-bootstrap.test.cjs"
       - "workers/employee-gateway/src/catalog-generation-guard.cjs"
       - "workers/employee-gateway/test/catalog-generation-guard.test.cjs"
+      - "workers/employee-gateway/src/employee-catalog-diff.cjs"
+      - "workers/employee-gateway/test/employee-catalog-diff.test.cjs"
       - "security/firestore.employee-requests.rules"
       - "tests/employee-sale-request.rules.test.cjs"
-      - "security/firestore.stores-measurements.rules"
-      - "tests/stores-measurement-records.rules.test.cjs"
-      - "firebase.stores-measurements.test.json"
-      - "js/measurement-records.js"
       - "tests/employee-catalog.rules.test.cjs"
       - "workers/employee-gateway/src/employee-catalog-mapper.cjs"
       - "workers/employee-gateway/test/employee-catalog-mapper.test.cjs"
-      - "workers/employee-gateway/src/employee-catalog-diff.cjs"
-      - "js/employee-catalog-publisher.js"
-      - "workers/employee-gateway/test/employee-catalog-publisher.test.cjs"
-      - "workers/employee-gateway/test/employee-catalog-diff.test.cjs"
-      - "workers/employee-gateway/test/employee-catalog-publisher.test.cjs"
-      - "js/employee-catalog-publisher.js"
-      - "workers/employee-gateway/test/employee-catalog-publisher.test.cjs"
       - "firebase.employee-requests.test.json"
       - "package.json"
-      - "docs/employee-spark-sale-request-design.md"
       - "workers/employee-gateway/src/roll-stock-ledger.mjs"
       - "workers/employee-gateway/test/roll-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/legacy-purchase-command.mjs"
       - "workers/employee-gateway/test/legacy-purchase-command.test.mjs"
-      - "workers/employee-gateway/test/stock-action-binding.test.cjs"
-      - "roll-cut-test.html"
-      - "roll-cut-test.js"
-      - "roll-cut-preview/**"
-      - "workers/employee-gateway/test/roll-cut-preview-isolation.test.cjs"
-      - "workers/employee-gateway/test/roll-cut-app-preview-isolation.test.cjs"
       - "workers/employee-gateway/src/roll-stock-firestore.mjs"
-      - "workers/employee-gateway/src/material-archive-plan.mjs"
-      - "workers/employee-gateway/test/material-archive-plan.test.mjs"
-      - "workers/employee-gateway/src/material-archive-plan.mjs"
-      - "workers/employee-gateway/test/material-archive-plan.test.mjs"
       - "workers/employee-gateway/test/roll-stock-firestore.test.mjs"
-      - "workers/employee-gateway/src/stores-opening-stocktake.mjs"
+      - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
       - "workers/employee-gateway/src/stores-catalog.mjs"
       - "workers/employee-gateway/test/stores-catalog.test.mjs"
+      - "security/firestore.stores-measurements.rules"
       - "tests/stores-opening-stocktake.rules.test.cjs"
-      - "workers/employee-gateway/src/stores-stock-movements.mjs"
-      - "workers/employee-gateway/test/stores-stock-movements.test.mjs"
-      - "tests/stores-sale-requests.rules.test.cjs"
+      - "workers/employee-gateway/src/stores-opening-stocktake.mjs"
       - "workers/employee-gateway/test/stores-opening-stocktake.test.mjs"
       - "workers/employee-gateway/src/stores-stock-movements.mjs"
       - "workers/employee-gateway/test/stores-stock-movements.test.mjs"
-      - "tests/stores-opening-stocktake.rules.test.cjs"
-      - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
-      - "workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
-      - "workers/employee-gateway/test/roll-stock-ledger.test.mjs"
+      - "workers/employee-gateway/src/stores-stock-purchase.mjs"
+      - "workers/employee-gateway/test/stores-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/roll-cost-ledger.mjs"
       - "workers/employee-gateway/test/roll-cost-ledger.test.mjs"
-      - "workers/employee-gateway/test/stock-action-binding.test.cjs"
-      - "roll-cut-test.html"
-      - "roll-cut-test.js"
-      - "workers/employee-gateway/test/roll-cut-preview-isolation.test.cjs"
+      - "workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
+      - "workers/employee-gateway/test/roll-stock-ledger.test.mjs"
       - "workers/employee-gateway/src/roll-stock-migration-report.mjs"
       - "workers/employee-gateway/test/roll-stock-migration-report.test.mjs"
-      - "tests/roll-stock-ledger.firestore.test.cjs"
       - "workers/employee-gateway/src/stock-audit.cjs"
       - "workers/employee-gateway/test/stock-audit.test.cjs"
       - "workers/employee-gateway/src/workspace-auth.cjs"
       - "workers/employee-gateway/test/workspace-auth.test.cjs"
-      - "workers/employee-gateway/src/firestore-workspace-membership.cjs"
-      - "workers/employee-gateway/test/firestore-workspace-membership.test.cjs"
-      - "workers/employee-gateway/src/firestore-workspace-discovery.cjs"
-      - "workers/employee-gateway/test/firestore-workspace-discovery.test.cjs"
-      - "tests/workspace-links.rules.test.cjs"
-      - "workers/employee-gateway/src/firestore-workspace-membership.cjs"
-      - "workers/employee-gateway/test/firestore-workspace-membership.test.cjs"
-      - "tests/workspace-links.rules.test.cjs"
-      - "workers/employee-gateway/src/firestore-workspace-discovery.cjs"
-      - "workers/employee-gateway/test/firestore-workspace-discovery.test.cjs"
-      - "workers/employee-gateway/src/firestore-workspace-membership.cjs"
-      - "workers/employee-gateway/test/firestore-workspace-membership.test.cjs"
+      - "tests/roll-stock-ledger.firestore.test.cjs"
+      - "docs/employee-spark-sale-request-design.md"
       - ".github/workflows/employee-sale-request-rules.yml"
-      - "workers/employee-gateway/src/stores-production-paths.mjs"
-      - "workers/employee-gateway/test/stores-production-paths.test.mjs"
       - "workers/employee-gateway/src/stores-stock-purchase.mjs"
       - "workers/employee-gateway/test/stores-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/stores-sale-plan.mjs"
       - "workers/employee-gateway/test/stores-sale-plan.test.mjs"
+
       - "workers/employee-gateway/src/stores-sale-price-edit-plan.mjs"
       - "workers/employee-gateway/test/stores-sale-price-edit-plan.test.mjs"
       - "workers/employee-gateway/src/stores-sale-price-edit-firestore.mjs"
       - "workers/employee-gateway/test/stores-sale-price-edit-firestore.test.mjs"
-      - "workers/employee-gateway/src/stores-sale-price-edit-firestore.mjs"
-      - "workers/employee-gateway/test/stores-sale-price-edit-firestore.test.mjs"
-      - "workers/employee-gateway/src/stores-customer-account-firestore.mjs"
-      - "workers/employee-gateway/test/stores-customer-account-firestore.test.mjs"
-      - "security/firestore.stores-measurements.rules"
-      - "tests/stores-sale-firestore.rules.test.mjs"
-      - "workers/employee-gateway/src/stores-customer-account-plan.mjs"
-      - "workers/employee-gateway/test/stores-customer-account-plan.test.mjs"
-      - "workers/employee-gateway/src/stores-sale-state-plan.mjs"
-      - "workers/employee-gateway/test/stores-sale-state-plan.test.mjs"
-      - "workers/employee-gateway/src/stores-sale-firestore.mjs"
-      - "workers/employee-gateway/test/stores-sale-firestore.test.mjs"
-      - "workers/employee-gateway/src/stores-sale-price-edit-plan.mjs"
-      - "workers/employee-gateway/test/stores-sale-price-edit-plan.test.mjs"
-      - "workers/employee-gateway/src/stores-sale-state-plan.mjs"
-      - "workers/employee-gateway/test/stores-sale-state-plan.test.mjs"
-      - "tests/stores-sale-firestore.rules.test.mjs"
-      - "workers/employee-gateway/src/stores-sale-state-plan.mjs"
-      - "workers/employee-gateway/test/stores-sale-state-plan.test.mjs"
-      - "tests/stores-sale-firestore.rules.test.mjs"
-      - "workers/employee-gateway/src/stores-sale-firestore.mjs"
-      - "workers/employee-gateway/test/stores-sale-firestore.test.mjs"
-      - "tests/stores-sale-firestore.rules.test.mjs"
-      - "workers/employee-gateway/src/stores-sale-firestore.mjs"
-      - "workers/employee-gateway/test/stores-sale-firestore.test.mjs"
-      - "workers/employee-gateway/src/stores-sale-price-edit-plan.mjs"
-      - "workers/employee-gateway/test/stores-sale-price-edit-plan.test.mjs"
-      - "workers/employee-gateway/src/stores-sale-price-edit-firestore.mjs"
-      - "workers/employee-gateway/test/stores-sale-price-edit-firestore.test.mjs"
+      - "workers/employee-gateway/src/stores-production-roll-available.mjs"
+      - "workers/employee-gateway/test/stores-production-roll-available.test.mjs"
       - "tests/stores-sale-price-edit.rules.test.mjs"
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "security/firestore.stores-roll-balance-guard.rules"
-      - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
-      - "workers/employee-gateway/test/stores-production-stock-purchase.test.mjs"
+
+# Read-only stock audit identity validation is included in the test suite.
+# Run the complete regression suite for duplicate stock identity fail-closed checks.
+# Re-run after refining duplicate-record audit handling.
+# Re-run after updating oversell audit fixtures with valid identities.
+permissions:
+  contents: read
+
+jobs:
+  firestore-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run employee app syntax check
+        run: node --check js/employee-app.js && node --check js/employee-request-history.js && node --check js/employee-invoice-prices.js && node --check js/manager-sale-requests.js && node --test workers/employee-gateway/test/employee-app.test.cjs
+      - name: Run curtain and roller calculation regression tests
+        run: npm run test:measurement-calculations
+      - name: Run stock action binding regression tests
+        run: npm run test:stock-action-binding
+      - name: Run isolated roll-cut preview safety tests
+        run: npm run test:roll-cut-preview-isolation
+      - name: Run original app preview isolation tests
+        run: npm run test:roll-cut-app-preview-isolation
+      - name: Run manager sale request inbox tests
+        run: npm run test:manager-sale-requests
+      - name: Run employee sale request contract tests
+        run: node --test workers/employee-gateway/test/employee-sale-request.test.mjs
+      - name: Run legacy roll ledger calculation tests
+        run: npm run test:roll-stock-ledger
+      - name: Run weighted-average private roll cost calculation tests
+        run: npm run test:roll-cost-ledger
+      - name: Run roll purchase planner tests
+        run: npm run test:roll-stock-purchase
+      - name: Run legacy purchase invoice command tests
+        run: npm run test:legacy-purchase-command
+      - name: Run read-only stock integrity audit tests
+        run: npm run test:stock-audit
+      - name: Run material archive preflight tests
+        run: npm run test:material-archive-plan
+      - name: Run legacy roll migration report tests
+        run: npm run test:roll-stock-migration-report
+      - name: Run workspace authentication contract tests
+        run: npm run test:workspace-auth
+      - name: Run fail-closed auth bootstrap tests
+        run: npm run test:auth-bootstrap
+      - name: Run fresh manager interface tests
+        run: npm run test:manager-app
+      - name: Run manager sales manual roll selection tests
+        run: npm run test:manager-sales-ui
+      - name: Run canonical stores catalog service and manager card tests
+        run: npm run test:stores-catalog
+      - name: Run production-compatible stores stock schema planner tests
+        run: npm run test:stores-production-stock-schema
+      - name: Run guarded nested roll balance emulator and concurrency tests
+        run: npm run test:stores-roll-balance-guard
+      - name: Run production-native opening stocktake transaction tests
+        run: npm run test:stores-production-opening-stocktake
+      - name: Run atomic production-native stock purchase transaction tests
+        run: npm run test:stores-production-stock-purchase
+      - name: Run atomic production-native nested-roll sale transaction tests
+        run: npm run test:stores-production-sale
+      - name: Run production nested invoice read adapter tests
+        run: npm run test:stores-production-sale-reader
+      - name: Run deployed-schema invoice price edit planner tests
+        run: npm run test:stores-production-sale-price-edit-plan
+      - name: Run deployed-schema nested invoice price edit adapter tests
+        run: npm run test:stores-production-sale-price-edit-firestore
+      - name: Run manager-only deployed-schema price reconciliation tests
+        run: npm run test:stores-production-sale-price-reconciliation
+      - name: Run guarded production inventory read adapter tests
+        run: npm run test:stores-production-inventory-reader
+      - name: Run candidate canonical catalog and nested stock join tests
+        run: npm run test:stores-production-catalog-reader
+      - name: Run production catalog writer transaction tests
+        run: npm run test:stores-production-catalog
+      - name: Run production-schema weighted average purchase planner tests
+        run: npm run test:stores-production-stock-purchase-plan
+      - name: Run production-schema roll availability reconciliation tests
+        run: npm run test:stores-production-roll-available
+      - name: Install Chromium for manager measurement browser test
+        run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Test manager sales screen in Chromium with in-memory catalog and sale service
+        run: npm run test:manager-sales-browser
+      - name: Test employee saved invoice price editing UI in Chromium
+        run: node .github/tests/employee-invoice-prices-browser.cjs
+      - name: Test manager curtain and roller screens in Chromium with in-memory records
+        run: node .github/tests/manager-measurement-browser.cjs
+      - name: Run manager measurement Firestore adapter tests
+        run: npm run test:measurement-records
+      - name: Run secure startup shell regression tests
+        run: npm run test:secure-startup-shell
+      - name: Run per-user local storage isolation tests
+        run: npm run test:workspace-storage
+      - name: Run Firestore workspace membership adapter tests
+        run: npm run test:firestore-workspace-membership
+      - name: Run trusted Firestore workspace discovery tests
+        run: npm run test:firestore-workspace-discovery
+      - name: Run employee request rules tests
+        run: npm run test:employee-request-rules
+      - name: Run stores manager measurement access rules tests
+        run: npm run test:stores-measurement-rules
+      - name: Run stores employee sale request rules tests
+        run: npm run test:stores-sale-requests
+      - name: Run owner-controlled workspace link rules tests
+        run: npm run test:workspace-links-rules
+      - name: Run employee catalog mapper tests
+        run: npm run test:employee-catalog-mapper
+      - name: Run employee catalog projection rules tests
+        run: npm run test:employee-catalog-rules
+      - name: Run read-only employee catalog diff planner tests
+        run: npm run test:employee-catalog-diff
+      - name: Run atomic employee catalog publisher tests
+        run: npm run test:employee-catalog-publisher
+      - name: Run browser catalog projection integration tests
+        run: npm run test:employee-catalog-browser
+      - name: Run catalog generation compare-and-swap tests
+        run: npm run test:catalog-generation-guard
+      - name: Run Firestore stock concurrency test
+        run: npm run test:firestore-stock-concurrency
+      - name: Run owner-only Firestore roll ledger and legacy purchase bridge tests
+        run: npm run test:firestore-roll-adapter
+      - name: Run stores opening stocktake transaction and authorization tests
+        run: npm run test:stores-opening-stocktake
+      - name: Run stores manual stock movement transaction and authorization tests
+        run: npm run test:stores-stock-movements
+      - name: Run stores purchase transaction and authorization tests
+        run: npm run test:stores-stock-purchase
+      - name: Run stores-native customer account planner tests
+        run: npm run test:stores-customer-account-plan
+      - name: Run stores-native customer account Firestore service tests
+        run: npm run test:stores-customer-account-firestore
+      - name: Run stores-native sale planning and private cost tests
+        run: npm run test:stores-sale-plan
+      - name: Run audited invoice price edit planner tests
+        run: npm run test:stores-sale-price-edit-plan
+      - name: Run atomic invoice price edit service tests
+        run: npm run test:stores-sale-price-edit-firestore
+      - name: Run stores sale void reversal planner tests
+        run: npm run test:stores-sale-state-plan
+      - name: Run stores-native sale transaction tests
+        run: npm run test:stores-sale-firestore
+      - name: Run stores-native sale Firestore rules tests
+        run: npm run test:stores-sale-rules
+      - name: Run employee and manager invoice price edit rules tests
+        run: npm run test:stores-sale-price-edit-rules
+      - name: Run stores-native invoice void and restore transaction tests
+        run: npm run test:stores-sale-restore-firestore
+      - name: Run stores-native sale void/restore rules tests
+        run: npm run test:stores-sale-rules
+
+# Re-run regression suite after aligning preview persistence assertions with the current demo seed.
