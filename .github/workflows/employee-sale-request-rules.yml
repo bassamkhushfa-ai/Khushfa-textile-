@@ -11,6 +11,8 @@ on:
       - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
       - "workers/employee-gateway/src/stores-production-sale.mjs"
       - "workers/employee-gateway/src/stores-production-sale-state-plan.mjs"
+      - "workers/employee-gateway/src/stores-production-sale-state-firestore.mjs"
+      - "workers/employee-gateway/test/stores-production-sale-state-firestore.test.mjs"
       - "workers/employee-gateway/test/stores-production-sale-state-plan.test.mjs"
       - "workers/employee-gateway/src/stores-production-sale-reader.mjs"
       - "workers/employee-gateway/src/stores-production-sale-price-edit-plan.mjs"
@@ -396,6 +398,8 @@ jobs:
         run: npm run test:stores-production-sale
       - name: Run nested production sale void and restore planner tests
         run: npm run test:stores-production-sale-state-plan
+      - name: Run atomic nested production sale void and restore service tests
+        run: npm run test:stores-production-sale-state-firestore
       - name: Run production nested invoice read adapter tests
         run: npm run test:stores-production-sale-reader
       - name: Run deployed-schema invoice price edit planner tests
