@@ -166,3 +166,26 @@ test("requires a verified manager session", () => {
     { code: "verified_active_store_manager_required" }
   );
 });
+
+
+test("refuses a private finance document whose cost breakdown does not reconcile", async () => {
+  const seed = postedSeed();
+  seed[financePath].costOfGoods = 11;
+  const h = harness(seed);
+  const service = createDeployedSchemaSaleReversal(h.api, {}, session);
+  await assert.rejects(service.voidSale({ saleId: "sale-1" }), {
+    code: "sale_reversal_cost_breakdown_mismatch"
+  });
+  assert.equal(h.writes.length, 0);
+});
+
+test("refuses a private cost ledger attached to another material", async () => {
+  const seed = postedSeed();
+  seed[costPath].materialId = "fabric-other";
+  const h = harness(seed);
+  const service = createDeployedSchemaSaleReversal(h.api, {}, session);
+  await assert.rejects(service.voidSale({ saleId: "sale-1" }), {
+    code: "sale_reversal_roll_cost_mismatch"
+  });
+  assert.equal(h.writes.length, 0);
+});
