@@ -4,11 +4,13 @@ function esc(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"
 function money(v){return (Number(v)||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" $";}
 function failText(e){return e&&e.code?e.code:e&&e.message?e.message:"خطأ غير معروف";}
 function render(target){
- var firebase=root.KHUSHFA_FIREBASE||{},module=root.KHUSHFA_STORES_CUSTOMER_ACCOUNTS;
  if(!target)return;
- if(!module||typeof module.createStoresCustomerAccountService!=="function"||!firebase.firestoreApi||!firebase.db||!firebase.managerSession||firebase.managerSession.role!=="manager"){
-  target.textContent="إدارة حسابات الزبائن متاحة للمدير فقط، والخدمة غير جاهزة.";return;
- }
+ // The deployed production rules currently allow only customer identity fields.
+ // They do not permit balances or customerAccountEntries, so never expose a
+ // write-capable candidate account UI against production Firestore.
+ target.innerHTML='<section class="panel"><h2>حسابات الزبائن الآجلة</h2><p class="muted">هذه الشاشة غير مفعّلة حالياً على قاعدة الإنتاج. قواعد Firestore المنشورة تسمح ببيانات تعريف الزبون فقط، ولا تسمح بدفتر الأرصدة أو قيود الفواتير والدفعات.</p><p class="muted">لن يتم إنشاء حساب أو تعديل رصيد أو إرسال أي كتابة من هذه الشاشة قبل اعتماد مخطط دفتر الحسابات وقواعده واختباره.</p></section>';
+ return;
+ var firebase=root.KHUSHFA_FIREBASE||{},module=root.KHUSHFA_STORES_CUSTOMER_ACCOUNTS;
  var service=module.createStoresCustomerAccountService(firebase.firestoreApi,firebase.db,firebase.managerSession);
  target.innerHTML='<section class="panel"><h2>حسابات الزبائن الآجلة</h2><p class="muted">إدارة الحسابات الجديدة فقط. لا توجد فواتير أو أرصدة قديمة مستوردة.</p><form id="customer-account-create"><div class="grid"><div><label>اسم الزبون</label><input name="name" maxlength="120" required></div><div><label>رقم الهاتف</label><input name="phone" maxlength="40"></div><div><label>الرصيد الافتتاحي بالدولار</label><input name="openingBalance" type="number" min="0" step=".01" value="0" required></div></div><div class="actions"><button class="btn" type="submit">إنشاء حساب جديد</button></div></form><div id="customer-account-status" class="muted" role="status" aria-live="polite"></div></section><section class="panel" style="margin-top:12px"><h3>الحسابات النشطة</h3><div id="customer-account-list" class="cards"></div></section>';
  var status=target.querySelector("#customer-account-status"),list=target.querySelector("#customer-account-list");
