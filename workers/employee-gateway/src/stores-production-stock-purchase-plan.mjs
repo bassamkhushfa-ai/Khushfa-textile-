@@ -42,7 +42,6 @@ export function planProductionStockPurchase({ purchaseId, supplier = "", date, l
     const exists = line?.rollExists === true;
     const currentAvailable = Number(line?.currentAvailable ?? 0);
     if (!Number.isFinite(currentAvailable) || currentAvailable < 0) fail("invalid_current_roll_balance");
-    if (exists && currentAvailable <= 0) fail("depleted_roll_cannot_be_replenished");
     if (!exists && currentAvailable !== 0) fail("new_roll_must_start_at_zero");
     if (exists && String(line?.currentWarehouse ?? "") !== warehouse) fail("purchase_warehouse_mismatch");
 
