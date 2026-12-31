@@ -39,7 +39,7 @@
     return {app:app,body:body};
   }
   function home(){
-    var v=build('<div class="panel"><h2>مرحباً بك</h2><p class="muted">بداية جديدة دون استيراد فواتير أو أرصدة أو حركات مخزون قديمة.</p></div><div class="cards" style="margin-top:12px"><button class="card" data-page="curtain"><span>🪟</span><b>الستائر القماشية</b><small>حساب متعدد الغرف والنوافذ مع تفاصيل القماش والبطانة والمخمل والسيخ والتكلفة.</small></button><button class="card" data-page="roller"><span>▤</span><b>ستائر الرول</b><small>حساب مساحة القطع والحد الأدنى للمساحة والتكلفة.</small></button><button class="card" data-page="sales"><span>🧾</span><b>المبيعات</b><small>فاتورة جديدة مع اختيار رقم الرول يدوياً وحفظ ذري.</small></button><button class="card" data-page="catalog"><span>▦</span><b>المجموعات والمواد</b><small>بطاقات المجموعات ثم بطاقات المواد التابعة لكل مجموعة.</small></button><button class="card" data-page="stocktake"><span>▤</span><b>الجرد الافتتاحي</b><small>إدخال رولات الجرد الجديد وإنشاء أرصدة البداية دون استيراد المخزون القديم.</small></button><button class="card" data-page="purchase"><span>＋</span><b>إدخال مشتريات المخزون</b><small>إضافة رول جديد أو زيادة كمية رول قائم مع حفظ تكلفة الشراء.</small></button></div>');
+    var v=build('<div class="panel"><h2>مرحباً بك</h2><p class="muted">بداية جديدة دون استيراد فواتير أو أرصدة أو حركات مخزون قديمة.</p></div><div class="cards" style="margin-top:12px"><button class="card" data-page="curtain"><span>🪟</span><b>الستائر القماشية</b><small>حساب متعدد الغرف والنوافذ مع تفاصيل القماش والبطانة والمخمل والسيخ والتكلفة.</small></button><button class="card" data-page="roller"><span>▤</span><b>ستائر الرول</b><small>حساب مساحة القطع والحد الأدنى للمساحة والتكلفة.</small></button><button class="card" data-page="sales"><span>🧾</span><b>المبيعات</b><small>فاتورة جديدة مع اختيار رقم الرول يدوياً وحفظ ذري.</small></button><button class="card" data-page="catalog"><span>▦</span><b>المجموعات والمواد</b><small>بطاقات المجموعات ثم بطاقات المواد التابعة لكل مجموعة.</small></button><button class="card" data-page="stocktake"><span>▤</span><b>الجرد الافتتاحي</b><small>إدخال رولات الجرد الجديد وإنشاء أرصدة البداية دون استيراد المخزون القديم.</small></button><button class="card" data-page="purchase"><span>＋</span><b>إدخال مشتريات المخزون</b><small>إضافة رول جديد أو زيادة كمية رول قائم مع حفظ تكلفة الشراء.</small></button><button class="card" data-page="customer-accounts"><span>👤</span><b>حسابات الزبائن</b><small>إنشاء الحسابات وتعديل بياناتها وأرشفة الحسابات المسددة.</small></button></div>');
     v.body.querySelectorAll("[data-page]").forEach(function(b){b.onclick=function(){page=b.getAttribute("data-page");if(page==="roller")rollerSavedResult=null;render();};});
 
   }
@@ -297,6 +297,12 @@
       }finally{button.disabled=false;}
     };
   }
+  function customerAccounts(){
+    var v=build('<div id="manager-customer-accounts"></div>');
+    var target=v.body.querySelector("#manager-customer-accounts");
+    if(!root.KHUSHFA_MANAGER_CUSTOMER_ACCOUNTS||typeof root.KHUSHFA_MANAGER_CUSTOMER_ACCOUNTS.render!=="function"){target.textContent="واجهة حسابات الزبائن غير جاهزة. أعد تحميل التطبيق.";return;}
+    root.KHUSHFA_MANAGER_CUSTOMER_ACCOUNTS.render(target);
+  }
   function sales(){
     var v=build('<div id="manager-sales-container"></div>');
     var target=v.body.querySelector("#manager-sales-container");
@@ -309,7 +315,7 @@
       root.KHUSHFA_MANAGER_PRICE_RECONCILIATION.render(target);
     }
   }
-  function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else if(page==="stocktake")stocktake();else if(page==="catalog")catalog();else if(page==="purchase")purchase();else if(page==="sales")sales();else home();}
+  function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else if(page==="stocktake")stocktake();else if(page==="catalog")catalog();else if(page==="purchase")purchase();else if(page==="sales")sales();else if(page==="customer-accounts")customerAccounts();else home();}
   root.KhushfaManagerApp=Object.freeze({render:render,calculations:U,rollerProducts:ROLLER_PRODUCTS});
   render();
 })(window);
