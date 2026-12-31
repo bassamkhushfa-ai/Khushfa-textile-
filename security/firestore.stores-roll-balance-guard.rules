@@ -1,0 +1,114 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function verified() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+    function memberPath(storeId, uid) {
+      return /databases/$(database)/documents/stores/$(storeId)/members/$(uid);
+    }
+    function activeMember(storeId) {
+      let path = memberPath(storeId, request.auth.uid);
+      return verified() && exists(path)
+        && get(path).data.uid == request.auth.uid
+        && get(path).data.email == request.auth.token.email
+        && get(path).data.active == true;
+    }
+    function manager(storeId) {
+      let path = memberPath(storeId, request.auth.uid);
+      return activeMember(storeId) && get(path).data.role == 'manager';
+    }
+    function rollPath(storeId, materialId, rollId) {
+      return /databases/$(database)/documents/stores/$(storeId)/inventory/$(materialId)/rolls/$(rollId);
+    }
+    function movementPath(storeId, movementId) {
+      return /databases/$(database)/documents/stores/$(storeId)/movements/$(movementId);
+    }
+    function validMovementForRoll(storeId, materialId, rollId) {
+      let movementId = request.resource.data.lastMovementId;
+      let path = movementPath(storeId, movementId);
+      let movement = getAfter(path).data;
+      return movementId is string && movementId.size() > 0
+        && existsAfter(path)
+        && movement.id == movementId
+        && movement.mid == materialId
+        && movement.rid == rollId
+        && movement.t in ['in', 'out', 'adj']
+        && movement.q is number && movement.q != 0
+        && (movement.t == 'out' ? movement.q > 0 : true)
+        && request.resource.data.available
+          == resource.data.available + (movement.t == 'out' ? -movement.q : movement.q)
+        && request.resource.data.revision == resource.data.revision + 1;
+    }
+
+    match /stores/{storeId}/members/{memberUid} {
+      allow get, list: if verified() && (
+        request.auth.uid == memberUid || manager(storeId)
+      );
+      allow write: if false;
+    }
+
+    match /stores/{storeId}/inventory/{materialId} {
+      allow get, list: if manager(storeId);
+      allow write: if false;
+    }
+
+    match /stores/{storeId}/inventory/{materialId}/rolls/{rollId} {
+      allow get, list: if activeMember(storeId);
+      allow create: if manager(storeId)
+        && request.resource.data.keys().hasAll([
+          'id', 'name', 'open', 'warehouse', 'available', 'revision', 'lastMovementId'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'id', 'name', 'open', 'warehouse', 'available', 'revision', 'lastMovementId'
+        ])
+        && request.resource.data.id == rollId
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.open is number
+        && request.resource.data.open > 0
+        && request.resource.data.available == request.resource.data.open
+        && request.resource.data.revision == 1
+        && request.resource.data.lastMovementId == ''
+        && request.resource.data.warehouse in [null, '1', '2', '3'];
+      allow update: if manager(storeId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['available', 'revision', 'lastMovementId'])
+        && request.resource.data.available is number
+        && request.resource.data.available >= 0
+        && request.resource.data.revision is int
+        && validMovementForRoll(storeId, materialId, rollId);
+      allow delete: if false;
+    }
+
+    match /stores/{storeId}/movements/{movementId} {
+      allow get, list: if activeMember(storeId);
+      allow create: if manager(storeId)
+        && request.resource.data.keys().hasAll(['id', 'mid', 'rid', 't', 'q', 'ts', 'd'])
+        && request.resource.data.keys().hasOnly(['id', 'mid', 'rid', 't', 'q', 'ts', 'd'])
+        && request.resource.data.id == movementId
+        && request.resource.data.mid is string
+        && request.resource.data.rid is string
+        && request.resource.data.t in ['in', 'out', 'adj']
+        && request.resource.data.q is number
+        && request.resource.data.q != 0
+        && (request.resource.data.t == 'out' ? request.resource.data.q > 0 : true)
+        && request.resource.data.ts is number
+        && request.resource.data.d is string
+        && request.resource.data.d.size() > 0
+        && exists(rollPath(storeId, request.resource.data.mid, request.resource.data.rid))
+        && getAfter(rollPath(storeId, request.resource.data.mid, request.resource.data.rid)).data.lastMovementId == movementId
+        && getAfter(rollPath(storeId, request.resource.data.mid, request.resource.data.rid)).data.revision
+          == get(rollPath(storeId, request.resource.data.mid, request.resource.data.rid)).data.revision + 1
+        && getAfter(rollPath(storeId, request.resource.data.mid, request.resource.data.rid)).data.available
+          == get(rollPath(storeId, request.resource.data.mid, request.resource.data.rid)).data.available
+            + (request.resource.data.t == 'out' ? -request.resource.data.q : request.resource.data.q);
+      allow update, delete: if false;
+    }
+
+    match /stores/{storeId}/{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
