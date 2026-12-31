@@ -72,6 +72,7 @@
     "test:stores-production-sale-price-edit-firestore": "node --test workers/employee-gateway/test/stores-production-sale-price-edit-firestore.test.mjs",
     "test:stores-production-sale-price-reconciliation": "node --test workers/employee-gateway/test/stores-production-sale-price-reconciliation-firestore.test.mjs",
     "test:stores-production-deployed-opening-stocktake": "node --test workers/employee-gateway/test/stores-production-deployed-opening-stocktake.test.mjs",
+    "test:stores-production-deployed-stock-movements": "node --test workers/employee-gateway/test/stores-production-deployed-stock-movements.test.mjs",
     "test:stores-production-deployed-stock-purchase": "node --test workers/employee-gateway/test/stores-production-deployed-stock-purchase.test.mjs"
   },
   "devDependencies": {
