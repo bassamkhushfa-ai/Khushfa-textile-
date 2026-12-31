@@ -106,10 +106,11 @@ test("void entry reverses only the outstanding amount; restore adds it back", ()
   assert.equal(voidEntry.entryDocument.balance, 25.5);
 
   const restoreEntry = planStoresCustomerAccountInvoiceEntry({
-    account, entryId: "entry-restore-1", saleId: "sale-100",
+    account: { ...account, ...voidEntry.accountUpdate },
+    entryId: "entry-restore-1", saleId: "sale-100",
     type: "invoice-restore", invoiceTotal: 100,
     discountAmount: 10, paidAmount: 20, actorUid: "manager1",
-    createdAt: 400, expectedRevision: 1
+    createdAt: 400, expectedRevision: 3
   });
   assert.equal(restoreEntry.entryDocument.amount, 70);
   assert.equal(restoreEntry.entryDocument.balance, 95.5);
