@@ -22,18 +22,18 @@
     });
   }
   function render(container){
-    var context=root.KHUSHFA_FIREBASE, catalogModule=root.KHUSHFA_STORES_PRODUCTION_INVENTORY_CATALOG_READER, saleModule=root.KHUSHFA_STORES_PRODUCTION_DEPLOYED_SALE, saleReaderModule=root.KHUSHFA_STORES_PRODUCTION_SALE_READER, accountModule=null, priceEditModule=root.KHUSHFA_STORES_PRODUCTION_SALE_PRICE_EDIT;
+    var context=root.KHUSHFA_FIREBASE, catalogModule=root.KHUSHFA_STORES_PRODUCTION_INVENTORY_CATALOG_READER, saleModule=root.KHUSHFA_STORES_PRODUCTION_DEPLOYED_SALE, reversalModule=root.KHUSHFA_STORES_PRODUCTION_DEPLOYED_SALE_REVERSAL, saleReaderModule=root.KHUSHFA_STORES_PRODUCTION_SALE_READER, accountModule=null, priceEditModule=root.KHUSHFA_STORES_PRODUCTION_SALE_PRICE_EDIT;
     if(!container) throw new Error("manager_sales_container_missing");
     container.innerHTML='<section class="panel"><h2>فاتورة مبيع جديدة</h2><p class="muted">اختر المجموعة ثم المادة ثم رقم الرول يدوياً. لا يتم توزيع الكمية تلقائياً على رولات أخرى.</p></section>'+
       '<section class="panel" style="margin-top:12px"><div class="grid"><div><label>نوع البيع</label><select id="ms-kind"><option value="retail">مفرق</option><option value="wholesale">جملة</option></select></div><div><label>اسم الزبون</label><input id="ms-customer" maxlength="120" placeholder="اختياري"></div><div><label>الحسم ($)</label><input id="ms-sale-discount" type="number" min="0" step="0.01" value="0"></div></div><div id="ms-credit-fields" hidden style="margin-top:12px"><label>حساب الزبون الآجل (اختياري)</label><select id="ms-account"><option value="">بيع جملة نقدي — دون ربط بحساب</option></select><button class="btn alt" id="ms-new-account" type="button">+ إضافة حساب زبون</button><div id="ms-new-account-form" hidden><label>اسم الزبون</label><input id="ms-new-account-name" maxlength="120"><label>رقم الهاتف (اختياري)</label><input id="ms-new-account-phone" maxlength="40"><label>الرصيد الافتتاحي بالدولار</label><input id="ms-new-account-opening" type="number" min="0" step="0.01" value="0"><div class="actions"><button class="btn" id="ms-create-account" type="button">حفظ الحساب</button><button class="btn alt" id="ms-cancel-account" type="button">إلغاء</button></div></div><div id="ms-account-create-status" class="muted" role="status" aria-live="polite"></div><div id="ms-account-balance" class="muted" aria-live="polite"></div><div id="ms-account-amounts" class="grid" hidden><div><label>الدفعة المستلمة ($)</label><input id="ms-paid" type="number" min="0" step="0.01" value="0"></div><div><label>الحسم ($)</label><input id="ms-discount" type="number" min="0" step="0.01" value="0"></div></div></div><div id="ms-lines"></div><div class="actions"><button class="btn alt" id="ms-add" type="button">+ إضافة مادة</button><button class="btn" id="ms-submit" type="button">حفظ الفاتورة وخصم المخزون</button></div><div id="ms-status" class="result" role="status">جارٍ تحميل المواد والرولات...</div></section>'+
       '<section class="panel" style="margin-top:12px"><h2>سجل الفواتير</h2><div id="ms-history" class="muted">جارٍ تحميل الفواتير...</div></section>';
     var linesNode=container.querySelector("#ms-lines"), status=container.querySelector("#ms-status"), submit=container.querySelector("#ms-submit"), historyNode=container.querySelector("#ms-history"), creditFields=container.querySelector("#ms-credit-fields"), accountSelect=container.querySelector("#ms-account"), accountBalance=container.querySelector("#ms-account-balance");
     var lines=[{groupId:"",materialId:"",rollId:"",quantity:"",salePrice:""}], catalog={groups:[],materials:[],rollBalances:[]}, accounts=[], historySales=[], activePriceEditSaleId=null, busy=false, historyBusy=false;
-    var ready=context&&context.firestoreApi&&context.db&&context.managerSession&&catalogModule&&saleModule&&saleReaderModule&&priceEditModule&&typeof saleModule.createDeployedSchemaStoresSale==="function"&&typeof saleReaderModule.createProductionStoresSaleReader==="function"&&typeof priceEditModule.createProductionStoresSalePriceEditService==="function";
+    var ready=context&&context.firestoreApi&&context.db&&context.managerSession&&catalogModule&&saleModule&&reversalModule&&saleReaderModule&&priceEditModule&&typeof saleModule.createDeployedSchemaStoresSale==="function"&&typeof reversalModule.createDeployedSchemaSaleReversal==="function"&&typeof saleReaderModule.createProductionStoresSaleReader==="function"&&typeof priceEditModule.createProductionStoresSalePriceEditService==="function";
     if(!ready){status.textContent="خدمة البيع غير جاهزة أو جلسة المدير غير متاحة.";submit.disabled=true;return;}
     var api=context.firestoreApi, session=context.managerSession;
     var catalogService=catalogModule.createProductionStoresInventoryCatalogReader(api,context.db,session);
-    var saleService=saleModule.createDeployedSchemaStoresSale(api,context.db,session);
+    var saleService=Object.assign({},saleModule.createDeployedSchemaStoresSale(api,context.db,session),reversalModule.createDeployedSchemaSaleReversal(api,context.db,session));
     var saleReader=saleReaderModule.createProductionStoresSaleReader(api,context.db,session);
     var accountService={listAccounts:async function(){return [];},createAccount:async function(){throw new Error("customer_account_ledger_not_supported_by_deployed_schema");}};
     var priceEditService=priceEditModule.createProductionStoresSalePriceEditService(api,context.db,session);
@@ -47,7 +47,8 @@
         var saleId=sale.saleId||sale.id;
         var statusLabel=sale.status==="void"?"ملغاة":sale.status==="posted"?"معتمدة":esc(sale.status||"غير معروف");
         var actionButton="";
-        if(sale.status==="posted")actionButton+='<button class="btn alt" type="button" data-ms-edit-prices="'+esc(saleId)+'">'+(activePriceEditSaleId===saleId?"إخفاء تعديل الأسعار":"تعديل الأسعار")+'</button>';
+        if(sale.status==="posted")actionButton+='<button class="btn danger" type="button" data-ms-void="'+esc(saleId)+'">إلغاء الفاتورة</button><button class="btn alt" type="button" data-ms-edit-prices="'+esc(saleId)+'">'+(activePriceEditSaleId===saleId?"إخفاء تعديل الأسعار":"تعديل الأسعار")+'</button>';
+        else if(sale.status==="void")actionButton+='<button class="btn alt" type="button" data-ms-restore="'+esc(saleId)+'">استعادة الفاتورة</button>';
         var lineHtml=activePriceEditSaleId===saleId&&sale.status==="posted"?(sale.lines||[]).map(function(line,index){
           var override=sale.priceOverrides&&sale.priceOverrides[line.lineId];
           var price=override&&Number.isFinite(Number(override.salePrice))?Number(override.salePrice):Number(line.salePrice);
@@ -138,7 +139,7 @@
       historyBusy=true;button.disabled=true;status.textContent=isRestore?"جارٍ استعادة الفاتورة وإعادة خصم المخزون والتكلفة...":"جارٍ إلغاء الفاتورة وإعادة الكمية والتكلفة إلى المخزون...";
       try{
         var result=await saleService[action]({saleId:saleId});
-        status.textContent=isRestore?"تمت استعادة الفاتورة "+result.saleId+" وإعادة خصم "+money(result.deductedQuantity)+" م من المخزون ضمن معاملة واحدة.":"تم إلغاء الفاتورة "+result.saleId+" وإعادة "+money(result.restoredQuantity)+" م إلى المخزون ضمن معاملة واحدة.";
+        status.textContent=isRestore?"تمت استعادة الفاتورة "+result.saleId+" وإعادة خصم "+money(result.quantity)+" م من المخزون ضمن معاملة واحدة.":"تم إلغاء الفاتورة "+result.saleId+" وإعادة "+money(result.quantity)+" م إلى المخزون ضمن معاملة واحدة.";
         catalog=await catalogService.listCatalog();drawLines();await loadHistory();
       }catch(error){status.textContent=(isRestore?"لم تتم استعادة الفاتورة ولم يُنفذ الخصم: ":"لم يتم إلغاء الفاتورة ولم تتغير الأرصدة: ")+(error&&error.code||error&&error.message||"خطأ غير معروف");}
       historyBusy=false;
