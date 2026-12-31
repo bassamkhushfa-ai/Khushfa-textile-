@@ -25,12 +25,14 @@ The development candidate also stores `lastMovementId` to bind each balance upda
 
 - The new service and rules file are isolated development artifacts. The rules file is not referenced by Firebase Hosting or production deployment.
 - The currently supplied production rules still reject `available`, `revision`, and `lastMovementId` on roll documents. No production rules or data were changed.
-- This adapter currently covers opening a roll and applying one stock movement transaction. It does not yet port purchases, sales, void/restore, transfers, or every legacy inventory writer to this nested-roll transaction contract.
+- The guarded adapter now has a development-only purchase transaction service. It reads the purchase ID, materials, rolls and private cost balances before writing; then atomically writes the purchase, inbound movement(s), guarded roll balance(s), and manager-private weighted-average cost(s). A newly purchased roll is created with `open = 0`, `available = purchased quantity`, `revision = 1`, and its inbound movement ID; this prevents counting the purchase twice.
+- The purchase service rejects duplicate purchase IDs/movement IDs, missing materials, warehouse mismatch, malformed roll state, and any mismatch between current available quantity and private cost quantity. Existing-roll replenishment applies the approved weighted-average method.
+- This adapter still does not port sales, void/restore, transfers, or every legacy inventory writer to this nested-roll transaction contract.
 - The existing sale/purchase services still use candidate collections such as `rollBalances` and `stockMovements`; do not enable them against production on the strength of these tests.
 - Historical invoices, balances, purchases, and movements are not imported. The approved workflow remains a fresh manual stocktake.
 
 ## Emulator test coverage
 
-`tests/stores-roll-balance-guard.rules.test.mjs` verifies opening quantity initialization, inbound/outbound/signed adjustment, immutable movements, authorization, tamper rejection, insufficient stock, and concurrent withdrawals.
+`tests/stores-roll-balance-guard.rules.test.mjs` verifies opening quantity initialization, inbound/outbound/signed adjustment, immutable movements, authorization, tamper rejection, insufficient stock, concurrent withdrawals, new-roll purchase creation, existing-roll replenishment, and private-cost access restrictions. `workers/employee-gateway/test/stores-production-stock-purchase.test.mjs` verifies the purchase transaction adapter and weighted-average calculations with a transaction harness.
 
 The emulator rules are a focused proposal for this contract, not a verbatim copy of the complete production ruleset. Before any production change, reconcile this delta against the full deployed rules and test all existing membership, catalog, sales, account, and finance permissions.
