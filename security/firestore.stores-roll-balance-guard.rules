@@ -171,7 +171,7 @@ service cloud.firestore {
         && (!('disc' in request.resource.data) || request.resource.data.disc is number)
         && (!('void' in request.resource.data) || request.resource.data.void is bool);
     }
-    function validSaleLine(saleId) {
+    function validSaleLine(storeId, saleId) {
       let parent = /databases/$(database)/documents/stores/$(storeId)/sales/$(saleId);
       return existsAfter(parent)
         && request.resource.data.keys().hasAll(['name', 'q', 'p'])
@@ -196,7 +196,7 @@ service cloud.firestore {
 
       match /lines/{lineId} {
         allow get, list: if activeMember(storeId);
-        allow create: if manager(storeId) && validSaleLine(saleId);
+        allow create: if manager(storeId) && validSaleLine(storeId, saleId);
         allow update, delete: if false;
       }
     }
