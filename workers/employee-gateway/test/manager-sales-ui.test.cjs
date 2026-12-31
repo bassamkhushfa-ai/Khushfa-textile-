@@ -67,3 +67,11 @@ test("rejects inactive groups and invalid quantity or price", () => {
     quantity: 1, salePrice: 0
   }], catalog), /invalid_sale_price/);
 });
+
+
+test("manager invoice history exposes deployed-schema void and restore actions", () => {
+  assert.match(source, /KHUSHFA_STORES_PRODUCTION_DEPLOYED_SALE_REVERSAL/);
+  assert.match(source, /data-ms-void=/);
+  assert.match(source, /data-ms-restore=/);
+  assert.match(source, /createDeployedSchemaSaleReversal/);
+});
