@@ -115,6 +115,9 @@ const { chromium } = require("playwright");
 
   await page.locator("#purchase-roll").fill("roll-new");
   await page.locator("#purchase-roll-name").fill("رول جديد");
+  await page.locator("#purchase-quantity").fill("5");
+  await page.locator("#purchase-unit-cost").fill("2.75");
+  await page.locator("#purchase-warehouse").selectOption("2");
   // An unknown roll must not be created without explicit confirmation.
   await page.locator("#purchase-save").click();
   await page.waitForTimeout(100);
