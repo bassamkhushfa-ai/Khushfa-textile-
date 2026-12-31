@@ -326,6 +326,8 @@ jobs:
         run: npm run test:stores-production-stock-schema
       - name: Run production-native opening stocktake transaction tests
         run: npm run test:stores-production-opening-stocktake
+      - name: Run production-schema weighted average purchase planner tests
+        run: npm run test:stores-production-stock-purchase-plan
       - name: Install Chromium for manager measurement browser test
         run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - name: Test manager sales screen in Chromium with in-memory catalog and sale service
