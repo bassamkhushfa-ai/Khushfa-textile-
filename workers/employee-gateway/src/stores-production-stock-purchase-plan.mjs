@@ -52,7 +52,13 @@ export function planProductionStockPurchase({ purchaseId, supplier = "", date, l
       if (!currentCost || Number(currentCost.quantity) !== round2(currentAvailable)) {
         fail("purchase_cost_balance_mismatch");
       }
-      nextCost = planWeightedAveragePurchase(currentCost, { quantity, unitCost });
+      if (Number(currentCost.quantity) === 0 && Number(currentCost.remainingCostValue) === 0 &&
+          Number.isSafeInteger(currentCost.revision) && currentCost.revision >= 1) {
+        const openingCost = planOpeningRollCost({ quantity, unitCost });
+        nextCost = Object.freeze({ ...openingCost, revision: currentCost.revision + 1 });
+      } else {
+        nextCost = planWeightedAveragePurchase(currentCost, { quantity, unitCost });
+      }
     } else {
       nextCost = planOpeningRollCost({ quantity, unitCost });
       newRolls.push(Object.freeze({
