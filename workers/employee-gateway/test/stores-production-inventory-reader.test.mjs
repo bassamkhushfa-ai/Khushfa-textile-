@@ -8,6 +8,7 @@ const session = {
 };
 const inventoryPath = "stores/store-1/inventory";
 const rollsPath = materialId => inventoryPath + "/" + materialId + "/rolls";
+const movementsPath = "stores/store-1/movements";
 
 function harness() {
   const collections = new Map([
@@ -19,7 +20,10 @@ function harness() {
       { id: "r2", data: () => ({ id: "r2", name: "لفة ثانية", open: 8, available: 5.5, revision: 3, warehouse: "2", lastMovementId: "r2__r3" }) },
       { id: "r1", data: () => ({ id: "r1", name: "لفة أولى", open: 10, available: 10, revision: 1, warehouse: "1" }) }
     ]],
-    [rollsPath("m2"), []]
+    [rollsPath("m2"), []],
+    [movementsPath, [
+      { id: "r2__r2", data: () => ({ id: "r2__r2", mid: "m1", rid: "r2", t: "out", q: 2.5 }) }
+    ]]
   ]);
   return {
     api: {
@@ -68,5 +72,42 @@ test("requires a verified manager session", () => {
   assert.throws(
     () => createProductionStoresInventoryReader(h.api, {}, { ...session, emailVerified: false }),
     { code: "verified_active_store_manager_required" }
+  );
+});
+
+test("derives legacy-compatible current balance from opening quantity and signed movements", async () => {
+  const api = {
+    collection: (_db, ...parts) => parts.join("/"),
+    getDocs: async path => {
+      if (path === inventoryPath) return { docs: [
+        { id: "m1", data: () => ({ id: "m1", name: "مادة" }) }
+      ] };
+      if (path === movementsPath) return { docs: [
+        { id: "in-1", data: () => ({ id: "in-1", mid: "m1", rid: "r1", t: "in", q: 4 }) },
+        { id: "out-1", data: () => ({ id: "out-1", mid: "m1", rid: "r1", t: "out", q: 3 }) },
+        { id: "adj-1", data: () => ({ id: "adj-1", mid: "m1", rid: "r1", t: "adj", q: -1 }) }
+      ] };
+      return { docs: [
+        { id: "r1", data: () => ({ id: "r1", name: "لفة", open: 10, warehouse: "3" }) }
+      ] };
+    }
+  };
+  const rows = await createProductionStoresInventoryReader(api, {}, session).listInventory();
+  assert.equal(rows[0].rolls[0].available, 10);
+  assert.equal(rows[0].rolls[0].revision, null);
+  assert.equal(rows[0].rolls[0].balanceSource, "opening-plus-movements");
+});
+
+test("rejects guarded balances that disagree with the movement ledger", async () => {
+  const api = {
+    collection: (_db, ...parts) => parts.join("/"),
+    getDocs: async path => ({ docs: path === inventoryPath
+      ? [{ id: "m1", data: () => ({ id: "m1", name: "مادة" }) }]
+      : path === movementsPath ? []
+      : [{ id: "r1", data: () => ({ id: "r1", name: "لفة", open: 10, available: 8, revision: 2 }) }] })
+  };
+  await assert.rejects(
+    createProductionStoresInventoryReader(api, {}, session).listInventory(),
+    { code: "store_roll_balance_history_mismatch" }
   );
 });
