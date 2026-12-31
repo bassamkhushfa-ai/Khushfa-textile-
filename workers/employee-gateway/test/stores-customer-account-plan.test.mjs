@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   planStoresCustomerAccountCreate,
   planStoresCustomerAccountBalanceChange,
-  planStoresCustomerAccountInvoiceDelta
+  planStoresCustomerAccountInvoiceDelta,
+  planStoresCustomerAccountInvoiceEntry
 } from "../src/stores-customer-account-plan.mjs";
 
 const account = planStoresCustomerAccountCreate({
@@ -73,4 +74,56 @@ test("fails closed for missing identity, invalid amounts and malformed account",
   assert.throws(() => planStoresCustomerAccountInvoiceDelta({
     account, invoiceId: "sale_1", previousOutstanding: -1, nextOutstanding: 2
   }), { code: "invalid_previous_invoice_outstanding" });
+});
+
+
+test("invoice ledger entry increases account balance by net outstanding", () => {
+  const result = planStoresCustomerAccountInvoiceEntry({
+    account, entryId: "entry-invoice-1", saleId: "sale-100",
+    invoiceTotal: 100, discountAmount: 10, paidAmount: 20,
+    actorUid: "manager1", createdAt: 200, expectedRevision: 1
+  });
+  assert.deepEqual(result.entryDocument, {
+    entryId: "entry-invoice-1", accountId: "customer_0001", saleId: "sale-100",
+    type: "invoice", invoiceTotal: 100, discountAmount: 10, paidAmount: 20,
+    amount: 70, previousBalance: 25.5, balance: 95.5,
+    previousRevision: 1, revision: 2, createdAt: 200, createdBy: "manager1"
+  });
+  assert.deepEqual(result.accountUpdate, {
+    balance: 95.5, revision: 2, updatedAt: 200,
+    updatedBy: "manager1", lastEntryId: "entry-invoice-1"
+  });
+});
+
+test("void entry reverses only the outstanding amount; restore adds it back", () => {
+  const voidEntry = planStoresCustomerAccountInvoiceEntry({
+    account: { ...account, balance: 95.5 }, entryId: "entry-void-1",
+    saleId: "sale-100", type: "invoice-void", invoiceTotal: 100,
+    discountAmount: 10, paidAmount: 20, actorUid: "manager1",
+    createdAt: 300, expectedRevision: 2
+  });
+  assert.equal(voidEntry.entryDocument.amount, -70);
+  assert.equal(voidEntry.entryDocument.balance, 25.5);
+
+  const restoreEntry = planStoresCustomerAccountInvoiceEntry({
+    account, entryId: "entry-restore-1", saleId: "sale-100",
+    type: "invoice-restore", invoiceTotal: 100,
+    discountAmount: 10, paidAmount: 20, actorUid: "manager1",
+    createdAt: 400, expectedRevision: 1
+  });
+  assert.equal(restoreEntry.entryDocument.amount, 70);
+  assert.equal(restoreEntry.entryDocument.balance, 95.5);
+});
+
+test("invoice ledger planner rejects unsupported payment type and fully settled invoices", () => {
+  const input = {
+    account, entryId: "entry-1", saleId: "sale-1",
+    invoiceTotal: 10, actorUid: "manager1", createdAt: 10
+  };
+  assert.throws(() => planStoresCustomerAccountInvoiceEntry({
+    ...input, type: "payment"
+  }), { code: "invalid_customer_account_entry_type" });
+  assert.throws(() => planStoresCustomerAccountInvoiceEntry({
+    ...input, discountAmount: 5, paidAmount: 5
+  }), { code: "customer_account_invoice_has_no_outstanding" });
 });
