@@ -12,6 +12,8 @@ const { chromium } = require("playwright");
   await page.setContent('<!doctype html><html lang="ar"><meta charset="utf-8"><body><main id="khushfaApp"></main></body></html>');
   await page.evaluate(() => {
     window.__purchaseCalls = [];
+    window.__movementCalls = [];
+    window.__transferCalls = [];
     window.KHUSHFA_FIREBASE = {
       firestoreApi: {}, db: {},
       managerSession: { uid: "manager-1", storeId: "store-1", role: "manager", emailVerified: true, email: "manager@example.test" }
@@ -24,12 +26,31 @@ const { chromium } = require("playwright");
         }
       })
     };
+    window.KHUSHFA_STORES_PRODUCTION_DEPLOYED_STOCK_MOVEMENTS = {
+      createDeployedSchemaStockMovements: () => ({
+        postMovement: async args => {
+          window.__movementCalls.push(args);
+          return { available: args.type === "out" ? 10 : 14 };
+        }
+      })
+    };
+    window.KHUSHFA_STORES_PRODUCTION_DEPLOYED_WAREHOUSE_TRANSFER = {
+      createDeployedSchemaWarehouseTransfer: () => ({
+        transfer: async args => {
+          window.__transferCalls.push(args);
+          return { from: { available: 7 }, to: { available: 13 } };
+        }
+      })
+    };
     window.KHUSHFA_STORES_PRODUCTION_INVENTORY_CATALOG_READER = {
       createProductionStoresInventoryCatalogReader: () => ({
         listCatalog: async () => ({
           materials: [{
             materialId: "mat-1", groupName: "بالمن", name: "بالمن", number: "1",
-            rolls: [{ rollId: "roll-1", name: "الرول القائم", warehouse: "1", available: 12 }]
+            rolls: [
+              { rollId: "roll-1", name: "الرول القائم", warehouse: "1", available: 12 },
+              { rollId: "roll-2", name: "رول المستودع الثاني", warehouse: "2", available: 8 }
+            ]
           }]
         })
       })
@@ -112,10 +133,48 @@ const { chromium } = require("playwright");
   assert.equal(purchaseCall.lines[0].quantity, 5);
   assert.equal(purchaseCall.lines[0].unitCost, 2.75);
 
+  // Manager manual movement requires explicit cost for positive stock-in.
+  await page.getByRole("button", { name: "الرئيسية" }).click();
+  await page.locator('button[data-page="movements"]').click();
+  await page.waitForFunction(() => document.querySelector('#movement-material option[value="mat-1"]'));
+  await page.locator("#movement-material").selectOption("mat-1");
+  await page.locator("#movement-roll").selectOption("roll-1");
+  await page.locator("#movement-type").selectOption("in");
+  await page.locator("#movement-quantity").fill("2");
+  await page.locator("#movement-save").click();
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => window.__movementCalls.length), 0);
+  assert.match(await page.locator("#movement-status").textContent(), /تكلفة متر مؤكدة/);
+  await page.locator("#movement-unit-cost").fill("2.5");
+  await page.locator("#movement-save").click();
+  await page.waitForFunction(() => window.__movementCalls.length === 1);
+  const movementCall = await page.evaluate(() => window.__movementCalls[0]);
+  assert.equal(movementCall.materialId, "mat-1");
+  assert.equal(movementCall.rollId, "roll-1");
+  assert.equal(movementCall.type, "in");
+  assert.equal(movementCall.quantity, 2);
+  assert.equal(movementCall.unitCost, 2.5);
+
+  // Transfer requires two distinct rolls in different warehouses.
+  await page.getByRole("button", { name: "الرئيسية" }).click();
+  await page.locator('button[data-page="transfer"]').click();
+  await page.waitForFunction(() => document.querySelector('#transfer-material option[value="mat-1"]'));
+  await page.locator("#transfer-material").selectOption("mat-1");
+  await page.locator("#transfer-from").selectOption("roll-1");
+  await page.locator("#transfer-to").selectOption("roll-2");
+  await page.locator("#transfer-quantity").fill("3");
+  await page.locator("#transfer-save").click();
+  await page.waitForFunction(() => window.__transferCalls.length === 1);
+  const transferCall = await page.evaluate(() => window.__transferCalls[0]);
+  assert.equal(transferCall.materialId, "mat-1");
+  assert.equal(transferCall.fromRollId, "roll-1");
+  assert.equal(transferCall.toRollId, "roll-2");
+  assert.equal(transferCall.quantity, 3);
+
   // Responsive regression: exercise manager screens at phone and desktop widths.
   for (const viewport of [{ width: 390, height: 844, label: "mobile" }, { width: 1440, height: 900, label: "desktop" }]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    for (const screen of ["curtain", "roller", "purchase"]) {
+    for (const screen of ["curtain", "roller", "purchase", "movements", "transfer"]) {
       await page.locator('button[data-page="' + screen + '"]').click();
       const layout = await page.evaluate(() => ({
         viewport: document.documentElement.clientWidth,
@@ -138,6 +197,7 @@ const { chromium } = require("playwright");
   console.log("PASS: roller calculation without persistence");
   console.log("PASS: curtain calculation without persistence");
   console.log("PASS: manager purchase UI existing and new roll flows");
+  console.log("PASS: manager manual movement and warehouse transfer UI flows");
   } finally {
     await browser.close();
   }
