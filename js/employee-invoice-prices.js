@@ -23,17 +23,17 @@
     var app = document.getElementById("khEmployeeApp");
     if (!app || !context || !context.firestoreApi || !context.db || !session ||
         session.role !== "employee" || !session.storeId || session.emailVerified !== true ||
-        !module || typeof module.createStoresSalePriceEditService !== "function") {
+        !module || typeof module.createProductionStoresSalePriceEditService !== "function") {
       throw new Error("employee_invoice_price_edit_context_missing");
     }
     var api = context.firestoreApi;
-    var service = module.createStoresSalePriceEditService(api, context.db, session);
+    var service = module.createProductionStoresSalePriceEditService(api, context.db, session);
     var section = document.createElement("section");
     section.id = "khEmployeeInvoicePrices";
     section.style.cssText = "background:#fff;border:1px solid #dce3eb;border-radius:12px;padding:14px;margin:14px 0";
     section.innerHTML =
       '<h2 style="font-size:17px;margin:0 0 8px">فواتير المبيعات المحفوظة</h2>' +
-      '<p style="font-size:13px;color:#64748b;margin:0 0 10px">يمكنك تعديل سعر أي سطر في الفاتورة المعتمدة. التعديل لا يغيّر الكمية أو الرول أو المخزون.</p>' +
+      '<p style="font-size:13px;color:#64748b;margin:0 0 10px">يمكنك تعديل سعر السطر في الفاتورة المعتمدة. يُسجل التعديل فوراً، ثم يراجع المدير أثره على الأرباح. لا تظهر هنا أسعار الشراء أو الأرباح.</p>' +
       '<p id="khEmployeeInvoicesStatus" role="status" style="font-size:13px;color:#64748b">جارٍ تحميل الفواتير...</p>' +
       '<div id="khEmployeeInvoicesList" style="display:grid;gap:10px"></div>';
     app.appendChild(section);
@@ -93,17 +93,57 @@
     async function load() {
       status.textContent = "جارٍ تحميل الفواتير...";
       try {
-        var snapshot = await api.getDocs(api.collection(context.db, "stores", session.storeId, "sales"));
-        sales = snapshot.docs.map(function (entry) {
-          return Object.assign({ id: entry.id }, entry.data());
-        }).filter(function (sale) { return sale.status === "posted" || sale.status === "void"; });
-        sales.sort(function (a, b) {
-          var av = a.createdAt && a.createdAt.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt || 0).getTime();
-          var bv = b.createdAt && b.createdAt.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt || 0).getTime();
-          return bv - av;
-        });
-        sales = sales.slice(0, 50);
-        status.textContent = sales.length ? "الفواتير المعتمدة ظاهرة أدناه. لا تظهر هنا أسعار الشراء أو الأرباح." : "لا توجد فواتير محفوظة.";
+        var salesSnapshot = await api.getDocs(api.collection(context.db, "stores", session.storeId, "sales"));
+        var loaded = await Promise.all(salesSnapshot.docs.map(async function (entry) {
+          var header = entry.data() || {};
+          var saleId = entry.id;
+          var lineSnapshot = await api.getDocs(api.collection(
+            context.db, "stores", session.storeId, "sales", saleId, "lines"
+          ));
+          var lineRows = lineSnapshot.docs.map(function (lineDoc) {
+            var raw = lineDoc.data() || {};
+            var quantity = Number(raw.q);
+            var price = Number(raw.p);
+            if (!Number.isFinite(quantity) || quantity <= 0 ||
+                !Number.isFinite(price) || price < 0) {
+              throw new Error("invalid_store_sale_line");
+            }
+            return {
+              lineId: lineDoc.id,
+              materialId: raw.mid == null ? "" : String(raw.mid),
+              rollId: raw.rid == null ? "" : String(raw.rid),
+              quantity: quantity,
+              salePrice: price,
+              lineTotal: Math.round((quantity * price + Number.EPSILON) * 100) / 100
+            };
+          }).sort(function (a, b) {
+            return a.lineId.localeCompare(b.lineId, undefined, { numeric: true });
+          });
+          var total = Math.round((lineRows.reduce(function (sum, line) {
+            return sum + line.lineTotal;
+          }, 0) + Number.EPSILON) * 100) / 100;
+          return {
+            id: saleId,
+            saleId: saleId,
+            status: header.void === true ? "void" : "posted",
+            kind: String(header.kind || header.type || "retail"),
+            customerName: String(header.cust || ""),
+            createdAt: Number(header.ts || 0),
+            currency: String(header.currency || "USD"),
+            discount: Number(header.disc || 0),
+            total: total,
+            netTotal: Math.round((total - Number(header.disc || 0) + Number.EPSILON) * 100) / 100,
+            lines: lineRows
+          };
+        }));
+        sales = loaded.filter(function (sale) {
+          return sale.status === "posted" || sale.status === "void";
+        }).sort(function (a, b) {
+          return b.createdAt - a.createdAt;
+        }).slice(0, 50);
+        status.textContent = sales.length
+          ? "الفواتير المعتمدة ظاهرة أدناه. تعديلات الأسعار تُسجل للمراجعة المالية من المدير."
+          : "لا توجد فواتير محفوظة.";
         render();
       } catch (error) {
         status.textContent = "تعذر تحميل الفواتير: " + (error && (error.code || error.message) || "خطأ");
@@ -133,16 +173,15 @@
         return;
       }
       busy = true;
-      status.textContent = "جارٍ حفظ تعديل السعر وتحديث حساب الزبون إن وجد...";
+      status.textContent = "جارٍ حفظ تعديل السعر وتسجيله للمراجعة المالية...";
       try {
         var result = await service.editInvoiceLinePrice({
           saleId: saleId, priceEditId: createEditId(), lineIndex: lineIndex,
           newPrice: newPrice, createdAt: Date.now()
         });
         activeEdit = null;
-        var successMessage = "تم تعديل السعر. إجمالي الفاتورة الجديد: " + money(result.total) +
-          " $." + (result.outstandingAmount == null ? "" :
-            " المتبقي على حساب الزبون: " + money(result.outstandingAmount) + " $.");
+        var successMessage = "تم تعديل السعر وتسجيله. إجمالي الفاتورة الجديد: " +
+          money(result.total) + " $. ستظهر التسوية المالية للمدير للمراجعة.";
         await load();
         status.textContent = successMessage;
       } catch (error) {
