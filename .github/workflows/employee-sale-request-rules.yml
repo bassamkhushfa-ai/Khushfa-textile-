@@ -9,6 +9,8 @@ on:
       - "firebase.stores-roll-balance-guard.test.json"
       - "workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs"
       - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
+      - "workers/employee-gateway/src/stores-production-deployed-stock-purchase.mjs"
+      - "workers/employee-gateway/test/stores-production-deployed-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/stores-production-stock-purchase-plan.mjs"
       - "workers/employee-gateway/test/stores-production-stock-purchase-plan.test.mjs"
       - "workers/employee-gateway/src/stores-production-sale.mjs"
@@ -48,6 +50,8 @@ on:
       - "workers/employee-gateway/src/stores-production-opening-stocktake.mjs"
       - "workers/employee-gateway/test/stores-production-opening-stocktake.test.mjs"
       - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
+      - "workers/employee-gateway/src/stores-production-deployed-stock-purchase.mjs"
+      - "workers/employee-gateway/test/stores-production-deployed-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/stores-production-stock-purchase-plan.mjs"
       - "workers/employee-gateway/test/stores-production-stock-purchase-plan.test.mjs"
       - "workers/employee-gateway/test/stores-production-stock-purchase.test.mjs"
@@ -222,6 +226,8 @@ on:
     paths:
       - "security/firestore.stores-roll-balance-guard.rules"
       - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
+      - "workers/employee-gateway/src/stores-production-deployed-stock-purchase.mjs"
+      - "workers/employee-gateway/test/stores-production-deployed-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/stores-production-stock-purchase-plan.mjs"
       - "workers/employee-gateway/test/stores-production-stock-purchase-plan.test.mjs"
       - "workers/employee-gateway/test/stores-production-stock-purchase.test.mjs"
@@ -438,6 +444,8 @@ jobs:
         run: npm run test:stores-production-catalog
       - name: Run production-schema weighted average purchase planner tests
         run: npm run test:stores-production-stock-purchase-plan
+      - name: Run deployed-schema purchase transaction tests
+        run: npm run test:stores-production-deployed-stock-purchase
       - name: Run production-schema roll availability reconciliation tests
         run: npm run test:stores-production-roll-available
       - name: Install Chromium for manager measurement browser test
