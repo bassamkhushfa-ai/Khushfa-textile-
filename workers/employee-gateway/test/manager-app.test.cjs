@@ -52,25 +52,21 @@ test("manager opening stocktake uses the production nested-roll transaction and 
  assert.ok(!startup.includes('await import("../workers/employee-gateway/src/stores-opening-stocktake.mjs")'));
  assert.ok(!app.includes("legacyStock")&&!app.includes("importHistorical"));
 });
-test("manager catalog screen uses production-native group/material writer and reader only",()=>{
+test("manager catalog screen uses the deployed-schema read-only inventory catalog adapter",()=>{
  assert.ok(app.includes('data-page="catalog"'));
  assert.ok(app.includes("function catalog()"));
- assert.ok(app.includes("بطاقات المجموعات"));
- assert.ok(app.includes("مواد مجموعة "));
- assert.ok(app.includes("createProductionStoresCatalog"));
- assert.ok(app.includes("createProductionStoresCatalogReader"));
- assert.ok(app.includes("catalogReader.listCatalog()"));
- assert.ok(app.includes("service.createGroup"));
- assert.ok(app.includes("service.createMaterial"));
- assert.ok(app.includes("المخزون"));
- assert.ok(app.includes("الرولات: "));
+ assert.ok(app.includes("المجموعات الموجودة"));
+ assert.ok(app.includes("مواد المجموعة: "));
+ assert.ok(app.includes("createProductionStoresInventoryCatalogReader"));
+ assert.ok(app.includes("service.listCatalog()"));
+ assert.ok(app.includes("سعر الجملة: "));
  assert.ok(app.includes("المستودع "));
- assert.ok(!app.includes('id="catalog-publish"'));
- assert.ok(!app.includes("publishEmployeeCatalog"));
- assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-catalog.mjs")'));
- assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-catalog-reader.mjs")'));
- assert.ok(app.includes("catalog-material-group"));
+ assert.ok(app.includes("غير متاح"));
+ assert.ok(app.includes("قراءة فقط"));
+ assert.doesNotMatch(app,/service\.createGroup|service\.createMaterial/);
+ assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-inventory-catalog-reader.mjs")'));
 });
+
 test("manager sales navigation mounts the dedicated sales screen",()=>{
  assert.ok(app.includes("function sales()"));
  assert.ok(app.includes("root.KHUSHFA_MANAGER_SALES.render(target)"));

@@ -143,34 +143,50 @@
     app.app.querySelector("#rcalc").onclick=function(){syncRollerInputs();var area=U.rollerFabric(pieces);rollerSavedResult={area:area,value:U.rollerValue(area,rollerPrice),cost:U.rollerCost(area,rollerUnitCost),total:U.rollerTotal(area,rollerPrice,rollerInstall),pieceCount:pieces.length};showRollerResult(rollerSavedResult);};
   }
   function catalog(){
-    var writer=root.KHUSHFA_STORES_PRODUCTION_CATALOG;
-    var reader=root.KHUSHFA_STORES_PRODUCTION_CATALOG_READER;
-    var ready=writer&&typeof writer.createProductionStoresCatalog==="function"&&
-      reader&&typeof reader.createProductionStoresCatalogReader==="function"&&
+    var reader=root.KHUSHFA_STORES_PRODUCTION_INVENTORY_CATALOG_READER;
+    var ready=reader&&typeof reader.createProductionStoresInventoryCatalogReader==="function"&&
       root.KHUSHFA_FIREBASE&&root.KHUSHFA_FIREBASE.managerSession;
-    var v=build('<div class="panel"><h2>المجموعات والمواد</h2><p class="muted">دليل مستقل للمجموعات والمواد. إنشاء البطاقة لا ينشئ مخزوناً؛ أضف الرولات لاحقاً من الجرد الافتتاحي.</p></div>'+
-      (!ready?'<div class="stock-note">خدمة دليل المواد التطويرية غير جاهزة. لم يتم استخدام مسارات الكتالوج القديمة.</div>':'')+
-      '<div class="grid" style="margin-top:12px"><div class="panel"><h3>إضافة مجموعة</h3><label>اسم المجموعة</label><input id="catalog-group-name" maxlength="120" placeholder="مثال: بالمن"><button class="btn" id="catalog-group-add" type="button" style="width:100%;margin-top:10px" '+(!ready?'disabled':'')+'>إنشاء بطاقة المجموعة</button></div>'+
-      '<div class="panel"><h3>إضافة مادة</h3><label>المجموعة</label><select id="catalog-material-group"><option value="">اختر المجموعة</option></select><label style="margin-top:8px">اسم المادة</label><input id="catalog-material-name" maxlength="160" placeholder="مثال: بالمن رقم ١"><div class="grid" style="margin-top:8px"><div><label>رقم المادة</label><input id="catalog-material-number" maxlength="80" placeholder="1"></div><div><label>سعر الجملة ($/م)</label><input id="catalog-wholesale" type="number" min="0.01" step="0.01"></div><div><label>سعر المفرق ($/م)</label><input id="catalog-retail" type="number" min="0.01" step="0.01"></div></div><button class="btn" id="catalog-material-add" type="button" style="width:100%;margin-top:10px" '+(!ready?'disabled':'')+'>إنشاء بطاقة المادة</button></div></div>'+
-      '<div id="catalog-status" class="muted" role="status" aria-live="polite" style="margin:10px 0"></div><h3 style="margin:16px 0 10px">بطاقات المجموعات</h3><div id="catalog-groups" class="cards"></div><div id="catalog-materials"></div>');
+    var v=build('<div class="panel"><h2>المجموعات والمواد</h2><p class="muted">عرض قراءة فقط من مخزون المتجر وفق بنية Firestore المنشورة حالياً. لا يتم إنشاء مجموعات أو مواد من هذه الشاشة.</p></div>'+
+      '<div class="stock-note">ملاحظة توافق: قواعد الإنتاج الحالية لا تسمح بمسارات مستقلة لأسماء المجموعات والمواد. لذلك يظهر معرّف المجموعة المخزّن كما هو، وتظهر الأسعار غير الصالحة على أنها غير متاحة. لم نستخدم مسارات قد تُرفض أو توسّع الصلاحيات.</div>'+
+      (!ready?'<div class="stock-note">قارئ المخزون المتوافق غير جاهز. لم يتم استخدام مسارات الكتالوج التطويرية.</div>':'')+
+      '<div id="catalog-status" class="muted" role="status" aria-live="polite" style="margin:10px 0"></div>'+
+      '<h3 style="margin:16px 0 10px">المجموعات الموجودة</h3><div id="catalog-groups" class="cards"></div><div id="catalog-materials"></div>');
     if(!ready)return;
     var api=root.KHUSHFA_FIREBASE.firestoreApi,db=root.KHUSHFA_FIREBASE.db,session=root.KHUSHFA_FIREBASE.managerSession;
-    var service=writer.createProductionStoresCatalog(api,db,session);
-    var catalogReader=reader.createProductionStoresCatalogReader(api,db,session);
-    var body=v.body,groups=[],materials=[];
-    var status=body.querySelector("#catalog-status");
+    var service=reader.createProductionStoresInventoryCatalogReader(api,db,session);
+    var body=v.body,status=body.querySelector("#catalog-status"),groups=[],materials=[];
+    function price(value){return value==null?"غير متاح":fmt(value)+" $/م";}
     function draw(){
-      var select=body.querySelector("#catalog-material-group");
-      var selected=select.value;
-      select.innerHTML='<option value="">اختر المجموعة</option>'+groups.map(function(g){return '<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>';}).join("");
-      if(groups.some(function(g){return g.id===selected;}))select.value=selected;
       var groupNode=body.querySelector("#catalog-groups");
-      groupNode.innerHTML=groups.map(function(g){var count=materials.filter(function(m){return m.groupId===g.id;}).length;return '<button class="card" type="button" data-catalog-group="'+esc(g.id)+'"><span>▦</span><b>'+esc(g.name)+'</b><small>'+count+' مادة</small></button>';}).join("")||'<div class="panel muted">لا توجد مجموعات بعد. أنشئ أول مجموعة.</div>';
-      body.querySelectorAll("[data-catalog-group]").forEach(function(card){card.onclick=function(){var id=card.getAttribute("data-catalog-group");var group=groups.filter(function(g){return g.id===id;})[0];if(!group)return;var items=materials.filter(function(m){return m.groupId===id;});var target=body.querySelector("#catalog-materials");target.innerHTML='<div class="panel" style="margin-top:14px"><h3>مواد مجموعة '+esc(group.name)+'</h3><div class="cards">'+(items.map(function(m){var rolls=m.rolls||[];var total=rolls.reduce(function(sum,r){return sum+Number(r.available||0);},0);return '<div class="card"><span>▣</span><b>'+esc(m.name)+'</b><small>رقم المادة: '+esc(m.number||"—")+'</small><small>جملة: '+fmt(m.wholesalePrice)+' $ · مفرق: '+fmt(m.retailPrice)+' $</small><small>الرولات: '+rolls.length+' · الإجمالي: '+fmt(total)+' م</small><div class="muted">'+(rolls.map(function(r){return '<small>رول '+esc(r.rollId)+' — '+fmt(r.available)+' م — المستودع '+esc(r.warehouse||"—")+'</small>';}).join(""))+'</div></div>';}).join("")||'<p class="muted">لا توجد مواد ضمن هذه المجموعة بعد.</p>')+'</div></div>';};});
+      groupNode.innerHTML=groups.map(function(g){
+        var count=materials.filter(function(m){return m.groupId===g.id;}).length;
+        return '<button class="card" type="button" data-catalog-group="'+esc(g.id)+'"><span>▦</span><b>'+esc(g.name)+'</b><small>'+count+' مادة</small><small>معرّف المجموعة'+(g.nameSource==="stored-group-id"?" (لا يتوفر اسم وصفي محفوظ)":"")+'</small></button>';
+      }).join("")||'<div class="panel muted">لا توجد مواد مسجلة في مخزون المتجر حالياً. يمكنك البدء بالجرد الجديد بعد استكمال توافق مسارات الكتابة.</div>';
+      body.querySelectorAll("[data-catalog-group]").forEach(function(card){
+        card.onclick=function(){
+          var id=card.getAttribute("data-catalog-group");
+          var group=groups.filter(function(g){return g.id===id;})[0];if(!group)return;
+          var items=materials.filter(function(m){return m.groupId===id;});
+          body.querySelector("#catalog-materials").innerHTML=
+            '<div class="panel" style="margin-top:14px"><h3>مواد المجموعة: '+esc(group.name)+'</h3><div class="cards">'+
+            (items.map(function(m){
+              var rolls=m.rolls||[];
+              return '<div class="card"><span>▣</span><b>'+esc(m.name)+'</b>'+
+                '<small>رقم المادة: '+esc(m.number||"—")+'</small>'+
+                '<small>سعر الجملة: '+price(m.wholesalePrice)+' · سعر المفرق: '+price(m.retailPrice)+'</small>'+
+                '<small>الرولات: '+rolls.length+' · الإجمالي: '+fmt(m.available)+' م</small>'+
+                '<div class="muted">'+(rolls.map(function(r){return '<small>رول '+esc(r.rollId)+' — '+fmt(r.available)+' م — المستودع '+esc(r.warehouse||"غير محدد")+'</small>';}).join(""))+'</div></div>';
+            }).join("")||'<p class="muted">لا توجد مواد ضمن هذه المجموعة.</p>')+'</div></div>';
+        };
+      });
     }
-    async function refresh(){try{var data=await catalogReader.listCatalog();groups=data.groups;materials=data.materials;draw();}catch(e){status.textContent="تعذر تحميل دليل المجموعات والمواد: "+(e.code||e.message||"خطأ");}}
-    body.querySelector("#catalog-group-add").onclick=async function(){var name=body.querySelector("#catalog-group-name").value.trim();if(!name){status.textContent="أدخل اسم المجموعة أولاً.";return;}this.disabled=true;status.textContent="جارٍ إنشاء بطاقة المجموعة...";try{var id="grp_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,7);await service.createGroup({groupId:id,name:name});body.querySelector("#catalog-group-name").value="";status.textContent="تم إنشاء بطاقة المجموعة دون إنشاء مخزون.";await refresh();}catch(e){status.textContent="لم يتم إنشاء المجموعة: "+(e.code||e.message||"خطأ");}this.disabled=false;};
-    body.querySelector("#catalog-material-add").onclick=async function(){var groupId=body.querySelector("#catalog-material-group").value,name=body.querySelector("#catalog-material-name").value.trim();if(!groupId||!name){status.textContent="اختر المجموعة واكتب اسم المادة.";return;}this.disabled=true;status.textContent="جارٍ إنشاء بطاقة المادة...";try{var id="mat_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,7);await service.createMaterial({materialId:id,groupId:groupId,name:name,number:body.querySelector("#catalog-material-number").value,wholesalePrice:body.querySelector("#catalog-wholesale").value,retailPrice:body.querySelector("#catalog-retail").value});body.querySelector("#catalog-material-name").value="";body.querySelector("#catalog-material-number").value="";status.textContent="تم إنشاء بطاقة المادة. لم يُنشأ لها مخزون بعد.";await refresh();}catch(e){status.textContent="لم يتم إنشاء المادة: "+(e.code||e.message||"خطأ");}this.disabled=false;};
+    async function refresh(){
+      status.textContent="جارٍ قراءة المخزون الحالي...";
+      try{
+        var data=await service.listCatalog();groups=data.groups;materials=data.materials;draw();
+        status.textContent="تم تحميل "+materials.length+" مادة و"+groups.length+" مجموعة من مسارات المخزون المنشورة، دون إجراء أي كتابة.";
+      }catch(e){status.textContent="تعذر قراءة المخزون: "+(e.code||e.message||"خطأ غير معروف");}
+    }
     refresh();
   }
   function purchase(){
