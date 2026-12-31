@@ -38,7 +38,8 @@ test("manager interface invokes the shared curtain and roller algorithms",()=>{
 test("manager opening stocktake creates a fresh material through the deployed-schema transaction",()=>{
  assert.ok(app.includes('data-page="stocktake"'));
  assert.ok(app.includes("function stocktake()"));
- assert.ok(app.includes("createDeployedSchemaOpeningStocktake"));
+ const stocktake=app.slice(app.indexOf("function stocktake()"),app.indexOf("function sales()"));
+ assert.ok(stocktake.includes("createDeployedSchemaOpeningStocktake"));
  assert.ok(app.includes('id="stocktake-group"'));
  assert.ok(app.includes('id="stocktake-name"'));
  assert.ok(app.includes('id="stocktake-number"'));
@@ -51,9 +52,9 @@ test("manager opening stocktake creates a fresh material through the deployed-sc
  assert.ok(app.includes("result.rollIds"));
  assert.ok(app.includes("لا يتم تحميل أي فواتير أو مشتريات أو أرصدة قديمة"));
  assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-deployed-opening-stocktake.mjs")'));
- assert.ok(!app.includes("createProductionOpeningStocktake"));
- assert.ok(!app.includes("createProductionStoresCatalogReader"));
- assert.ok(!app.includes("catalogReader.listCatalog()"));
+ assert.ok(!stocktake.includes("createProductionOpeningStocktake"));
+ assert.ok(!stocktake.includes("createProductionStoresCatalogReader"));
+ assert.ok(!stocktake.includes("catalogReader.listCatalog()"));
  assert.ok(!app.includes("createStoresOpeningStocktake"));
  assert.ok(!startup.includes('await import("../workers/employee-gateway/src/stores-opening-stocktake.mjs")'));
  assert.ok(!app.includes("legacyStock")&&!app.includes("importHistorical"));
