@@ -49,7 +49,7 @@ test("manager opening stocktake creates a fresh material through the deployed-sc
  assert.ok(app.includes("material:{id:materialId,groupId:groupId,name:name"));
  assert.ok(app.includes("rolls:lines.map"));
  assert.ok(app.includes("result.rollIds"));
- assert.ok(app.includes("لم يتم تحميل أي فواتير أو مشتريات أو أرصدة قديمة"));
+ assert.ok(app.includes("لا يتم تحميل أي فواتير أو مشتريات أو أرصدة قديمة"));
  assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-deployed-opening-stocktake.mjs")'));
  assert.ok(!app.includes("createProductionOpeningStocktake"));
  assert.ok(!app.includes("createProductionStoresCatalogReader"));
