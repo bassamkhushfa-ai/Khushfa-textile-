@@ -279,7 +279,7 @@
       emailVerified: !!(user && user.emailVerified === true)
     });
     window.KHUSHFA_STORE_MANAGER_SESSION = managerSession;
-    window.KHUSHFA_STORES_OPENING_STOCKTAKE = await import("../workers/employee-gateway/src/stores-opening-stocktake.mjs");
+    window.KHUSHFA_STORES_PRODUCTION_OPENING_STOCKTAKE = await import("../workers/employee-gateway/src/stores-production-opening-stocktake.mjs");
     window.KHUSHFA_STORES_CATALOG = await import("../workers/employee-gateway/src/stores-catalog.mjs");
     window.KHUSHFA_STORES_PRODUCTION_CATALOG = await import("../workers/employee-gateway/src/stores-production-catalog.mjs");
     window.KHUSHFA_STORES_PRODUCTION_CATALOG_READER = await import("../workers/employee-gateway/src/stores-production-catalog-reader.mjs");

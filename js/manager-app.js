@@ -259,15 +259,18 @@
     };
   }
   function stocktake(){
-    var module=root.KHUSHFA_STORES_OPENING_STOCKTAKE;
-    var catalogModule=root.KHUSHFA_STORES_CATALOG;
-    var ready=module&&typeof module.createStoresOpeningStocktake==="function"&&catalogModule&&typeof catalogModule.createStoresCatalogService==="function"&&root.KHUSHFA_FIREBASE&&root.KHUSHFA_FIREBASE.managerSession;
+    var module=root.KHUSHFA_STORES_PRODUCTION_OPENING_STOCKTAKE;
+    var catalogModule=root.KHUSHFA_STORES_PRODUCTION_CATALOG_READER;
+    var ready=module&&typeof module.createProductionOpeningStocktake==="function"&&
+      catalogModule&&typeof catalogModule.createProductionStoresCatalogReader==="function"&&
+      root.KHUSHFA_FIREBASE&&root.KHUSHFA_FIREBASE.managerSession;
     var html='<div class="panel"><h2>الجرد الافتتاحي الجديد</h2><p class="muted">أدخل الرولات التي جرى عدّها فعلياً. لن تُحمّل هذه العملية أي فواتير أو مشتريات أو أرصدة قديمة.</p></div>'+
-      (!ready?'<div class="stock-note">تعذر تهيئة خدمة الجرد الآمن. أعد تحميل الصفحة بعد التحقق من الاتصال.</div>':'')+
-      '<div class="stock-note">كل عملية تقبل حتى 8 رولات فقط. إذا كان لديك أكثر، احفظ أول دفعة ثم أنشئ دفعة جديدة. استخدم رمزاً ثابتاً للمادة ورقماً مميزاً لكل رول.</div>'+
-      '<div class="panel"><label>ملاحظة الجرد (اختياري)</label><input id="stocktake-note" maxlength="80" placeholder="مثال: جرد المستودع 1 — الدفعة الأولى"><div id="stocktake-lines"></div><div class="actions"><button class="btn alt" id="stocktake-add" type="button">+ إضافة رول</button><button class="btn" id="stocktake-save" type="button" '+(!ready?'disabled':'')+'>حفظ الجرد وإنشاء الأرصدة</button></div><div id="stocktake-status" class="muted" role="status" aria-live="polite"></div></div>';
+      (!ready?'<div class="stock-note">خدمة الجرد الافتتاحي الجديدة غير جاهزة. لم يتم استخدام مسارات الجرد القديمة.</div>':'')+
+      '<div class="stock-note">كل دفعة تقبل حتى 8 رولات. اجمع رولات المادة نفسها في دفعة واحدة؛ تحفظ كل مادة ورولاتها وتكلفتها معاً في معاملة ذرية مستقلة. أدخل تكلفة المتر المعروفة ولا تتركها فارغة.</div>'+
+      '<div class="panel"><div id="stocktake-lines"></div><div class="actions"><button class="btn alt" id="stocktake-add" type="button">+ إضافة رول</button><button class="btn" id="stocktake-save" type="button" '+(!ready?'disabled':'')+'>حفظ الجرد وإنشاء الأرصدة</button></div><div id="stocktake-status" class="muted" role="status" aria-live="polite"></div></div>';
     var v=build(html),body=v.body;
-    var catalogService=ready?catalogModule.createStoresCatalogService(root.KHUSHFA_FIREBASE.firestoreApi,root.KHUSHFA_FIREBASE.db,root.KHUSHFA_FIREBASE.managerSession):null;
+    var api=root.KHUSHFA_FIREBASE.firestoreApi,db=root.KHUSHFA_FIREBASE.db,session=root.KHUSHFA_FIREBASE.managerSession;
+    var catalogReader=ready?catalogModule.createProductionStoresCatalogReader(api,db,session):null;
     var catalogMaterials=[],catalogGroups=[];
     function groupName(id){var g=catalogGroups.filter(function(x){return x.id===id;})[0];return g?g.name:"";}
     function drawLines(){
@@ -277,7 +280,13 @@
       }).join("");
       body.querySelector("#stocktake-add").disabled=stocktakeLines.length>=8;
     }
-    if(ready){catalogService.listCatalog().then(function(data){catalogGroups=data.groups;catalogMaterials=data.materials.filter(function(m){return m.active===true;});drawLines();}).catch(function(){var s=body.querySelector("#stocktake-status");if(s)s.textContent="تعذر تحميل بطاقات المواد. أنشئ المواد أو تحقق من الاتصال أولاً.";});}
+    async function refreshCatalog(){
+      var data=await catalogReader.listCatalog();
+      catalogGroups=data.groups;
+      catalogMaterials=data.materials.filter(function(m){return m.active===true;});
+      drawLines();
+    }
+    if(ready){refreshCatalog().catch(function(error){var s=body.querySelector("#stocktake-status");if(s)s.textContent="تعذر تحميل دليل المواد الجديد: "+(error.code||error.message||"خطأ");});}
     drawLines();
     body.querySelector("#stocktake-lines").addEventListener("input",function(e){
       var row=e.target.closest("[data-stock-line]");if(!row)return;
@@ -294,31 +303,51 @@
       stocktakeLines.push({materialId:"",rollId:"",quantity:"",unitCost:"",warehouse:"1"});drawLines();
     };
     body.querySelector("#stocktake-lines").addEventListener("click",function(e){
-      var b=e.target.closest("[data-stock-remove]");if(!b)return;
-      stocktakeLines.splice(+b.getAttribute("data-stock-remove"),1);drawLines();
+      var button=e.target.closest("[data-stock-remove]");if(!button)return;
+      stocktakeLines.splice(+button.getAttribute("data-stock-remove"),1);drawLines();
     });
     body.querySelector("#stocktake-save").onclick=async function(){
       var status=body.querySelector("#stocktake-status"),button=this;
-      if(!ready){status.textContent="خدمة الجرد غير جاهزة.";return;}
-      var note=body.querySelector("#stocktake-note").value.trim();
+      if(!ready){status.textContent="خدمة الجرد الجديدة غير جاهزة.";return;}
       var lines=stocktakeLines.map(function(line){return {materialId:line.materialId.trim(),rollId:line.rollId.trim(),quantity:line.quantity,unitCost:line.unitCost,warehouse:line.warehouse};});
       if(!lines.length||lines.some(function(line){return !line.materialId||!line.rollId||!line.quantity||line.unitCost===""||!Number.isFinite(Number(line.unitCost))||Number(line.unitCost)<0;})){
         status.textContent="أكمل المادة ورقم الرول والكمية وتكلفة شراء المتر بالدولار لكل سطر.";return;
       }
-      button.disabled=true;status.textContent="جارٍ تسجيل الجرد في معاملة واحدة...";
-      var stocktakeId="opening-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
+      var ids=new Set(),duplicates=[];
+      lines.forEach(function(line){var key=line.materialId+"::"+line.rollId;if(ids.has(key))duplicates.push(line.rollId);ids.add(key);});
+      if(duplicates.length){status.textContent="أرقام الرولات مكررة داخل الدفعة: "+duplicates.join("، ");return;}
+      var byMaterial=new Map();
+      lines.forEach(function(line){if(!byMaterial.has(line.materialId))byMaterial.set(line.materialId,[]);byMaterial.get(line.materialId).push(line);});
+      button.disabled=true;
+      var completed=[];
       try{
-        var service=module.createStoresOpeningStocktake(root.KHUSHFA_FIREBASE.firestoreApi,root.KHUSHFA_FIREBASE.db,root.KHUSHFA_FIREBASE.managerSession);
-        var result=await service.createOpeningStocktake({stocktakeId:stocktakeId,lines:lines});
-        status.textContent="تم تسجيل "+result.rollCount+" رول بنجاح. رقم العملية: "+result.stocktakeId+(note?" — "+note:"");
-        stocktakeLines=[{materialId:"",rollId:"",quantity:"",unitCost:"",warehouse:"1"}];drawLines();button.disabled=false;
+        for(var entry of byMaterial.entries()){
+          var materialId=entry[0],rollLines=entry[1];
+          var material=catalogMaterials.filter(function(item){return item.id===materialId;})[0];
+          if(!material)throw Object.assign(new Error("opening_catalog_material_not_found"),{code:"opening_catalog_material_not_found"});
+          var stocktakeId="opening-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
+          status.textContent="جارٍ حفظ "+(completed.length+1)+" من "+byMaterial.size+" مادة في معاملة مستقلة...";
+          var service=module.createProductionOpeningStocktake(api,db,session);
+          var result=await service.createOpeningStocktake({
+            stocktakeId:stocktakeId,
+            material:{id:material.id,groupId:material.groupId,name:material.name,number:material.number,ws:String(material.wholesalePrice),rt:String(material.retailPrice),min:null},
+            rolls:rollLines.map(function(line){return {id:line.rollId,name:line.rollId,quantity:line.quantity,unitCost:line.unitCost,warehouse:line.warehouse};})
+          });
+          completed.push({materialId:materialId,rollIds:result.rollIds});
+          stocktakeLines=stocktakeLines.filter(function(line){return line.materialId!==materialId;});
+          drawLines();
+        }
+        status.textContent="اكتمل الجرد: تم تسجيل "+completed.reduce(function(n,item){return n+item.rollIds.length;},0)+" رول ضمن "+completed.length+" مادة. تم حفظ تكلفة كل رول مع رصيده.";
+        stocktakeLines=[{materialId:"",rollId:"",quantity:"",unitCost:"",warehouse:"1"}];
+        drawLines();
       }catch(error){
-        status.textContent="لم يتم حفظ الجرد: "+(error&&error.code?error.code:error&&error.message?error.message:"خطأ غير معروف")+". لم تُعتمد العملية.";
-        button.disabled=false;
-      }
+        status.textContent=(completed.length?"تم حفظ "+completed.length+" مادة بنجاح، وبقيت المواد الأخرى دون اعتماد. ":"لم يتم حفظ الجرد. ")+
+          "السبب: "+(error&&error.code?error.code:error&&error.message?error.message:"خطأ غير معروف")+
+          ". احتفظت الواجهة بالأسطر التي لم تُحفظ لتتمكن من مراجعتها.";
+      }finally{button.disabled=false;}
     };
   }
-  function sales(){var v=build('<div class="panel"><h2>المبيعات</h2><p class="muted">فاتورة مبيع مرتبطة بدليل المواد والرولات في مساحة المتجر الجديدة.</p></div><div id="manager-sales-root"></div>');var target=v.body.querySelector("#manager-sales-root");if(!root.KHUSHFA_MANAGER_SALES||typeof root.KHUSHFA_MANAGER_SALES.render!=="function"){target.innerHTML='<div class="stock-note">واجهة البيع غير جاهزة. أعد تحميل التطبيق بعد التحقق من الاتصال.</div>';return;}root.KHUSHFA_MANAGER_SALES.render(target);}
+
   function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else if(page==="stocktake")stocktake();else if(page==="catalog")catalog();else if(page==="purchase")purchase();else if(page==="sales")sales();else home();}
   root.KhushfaManagerApp=Object.freeze({render:render,calculations:U,rollerProducts:ROLLER_PRODUCTS});
   render();

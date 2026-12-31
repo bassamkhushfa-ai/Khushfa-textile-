@@ -166,6 +166,17 @@ test("legacy warehouse storage keys are isolated by the owner workspace before t
   assert.ok(startup.includes('var target = prefix + key'));
 });
 
+test("manager startup loads the production opening stocktake adapter only in the owner path", () => {
+  const ownerStart = startup.indexOf("async function startOwnerApp");
+  const ownerEnd = startup.indexOf("async function startEmployeeApp", ownerStart);
+  const ownerBody = startup.slice(ownerStart, ownerEnd);
+  const employeeStart = startup.indexOf("async function startEmployeeApp");
+  const employeeEnd = startup.indexOf("async function handleUser", employeeStart);
+  const employeeBody = startup.slice(employeeStart, employeeEnd);
+  assert.ok(ownerBody.includes('await import("../workers/employee-gateway/src/stores-production-opening-stocktake.mjs")'));
+  assert.ok(!employeeBody.includes("STORES_PRODUCTION_OPENING_STOCKTAKE"));
+});
+
 test("manager startup loads production catalog services only in the owner path", () => {
   const ownerStart = startup.indexOf("async function startOwnerApp");
   const ownerEnd = startup.indexOf("async function startEmployeeApp", ownerStart);

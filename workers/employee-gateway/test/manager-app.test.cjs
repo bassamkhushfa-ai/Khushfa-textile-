@@ -35,16 +35,21 @@ test("manager interface invokes the shared curtain and roller algorithms",()=>{
  assert.ok(utils.includes("curtainWindowCost"));
  assert.ok(app.includes("الستائر القماشية")&&app.includes("ستائر الرول"));
 });
-test("manager has a fresh opening stocktake screen limited to eight rolls",()=>{
+test("manager opening stocktake uses the production nested-roll transaction and catalog reader",()=>{
  assert.ok(app.includes('data-page="stocktake"'));
  assert.ok(app.includes("function stocktake()"));
- assert.ok(app.includes("createStoresOpeningStocktake"));
- assert.ok(app.includes('data-stock-field="materialId"><option value="">اختر المادة'));
- assert.ok(app.includes("catalogService.listCatalog()"));
+ assert.ok(app.includes("createProductionOpeningStocktake"));
+ assert.ok(app.includes("createProductionStoresCatalogReader"));
+ assert.ok(app.includes("catalogReader.listCatalog()"));
+ assert.ok(app.includes("byMaterial=new Map()"));
+ assert.ok(app.includes("rolls:rollLines.map"));
+ assert.ok(app.includes("result.rollIds"));
+ assert.ok(app.includes("تم حفظ "));
  assert.ok(app.includes("stocktakeLines.length>=8"));
- assert.ok(app.includes("stocktakeLines = [{ materialId: \"\", rollId: \"\", quantity: \"\", unitCost: \"\", warehouse: \"1\" }]"));
- assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-opening-stocktake.mjs")'));
- assert.ok(app.includes("لم تُعتمد العملية"));
+ assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-opening-stocktake.mjs")'));
+ assert.ok(!app.includes("createStoresOpeningStocktake"));
+ assert.ok(!app.includes("catalogService.listCatalog()"));
+ assert.ok(!startup.includes('await import("../workers/employee-gateway/src/stores-opening-stocktake.mjs")'));
  assert.ok(!app.includes("legacyStock")&&!app.includes("importHistorical"));
 });
 test("manager catalog screen uses production-native group/material writer and reader only",()=>{
