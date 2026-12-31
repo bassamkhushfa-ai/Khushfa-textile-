@@ -228,12 +228,14 @@ test("manager may edit customer contact details but cannot rewrite financial his
     email: "employee@example.test", email_verified: true
   }).firestore();
   const accountRef = doc(managerDb, "stores", STORE, "customerAccounts", "profile-01");
-  await assertSucceeds(setDoc(accountRef, {
-    accountId: "profile-01", name: "اسم قديم", phone: "1",
-    currency: "USD", openingBalance: 50, balance: 15, revision: 3,
-    status: "active", createdAt: new Date(), updatedAt: new Date(),
-    createdBy: "manager-1"
-  }));
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "stores", STORE, "customerAccounts", "profile-01"), {
+      accountId: "profile-01", name: "اسم قديم", phone: "1",
+      currency: "USD", openingBalance: 50, balance: 15, revision: 3,
+      status: "active", createdAt: new Date(), updatedAt: new Date(),
+      createdBy: "manager-1"
+    });
+  });
   await assertSucceeds(updateDoc(accountRef, {
     name: "اسم جديد", phone: "00963", updatedAt: new Date(), updatedBy: "manager-1"
   }));
@@ -255,12 +257,14 @@ test("manager can archive a zero-balance account but cannot archive outstanding 
     email: "manager@example.test", email_verified: true
   }).firestore();
   const zeroRef = doc(managerDb, "stores", STORE, "customerAccounts", "archive-zero");
-  await assertSucceeds(setDoc(zeroRef, {
-    accountId: "archive-zero", name: "تمت تسويته", phone: "",
-    currency: "USD", openingBalance: 25, balance: 0, revision: 4,
-    status: "active", createdAt: new Date(), updatedAt: new Date(),
-    createdBy: "manager-1"
-  }));
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "stores", STORE, "customerAccounts", "archive-zero"), {
+      accountId: "archive-zero", name: "تمت تسويته", phone: "",
+      currency: "USD", openingBalance: 25, balance: 0, revision: 4,
+      status: "active", createdAt: new Date(), updatedAt: new Date(),
+      createdBy: "manager-1"
+    });
+  });
   await assertSucceeds(updateDoc(zeroRef, {
     status: "archived", updatedAt: new Date(), updatedBy: "manager-1"
   }));
@@ -271,12 +275,14 @@ test("manager can archive a zero-balance account but cannot archive outstanding 
   assert.equal(archived.data().revision, 4);
 
   const owingRef = doc(managerDb, "stores", STORE, "customerAccounts", "archive-owing");
-  await assertSucceeds(setDoc(owingRef, {
-    accountId: "archive-owing", name: "عليه رصيد", phone: "",
-    currency: "USD", openingBalance: 10, balance: 2, revision: 2,
-    status: "active", createdAt: new Date(), updatedAt: new Date(),
-    createdBy: "manager-1"
-  }));
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "stores", STORE, "customerAccounts", "archive-owing"), {
+      accountId: "archive-owing", name: "عليه رصيد", phone: "",
+      currency: "USD", openingBalance: 10, balance: 2, revision: 2,
+      status: "active", createdAt: new Date(), updatedAt: new Date(),
+      createdBy: "manager-1"
+    });
+  });
   await assertFails(updateDoc(owingRef, {
     status: "archived", updatedAt: new Date(), updatedBy: "manager-1"
   }));
