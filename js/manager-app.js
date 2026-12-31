@@ -174,37 +174,45 @@
     refresh();
   }
   function purchase(){
-    var module=root.KHUSHFA_STORES_STOCK_PURCHASE;
-    var catalogModule=root.KHUSHFA_STORES_CATALOG;
-    var ready=module&&typeof module.createStoresStockPurchaseService==="function"&&catalogModule&&typeof catalogModule.createStoresCatalogService==="function"&&root.KHUSHFA_FIREBASE&&root.KHUSHFA_FIREBASE.managerSession;
-    var html='<div class="panel"><h2>إدخال مشتريات المخزون</h2><p class="muted">سجّل الرولات المستلمة فعلياً. يمكنك إنشاء رول جديد أو إضافة كمية إلى رول موجود، مع حفظ تكلفة المتر ضمن سجل المدير فقط.</p></div>'+
-      '<div class="stock-note">هذه الشاشة تسجل استلام المخزون وتكلفة الشراء فقط؛ لا تسجل دفعة نقدية أو حساب مورد أو فاتورة مورد. الحد الأقصى 4 رولات في العملية الواحدة. إذا أصبح رصيد رول صفراً، استخدم رقماً جديداً عند شراء رول جديد ولا تعِد استخدام رقم الرول المستنفد.</div>'+
-      (!ready?'<div class="stock-note">خدمة مشتريات المخزون غير جاهزة. أعد تحميل الصفحة بعد التحقق من الاتصال.</div>':'')+
-      '<div class="panel"><div id="purchase-lines"></div><div class="actions"><button class="btn alt" id="purchase-add" type="button">+ إضافة رول</button><button class="btn" id="purchase-save" type="button" '+(!ready?'disabled':'')+'>حفظ المشتريات وزيادة المخزون</button></div><div id="purchase-status" class="muted" role="status" aria-live="polite"></div></div>';
+    var module=root.KHUSHFA_STORES_PRODUCTION_STOCK_PURCHASE;
+    var catalogModule=root.KHUSHFA_STORES_PRODUCTION_CATALOG_READER;
+    var ready=module&&typeof module.createProductionStockPurchase==="function"&&
+      catalogModule&&typeof catalogModule.createProductionStoresCatalogReader==="function"&&
+      root.KHUSHFA_FIREBASE&&root.KHUSHFA_FIREBASE.managerSession;
+    var html='<div class="panel"><h2>إدخال مشتريات المخزون</h2><p class="muted">سجّل الرولات المستلمة فعلياً. الشراء إلى رول قائم يحدّث متوسط تكلفة المتر المرجّح، والرول الجديد يبدأ برصيد افتتاحي صفر ثم تسجل الكمية بحركة شراء واحدة.</p></div>'+
+      '<div class="stock-note">تُحفظ فاتورة الشراء وحركات الإدخال وأرصدة الرولات والتكلفة الخاصة بالمدير في معاملة واحدة. هذه الشاشة لا تسجل دفعة نقدية أو حساب مورد. الحد الأقصى 4 رولات في العملية.</div>'+
+      (!ready?'<div class="stock-note">خدمة المشتريات الجديدة غير جاهزة. لم يتم استخدام مسارات المشتريات القديمة.</div>':'')+
+      '<div class="panel"><label>اسم المورد (اختياري)</label><input id="purchase-supplier" maxlength="120" placeholder="اسم المورد">'+
+      '<div id="purchase-lines" style="margin-top:12px"></div><div class="actions"><button class="btn alt" id="purchase-add" type="button">+ إضافة رول</button><button class="btn" id="purchase-save" type="button" '+(!ready?'disabled':'')+'>حفظ المشتريات وزيادة المخزون</button></div><div id="purchase-status" class="muted" role="status" aria-live="polite"></div></div>';
     var v=build(html),body=v.body;
-    var catalogService=ready?catalogModule.createStoresCatalogService(root.KHUSHFA_FIREBASE.firestoreApi,root.KHUSHFA_FIREBASE.db,root.KHUSHFA_FIREBASE.managerSession):null;
+    var api=root.KHUSHFA_FIREBASE&&root.KHUSHFA_FIREBASE.firestoreApi;
+    var db=root.KHUSHFA_FIREBASE&&root.KHUSHFA_FIREBASE.db;
+    var session=root.KHUSHFA_FIREBASE&&root.KHUSHFA_FIREBASE.managerSession;
+    var catalogReader=ready?catalogModule.createProductionStoresCatalogReader(api,db,session):null;
     var materials=[],balances=[];
     function drawLines(){
       var list=body.querySelector("#purchase-lines");
       list.innerHTML=purchaseLines.map(function(line,i){
-        var available=balances.filter(function(b){return b.materialId===line.materialId;});
+        var available=balances.filter(function(b){return b.materialId===line.materialId&&Number(b.available)>0;});
         var existing='<option value="">رول جديد</option>'+available.map(function(b){return '<option value="'+esc(b.rollId)+'"'+(line.rollId===b.rollId?' selected':'')+'>رول '+esc(b.rollId)+' — '+fmt(b.available)+' م — المستودع '+esc(b.warehouse||"—")+'</option>';}).join("");
         var isExisting=available.some(function(b){return b.rollId===line.rollId;});
         return '<div class="stock-line" data-purchase-line="'+i+'"><div class="stock-line-head"><b>بند الشراء '+(i+1)+'</b>'+(purchaseLines.length>1?'<button class="btn danger" type="button" data-purchase-remove="'+i+'">حذف</button>':'')+'</div><div class="grid">'+
           '<div class="full"><label>المادة</label><select data-purchase-field="materialId"><option value="">اختر المادة</option>'+materials.map(function(m){return '<option value="'+esc(m.id)+'"'+(m.id===line.materialId?' selected':'')+'>'+esc(m.name)+' — رقم '+esc(m.number||"—")+'</option>';}).join("")+'</select></div>'+
           '<div class="full"><label>الرول الموجود (اختياري)</label><select data-purchase-existing>'+existing+'</select></div>'+
-          (!isExisting?'<div><label>رقم الرول الجديد</label><input data-purchase-field="rollId" maxlength="80" value="'+esc(line.rollId)+'" placeholder="مثال: roll-004"></div><div><label>رقم المستودع</label><select data-purchase-field="warehouse">'+options(["1","2","3"],line.warehouse)+'</select></div>':'<div class="full muted">سيتم إضافة الكمية إلى الرول المحدد في المستودع '+esc(line.warehouse)+'.</div>')+
+          (!isExisting?'<div><label>رقم الرول الجديد</label><input data-purchase-field="rollId" maxlength="80" value="'+esc(line.rollId)+'" placeholder="مثال: roll-004"></div><div><label>اسم الرول</label><input data-purchase-field="rollName" maxlength="120" value="'+esc(line.rollName||"")+'" placeholder="وصف اختياري"></div><div><label>رقم المستودع</label><select data-purchase-field="warehouse">'+options(["1","2","3"],line.warehouse)+'</select></div>':'<div class="full muted">سيضاف الشراء إلى الرول المحدد في المستودع '+esc(line.warehouse)+'.</div>')+
           '<div><label>الكمية المشتراة (متر)</label><input type="number" min="0.01" max="1000000" step="0.01" data-purchase-field="quantity" value="'+esc(line.quantity)+'"></div>'+
-          '<div><label>تكلفة شراء المتر ($)</label><input type="number" min="0" step="0.01" data-purchase-field="unitCost" value="'+esc(line.unitCost)+'"></div></div></div>';
+          '<div><label>تكلفة شراء المتر ($)</label><input type="number" min="0" max="100000000" step="0.0001" data-purchase-field="unitCost" value="'+esc(line.unitCost)+'"></div></div></div>';
       }).join("");
       body.querySelector("#purchase-add").disabled=purchaseLines.length>=4;
     }
-    function refreshCatalog(){
-      return catalogService.listCatalog().then(function(data){
-        materials=data.materials.filter(function(m){return m.active===true;});
-        balances=(data.rollBalances||[]).filter(function(b){return Number(b.available)>0;});
-        drawLines();
-      });
+    async function refreshCatalog(){
+      var data=await catalogReader.listCatalog();
+      materials=data.materials.filter(function(m){return m.active===true;});
+      balances=[];
+      materials.forEach(function(m){(m.rolls||[]).forEach(function(r){balances.push({
+        materialId:m.id,rollId:r.rollId,available:r.available,warehouse:r.warehouse
+      });});});
+      drawLines();
     }
     if(ready)refreshCatalog().catch(function(e){body.querySelector("#purchase-status").textContent="تعذر تحميل المواد والرولات: "+(e.code||e.message||"خطأ");});
     drawLines();
@@ -224,7 +232,7 @@
         drawLines();return;
       }
       var key=e.target.getAttribute("data-purchase-field");if(key)line[key]=e.target.value;
-      if(key==="materialId"){line.rollId="";line.warehouse="1";drawLines();}
+      if(key==="materialId"){line.rollId="";line.rollName="";line.warehouse="1";drawLines();}
     });
     body.querySelector("#purchase-lines").addEventListener("click",function(e){
       var b=e.target.closest("[data-purchase-remove]");if(!b)return;
@@ -232,25 +240,36 @@
     });
     body.querySelector("#purchase-add").onclick=function(){
       if(purchaseLines.length>=4)return;
-      purchaseLines.push({materialId:"",rollId:"",quantity:"",unitCost:"",warehouse:"1"});drawLines();
+      purchaseLines.push({materialId:"",rollId:"",rollName:"",quantity:"",unitCost:"",warehouse:"1"});drawLines();
     };
     body.querySelector("#purchase-save").onclick=async function(){
       var status=body.querySelector("#purchase-status"),button=this;
       if(!ready){status.textContent="خدمة المشتريات غير جاهزة.";return;}
-      var lines=purchaseLines.map(function(line){return {
-        materialId:String(line.materialId||"").trim(),rollId:String(line.rollId||"").trim(),
-        quantity:line.quantity,unitCost:line.unitCost,warehouse:String(line.warehouse||"")
-      };});
+      var lines=purchaseLines.map(function(line){
+        var material=materials.filter(function(m){return m.id===line.materialId;})[0];
+        return {
+          materialId:String(line.materialId||"").trim(),rollId:String(line.rollId||"").trim(),
+          rollName:String(line.rollName||"").trim(),name:material?material.name:"",
+          quantity:line.quantity,unitCost:line.unitCost,warehouse:String(line.warehouse||"")
+        };
+      });
       if(!lines.length||lines.some(function(line){return !line.materialId||!line.rollId||!line.quantity||line.unitCost===""||!line.warehouse;})){
         status.textContent="أكمل المادة ورقم الرول والكمية وتكلفة المتر والمستودع لكل بند.";return;
       }
-      button.disabled=true;status.textContent="جارٍ تسجيل الشراء وتحديث أرصدة الرولات في معاملة واحدة...";
-      var purchaseId="purchase-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
+      var duplicate=new Set(),hasDuplicate=false;
+      lines.forEach(function(line){var key=line.materialId+"::"+line.rollId;if(duplicate.has(key))hasDuplicate=true;duplicate.add(key);});
+      if(hasDuplicate){status.textContent="لا يمكن تكرار المادة والرول نفسيهما في العملية الواحدة.";return;}
+      button.disabled=true;status.textContent="جارٍ تسجيل الشراء وتحديث الأرصدة والتكلفة في معاملة واحدة...";
+      var now=Date.now(),purchaseId="purchase-"+now.toString(36)+"-"+Math.random().toString(36).slice(2,8);
+      var date={day:new Date(now).toISOString().slice(0,10),timestamp:now};
       try{
-        var service=module.createStoresStockPurchaseService(root.KHUSHFA_FIREBASE.firestoreApi,root.KHUSHFA_FIREBASE.db,root.KHUSHFA_FIREBASE.managerSession);
-        var result=await service.postPurchase({purchaseId:purchaseId,lines:lines});
-        status.textContent="تم تسجيل "+result.rollCount+" رول. رولات جديدة: "+result.createdRollCount+" — رولات تمت زيادة كميتها: "+result.replenishedRollCount+" — رقم العملية: "+result.purchaseId;
-        purchaseLines=[{materialId:"",rollId:"",quantity:"",unitCost:"",warehouse:"1"}];
+        var service=module.createProductionStockPurchase(api,db,session);
+        var result=await service.postPurchase({
+          purchaseId:purchaseId,supplier:body.querySelector("#purchase-supplier").value.trim(),date:date,lines:lines
+        });
+        status.textContent="تم تسجيل الشراء بنجاح: "+result.rollCount+" رول، بإجمالي "+fmt(result.totalQuantity)+" متر. رقم العملية: "+result.purchaseId;
+        purchaseLines=[{materialId:"",rollId:"",rollName:"",quantity:"",unitCost:"",warehouse:"1"}];
+        body.querySelector("#purchase-supplier").value="";
         try{await refreshCatalog();}
         catch(refreshError){status.textContent="تم تسجيل الشراء بنجاح، لكن تعذر تحديث قائمة الرولات. أعد فتح الصفحة لتحديثها.";}
       }catch(error){
