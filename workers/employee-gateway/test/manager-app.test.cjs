@@ -71,6 +71,11 @@ test("manager catalog screen uses production-native group/material writer and re
  assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-catalog-reader.mjs")'));
  assert.ok(app.includes("catalog-material-group"));
 });
+test("manager sales navigation mounts the dedicated sales screen",()=>{
+ assert.ok(app.includes("function sales()"));
+ assert.ok(app.includes("root.KHUSHFA_MANAGER_SALES.render(target)"));
+ assert.ok(app.includes('else if(page==="sales")sales()'));
+});
 test("manager can register stock purchases through the stores-native atomic purchase service",()=>{
  assert.ok(app.includes('data-page="purchase"'));
  assert.ok(app.includes("function purchase()"));
