@@ -35,23 +35,30 @@ test("manager interface invokes the shared curtain and roller algorithms",()=>{
  assert.ok(utils.includes("curtainWindowCost"));
  assert.ok(app.includes("الستائر القماشية")&&app.includes("ستائر الرول"));
 });
-test("manager opening stocktake uses the production nested-roll transaction and catalog reader",()=>{
+test("manager opening stocktake creates a fresh material through the deployed-schema transaction",()=>{
  assert.ok(app.includes('data-page="stocktake"'));
  assert.ok(app.includes("function stocktake()"));
- assert.ok(app.includes("createProductionOpeningStocktake"));
- assert.ok(app.includes("createProductionStoresCatalogReader"));
- assert.ok(app.includes("catalogReader.listCatalog()"));
- assert.ok(app.includes("byMaterial=new Map()"));
- assert.ok(app.includes("rolls:rollLines.map"));
+ assert.ok(app.includes("createDeployedSchemaOpeningStocktake"));
+ assert.ok(app.includes('id="stocktake-group"'));
+ assert.ok(app.includes('id="stocktake-name"'));
+ assert.ok(app.includes('id="stocktake-number"'));
+ assert.ok(app.includes('id="stocktake-wholesale"'));
+ assert.ok(app.includes('id="stocktake-retail"'));
+ assert.ok(app.includes('id="stocktake-min"'));
+ assert.ok(app.includes("stocktakeLines.length>=40"));
+ assert.ok(app.includes("material:{id:materialId,groupId:groupId,name:name"));
+ assert.ok(app.includes("rolls:lines.map"));
  assert.ok(app.includes("result.rollIds"));
- assert.ok(app.includes("تم حفظ "));
- assert.ok(app.includes("stocktakeLines.length>=8"));
+ assert.ok(app.includes("لم يتم تحميل أي فواتير أو مشتريات أو أرصدة قديمة"));
  assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-production-deployed-opening-stocktake.mjs")'));
+ assert.ok(!app.includes("createProductionOpeningStocktake"));
+ assert.ok(!app.includes("createProductionStoresCatalogReader"));
+ assert.ok(!app.includes("catalogReader.listCatalog()"));
  assert.ok(!app.includes("createStoresOpeningStocktake"));
- assert.ok(!app.slice(app.indexOf("function stocktake()"),app.indexOf("function render()")).includes("catalogService.listCatalog()"));
  assert.ok(!startup.includes('await import("../workers/employee-gateway/src/stores-opening-stocktake.mjs")'));
  assert.ok(!app.includes("legacyStock")&&!app.includes("importHistorical"));
 });
+
 test("manager catalog screen uses the deployed-schema read-only inventory catalog adapter",()=>{
  assert.ok(app.includes('data-page="catalog"'));
  assert.ok(app.includes("function catalog()"));
