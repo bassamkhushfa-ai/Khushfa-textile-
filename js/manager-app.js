@@ -367,6 +367,15 @@
     };
   }
 
+  function sales(){
+    var v=build('<div id="manager-sales-container"></div>');
+    var target=v.body.querySelector("#manager-sales-container");
+    if(!root.KHUSHFA_MANAGER_SALES||typeof root.KHUSHFA_MANAGER_SALES.render!=="function"){
+      target.textContent="واجهة المبيعات غير جاهزة. أعد تحميل التطبيق.";
+      return;
+    }
+    root.KHUSHFA_MANAGER_SALES.render(target);
+  }
   function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else if(page==="stocktake")stocktake();else if(page==="catalog")catalog();else if(page==="purchase")purchase();else if(page==="sales")sales();else home();}
   root.KhushfaManagerApp=Object.freeze({render:render,calculations:U,rollerProducts:ROLLER_PRODUCTS});
   render();
