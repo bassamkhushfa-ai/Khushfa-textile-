@@ -46,7 +46,7 @@ function normalizeMovement(snapshot) {
   if (!Number.isFinite(quantity) || quantity === 0 || (type !== "adj" && quantity <= 0)) {
     fail("invalid_store_movement_quantity");
   }
-  return { materialId, rollId, type, quantity };
+  return { id, materialId, rollId, type, quantity };
 }
 
 function normalizeRoll(snapshot, materialId, movementsByRoll) {
@@ -63,7 +63,14 @@ function normalizeRoll(snapshot, materialId, movementsByRoll) {
       : movement.type === "out" ? -movement.quantity : movement.quantity);
   }, 0));
   if (movementBalance < 0) fail("store_roll_movement_history_oversold");
-  const guarded = Object.prototype.hasOwnProperty.call(raw, "available");
+  const guardFields = ["available", "revision", "lastMovementId"];
+  const presentGuardFields = guardFields.filter(field =>
+    Object.prototype.hasOwnProperty.call(raw, field)
+  );
+  const guarded = presentGuardFields.length > 0;
+  if (guarded && presentGuardFields.length !== guardFields.length) {
+    fail("store_roll_guard_incomplete");
+  }
   const available = guarded
     ? finite(raw.available, "invalid_store_roll_available")
     : movementBalance;
@@ -71,16 +78,25 @@ function normalizeRoll(snapshot, materialId, movementsByRoll) {
     fail("store_roll_balance_history_mismatch");
   }
   let revision = null;
-  if (raw.revision != null) {
+  let lastMovementId = "";
+  if (guarded) {
     revision = finite(raw.revision, "invalid_store_roll_revision", { min: 1 });
-    if (!Number.isInteger(revision)) fail("invalid_store_roll_revision");
+    if (!Number.isSafeInteger(revision)) fail("invalid_store_roll_revision");
+    if (typeof raw.lastMovementId !== "string") fail("invalid_store_roll_last_movement_id");
+    lastMovementId = raw.lastMovementId;
+    if (lastMovementId && !movements.some(movement => movement.id === lastMovementId)) {
+      fail("store_roll_last_movement_not_in_history");
+    }
+    if (!lastMovementId && movements.length) {
+      fail("store_roll_last_movement_missing");
+    }
   }
   const warehouse = raw.warehouse == null ? "" : String(raw.warehouse);
   if (warehouse && !["1", "2", "3"].includes(warehouse)) fail("invalid_store_roll_warehouse");
   return Object.freeze({
     id: rollId, rollId, materialId, name, openingQuantity: opening,
     available, revision, warehouse,
-    lastMovementId: String(raw.lastMovementId ?? ""),
+    lastMovementId,
     balanceSource: guarded ? "guarded-and-ledger-verified" : "opening-plus-movements"
   });
 }

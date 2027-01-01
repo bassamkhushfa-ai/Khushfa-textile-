@@ -17,8 +17,8 @@ function harness() {
       { id: "m1", data: () => ({ id: "m1", gid: "g1", name: "بالمن رقم ١", num: "1" }) }
     ]],
     [rollsPath("m1"), [
-      { id: "r2", data: () => ({ id: "r2", name: "لفة ثانية", open: 8, available: 5.5, revision: 3, warehouse: "2", lastMovementId: "r2__r3" }) },
-      { id: "r1", data: () => ({ id: "r1", name: "لفة أولى", open: 10, available: 10, revision: 1, warehouse: "1" }) }
+      { id: "r2", data: () => ({ id: "r2", name: "لفة ثانية", open: 8, available: 5.5, revision: 3, warehouse: "2", lastMovementId: "r2__r2" }) },
+      { id: "r1", data: () => ({ id: "r1", name: "لفة أولى", open: 10, available: 10, revision: 1, warehouse: "1", lastMovementId: "" }) }
     ]],
     [rollsPath("m2"), []],
     [movementsPath, [
@@ -50,9 +50,9 @@ test("reads materials and nested rolls, grouping by material and summing current
 test("rejects malformed balance, revision, warehouse and document identity", async () => {
   const badCases = [
     { id: "r1", name: "لفة", open: 2, available: null, revision: 1, warehouse: "1" },
-    { id: "r1", name: "لفة", open: 2, available: 2, revision: 1.5, warehouse: "1" },
+    { id: "r1", name: "لفة", open: 2, available: 2, revision: 1.5, warehouse: "1", lastMovementId: "" },
     { id: "r1", name: "لفة", open: 2, available: 2, revision: 1, warehouse: "4" },
-    { id: "wrong", name: "لفة", open: 2, available: 2, revision: 1, warehouse: "1" }
+    { id: "wrong", name: "لفة", open: 2, available: 2, revision: 1, warehouse: "1", lastMovementId: "" }
   ];
   for (const raw of badCases) {
     const api = {
@@ -105,10 +105,52 @@ test("rejects guarded balances that disagree with the movement ledger", async ()
     getDocs: async path => ({ docs: path === inventoryPath
       ? [{ id: "m1", data: () => ({ id: "m1", name: "مادة" }) }]
       : path === movementsPath ? []
-      : [{ id: "r1", data: () => ({ id: "r1", name: "لفة", open: 10, available: 8, revision: 2 }) }] })
+      : [{ id: "r1", data: () => ({ id: "r1", name: "لفة", open: 10, available: 8, revision: 2, lastMovementId: "" }) }] })
   };
   await assert.rejects(
     createProductionStoresInventoryReader(api, {}, session).listInventory(),
     { code: "store_roll_balance_history_mismatch" }
   );
+});
+
+
+test("requires the complete nested-roll guard tuple and a movement ID from that roll history", async () => {
+  const makeApi = raw => ({
+    collection: (_db, ...parts) => parts.join("/"),
+    getDocs: async path => ({ docs: path === inventoryPath
+      ? [{ id: "m1", data: () => ({ id: "m1", name: "مادة" }) }]
+      : path === movementsPath
+        ? [{ id: "out-1", data: () => ({ id: "out-1", mid: "m1", rid: "r1", t: "out", q: 2 }) }]
+        : [{ id: "r1", data: () => raw }] })
+  });
+  const valid = { id: "r1", name: "لفة", open: 10, available: 8,
+    revision: 2, lastMovementId: "out-1", warehouse: "1" };
+  const rows = await createProductionStoresInventoryReader(makeApi(valid), {}, session).listInventory();
+  assert.equal(rows[0].rolls[0].lastMovementId, "out-1");
+  for (const invalid of [
+    { ...valid, lastMovementId: undefined },
+    { ...valid, revision: undefined },
+    { ...valid, available: undefined },
+    { ...valid, lastMovementId: "movement-from-another-roll" },
+    { ...valid, lastMovementId: "" }
+  ]) {
+    await assert.rejects(
+      createProductionStoresInventoryReader(makeApi(invalid), {}, session).listInventory()
+    );
+  }
+});
+
+test("accepts a complete opening guard with no movement history", async () => {
+  const api = {
+    collection: (_db, ...parts) => parts.join("/"),
+    getDocs: async path => ({ docs: path === inventoryPath
+      ? [{ id: "m1", data: () => ({ id: "m1", name: "مادة" }) }]
+      : path === movementsPath ? []
+      : [{ id: "r1", data: () => ({ id: "r1", name: "لفة", open: 10,
+          available: 10, revision: 1, lastMovementId: "", warehouse: "1" }) }] })
+  };
+  const rows = await createProductionStoresInventoryReader(api, {}, session).listInventory();
+  assert.equal(rows[0].rolls[0].available, 10);
+  assert.equal(rows[0].rolls[0].revision, 1);
+  assert.equal(rows[0].rolls[0].lastMovementId, "");
 });
