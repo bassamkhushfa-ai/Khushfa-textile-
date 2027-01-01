@@ -558,7 +558,7 @@
       '<p class="muted">أنشئ دعوة ببريد الموظف، ثم أرسل له رابط القبول. يجب أن يدخل الموظف بحساب موثّق يحمل البريد نفسه. يمكنك إلغاء الدعوة أو تعطيل العضوية لاحقاً.</p></div>'+
       (!ready?'<div class="stock-note">خدمة إدارة الموظفين والدعوات غير جاهزة؛ لم يتم تنفيذ أي تغيير.</div>':'')+
       '<div class="panel"><h3>دعوة موظف جديد</h3><div class="grid">'+
-      '<div><label for="employee-invite-email">البريد الإلكتروني للموظف</label><input id="employee-invite-email" type="email" autocomplete="email" placeholder="employee@example.com" '+(!ready?'disabled':'')+'></div>'+
+      '<div><label for="employee-invite-email">البريد الإلكتروني للموظف (بنفس حالة الأحرف في حسابه)</label><input id="employee-invite-email" type="email" autocomplete="email" placeholder="employee@example.com" '+(!ready?'disabled':'')+'></div>'+
       '<div><label for="employee-invite-days">مدة صلاحية الدعوة</label><select id="employee-invite-days" '+(!ready?'disabled':'')+'><option value="7">7 أيام</option><option value="14">14 يوماً</option><option value="30">30 يوماً</option></select></div></div>'+
       '<div class="actions"><button class="btn" id="employee-invite-create" type="button" '+(!ready?'disabled':'')+'>إنشاء الدعوة</button></div>'+
       '<div id="employee-invite-link-wrap" hidden><label for="employee-invite-link">رابط قبول الدعوة — انسخه وأرسله للموظف</label><input id="employee-invite-link" readonly></div>'+
