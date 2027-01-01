@@ -296,3 +296,27 @@ test("approval leaves request pending when invoice ID already exists", async () 
   assert.equal(h.data.get(existingSalePath).no, "OLD");
   assert.equal(h.writes.length, 0);
 });
+
+test("approval revalidates the full request schema inside the transaction", async () => {
+  const mutations = [
+    request => { request.purchaseCost = 99; },
+    request => { request.createdAt = "yesterday"; },
+    request => { request.lines[0].warehouse = "2"; }
+  ];
+  for (let index = 0; index < mutations.length; index += 1) {
+    const h = harness(
+      { ...seed(), [requestPath]: pendingRequest() },
+      data => mutations[index](data.get(requestPath))
+    );
+    const service = createDeployedSchemaStoresSale(h.api, {}, session);
+    await assert.rejects(service.approveSaleRequest({
+      requestId: "req_12345678",
+      saleId: "sale-raced-schema-" + index,
+      invoiceNo: "INV-RACE-SCHEMA-" + index,
+      date,
+      timestamp
+    }), { code: "sale_request_not_pending_or_invalid" });
+    assert.equal(h.writes.length, 0);
+    assert.equal(h.data.has("stores/store-1/sales/sale-raced-schema-" + index), false);
+  }
+});
