@@ -28,7 +28,7 @@ function makeApi(overrides = {}) {
     [paths.inventory, [snap("m1", { id: "m1", gid: "g1", name: "بالمن رقم ١", num: "1" })]],
     [paths.movements, []],
     [paths.rolls, [
-      snap("r1", { id: "r1", name: "لفة ١", open: 15, available: 15, revision: 1, warehouse: "2" })
+      snap("r1", { id: "r1", name: "لفة ١", open: 15, available: 15, revision: 1, lastMovementId: "", warehouse: "2" })
     ]]
   ]);
   return {
