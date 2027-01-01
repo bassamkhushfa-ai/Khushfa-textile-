@@ -117,15 +117,19 @@ export function planProductionEmployeeDirectSale(args = {}) {
   };
   if (!Object.values(header).every(scalar)) fail("invalid_employee_sale_header");
 
+  const movementByRoll = new Map(deductions.map(item => [
+    item.materialId + "|" + item.rollId, item.movementId
+  ]));
   const invoiceLines = lines.map(line => ({
     mid: line.materialId, rid: line.rollId, name: line.name,
+    movementId: movementByRoll.get(line.materialId + "|" + line.rollId),
     q: line.quantity, p: line.salePrice, external: false,
     ...(line.num === undefined ? {} : { num: line.num }),
     ...(line.roll === undefined ? {} : { roll: line.roll })
   }));
   const movements = deductions.map(item => ({
     id: item.movementId, mid: item.materialId, rid: item.rollId,
-    t: "out", q: item.quantity, ts: timestamp, d: date
+    t: "out", q: item.quantity, ts: timestamp, d: date, saleId
   }));
   const stockGuards = deductions.map(item => ({
     id: item.rollId,

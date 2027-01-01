@@ -26,11 +26,11 @@ test("plans direct employee invoice, stock-out movement and guarded balance with
   });
   assert.deepEqual(plan.lines[0], {
     mid: "fabric-1", rid: "roll-1", name: "بالمن/1",
-    q: 3, p: 5, external: false, num: "1", roll: "R1"
+    movementId: "emp_sale_sale-1_0", q: 3, p: 5, external: false, num: "1", roll: "R1"
   });
   assert.deepEqual(plan.movements[0], {
     id: "emp_sale_sale-1_0", mid: "fabric-1", rid: "roll-1",
-    t: "out", q: 3, ts: base.timestamp, d: "2027-01-01"
+    t: "out", q: 3, ts: base.timestamp, d: "2027-01-01", saleId: "sale-1"
   });
   assert.deepEqual(plan.stockGuards[0], {
     id: "roll-1", materialId: "fabric-1", rollId: "roll-1",
