@@ -268,3 +268,15 @@ test("manager manual stock movement and warehouse transfer screens use deployed 
  assert.ok(transfer.includes("from===to"));
  assert.ok(transfer.includes("quantity>Number(source.available)"));
 });
+
+test("manager employee screen creates, lists and revokes email invitations",()=>{
+ assert.ok(app.includes("createStoresEmployeeInvitationService"));
+ assert.ok(app.includes("invitations.createInvite({email:email,expiresInDays:days})"));
+ assert.ok(app.includes("invitations.listInvites()"));
+ assert.ok(app.includes("invitations.revokeInvite({inviteId:revoke.getAttribute"));
+ assert.ok(app.includes('id="employee-invite-email"'));
+ assert.ok(app.includes('id="employee-invite-days"'));
+ assert.ok(app.includes("inviteStore"));
+ assert.ok(app.includes("inviteId"));
+ assert.ok(startup.includes('await import("../workers/employee-gateway/src/stores-employee-invitation-firestore.mjs")'));
+});
