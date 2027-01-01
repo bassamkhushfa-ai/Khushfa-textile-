@@ -169,18 +169,37 @@ export function createDeployedSchemaStoresSale(api, db, session) {
       if (approval) {
         if (!approvalRequestSnap?.exists()) fail("sale_request_not_found");
         const request = approvalRequestSnap.data() || {};
-        if (request.requestId !== approval.requestId || request.status !== "pending" ||
-            request.createdBy === session.uid || !["retail", "wholesale"].includes(request.kind) ||
+        const requestKeys = [
+          "requestId", "kind", "createdAt", "customerName", "createdBy", "status", "lines"
+        ];
+        const validRequestKeys = request && typeof request === "object" &&
+          Object.keys(request).length === requestKeys.length &&
+          Object.keys(request).every(key => requestKeys.includes(key)) &&
+          requestKeys.every(key => Object.prototype.hasOwnProperty.call(request, key));
+        if (!validRequestKeys || request.requestId !== approval.requestId ||
+            request.status !== "pending" ||
+            !Number.isSafeInteger(request.createdAt) || request.createdAt <= 0 ||
+            typeof request.customerName !== "string" || request.customerName.length > 160 ||
+            typeof request.createdBy !== "string" || !request.createdBy.trim() ||
+            request.createdBy === session.uid ||
+            !["retail", "wholesale"].includes(request.kind) ||
             request.kind !== kind || !Array.isArray(request.lines) ||
             request.lines.length !== normalized.length) fail("sale_request_not_pending_or_invalid");
         for (let index = 0; index < normalized.length; index++) {
-          const requested = request.lines[index] || {};
+          const requested = request.lines[index];
+          const lineKeys = ["materialId", "rollId", "quantity", "salePrice"];
+          if (!requested || typeof requested !== "object" ||
+              Object.keys(requested).length !== lineKeys.length ||
+              !Object.keys(requested).every(key => lineKeys.includes(key)) ||
+              !lineKeys.every(key => Object.prototype.hasOwnProperty.call(requested, key))) {
+            fail("sale_request_not_pending_or_invalid");
+          }
           const line = normalized[index];
           if (requested.materialId !== line.materialId || requested.rollId !== line.rollId ||
               Number(requested.quantity) !== line.quantity ||
               Number(requested.salePrice) !== line.salePrice) fail("sale_request_line_changed");
         }
-        if (String(request.customerName ?? "").trim() !== customer) fail("sale_request_customer_changed");
+        if (request.customerName.trim() !== customer) fail("sale_request_customer_changed");
       }
       if (lineSnaps.some(snap => snap.exists())) fail("store_sale_line_already_exists");
       if (financeSnap.exists()) fail("store_sale_private_finance_already_exists");
