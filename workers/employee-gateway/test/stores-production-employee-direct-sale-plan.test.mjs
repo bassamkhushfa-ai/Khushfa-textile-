@@ -9,7 +9,7 @@ const base = {
   customerName: "Cash customer", discount: 1,
   lines: [{ materialId: "fabric-1", rollId: "roll-1", name: "بالمن/1",
     quantity: 3, salePrice: 5, num: "1", roll: "R1" }],
-  balances: { "fabric-1|roll-1": { availableQuantity: 10, revision: 4 } }
+  balances: { "fabric-1|roll-1": { available: 10, revision: 4 } }
 };
 
 test("plans direct employee invoice, stock-out movement and guarded balance without financial cost fields", () => {
@@ -31,10 +31,10 @@ test("plans direct employee invoice, stock-out movement and guarded balance with
   });
   assert.deepEqual(plan.stockGuards[0], {
     id: "fabric-1__roll-1", materialId: "fabric-1", rollId: "roll-1",
-    availableQuantity: 7, revision: 5
+    available: 7, revision: 5, lastMovementId: "emp_sale_sale-1_0"
   });
   assert.equal(JSON.stringify(plan).match(/cost|profit|margin|buyPrice/gi), null);
-  assert.match(plan.paths.stockGuards[0], /employeeStockBalances/);
+  assert.match(plan.paths.stockGuards[0], /inventory\/fabric-1\/rolls\/roll-1/);
 });
 
 test("aggregates repeated lines on the same roll into one revision and movement", () => {
@@ -73,7 +73,7 @@ test("rejects oversell, missing balances, and excessive distinct rolls", () => {
     quantity: 1, salePrice: 2
   }));
   const balances = Object.fromEntries(lines.map(line => [
-    line.materialId + "|" + line.rollId, { availableQuantity: 10, revision: 1 }
+    line.materialId + "|" + line.rollId, { available: 10, revision: 1 }
   ]));
   assert.throws(() => planProductionEmployeeDirectSale({ ...base, lines, balances }),
     { code: "employee_sale_exceeds_atomic_roll_limit" });

@@ -2,9 +2,10 @@
  * Pure plan for direct employee sales against the deployed invoice schema.
  *
  * EXPERIMENTAL: this planner is not wired to Firestore or the employee UI.
- * Its proposed employeeStockBalances guard documents need an explicit,
- * reviewed Firestore rules delta and every manager stock writer must maintain
- * the same quantity/revision contract before any transaction can be enabled.
+ * It targets the existing nested inventory roll balance contract (available,
+ * revision, lastMovementId), not a second employee-only balance collection.
+ * It still needs a reviewed employee Firestore rules delta and every manager
+ * stock writer must maintain the same roll balance contract before enabling.
  * It intentionally never accepts or emits purchase cost, margin, or profit.
  */
 const fail = code => { throw Object.assign(new Error(code), { code }); };
@@ -128,9 +129,9 @@ export function planProductionEmployeeDirectSale(args = {}) {
     availableQuantity: item.afterQuantity, revision: item.afterRevision
   }));
 
-  // All returned paths use the proposed guard collection, not an existing
-  // production path. A future transaction must read guards and atomically write
-  // header + nested lines + movements + guard revisions; rules must bind them.
+  // The roll guard is the existing nested inventory roll document. A future
+  // transaction must read each roll and atomically write header + nested lines
+  // + movements + roll available/revision/lastMovementId; rules must bind them.
   const paths = Object.freeze({
     sale: "stores/" + storeId + "/sales/" + saleId,
     lines: Object.freeze(lines.map(line =>
@@ -140,7 +141,7 @@ export function planProductionEmployeeDirectSale(args = {}) {
       "stores/" + storeId + "/movements/" + item.id
     )),
     stockGuards: Object.freeze(stockGuards.map(item =>
-      "stores/" + storeId + "/employeeStockBalances/" + item.id
+      "stores/" + storeId + "/inventory/" + item.materialId + "/rolls/" + item.rollId
     ))
   });
 
