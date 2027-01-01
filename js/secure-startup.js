@@ -296,6 +296,7 @@
     window.KHUSHFA_STORES_PRODUCTION_PRICE_RECONCILIATION = await import("../workers/employee-gateway/src/stores-production-sale-price-reconciliation-firestore.mjs");
     window.KHUSHFA_STORES_CUSTOMER_ACCOUNTS = await import("../workers/employee-gateway/src/stores-customer-account-firestore.mjs");
     window.KHUSHFA_STORES_EMPLOYEE_MEMBERS = await import("../workers/employee-gateway/src/stores-employee-membership-firestore.mjs");
+    window.KHUSHFA_STORES_EMPLOYEE_INVITES = await import("../workers/employee-gateway/src/stores-employee-invitation-firestore.mjs");
     window.KHUSHFA_FIREBASE = Object.freeze({
       firestoreApi: firestoreApi, db: db,
       session: window.KHUSHFA_WORKSPACE_SESSION,
@@ -361,6 +362,18 @@
     }
     showState("التحقق من الصلاحيات", "يتم التحقق من عضوية الحساب ومساحة العمل قبل فتح أي بيانات.", false);
     try {
+      var inviteParams = new URLSearchParams(window.location.search);
+      var inviteStore = inviteParams.get("inviteStore");
+      var inviteId = inviteParams.get("inviteId");
+      if (inviteStore || inviteId) {
+        if (!inviteStore || !inviteId || user.emailVerified !== true) {
+          throw new Error("رابط الدعوة غير مكتمل أو يجب توثيق البريد الإلكتروني أولاً.");
+        }
+        var acceptanceModule = await import("../workers/employee-gateway/src/stores-employee-invitation-acceptance-firestore.mjs");
+        var acceptanceService = acceptanceModule.createStoresEmployeeInvitationAcceptanceService(firestoreApi, db, user);
+        await acceptanceService.acceptInvite({ storeId: inviteStore, inviteId: inviteId });
+        window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+      }
       var membership = await discoverWorkspace(user);
       if (disposed) return;
       activeUid = user.uid;
