@@ -7,7 +7,7 @@
  */
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 const ID = /^[A-Za-z0-9_-]{1,120}$/;
-const KEY = /^[A-Za-z0-9_-]{8,80}$/;
+const REQUEST_ID = /^req_[A-Za-z0-9_-]{1,72}$/;
 const ownKeysOnly = (value, allowed, code) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(code);
   for (const key of Object.keys(value)) if (!allowed.has(key)) fail(code);
@@ -21,7 +21,9 @@ const positive = value => {
 export function validateEmployeeSaleRequest(input) {
   ownKeysOnly(input, new Set(["requestId", "kind", "createdAt", "customerName", "createdBy", "lines"]), "invalid_sale_request");
   const requestId = String(input.requestId || "");
-  if (!KEY.test(requestId)) fail("invalid_sale_request_id");
+  // Keep the ID contract identical to Firestore candidate rules and the
+  // manager approval adapter, both of which require the "req_" prefix.
+  if (!REQUEST_ID.test(requestId)) fail("invalid_sale_request_id");
   if (!["retail", "wholesale"].includes(input.kind)) fail("invalid_sale_kind");
   const createdBy = String(input.createdBy || "");
   if (!ID.test(createdBy)) fail("invalid_sale_request_actor");
