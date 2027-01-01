@@ -42,6 +42,11 @@ service cloud.firestore {
     function allStateMovementsMatch(storeId, operation) {
       let ids = operation.movementIds;
       return ids is list && ids.size() >= 1 && ids.size() <= 4
+        && ids[0] is string && ids[0].size() > 0
+        && (ids.size() < 2 || (ids[1] is string && ids[1].size() > 0 && ids[0] != ids[1]))
+        && (ids.size() < 3 || (ids[2] is string && ids[2].size() > 0 && ids[0] != ids[2] && ids[1] != ids[2]))
+        && (ids.size() < 4 || (ids[3] is string && ids[3].size() > 0
+          && ids[0] != ids[3] && ids[1] != ids[3] && ids[2] != ids[3]))
         && stateMovementMatches(storeId, operation, ids[0])
         && (ids.size() < 2 || stateMovementMatches(storeId, operation, ids[1]))
         && (ids.size() < 3 || stateMovementMatches(storeId, operation, ids[2]))
