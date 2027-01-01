@@ -19,6 +19,7 @@
   var emailInput = document.getElementById("khGateEmail");
   var passwordInput = document.getElementById("khGatePassword");
   var submit = document.getElementById("khGateSubmit");
+  var registerButton = document.getElementById("khGateRegister");
   var errorBox = document.getElementById("khGateError");
   var logoutButton = document.getElementById("khGateLogout");
   var authApi, firestoreApi, auth, db, firebaseApp;
@@ -426,6 +427,36 @@
       })
       .finally(function () { submit.disabled = false; });
   });
+
+  if (registerButton) {
+    registerButton.addEventListener("click", async function () {
+      errorBox.textContent = "";
+      var params = new URLSearchParams(window.location.search);
+      if (!params.get("inviteStore") || !params.get("inviteId")) {
+        errorBox.textContent = "إنشاء حساب الموظف متاح من رابط دعوة صادر عن المدير فقط.";
+        return;
+      }
+      var email = emailInput.value.trim();
+      var password = passwordInput.value;
+      if (!email || !password) {
+        errorBox.textContent = "أدخل البريد الإلكتروني وكلمة المرور أولاً.";
+        return;
+      }
+      registerButton.disabled = true;
+      try {
+        var credential = await authApi.createUserWithEmailAndPassword(auth, email, password);
+        await authApi.sendEmailVerification(credential.user);
+        await authApi.signOut(auth);
+        errorBox.textContent = "تم إنشاء الحساب وإرسال رسالة توثيق البريد. افتح الرسالة ثم ارجع إلى رابط الدعوة وسجّل الدخول.";
+      } catch (error) {
+        errorBox.textContent = error && error.code === "auth/email-already-in-use"
+          ? "هذا البريد مسجل مسبقاً. استخدم تسجيل الدخول بدلاً من إنشاء حساب جديد."
+          : (error && error.message ? error.message : "تعذر إنشاء الحساب.");
+      } finally {
+        registerButton.disabled = false;
+      }
+    });
+  }
 
   showState("التحقق من الحساب", "يتم التحقق من صلاحية الدخول قبل تحميل بيانات التطبيق.", false);
   void initialize();
