@@ -274,3 +274,25 @@ test("approval rejects request and line payloads containing unapproved fields", 
     assert.equal(h.data.has("stores/store-1/sales/sale-untrusted-" + index), false);
   }
 });
+
+
+test("approval leaves request pending when invoice ID already exists", async () => {
+  const request = pendingRequest();
+  const existingSalePath = "stores/store-1/sales/sale-duplicate";
+  const h = harness({
+    ...seed(),
+    [requestPath]: request,
+    [existingSalePath]: { id: "sale-duplicate", no: "OLD" }
+  });
+  const service = createDeployedSchemaStoresSale(h.api, {}, session);
+  await assert.rejects(service.approveSaleRequest({
+    requestId: "req_12345678",
+    saleId: "sale-duplicate",
+    invoiceNo: "INV-DUP",
+    date,
+    timestamp
+  }), { code: "store_sale_already_exists" });
+  assert.equal(h.data.get(requestPath).status, "pending");
+  assert.equal(h.data.get(existingSalePath).no, "OLD");
+  assert.equal(h.writes.length, 0);
+});
