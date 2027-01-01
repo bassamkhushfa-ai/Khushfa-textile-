@@ -126,3 +126,41 @@ export function planStoresCustomerAccountInvoiceEntry({
     })
   });
 }
+
+
+/**
+ * Build a ledger adjustment for a saved credit invoice price edit.
+ * The caller must supply the outstanding amount before and after the edit;
+ * the account balance changes only by their difference.
+ */
+export function planStoresCustomerAccountPriceEditEntry({
+  account, entryId, saleId, previousOutstanding, nextOutstanding,
+  actorUid, createdAt, expectedRevision
+} = {}) {
+  const id = safeId(entryId, "invalid_customer_account_entry_id");
+  const invoice = safeId(saleId, "invalid_customer_account_invoice_id");
+  const actor = safeId(actorUid, "invalid_customer_account_actor");
+  if (!Number.isSafeInteger(createdAt) || createdAt < 0) {
+    fail("invalid_customer_account_entry_date");
+  }
+  const previous = amount(previousOutstanding, "invalid_previous_invoice_outstanding");
+  const next = amount(nextOutstanding, "invalid_next_invoice_outstanding");
+  const change = planStoresCustomerAccountBalanceChange(account, {
+    delta: roundMoney(next - previous), expectedRevision
+  });
+  if (change.delta === 0) fail("customer_account_price_edit_has_no_balance_change");
+  return Object.freeze({
+    entryDocument: Object.freeze({
+      entryId: id, accountId: change.accountId, saleId: invoice,
+      type: "invoice-price-adjustment",
+      previousOutstanding: previous, nextOutstanding: next,
+      amount: change.delta, previousBalance: change.previousBalance,
+      balance: change.balance, previousRevision: change.previousRevision,
+      revision: change.revision, createdAt, createdBy: actor
+    }),
+    accountUpdate: Object.freeze({
+      balance: change.balance, revision: change.revision,
+      updatedAt: createdAt, updatedBy: actor, lastEntryId: id
+    })
+  });
+}
