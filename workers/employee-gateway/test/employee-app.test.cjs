@@ -21,11 +21,11 @@ test("employee interface fails closed for catalog and sale requests while preser
   const gate = employee.indexOf("Production Firestore rules do not currently authorize");
   const gateReturn = employee.indexOf("  return;", gate);
   assert.ok(gate >= 0 && gateReturn > gate);
-  assert.ok(!employee.slice(gateReturn).includes("api.getDoc("));
-  assert.ok(!employee.slice(gateReturn).includes("api.getDocs("));
-  assert.ok(!employee.slice(gateReturn).includes("api.setDoc("));
-  assert.ok(!employee.slice(gateReturn).includes("employeeCatalogMeta"));
-  assert.ok(!employee.slice(gateReturn).includes("saleRequests"));
+  assert.ok(!employee.includes("api.getDoc("));
+  assert.ok(!employee.includes("api.getDocs("));
+  assert.ok(!employee.includes("api.setDoc("));
+  assert.ok(!employee.includes("employeeCatalogMeta"));
+  assert.ok(!employee.includes("saleRequests"));
   assert.ok(startup.includes('js/employee-invoice-prices.js'));
   assert.ok(!employee.includes("purchasePrice"));
   assert.ok(!employee.includes("costPrice"));
@@ -61,7 +61,7 @@ test("employee request history performs no Firestore query while production rule
   const gate = history.indexOf("currently deployed production rules");
   const gateReturn = history.indexOf("  return;", gate);
   assert.ok(gate >= 0 && gateReturn > gate);
-  assert.ok(!history.slice(gateReturn).includes("api.getDocs("));
-  assert.ok(!history.slice(gateReturn).includes("api.collection("));
+  assert.ok(!history.includes("api.getDocs("));
+  assert.ok(!history.includes("api.collection("));
   assert.ok(startup.includes('await loadScript("js/employee-request-history.js")'));
 });
