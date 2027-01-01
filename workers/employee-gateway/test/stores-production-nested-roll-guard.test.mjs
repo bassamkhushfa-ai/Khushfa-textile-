@@ -15,7 +15,8 @@ test("bootstraps legacy roll from ledger at revision zero",()=>{
  {available:7,revision:0,lastMovementId:"",legacy:true});
 });
 test("rejects partial tuples, mismatched ledger and stale movement pointer",()=>{
- assert.throws(()=>readNestedRollGuard({roll:{...roll,revision:undefined},rollId:"r1",ledgerAvailable:7,movements:history}),{code:"roll_guard_tuple_incomplete"});
+ const {revision:_omittedRevision,...partialRoll}=roll;
+ assert.throws(()=>readNestedRollGuard({roll:partialRoll,rollId:"r1",ledgerAvailable:7,movements:history}),{code:"roll_guard_tuple_incomplete"});
  assert.throws(()=>readNestedRollGuard({roll,rollId:"r1",ledgerAvailable:6,movements:history}),{code:"roll_guard_ledger_mismatch"});
  assert.throws(()=>readNestedRollGuard({roll:{...roll,lastMovementId:"missing"},rollId:"r1",ledgerAvailable:7,movements:history}),{code:"roll_guard_last_movement_not_in_history"});
 });
