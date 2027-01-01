@@ -606,11 +606,21 @@ service cloud.firestore {
       allow get: if metaId == 'current'
         && (activeStoreManager(storeId) || activeStoreEmployee(storeId));
       allow list: if false;
-      allow create, update: if metaId == 'current' && activeStoreManager(storeId)
+      allow create: if metaId == 'current' && activeStoreManager(storeId)
         && request.resource.data.keys().hasAll(['activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'])
         && request.resource.data.keys().hasOnly(['activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'])
-        && request.resource.data.activeGeneration is int
-        && request.resource.data.activeGeneration > 0
+        && request.resource.data.activeGeneration == 1
+        && request.resource.data.activeGenerationId == '1'
+        && request.resource.data.rowCount is int
+        && request.resource.data.rowCount >= 0
+        && request.resource.data.rowCount <= 399
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow update: if metaId == 'current' && activeStoreManager(storeId)
+        && request.resource.data.keys().hasAll(['activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(['activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'])
+        && resource.data.activeGeneration is int
+        && request.resource.data.activeGeneration == resource.data.activeGeneration + 1
         && request.resource.data.activeGenerationId == string(request.resource.data.activeGeneration)
         && request.resource.data.rowCount is int
         && request.resource.data.rowCount >= 0
@@ -623,9 +633,12 @@ service cloud.firestore {
     match /stores/{storeId}/employeeCatalogGenerations/{generation}/rolls/{catalogId} {
       allow get, list: if (activeStoreManager(storeId) || activeStoreEmployee(storeId))
         && activeStoreCatalogGeneration(storeId, generation);
-      allow create, update: if activeStoreManager(storeId)
+      allow create: if activeStoreManager(storeId)
+        && (!exists(/databases/$(database)/documents/stores/$(storeId)/employeeCatalogMeta/current)
+          || get(/databases/$(database)/documents/stores/$(storeId)/employeeCatalogMeta/current).data.activeGenerationId != generation)
         && getAfter(/databases/$(database)/documents/stores/$(storeId)/employeeCatalogMeta/current).data.activeGenerationId == generation
         && validEmployeeCatalogRoll(catalogId, request.resource.data);
+      allow update: if false;
       allow delete: if false;
     }
 

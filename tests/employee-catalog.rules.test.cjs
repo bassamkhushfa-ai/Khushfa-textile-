@@ -242,3 +242,48 @@ test("stores-based manager alone can publish a new catalog generation", async ()
   await assertSucceeds(getDoc(doc(employeeDb,
     "stores/store1/employeeCatalogGenerations/2/rolls/material-1__roll-02")));
 });
+
+
+test("stores catalog generations are immutable and the active pointer advances exactly one generation", async () => {
+  const managerDb = env.authenticatedContext("manager1", {
+    email: "manager@example.com", email_verified: true
+  }).firestore();
+  const activeRoll = doc(managerDb,
+    "stores/store1/employeeCatalogGenerations/1/rolls/material-1__roll-01");
+  await assertFails(updateDoc(activeRoll, { availableQuantity: 14 }));
+
+  const employeeDb = env.authenticatedContext("staff1", {
+    email: "staff@example.com", email_verified: true
+  }).firestore();
+  await assertFails(setDoc(doc(employeeDb,
+    "stores/store1/employeeCatalogGenerations/2/rolls/material-1__forged"),
+    roll("forged")));
+
+  const skipped = writeBatch(managerDb);
+  skipped.set(doc(managerDb,
+    "stores/store1/employeeCatalogGenerations/3/rolls/material-1__roll-03"),
+    roll("roll-03"));
+  skipped.set(doc(managerDb, "stores/store1/employeeCatalogMeta/current"), {
+    activeGeneration: 3, activeGenerationId: "3", rowCount: 1,
+    updatedAt: serverTimestamp(), updatedBy: "manager1"
+  });
+  await assertFails(skipped.commit());
+
+  const validNext = writeBatch(managerDb);
+  validNext.set(doc(managerDb,
+    "stores/store1/employeeCatalogGenerations/2/rolls/material-1__roll-02"),
+    roll("roll-02", { warehouseNumber: 2 }));
+  validNext.set(doc(managerDb, "stores/store1/employeeCatalogMeta/current"), {
+    activeGeneration: 2, activeGenerationId: "2", rowCount: 1,
+    updatedAt: serverTimestamp(), updatedBy: "manager1"
+  });
+  await assertSucceeds(validNext.commit());
+
+  await assertFails(setDoc(doc(managerDb,
+    "stores/store1/employeeCatalogGenerations/2/rolls/material-1__late-row"),
+    roll("late-row")));
+  await assertFails(updateDoc(doc(managerDb, "stores/store1/employeeCatalogMeta/current"), {
+    activeGeneration: 1, activeGenerationId: "1", rowCount: 1,
+    updatedAt: serverTimestamp(), updatedBy: "manager1"
+  }));
+});
