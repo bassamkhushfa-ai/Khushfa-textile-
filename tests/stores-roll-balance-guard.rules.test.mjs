@@ -170,6 +170,32 @@ test("direct balance edits, orphan movements, and employee writes are denied", a
   }));
 });
 
+test("rules reject negative inbound movements and adjustments that would make stock negative", async () => {
+  const service = createRollBalanceGuardService(await import("firebase/firestore"), managerDb, managerSession);
+  await service.createOpeningRoll({ materialId: "fabric-1", rollId: "signed-guard-roll", name: "رول محمي", quantity: 10 });
+  const rollRef = doc(managerDb, "stores", STORE, "inventory", "fabric-1", "rolls", "signed-guard-roll");
+
+  const negativeInbound = firestore.writeBatch(managerDb);
+  negativeInbound.set(doc(managerDb, "stores", STORE, "movements", "negative-inbound"), {
+    id: "negative-inbound", mid: "fabric-1", rid: "signed-guard-roll",
+    t: "in", q: -2, ts: 1798700000000, d: "2026-12-31"
+  });
+  negativeInbound.update(rollRef, { available: 8, revision: 2, lastMovementId: "negative-inbound" });
+  await assertFails(negativeInbound.commit());
+
+  const overshootingAdjustment = firestore.writeBatch(managerDb);
+  overshootingAdjustment.set(doc(managerDb, "stores", STORE, "movements", "negative-adjustment"), {
+    id: "negative-adjustment", mid: "fabric-1", rid: "signed-guard-roll",
+    t: "adj", q: -11, ts: 1798700000001, d: "2026-12-31"
+  });
+  overshootingAdjustment.update(rollRef, { available: -1, revision: 2, lastMovementId: "negative-adjustment" });
+  await assertFails(overshootingAdjustment.commit());
+
+  const roll = await getDoc(rollRef);
+  assert.equal(roll.data().available, 10);
+  assert.equal(roll.data().revision, 1);
+});
+
 test("missing materials, duplicate rolls, invalid quantities and invalid warehouse fail closed", async () => {
   const service = createRollBalanceGuardService(await import("firebase/firestore"), managerDb, managerSession);
   await assert.rejects(service.createOpeningRoll({
