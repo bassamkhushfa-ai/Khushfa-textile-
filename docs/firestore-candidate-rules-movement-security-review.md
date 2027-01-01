@@ -1,12 +1,14 @@
 # Firestore candidate-rules security review: movement and reversal invariants
 
-Status: read-only review and remediation specification. This document does not change deployed rules, candidate rules, application services, or production data.
+Status: rolling review record. The candidate-rule changes recorded below affect only the development branch; no deployed rules, application services, or production data were changed.
 
 Reviewed file: `security/firestore.stores-roll-balance-guard.rules`.
 
 ## Findings
 
 ### FSR-01 — Negative inbound quantities are accepted for existing rolls
+
+**Status: addressed in the development candidate.** The movement validator now requires positive quantities for both `in` and `out`; signed non-zero `adj` remains allowed, and roll updates require a non-negative resulting balance. Emulator execution is still pending.
 
 The movement create validator requires non-zero `q`, and requires positive `q` only when `t == "out"`. For an existing roll, `validMovementForRoll` applies `+q` to every non-out movement. Consequently an `in` movement with a negative quantity can decrease `available` while being classified as inbound.
 
@@ -19,6 +21,8 @@ Required correction:
 
 ### FSR-02 — Reversal helper dereferences post-write documents before checking existence
 
+**Status: addressed for the reviewed helpers in the development candidate.** Existence checks now precede the relevant `getAfter(...).data` reads. Emulator execution is still pending.
+
 `stateMovementMatches`, `validSaleStateOperationCreate`, `validSaleStateHeaderUpdate`, and movement/roll helpers assign `getAfter(...).data` before their corresponding `existsAfter` checks. Missing documents can therefore cause evaluation errors rather than a clean false result, and the guard order is harder to audit.
 
 Required correction:
@@ -27,6 +31,8 @@ Required correction:
 - Add tests for missing operation, missing sale, missing movement, and missing roll; each must be denied without depending on an incidental rules evaluation error.
 
 ### FSR-03 — Reversal movement IDs are not proven unique
+
+**Status: addressed in the development candidate.** The bounded 1–4 ID list now explicitly compares each populated position against earlier positions to reject duplicates. Emulator execution is still pending.
 
 The operation validator bounds `movementIds` to 1–4 and checks each referenced movement, but does not establish uniqueness. Duplicate IDs could satisfy multiple list positions while omitting a required distinct movement.
 
@@ -37,7 +43,7 @@ Required correction:
 
 ### FSR-04 — Reversal movement linkage is weaker than the roll transition contract
 
-The state movement validator checks operation/sale/reason/direction and positive quantity, while the roll transition check checks the roll's lastMovementId/revision/available. The current predicates should explicitly bind each operation movement to the intended material and roll identity, and validate the quantity against the corresponding sale line or reversal aggregate. A generic positive quantity is insufficient to prove that the correct roll was reversed.
+The state movement validator checks operation/sale/reason/direction and positive quantity, while the roll transition check checks the roll's lastMovementId/revision/available. The current predicates do not fully bind each operation movement to a declared descriptor for the intended material and roll identity, nor validate its quantity against the corresponding sale line or reversal aggregate. A generic positive quantity is insufficient to prove that the correct roll was reversed.
 
 Required correction:
 - Include a bounded list of strict movement descriptors in the operation document (movement ID, material ID, roll ID, quantity, direction).
