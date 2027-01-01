@@ -330,18 +330,36 @@ export function createDeployedSchemaStoresSale(api, db, session) {
     const matches = queryResult.docs || [];
     if (matches.length !== 1 || matches[0].id !== id) fail("sale_request_not_found_or_ambiguous");
     const request = matches[0].data() || {};
-    if (request.requestId !== id || request.status !== "pending" ||
+    const requestKeys = [
+      "requestId", "kind", "createdAt", "customerName", "createdBy", "status", "lines"
+    ];
+    const validRequestKeys = request && typeof request === "object" &&
+      Object.keys(request).every(key => requestKeys.includes(key)) &&
+      requestKeys.every(key => Object.prototype.hasOwnProperty.call(request, key));
+    if (!validRequestKeys || request.requestId !== id || request.status !== "pending" ||
         !["retail", "wholesale"].includes(request.kind) ||
+        !Number.isSafeInteger(request.createdAt) || request.createdAt <= 0 ||
+        typeof request.customerName !== "string" || request.customerName.length > 160 ||
         typeof request.createdBy !== "string" || !request.createdBy.trim() ||
+        request.createdBy === session.uid ||
         !Array.isArray(request.lines) || request.lines.length < 1 || request.lines.length > 20) {
       fail("sale_request_not_pending_or_invalid");
     }
-    const lines = request.lines.map(line => ({
-      materialId: line?.materialId,
-      rollId: line?.rollId,
-      quantity: line?.quantity,
-      salePrice: line?.salePrice
-    }));
+    const lineKeys = ["materialId", "rollId", "quantity", "salePrice"];
+    const lines = request.lines.map(line => {
+      if (!line || typeof line !== "object" ||
+          Object.keys(line).length !== lineKeys.length ||
+          !lineKeys.every(key => Object.prototype.hasOwnProperty.call(line, key)) ||
+          Object.keys(line).some(key => !lineKeys.includes(key))) {
+        fail("sale_request_not_pending_or_invalid");
+      }
+      return {
+        materialId: line.materialId,
+        rollId: line.rollId,
+        quantity: line.quantity,
+        salePrice: line.salePrice
+      };
+    });
     return postSale({
       saleId, invoiceNo, date, timestamp, currency, discount,
       kind: request.kind,
