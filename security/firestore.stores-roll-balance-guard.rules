@@ -110,7 +110,7 @@ service cloud.firestore {
         && movement.rid == rollId
         && movement.t in ['in', 'out', 'adj']
         && movement.q is number && movement.q != 0
-        && (movement.t == 'out' ? movement.q > 0 : true);
+        && (movement.t in ['in', 'out'] ? movement.q > 0 : true);
     }
     function validMovementForRoll(storeId, materialId, rollId) {
       let movementId = request.resource.data.lastMovementId;
@@ -285,7 +285,7 @@ service cloud.firestore {
         && request.resource.data.t in ['in', 'out', 'adj']
         && request.resource.data.q is number
         && request.resource.data.q != 0
-        && (request.resource.data.t == 'out' ? request.resource.data.q > 0 : true)
+        && (request.resource.data.t in ['in', 'out'] ? request.resource.data.q > 0 : true)
         && request.resource.data.ts is number
         && request.resource.data.d is string
         && request.resource.data.d.size() > 0
