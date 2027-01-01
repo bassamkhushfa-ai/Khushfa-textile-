@@ -77,6 +77,10 @@ on:
       - "js/manager-customer-accounts.js"
       - "workers/employee-gateway/src/stores-employee-membership-firestore.mjs"
       - "workers/employee-gateway/test/stores-employee-membership-firestore.test.mjs"
+      - "workers/employee-gateway/src/stores-employee-invitation-firestore.mjs"
+      - "workers/employee-gateway/test/stores-employee-invitation-firestore.test.mjs"
+      - "workers/employee-gateway/src/stores-employee-invitation-acceptance-firestore.mjs"
+      - "workers/employee-gateway/test/stores-employee-invitation-acceptance-firestore.test.mjs"
       - "js/manager-sales.js"
       - "workers/employee-gateway/test/manager-sales-ui.test.cjs"
       - "workers/employee-gateway/test/manager-app.test.cjs"
@@ -210,6 +214,10 @@ on:
       - "workers/employee-gateway/src/stores-sale-price-edit-firestore.mjs"
       - "workers/employee-gateway/test/stores-sale-price-edit-firestore.test.mjs"
       - "workers/employee-gateway/src/stores-customer-account-firestore.mjs"
+      - "workers/employee-gateway/src/stores-employee-invitation-firestore.mjs"
+      - "workers/employee-gateway/test/stores-employee-invitation-firestore.test.mjs"
+      - "workers/employee-gateway/src/stores-employee-invitation-acceptance-firestore.mjs"
+      - "workers/employee-gateway/test/stores-employee-invitation-acceptance-firestore.test.mjs"
       - "workers/employee-gateway/test/stores-customer-account-firestore.test.mjs"
       - "security/firestore.stores-measurements.rules"
       - "tests/stores-sale-firestore.rules.test.mjs"
@@ -497,6 +505,8 @@ jobs:
         run: npm run test:measurement-records
       - name: Run manager employee membership service tests
         run: node --test workers/employee-gateway/test/stores-employee-membership-firestore.test.mjs
+      - name: Run manager employee invitation and atomic acceptance tests
+        run: node --test workers/employee-gateway/test/stores-employee-invitation-firestore.test.mjs workers/employee-gateway/test/stores-employee-invitation-acceptance-firestore.test.mjs
       - name: Run secure startup shell regression tests
         run: npm run test:secure-startup-shell
       - name: Run per-user local storage isolation tests
