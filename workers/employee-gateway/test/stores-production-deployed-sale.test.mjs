@@ -11,7 +11,7 @@ const costPath = "stores/store-1/privateFinanceInventory/fabric-1";
 const movementRoot = "stores/store-1/movements";
 const financePath = "stores/store-1/privateFinanceSales/sale-1";
 
-function harness(seed = {}) {
+function harness(seed = {}, afterRequestPreflight = null) {
   const data = new Map(Object.entries(seed));
   const writes = [];
   const snapshot = (path, value) => ({
@@ -28,6 +28,9 @@ function harness(seed = {}) {
       const docs = [...data.entries()].filter(([path, value]) =>
         path.startsWith(prefix) && query.filter.value.includes(value[query.filter.field])
       ).map(([path, value]) => snapshot(path, value));
+      if (query.path === "stores/store-1/saleRequests" && afterRequestPreflight) {
+        afterRequestPreflight(data);
+      }
       return { docs };
     },
     serverTimestamp: () => "SERVER_TIME",
@@ -227,4 +230,23 @@ test("approval fails closed for rejected and manager-forged requests without wri
     invoiceNo: "INV-Y", date, timestamp
   }), { code: "sale_request_not_pending_or_invalid" });
   assert.equal(h2.writes.length, 0);
+});
+
+
+test("approval rechecks request status inside the transaction after preflight query", async () => {
+  const h = harness(
+    { ...seed(), [requestPath]: pendingRequest() },
+    data => data.set(requestPath, { ...data.get(requestPath), status: "rejected" })
+  );
+  const service = createDeployedSchemaStoresSale(h.api, {}, session);
+  await assert.rejects(service.approveSaleRequest({
+    requestId: "req_12345678",
+    saleId: "sale-raced",
+    invoiceNo: "INV-RACE",
+    date,
+    timestamp
+  }), { code: "sale_request_not_pending_or_invalid" });
+  assert.equal(h.writes.length, 0);
+  assert.equal(h.data.has("stores/store-1/sales/sale-raced"), false);
+  assert.equal(h.data.get(requestPath).status, "rejected");
 });
