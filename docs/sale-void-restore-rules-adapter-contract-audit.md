@@ -50,3 +50,24 @@ Therefore no runtime adapter or candidate-rule relaxation is made in this audit 
 ## Safety boundary
 
 This audit is for the development branch only. It does not change deployed Firestore rules or production data. Keep PR #36 open as Draft; do not merge or deploy without explicit approval.
+
+
+## Additional architecture finding: the guard is not yet a store-wide protocol
+
+The deployed sale adapter explicitly documents that it derives availability from `roll.open + immutable movements`, serializes stock writers through the manager-private material cost document, and deliberately does not write the candidate-only roll tuple. The shared nested-roll helper exists, but its existence does not mean every stock writer uses it.
+
+Consequently, migrating only void/restore to nested roll fields would create two competing stock serialization contracts:
+- existing deployed writers continue to serialize through private cost documents and movement history;
+- the migrated reversal writer would additionally serialize through roll `available/revision/lastMovementId`.
+
+That split is not an acceptable final state. Before adopting the candidate roll guard in production, migrate and verify every stock mutation path under one shared transaction contract: sale posting, sale reversal, stock purchases (existing and new rolls), opening stocktake, manual stock movements, and warehouse transfer (both source and destination). Any roll edit/delete or other stock mutation path must also be included or explicitly prohibited.
+
+## Implementation order
+
+1. Keep the deployed-schema adapter unchanged while the global writer inventory is incomplete.
+2. Specify one canonical transaction protocol and field contract shared by all stock writers.
+3. Migrate each writer and its tests in development, including conflict/retry and concurrent-write cases.
+4. Make the candidate rules validate that same protocol; do not loosen the rules to accept partial transitions.
+5. Run Emulator rules tests against the real adapter batches, then perform an explicitly approved production compatibility review separately.
+
+This is a migration prerequisite, not a claim that the above writers have already been migrated or tested.
