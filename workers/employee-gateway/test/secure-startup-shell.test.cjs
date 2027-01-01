@@ -110,28 +110,22 @@ test("employee app is loaded only after trusted membership resolution and never 
   assert.ok(startup.includes("role: \"employee\""));
 });
 
-test("employee catalog UI is read-only and excludes manager financial fields", () => {
+test("employee catalog and sale request UI remain disabled until production rules authorize their paths", () => {
   const employee = fs.readFileSync(path.join(root, "js/employee-app.js"), "utf8");
-  assert.ok(employee.includes('"employeeCatalogMeta", "current"'));
-  assert.ok(employee.includes('"employeeCatalogGenerations", generation, "rolls"'));
-  assert.ok(employee.includes("activeGenerationId"));
-  assert.ok(employee.includes("api.getDocs(ref)"));
-  assert.ok(!/\\blocalStorage\\s*\\./.test(employee));
-  // Employees may create a pending sale request only; they must never write
-  // manager inventory, invoices, purchases, or financial ledgers directly.
-  assert.equal(employee.split("api.setDoc(").length - 1, 1);
-  assert.ok(employee.includes('api.doc(context.db, "stores", session.workspaceId, "saleRequests", requestId)'));
-  assert.ok(employee.includes('status: "pending"'));
-  assert.ok(employee.includes("createdBy: session.uid"));
-  assert.ok(!employee.includes("addDoc("));
-  assert.ok(!employee.includes("updateDoc("));
-  assert.ok(!employee.includes("deleteDoc("));
-  assert.ok(!/\\b(?:inventory|invoices|purchases|profits|costs)\\s*[:=]/i.test(employee));
-  assert.ok(!employee.includes("سعر الشراء"));
-  assert.ok(!employee.includes("الأرباح"));
-  assert.ok(!employee.includes("هامش الربح"));
-  assert.ok(!/\b(?:buyPrice|purchasePrice|costPrice|profit)\s*[:=]/i.test(employee));
+  const history = fs.readFileSync(path.join(root, "js/employee-request-history.js"), "utf8");
+  assert.ok(employee.includes("Production Firestore rules do not currently authorize"));
+  assert.ok(employee.includes("قواعد Firestore المنشورة لا تسمح بعد بقراءة كتالوج الموظف أو إنشاء طلبات البيع"));
+  assert.ok(employee.includes("  return;"));
+  assert.ok(!employee.includes("api.getDoc("));
+  assert.ok(!employee.includes("api.getDocs("));
+  assert.ok(!employee.includes("api.setDoc("));
+  assert.ok(history.includes("currently deployed production rules"));
+  assert.ok(!history.includes("api.getDocs("));
+  assert.ok(!history.includes("api.collection("));
   assert.ok(employee.includes('session.role !== "employee"'));
+  assert.ok(!employee.includes("purchasePrice"));
+  assert.ok(!employee.includes("costPrice"));
+  assert.ok(!employee.includes("profit"));
 });
 
 test("standalone warehouse module is injected only through the verified owner startup path", () => {

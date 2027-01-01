@@ -43,6 +43,20 @@
     '<div id="khEmployeeCatalog" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px"></div>';
   appRoot.appendChild(root);
 
+  // Production Firestore rules do not currently authorize employee catalog reads or sale requests.
+  // Keep the saved-invoice price editor available, but fail closed for these unsupported paths.
+  root.innerHTML =
+    '<header style="background:#17365d;color:white;padding:20px;border-radius:14px;margin-bottom:16px">' +
+      '<div style="font-size:12px;opacity:.8">KHUSHFA TEXTILE</div>' +
+      '<h1 style="font-size:22px;margin:8px 0">واجهة الموظف</h1>' +
+      '<p style="margin:0;opacity:.85">تعديل أسعار الفواتير المحفوظة متاح وفق الصلاحيات الحالية.</p>' +
+    '</header>' +
+    '<section role="status" style="background:#fff;border:1px solid #dce3eb;border-radius:12px;padding:16px;margin:12px 0">' +
+      '<h2 style="font-size:17px;margin:0 0 8px">الكتالوج وطلبات البيع غير مفعّلين حالياً</h2>' +
+      '<p style="margin:0;color:#64748b;line-height:1.8">قواعد Firestore المنشورة لا تسمح بعد بقراءة كتالوج الموظف أو إنشاء طلبات البيع. لذلك لم تُرسل الواجهة أي قراءة أو كتابة لهذين المسارين. ستُتاح الوظائف بعد اعتماد الصلاحيات واختبارها.</p>' +
+    '</section>';
+  return;
+
   var search = root.querySelector("#khEmployeeSearch");
   var status = root.querySelector("#khEmployeeStatus");
   var list = root.querySelector("#khEmployeeCatalog");

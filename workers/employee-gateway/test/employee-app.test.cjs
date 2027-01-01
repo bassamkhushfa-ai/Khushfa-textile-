@@ -15,23 +15,21 @@ test("employee interface is isolated behind a verified employee session", () => 
   assert.ok(employee.includes("session.workspaceId"));
 });
 
-test("employee interface reads only the non-financial catalog projection", () => {
-  assert.ok(employee.includes('"employeeCatalogMeta"'));
-  assert.ok(employee.includes('"employeeCatalogGenerations"'));
-  assert.ok(!/collection\(context\.db,\s*["'](?:stk|mov|sal|pur|cats|whs|whf|inv|invg|stkg)["']/.test(employee));
-  assert.ok(!/\b(?:window\.)?localStorage\s*(?:\.|\[)/.test(employee));
+test("employee interface fails closed for catalog and sale requests while preserving saved invoice price editing", () => {
+  assert.ok(employee.includes("قواعد Firestore المنشورة لا تسمح بعد بقراءة كتالوج الموظف أو إنشاء طلبات البيع"));
+  assert.ok(employee.includes("لم تُرسل الواجهة أي قراءة أو كتابة لهذين المسارين"));
+  const gate = employee.indexOf("Production Firestore rules do not currently authorize");
+  const gateReturn = employee.indexOf("  return;", gate);
+  assert.ok(gate >= 0 && gateReturn > gate);
+  assert.ok(!employee.slice(gateReturn).includes("api.getDoc("));
+  assert.ok(!employee.slice(gateReturn).includes("api.getDocs("));
+  assert.ok(!employee.slice(gateReturn).includes("api.setDoc("));
+  assert.ok(!employee.slice(gateReturn).includes("employeeCatalogMeta"));
+  assert.ok(!employee.slice(gateReturn).includes("saleRequests"));
+  assert.ok(startup.includes('js/employee-invoice-prices.js'));
   assert.ok(!employee.includes("purchasePrice"));
   assert.ok(!employee.includes("costPrice"));
   assert.ok(!employee.includes("profit"));
-});
-
-test("employee can submit a pending sale request but cannot write canonical business records", () => {
-  assert.ok(employee.includes('"saleRequests"'));
-  assert.ok(employee.includes('status: "pending"'));
-  assert.ok(employee.includes("api.setDoc"));
-  assert.ok(!/collection\(context\.db,\s*["'](?:stk|mov|sal|pur)["']/.test(employee));
-  assert.ok(!employee.includes("api.runTransaction"));
-  assert.ok(employee.includes("لم تُخصم الكميات ولم تُنشأ فاتورة بعد"));
 });
 
 test("employee startup is selected only after verified workspace role resolution", () => {
@@ -58,15 +56,12 @@ test("employee startup is selected only after verified workspace role resolution
   assert.ok(!handler.includes("js/measurement-app.js"));
 });
 
-test("employee request history queries only the signed-in employee's own requests", () => {
+test("employee request history performs no Firestore query while production rules deny saleRequests", () => {
   const history = fs.readFileSync(path.join(root, "js/employee-request-history.js"), "utf8");
+  const gate = history.indexOf("currently deployed production rules");
+  const gateReturn = history.indexOf("  return;", gate);
+  assert.ok(gate >= 0 && gateReturn > gate);
+  assert.ok(!history.slice(gateReturn).includes("api.getDocs("));
+  assert.ok(!history.slice(gateReturn).includes("api.collection("));
   assert.ok(startup.includes('await loadScript("js/employee-request-history.js")'));
-  assert.ok(history.includes('api.collection(context.db, "stores", session.workspaceId, "saleRequests")'));
-  assert.ok(history.includes('api.where("createdBy", "==", session.uid)'));
-  assert.ok(!history.includes('api.collection(context.db, "workspaces", session.workspaceId, "saleRequests")'));
-  assert.ok(history.includes('api.orderBy("createdAt", "desc")'));
-  assert.ok(history.includes('api.limit(30)'));
-  assert.ok(history.includes('data.createdBy !== session.uid'));
-  assert.ok(!/collection\(context\.db,\s*["'](?:stk|mov|sal|pur|cats|whs|whf|inv|invg|stkg)["']/.test(history));
-  assert.ok(!history.includes("localStorage"));
 });
