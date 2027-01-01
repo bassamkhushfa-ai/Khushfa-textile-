@@ -56,7 +56,13 @@ test("rejects invalid quantities, prices, references and excessive lines", () =>
   assert.throws(() => validateEmployeeSaleRequest(tooMany));
 });
 
-test("rejects epoch-zero timestamps that the manager approval adapter cannot approve", () => {\n  const request = valid();\n  request.createdAt = 0;\n  assert.throws(() => validateEmployeeSaleRequest(request), { code: "invalid_sale_request_date" });\n});\n\ntest("does not mutate the caller's draft", () => {
+test("rejects epoch-zero timestamps that the manager approval adapter cannot approve", () => {
+  const request = valid();
+  request.createdAt = 0;
+  assert.throws(() => validateEmployeeSaleRequest(request), { code: "invalid_sale_request_date" });
+});
+
+test("does not mutate the caller's draft", () => {
   const request = valid();
   const before = JSON.stringify(request);
   validateEmployeeSaleRequest(request);
