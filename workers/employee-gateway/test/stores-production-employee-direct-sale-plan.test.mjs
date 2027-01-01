@@ -59,6 +59,22 @@ test("aggregates repeated lines on the same roll into one revision and movement"
   assert.equal(plan.stockGuards[0].revision, 5);
 });
 
+test("keeps movement links isolated between different employee invoices", () => {
+  const first = planProductionEmployeeDirectSale(base);
+  const second = planProductionEmployeeDirectSale({
+    ...base,
+    saleId: "sale-2",
+    invoiceNo: "INV-002"
+  });
+
+  assert.notEqual(first.movements[0].id, second.movements[0].id);
+  assert.equal(first.movements[0].saleId, first.saleId);
+  assert.equal(second.movements[0].saleId, second.saleId);
+  assert.equal(first.lines[0].movementId, first.movements[0].id);
+  assert.equal(second.lines[0].movementId, second.movements[0].id);
+  assert.notEqual(first.lines[0].movementId, second.movements[0].id);
+});
+
 test("rejects unverified, inactive-role, and manager sessions", () => {
   for (const bad of [
     { ...base, session: { ...session, role: "manager" } },
