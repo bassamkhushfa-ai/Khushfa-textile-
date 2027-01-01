@@ -268,8 +268,8 @@ export function createDeployedSchemaStoresSale(api, db, session) {
           mid: line.materialId, rid: line.rollId,
           name: line.name || String(material.name || line.materialId),
           q: line.quantity, p: line.salePrice, external: false,
-          ...(line.num === undefined && material.num == null ? {} : { num: line.num ?? String(material.num) }),
-          ...(line.roll === undefined && roll.name == null ? {} : { roll: line.roll ?? String(roll.name) })
+          ...(line.num === undefined && (!approval || material.num == null) ? {} : { num: line.num ?? String(material.num) }),
+          ...(line.roll === undefined && (!approval || roll.name == null) ? {} : { roll: line.roll ?? String(roll.name) })
         };
         if (!Object.values(document).every(scalar)) fail("invalid_store_sale_line");
         transaction.set(lineRefs[index], document);
