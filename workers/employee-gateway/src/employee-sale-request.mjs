@@ -27,7 +27,7 @@ export function validateEmployeeSaleRequest(input) {
   if (!["retail", "wholesale"].includes(input.kind)) fail("invalid_sale_kind");
   const createdBy = String(input.createdBy || "");
   if (!ID.test(createdBy)) fail("invalid_sale_request_actor");
-  if (!Number.isSafeInteger(input.createdAt) || input.createdAt < 0) fail("invalid_sale_request_date");
+  if (!Number.isSafeInteger(input.createdAt) || input.createdAt <= 0) fail("invalid_sale_request_date");
   const customerName = input.customerName == null ? "" : String(input.customerName).trim();
   if (customerName.length > 120) fail("invalid_customer_name");
   if (!Array.isArray(input.lines) || input.lines.length < 1 || input.lines.length > 20) fail("invalid_sale_lines");
