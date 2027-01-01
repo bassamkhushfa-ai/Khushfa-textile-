@@ -207,7 +207,7 @@ test("manager approval atomically posts deployed invoice, stock, cost and reques
   assert.ok(writes.includes(requestPath));
 });
 
-test("approval fails closed for rejected, changed or forged requests without writes", async () => {
+test("approval fails closed for rejected and manager-forged requests without writes", async () => {
   const rejected = pendingRequest();
   rejected.status = "rejected";
   const h = harness({ ...seed(), [requestPath]: rejected });
@@ -218,13 +218,13 @@ test("approval fails closed for rejected, changed or forged requests without wri
   }), { code: "sale_request_not_pending_or_invalid" });
   assert.equal(h.writes.length, 0);
 
-  const changed = pendingRequest();
-  changed.lines[0].quantity = 4;
-  const h2 = harness({ ...seed(), [requestPath]: changed });
+  const forged = pendingRequest();
+  forged.createdBy = session.uid;
+  const h2 = harness({ ...seed(), [requestPath]: forged });
   const service2 = createDeployedSchemaStoresSale(h2.api, {}, session);
   await assert.rejects(service2.approveSaleRequest({
-    requestId: "request-12345678", saleId: "sale-changed",
+    requestId: "request-12345678", saleId: "sale-forged",
     invoiceNo: "INV-Y", date, timestamp
-  }), { code: "insufficient_roll_stock" });
+  }), { code: "sale_request_not_pending_or_invalid" });
   assert.equal(h2.writes.length, 0);
 });
