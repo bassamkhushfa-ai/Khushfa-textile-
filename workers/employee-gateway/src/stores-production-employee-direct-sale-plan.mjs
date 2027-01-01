@@ -8,6 +8,8 @@
  * stock writer must maintain the same roll balance contract before enabling.
  * It intentionally never accepts or emits purchase cost, margin, or profit.
  */
+import { readNestedRollGuard } from "./stores-production-nested-roll-guard.mjs";
+
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 const safeId = (value, code, max = 120) => {
   const id = String(value ?? "").trim();
@@ -84,12 +86,14 @@ export function planProductionEmployeeDirectSale(args = {}) {
     const [materialId, rollId] = key.split("|");
     const balance = balances[key];
     if (!balance || typeof balance !== "object") fail("employee_sale_roll_balance_missing");
-    const available = Number(balance.available);
-    const revision = Number(balance.revision);
-    if (!Number.isFinite(available) || available < 0 ||
-        !Number.isSafeInteger(revision) || revision < 1) {
-      fail("employee_sale_roll_balance_invalid");
-    }
+    const guard = readNestedRollGuard({
+      roll: balance.roll,
+      rollId,
+      ledgerAvailable: balance.ledgerAvailable,
+      movements: balance.movements
+    });
+    const available = guard.available;
+    const revision = guard.revision;
     const quantity = round(lines.filter(line =>
       line.materialId === materialId && line.rollId === rollId
     ).reduce((sum, line) => sum + line.quantity, 0), 2);

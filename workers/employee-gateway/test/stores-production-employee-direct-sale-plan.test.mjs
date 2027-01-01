@@ -9,7 +9,10 @@ const base = {
   customerName: "Cash customer", discount: 1,
   lines: [{ materialId: "fabric-1", rollId: "roll-1", name: "بالمن/1",
     quantity: 3, salePrice: 5, num: "1", roll: "R1" }],
-  balances: { "fabric-1|roll-1": { available: 10, revision: 4 } }
+  balances: { "fabric-1|roll-1": {
+    roll: { id: "roll-1", available: 10, revision: 4, lastMovementId: "old-move" },
+    ledgerAvailable: 10, movements: [{ id: "old-move", mid: "fabric-1", rid: "roll-1" }]
+  } }
 };
 
 test("plans direct employee invoice, stock-out movement and guarded balance without financial cost fields", () => {
@@ -73,10 +76,55 @@ test("rejects oversell, missing balances, and excessive distinct rolls", () => {
     quantity: 1, salePrice: 2
   }));
   const balances = Object.fromEntries(lines.map(line => [
-    line.materialId + "|" + line.rollId, { available: 10, revision: 1 }
+    line.materialId + "|" + line.rollId, {
+      roll: { id: line.rollId }, ledgerAvailable: 10, movements: []
+    }
   ]));
   assert.throws(() => planProductionEmployeeDirectSale({ ...base, lines, balances }),
     { code: "employee_sale_exceeds_atomic_roll_limit" });
+});
+
+
+test("validates the complete nested-roll guard against the movement ledger before planning", () => {
+  const mismatch = {
+    ...base,
+    balances: { "fabric-1|roll-1": {
+      roll: { id: "roll-1", available: 9, revision: 4, lastMovementId: "old-move" },
+      ledgerAvailable: 10, movements: [{ id: "old-move", mid: "fabric-1", rid: "roll-1" }]
+    } }
+  };
+  assert.throws(() => planProductionEmployeeDirectSale(mismatch), { code: "roll_guard_ledger_mismatch" });
+
+  const incomplete = {
+    ...base,
+    balances: { "fabric-1|roll-1": {
+      roll: { id: "roll-1", available: 10, revision: 4 },
+      ledgerAvailable: 10, movements: []
+    } }
+  };
+  assert.throws(() => planProductionEmployeeDirectSale(incomplete), { code: "roll_guard_tuple_incomplete" });
+
+  const danglingPointer = {
+    ...base,
+    balances: { "fabric-1|roll-1": {
+      roll: { id: "roll-1", available: 10, revision: 4, lastMovementId: "missing" },
+      ledgerAvailable: 10, movements: []
+    } }
+  };
+  assert.throws(() => planProductionEmployeeDirectSale(danglingPointer), { code: "roll_guard_last_movement_not_in_history" });
+});
+
+test("bootstraps a legacy roll guard from its ledger snapshot without inventing prior revisions", () => {
+  const legacy = {
+    ...base,
+    balances: { "fabric-1|roll-1": {
+      roll: { id: "roll-1" }, ledgerAvailable: 10, movements: []
+    } }
+  };
+  const plan = planProductionEmployeeDirectSale(legacy);
+  assert.equal(plan.deductions[0].beforeRevision, 0);
+  assert.equal(plan.deductions[0].afterRevision, 1);
+  assert.equal(plan.stockGuards[0].available, 7);
 });
 
 test("rejects invalid header, external order lines, and non-positive discount outcome", () => {
