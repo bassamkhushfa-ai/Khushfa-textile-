@@ -323,6 +323,7 @@ export function createDeployedSchemaStoresSale(api, db, session) {
 
   async function approveSaleRequest({ requestId, saleId, invoiceNo, date, timestamp, currency = "USD", discount = 0 } = {}) {
     const id = safeId(requestId, "invalid_sale_request_id", 80);
+    if (!/^req_[A-Za-z0-9_-]{1,72}$/.test(id)) fail("invalid_sale_request_id");
     const queryResult = await api.getDocs(api.query(
       requestCollection, api.where("requestId", "==", id)
     ));
