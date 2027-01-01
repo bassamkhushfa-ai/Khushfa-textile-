@@ -87,6 +87,16 @@ test("manager can use the same price-only adapter", async () => {
   assert.equal(result.total, 28);
 });
 
+test("fails closed for a linked customer-account invoice until ledger reconciliation is atomic", async () => {
+  const h = harness();
+  h.docs.set(headerPath, { id: "sale-1", no: "105", ts: 1000, disc: 2, void: false, customerKey: "customer-1" });
+  const service = createProductionStoresSalePriceEditService(h.api, h.db, session);
+  await assert.rejects(service.editInvoiceLinePrice({
+    saleId: "sale-1", priceEditId: "edit-credit-1", lineIndex: 0, newPrice: 4
+  }), { code: "credit_invoice_price_edit_requires_atomic_account_ledger" });
+  assert.equal(h.writes.length, 0);
+});
+
 test("rejects duplicate audit IDs, void invoices and invalid sessions without writes", async () => {
   const duplicate = harness({ existingAudit: true });
   const service = createProductionStoresSalePriceEditService(duplicate.api, duplicate.db, session);
