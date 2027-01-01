@@ -227,3 +227,33 @@ and instantiate the adapter with `role: "owner"`, `uid`, and `workspaceId: uid`.
 ### Scope limitation
 
 This third pass proves the generic queue behavior in the inspected `js/firebase-sync.js` file and confirms the dynamic import path for the legacy stock adapter. It does not prove that all app writers, Cloud Functions/Admin SDK code, service-worker messages, alternate entry points, or all PR-head changes have been enumerated. The protocol-selection and namespace-mapping blockers in sections 2 and 12 remain open.
+
+
+## 14. Fourth-pass findings: legacy worker and stores-native sale transaction
+
+Additional source files inspected:
+
+- `workers/employee-gateway/src/roll-stock-firestore.mjs` (blob SHA `70d72091d4a2975ce2862b293cf5d95e703c9790`)
+- `workers/employee-gateway/src/stores-sale-firestore.mjs` (blob SHA `f922920b7e7825df752d774c6b0a1ed0147c8326`)
+- `workers/employee-gateway/src/stores-production-deployed-sale.mjs` (blob SHA `8eda3cadb865b32d6837ee6f5a16dac3477b6c51`)
+
+### Legacy worker adapter
+
+The adapter imported by `js/firebase-sync.js` is explicitly a different schema from the deployed nested-roll service. It writes store-scoped `rollBalances`, `stockMovements`, `stockSales`, `stockSaleStates`, `stockSaleStateChanges`, and archive collections, while also writing legacy mirrors under `users/{uid}/stk`, `mov`, and `sal`. Its transaction reads the balance, movement, archive, material archive and relevant legacy mirror documents before writing. This is not the same path or protocol as `inventory/{materialId}/rolls/{rollId}` plus `movements`.
+
+### Stores-native sale adapter
+
+`stores-sale-firestore.mjs` posts sale, void and restore operations in transactions over `rollBalances`, `stockMovements`, `privateFinanceInventory`, sales/private finance, and optional customer-account ledger documents. Its void/restore paths also read original and reversal movements and update balance revisions and remaining-cost values. It therefore shares the roll-balance namespace family with the legacy worker adapter, but it is a distinct writer that must be checked for consistent gate enforcement and role semantics.
+
+### Deployed nested-roll sale adapter
+
+`stores-production-deployed-sale.mjs` writes the separate nested schema: `inventory/{materialId}/rolls/{rollId}`, `movements`, and `privateFinanceInventory/{materialId}`, along with sales, lines and private sale-finance. It derives stock from `roll.open + immutable movements` and serializes through private inventory-cost documents. It does not become covered by a gate read performed only by the roll-balance adapters.
+
+### Consequence for protocol choice
+
+The source now confirms two independently implemented store-scoped transaction families in addition to the guarded nested-roll candidate:
+
+- Roll-balance family: `rollBalances + stockMovements` (legacy worker adapter and stores-native sale adapter).
+- Nested-roll family: `inventory/{materialId}/rolls + movements` (deployed production adapters and guarded nested-roll candidate).
+
+A shared store ID or a similarly named private-cost collection is not sufficient to unify these protocols. A gate design must either enforce a protocol-specific writer set under a single canonical state document with all active writers migrated together, or explicitly freeze/retire one family. The next implementation step remains blocked until caller wiring establishes which of these writer families is reachable from the currently deployed application and employee direct-sale path.
