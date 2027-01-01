@@ -64,7 +64,10 @@ export function createDeployedSchemaStoresSale(api, db, session) {
   const financeRef = id => api.doc(db, ...root, "privateFinanceSales", id);
   const movementCollection = api.collection(db, ...root, "movements");
 
-  async function postSale(args = {}) {
+  const requestCollection = api.collection(db, ...root, "saleRequests");
+  const requestRef = id => api.doc(db, ...root, "saleRequests", id);
+
+  async function postSale(args = {}, approval = null) {
     const saleId = safeId(args.saleId, "invalid_store_sale_id", 60);
     if (!Array.isArray(args.lines) || !args.lines.length || args.lines.length > 20) {
       fail("invalid_store_sale_lines");
@@ -73,7 +76,7 @@ export function createDeployedSchemaStoresSale(api, db, session) {
       const materialId = safeId(line?.materialId, "invalid_store_sale_material");
       const rollId = safeId(line?.rollId, "invalid_store_sale_roll");
       const name = String(line?.name ?? "").trim();
-      if (!name || name.length > 160) fail("invalid_store_sale_line_name");
+      if ((!approval && !name) || name.length > 160) fail("invalid_store_sale_line_name");
       const quantity = Number(line?.quantity);
       const salePrice = Number(line?.salePrice);
       if (!Number.isFinite(quantity) || quantity <= 0 ||
@@ -131,6 +134,7 @@ export function createDeployedSchemaStoresSale(api, db, session) {
     }
 
     const saleDocumentRef = saleRef(saleId);
+    const approvalRequestRef = approval ? requestRef(approval.requestId) : null;
     const lineRefs = normalized.map(line => lineRef(saleId, String(normalized.indexOf(line) + 1)));
     const materialsRefs = materials.map(materialRef);
     const rollsRefs = normalized.map(line => rollRef(line.materialId, line.rollId));
@@ -142,6 +146,7 @@ export function createDeployedSchemaStoresSale(api, db, session) {
     return api.runTransaction(db, async transaction => {
       const snapshots = await Promise.all([
         transaction.get(saleDocumentRef),
+        ...(approval ? [transaction.get(approvalRequestRef)] : []),
         ...lineRefs.map(ref => transaction.get(ref)),
         transaction.get(financeRef(saleId)),
         ...materialsRefs.map(ref => transaction.get(ref)),
@@ -152,6 +157,7 @@ export function createDeployedSchemaStoresSale(api, db, session) {
       ]);
       let cursor = 0;
       const saleSnap = snapshots[cursor++];
+      const approvalRequestSnap = approval ? snapshots[cursor++] : null;
       const lineSnaps = snapshots.slice(cursor, cursor += lineRefs.length);
       const financeSnap = snapshots[cursor++];
       const materialSnaps = snapshots.slice(cursor, cursor += materialsRefs.length);
@@ -160,6 +166,22 @@ export function createDeployedSchemaStoresSale(api, db, session) {
       const movementSnaps = snapshots.slice(cursor, cursor += queriedMovementRefs.length);
       const newMovementSnaps = snapshots.slice(cursor);
       if (saleSnap.exists()) fail("store_sale_already_exists");
+      if (approval) {
+        if (!approvalRequestSnap?.exists()) fail("sale_request_not_found");
+        const request = approvalRequestSnap.data() || {};
+        if (request.requestId !== approval.requestId || request.status !== "pending" ||
+            request.createdBy === session.uid || !["retail", "wholesale"].includes(request.kind) ||
+            request.kind !== kind || !Array.isArray(request.lines) ||
+            request.lines.length !== normalized.length) fail("sale_request_not_pending_or_invalid");
+        for (let index = 0; index < normalized.length; index++) {
+          const requested = request.lines[index] || {};
+          const line = normalized[index];
+          if (requested.materialId !== line.materialId || requested.rollId !== line.rollId ||
+              Number(requested.quantity) !== line.quantity ||
+              Number(requested.salePrice) !== line.salePrice) fail("sale_request_line_changed");
+        }
+        if (String(request.customerName ?? "").trim() !== customer) fail("sale_request_customer_changed");
+      }
       if (lineSnaps.some(snap => snap.exists())) fail("store_sale_line_already_exists");
       if (financeSnap.exists()) fail("store_sale_private_finance_already_exists");
       if (materialSnaps.some(snap => !snap.exists())) fail("store_sale_material_not_found");
@@ -240,11 +262,14 @@ export function createDeployedSchemaStoresSale(api, db, session) {
       transaction.set(saleDocumentRef, header);
       for (let index = 0; index < normalized.length; index++) {
         const line = normalized[index];
+        const material = materialById.get(line.materialId);
+        const roll = rollSnaps[index].data();
         const document = {
-          mid: line.materialId, rid: line.rollId, name: line.name,
+          mid: line.materialId, rid: line.rollId,
+          name: line.name || String(material.name || line.materialId),
           q: line.quantity, p: line.salePrice, external: false,
-          ...(line.num === undefined ? {} : { num: line.num }),
-          ...(line.roll === undefined ? {} : { roll: line.roll })
+          ...(line.num === undefined && material.num == null ? {} : { num: line.num ?? String(material.num) }),
+          ...(line.roll === undefined && roll.name == null ? {} : { roll: line.roll ?? String(roll.name) })
         };
         if (!Object.values(document).every(scalar)) fail("invalid_store_sale_line");
         transaction.set(lineRefs[index], document);
@@ -280,6 +305,14 @@ export function createDeployedSchemaStoresSale(api, db, session) {
         grossProfit: round(netTotal - costOfGoods, 4),
         createdAt: stamp, updatedAt: stamp, actorUid: session.uid
       });
+      if (approval) {
+        transaction.update(approvalRequestRef, {
+          status: "approved",
+          saleId,
+          reviewedBy: session.uid,
+          reviewedAt: stamp
+        });
+      }
       return Object.freeze({
         saleId, invoiceNo, total, discount, netTotal,
         lineCount: normalized.length, rollCount: movementEntries.length,
@@ -288,5 +321,33 @@ export function createDeployedSchemaStoresSale(api, db, session) {
     });
   }
 
-  return Object.freeze({ postSale });
+  async function approveSaleRequest({ requestId, saleId, invoiceNo, date, timestamp, currency = "USD", discount = 0 } = {}) {
+    const id = safeId(requestId, "invalid_sale_request_id", 80);
+    const queryResult = await api.getDocs(api.query(
+      requestCollection, api.where("requestId", "==", id)
+    ));
+    const matches = queryResult.docs || [];
+    if (matches.length !== 1 || matches[0].id !== id) fail("sale_request_not_found_or_ambiguous");
+    const request = matches[0].data() || {};
+    if (request.requestId !== id || request.status !== "pending" ||
+        !["retail", "wholesale"].includes(request.kind) ||
+        typeof request.createdBy !== "string" || !request.createdBy.trim() ||
+        !Array.isArray(request.lines) || request.lines.length < 1 || request.lines.length > 20) {
+      fail("sale_request_not_pending_or_invalid");
+    }
+    const lines = request.lines.map(line => ({
+      materialId: line?.materialId,
+      rollId: line?.rollId,
+      quantity: line?.quantity,
+      salePrice: line?.salePrice
+    }));
+    return postSale({
+      saleId, invoiceNo, date, timestamp, currency, discount,
+      kind: request.kind,
+      customerName: String(request.customerName ?? ""),
+      lines
+    }, { requestId: id });
+  }
+
+  return Object.freeze({ postSale, approveSaleRequest });
 }
