@@ -193,3 +193,37 @@ The gate cannot safely be designed as a single `status` check until the project 
 - [ ] Confirm whether `rollBalances/stockMovements` is reachable in the current installed application or only retained development code.
 - [ ] Choose exactly one production inventory protocol before writing a gate runtime helper.
 - [ ] Add employee direct-sale caller trace and verify that its final stock transaction reads the selected store gate while preserving immediate employee sales.
+
+
+## 13. Third-pass findings: generic sync is a confirmed legacy stock writer
+
+Source inspected: `js/firebase-sync.js` on the development branch (blob SHA `a43c9beddce62c68e21a2a563f5e0f70422cef30`). This section records source-level findings only; it is not a runtime change or proof of production deployment.
+
+### Generic queue write surface
+
+The `push()` routine builds generic queue writes for these collections:
+
+- `cats`, `whs`, `whf`, `inv`, `invg`
+- `stk`, `stkg`, `mov`, `sal`, `pur`
+
+For each queued record, `queue()` starts a Firestore transaction, reads `users/{uid}/{collection}/{id}` and (for `stk`) a related `workspaces/{uid}/stockMaterialArchives/{id}` document, performs local timestamp/conflict checks, then calls `tx.set(ref, data)`. This generic transaction does not read the proposed inventory gate. Consequently it can write inventory-related legacy mirrors independently of the dedicated stock adapters.
+
+### Atomic wrappers and module wiring
+
+The same file exposes dedicated wrappers for stock metadata, roll archive, material archive, warehouse transfer, manual movement, purchase invoice and sale. These dynamically import:
+
+`../workers/employee-gateway/src/roll-stock-firestore.mjs`
+
+and instantiate the adapter with `role: "owner"`, `uid`, and `workspaceId: uid`. This confirms the adapter source location and that the generic sync path and atomic wrapper path coexist in the same client module. The in-memory flags `atomicPurchasePending`, `atomicMovementPending` and `atomicSalePending` pause generic `push()` while those operations are pending, but they are client-session coordination only; they are not a cross-device or rules-enforced gate.
+
+### Required closure before a gate can be enabled
+
+1. Trace every producer of the generic `sn.*` collections and decide which are canonical data, compatibility mirrors, or obsolete local records.
+2. Exclude ledger-owned inventory collections from generic `queue()` after their atomic adapter is authoritative; do not simply block all `stk` or `mov` writes until confirming required metadata/catalog behavior.
+3. Ensure any permitted mirror is written atomically with the canonical operation or is explicitly non-authoritative and cannot overwrite balances or movement history.
+4. Verify offline queue, reconnect push, deletion/tombstone handling, and stale PWA versions cannot reintroduce generic writes after cutover.
+5. Add tests that assert generic queue rejects or skips each inventory-owned collection in guarded mode, while non-inventory collections continue syncing.
+
+### Scope limitation
+
+This third pass proves the generic queue behavior in the inspected `js/firebase-sync.js` file and confirms the dynamic import path for the legacy stock adapter. It does not prove that all app writers, Cloud Functions/Admin SDK code, service-worker messages, alternate entry points, or all PR-head changes have been enumerated. The protocol-selection and namespace-mapping blockers in sections 2 and 12 remain open.
