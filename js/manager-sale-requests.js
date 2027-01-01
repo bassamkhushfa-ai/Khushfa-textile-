@@ -13,6 +13,24 @@
   var storeId = managerSession.storeId;
   var api = context.firestoreApi;
 
+  // Production Firestore rules currently deny saleRequests and employee catalog
+  // paths. Keep this surface informational until a reviewed production-compatible
+  // rules delta is available; do not issue reads, writes, or legacy catalog publishes.
+  var compatibilityNotice = document.createElement("section");
+  compatibilityNotice.id = "khManagerSaleRequests";
+  compatibilityNotice.dir = "rtl";
+  compatibilityNotice.style.cssText = "margin:18px 0;padding:16px;background:#fff;border:1px solid #dce3eb;border-radius:12px";
+  var noticeHeading = document.createElement("h2");
+  noticeHeading.textContent = "طلبات بيع الموظفين";
+  noticeHeading.style.cssText = "font-size:18px;margin:0 0 8px;color:#17365d";
+  var noticeText = document.createElement("p");
+  noticeText.setAttribute("role", "status");
+  noticeText.textContent = "هذه الوظيفة غير مفعّلة حالياً. قواعد Firestore المنشورة لا تسمح بعد بمسار طلبات البيع أو مسارات كتالوج الموظفين؛ لذلك لم تُرسل أي قراءة أو كتابة. ستُتاح بعد اعتماد واختبار توافق الصلاحيات.";
+  noticeText.style.cssText = "font-size:13px;line-height:1.8;color:#64748b;margin:0";
+  compatibilityNotice.append(noticeHeading, noticeText);
+  appRoot.prepend(compatibilityNotice);
+  return;
+
   // Catalog publishing is enabled only when the manager inventory/sync modules are present.
   if (window.KAPP && window.KhushfaEmployeeCatalogMapper && window.KHUSHFA_EMPLOYEE_CATALOG_PUBLISHER) {
   // Owner-only publication of a read-only employee catalog projection.
