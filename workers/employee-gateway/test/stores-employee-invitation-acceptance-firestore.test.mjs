@@ -29,7 +29,7 @@ function harness(invite) {
   };
   return { api, db: {}, docs, get writes() { return writes; } };
 }
-const user = { uid: "employee-1", email: "Staff@Example.com", emailVerified: true };
+const user = { uid: "employee-1", email: "staff@example.com", emailVerified: true };
 const liveInvite = {
   email: "staff@example.com", role: "employee", status: "pending",
   expiresAt: { seconds: 2000 }
