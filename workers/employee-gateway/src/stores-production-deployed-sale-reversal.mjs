@@ -101,12 +101,43 @@ export function createDeployedSchemaSaleReversal(api, db, session) {
       const [mid, ...rid] = key.split("|");
       return rollRef(mid, rid.join("|"));
     });
+    const existingMovementIds = new Set(relevant.map(snapshot => snapshot.id));
     const originalMovementIds = keys.map((key, index) => "sale_" + saleId + "_" + index);
+    const operationBase = (kind, index) => kind + "_" + saleId + "_" + index;
+    const latestOperationId = base => {
+      let latest = existingMovementIds.has(base) ? base : null;
+      let latestSequence = latest ? 1 : 0;
+      for (const id of existingMovementIds) {
+        if (!id.startsWith(base + "_")) continue;
+        const suffix = id.slice(base.length + 1);
+        if (!/^\d+$/.test(suffix)) continue;
+        const sequence = Number(suffix);
+        if (Number.isSafeInteger(sequence) && sequence > latestSequence) {
+          latest = id;
+          latestSequence = sequence;
+        }
+      }
+      return latest;
+    };
+    const nextOperationId = base => {
+      if (!existingMovementIds.has(base)) {
+        existingMovementIds.add(base);
+        return base;
+      }
+      let sequence = 2;
+      while (existingMovementIds.has(base + "_" + sequence)) sequence++;
+      const id = base + "_" + sequence;
+      existingMovementIds.add(id);
+      return id;
+    };
     const prerequisiteMovementIds = keys.map((key, index) =>
-      operation === "void" ? originalMovementIds[index] : "void_" + saleId + "_" + index
+      operation === "void"
+        ? originalMovementIds[index]
+        : latestOperationId(operationBase("void", index))
     );
+    if (prerequisiteMovementIds.some(id => !id)) fail("sale_reversal_original_movement_missing");
     const operationMovementIds = keys.map((key, index) =>
-      operation + "_" + saleId + "_" + index
+      nextOperationId(operationBase(operation, index))
     );
     const prerequisiteRefs = prerequisiteMovementIds.map(movementRef);
     const operationRefs = operationMovementIds.map(movementRef);

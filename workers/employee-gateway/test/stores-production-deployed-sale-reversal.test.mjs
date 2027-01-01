@@ -149,6 +149,32 @@ test("refuses duplicate void and restore operations without writing", async () =
   assert.equal(posted.writes.length, 0);
 });
 
+test("supports repeated void and restore cycles with unique immutable movement IDs", async () => {
+  const h = harness(postedSeed());
+  const service = createDeployedSchemaSaleReversal(h.api, {}, session);
+
+  await service.voidSale({ saleId: "sale-1" });
+  await service.restoreSale({ saleId: "sale-1" });
+  await service.voidSale({ saleId: "sale-1" });
+  await service.restoreSale({ saleId: "sale-1" });
+
+  assert.equal(h.data.get(salePath).void, false);
+  assert.deepEqual(h.data.get(costPath).rolls["roll-1"], {
+    quantity: 7, remainingCostValue: 14, averageUnitCost: 2, revision: 6
+  });
+  assert.deepEqual(
+    [...h.data.entries()]
+      .filter(([path]) => path.startsWith(movementRoot + "/"))
+      .map(([, movement]) => movement.id)
+      .sort(),
+    [
+      "restore_sale-1_0", "restore_sale-1_0_2",
+      "sale_sale-1_0", "void_sale-1_0", "void_sale-1_0_2"
+    ]
+  );
+  assert.equal(h.writes.length, 12);
+});
+
 test("refuses restore when the historical cost cannot be covered", async () => {
   const seed = voidedSeed();
   seed[costPath].rolls["roll-1"].remainingCostValue = 2;
