@@ -162,3 +162,69 @@ test("rejects a discount equal to invoice total before any writes", async () => 
   );
   assert.equal(h.writes.length, 0);
 });
+
+
+const requestPath = "stores/store-1/saleRequests/request-12345678";
+function pendingRequest() {
+  return {
+    requestId: "request-12345678",
+    kind: "retail",
+    createdAt: timestamp,
+    customerName: "عميل طلب الموظف",
+    createdBy: "employee-1",
+    status: "pending",
+    lines: [{
+      materialId: "fabric-1", rollId: "roll-1",
+      quantity: 3, salePrice: 5
+    }]
+  };
+}
+
+test("manager approval atomically posts deployed invoice, stock, cost and request status", async () => {
+  const h = harness({ ...seed(), [requestPath]: pendingRequest() });
+  const service = createDeployedSchemaStoresSale(h.api, {}, session);
+  const result = await service.approveSaleRequest({
+    requestId: "request-12345678",
+    saleId: "sale-from-request",
+    invoiceNo: "INV-REQ-1",
+    date,
+    timestamp,
+    currency: "USD"
+  });
+  assert.equal(result.status, "posted");
+  assert.equal(result.netTotal, 15);
+  assert.equal(h.data.get("stores/store-1/sales/sale-from-request").cust, "عميل طلب الموظف");
+  assert.equal(h.data.get("stores/store-1/sales/sale-from-request/lines/1").name, "بالمن 1");
+  assert.equal(h.data.get("stores/store-1/sales/sale-from-request/lines/1").roll, "رول 1");
+  assert.equal(h.data.get("stores/store-1/privateFinanceInventory/fabric-1").rolls["roll-1"].quantity, 9);
+  assert.equal(h.data.get(requestPath).status, "approved");
+  assert.equal(h.data.get(requestPath).saleId, "sale-from-request");
+  assert.equal(h.data.get(requestPath).reviewedBy, session.uid);
+  const writes = h.writes.map(write => write.path);
+  assert.ok(writes.includes("stores/store-1/sales/sale-from-request"));
+  assert.ok(writes.includes("stores/store-1/movements/sale_sale-from-request_0"));
+  assert.ok(writes.includes("stores/store-1/privateFinanceSales/sale-from-request"));
+  assert.ok(writes.includes(requestPath));
+});
+
+test("approval fails closed for rejected, changed or forged requests without writes", async () => {
+  const rejected = pendingRequest();
+  rejected.status = "rejected";
+  const h = harness({ ...seed(), [requestPath]: rejected });
+  const service = createDeployedSchemaStoresSale(h.api, {}, session);
+  await assert.rejects(service.approveSaleRequest({
+    requestId: "request-12345678", saleId: "sale-rejected",
+    invoiceNo: "INV-X", date, timestamp
+  }), { code: "sale_request_not_pending_or_invalid" });
+  assert.equal(h.writes.length, 0);
+
+  const changed = pendingRequest();
+  changed.lines[0].quantity = 4;
+  const h2 = harness({ ...seed(), [requestPath]: changed });
+  const service2 = createDeployedSchemaStoresSale(h2.api, {}, session);
+  await assert.rejects(service2.approveSaleRequest({
+    requestId: "request-12345678", saleId: "sale-changed",
+    invoiceNo: "INV-Y", date, timestamp
+  }), { code: "insufficient_roll_stock" });
+  assert.equal(h2.writes.length, 0);
+});
