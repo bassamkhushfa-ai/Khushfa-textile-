@@ -245,6 +245,17 @@ test("stores-based manager alone can publish a new catalog generation", async ()
 
 
 test("stores catalog generations are immutable and the active pointer advances exactly one generation", async () => {
+  // Earlier tests publish generation 2; reset this fixture so the skipped-generation
+  // assertion always tests 1 -> 3 rather than accidentally testing 2 -> 3.
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await deleteDoc(doc(db, "stores/store1/employeeCatalogGenerations/2/rolls/material-1__roll-02"));
+    await deleteDoc(doc(db, "stores/store1/employeeCatalogGenerations/3/rolls/material-1__roll-03"));
+    await setDoc(doc(db, "stores/store1/employeeCatalogMeta/current"), {
+      activeGeneration: 1, activeGenerationId: "1", rowCount: 1,
+      updatedAt: new Date("2026-12-26T08:00:00Z"), updatedBy: "manager1"
+    });
+  });
   const managerDb = env.authenticatedContext("manager1", {
     email: "manager@example.com", email_verified: true
   }).firestore();
