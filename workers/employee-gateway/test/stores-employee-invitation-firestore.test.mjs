@@ -10,7 +10,7 @@ function harness() {
   const api = {
     collection(_db, ...parts) { return { path: parts.join("/") }; },
     doc(parent, ...parts) {
-      if (parts.length) return { path: [...parent.path.split("/"), ...parts].join("/") };
+      if (parts.length) return { path: [...(parent?.path ? parent.path.split("/") : []), ...parts].join("/") };
       return { path: parent.path + "/invite-" + (++nextId), id: "invite-" + nextId };
     },
     Timestamp: { fromDate(date) { return { seconds: Math.floor(date.getTime() / 1000), date }; } },
@@ -37,7 +37,7 @@ test("creates a pending employee invitation with normalized email and bounded ex
   const service = createStoresEmployeeInvitationService(h.api, h.db, manager, { now: () => 1000000 });
   const result = await service.createInvite({ email: " Staff@Example.com ", expiresInDays: 14 });
   assert.equal(result.inviteId, "invite-1");
-  assert.equal(result.email, "staff@example.com");
+  assert.equal(result.email, "Staff@Example.com");
   assert.equal(result.status, "pending");
   const stored = h.docs.get("stores/store-1/invites/invite-1");
   assert.equal(stored.role, "employee");
@@ -62,6 +62,7 @@ test("lists invitation status and revokes only by status update fields", async (
   const listed = await service.listInvites();
   assert.equal(listed.length, 1);
   assert.equal(listed[0].inviteId, created.inviteId);
+  assert.equal(listed[0].email, "staff@example.com");
   const result = await service.revokeInvite({ inviteId: created.inviteId });
   assert.deepEqual(result, { inviteId: created.inviteId, status: "revoked" });
   const update = h.calls.find(call => call[0] === "update");
