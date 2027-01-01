@@ -16,7 +16,7 @@ export function createStoresEmployeeInvitationAcceptanceService(api, db, user, o
       user.emailVerified !== true || typeof user.email !== "string" || !user.email.trim()) {
     fail("verified_employee_account_required");
   }
-  for (const name of ["doc", "getDoc", "writeBatch", "serverTimestamp", "setDoc"]) {
+  for (const name of ["doc", "getDoc", "writeBatch", "serverTimestamp"]) {
     if (typeof api?.[name] !== "function") fail("firestore_api_missing_" + name);
   }
   const uid = safeId(user.uid, "invalid_employee_uid");
