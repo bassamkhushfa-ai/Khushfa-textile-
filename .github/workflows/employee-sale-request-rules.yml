@@ -41,6 +41,8 @@ on:
       - "workers/employee-gateway/test/stores-production-nested-roll-guard.test.mjs"
       - "workers/employee-gateway/src/stores-production-nested-roll-guard-migration.mjs"
       - "workers/employee-gateway/test/stores-production-nested-roll-guard-migration.test.mjs"
+      - "workers/employee-gateway/src/stores-production-nested-roll-guard-batch.mjs"
+      - "workers/employee-gateway/test/stores-production-nested-roll-guard-batch.test.mjs"
       - "workers/employee-gateway/src/stores-production-inventory-reader.mjs"
       - "workers/employee-gateway/src/stores-production-inventory-catalog-reader.mjs"
       - "workers/employee-gateway/src/stores-production-employee-catalog-publisher.mjs"
@@ -503,6 +505,8 @@ jobs:
         run: node --test workers/employee-gateway/test/stores-production-nested-roll-guard.test.mjs
       - name: Run read-only nested roll guard migration preflight tests
         run: node --test workers/employee-gateway/test/stores-production-nested-roll-guard-migration.test.mjs
+      - name: Run shared multi-operation nested roll guard batch planner tests
+        run: node --test workers/employee-gateway/test/stores-production-nested-roll-guard-batch.test.mjs
       - name: Run guarded production inventory read adapter tests
         run: npm run test:stores-production-inventory-reader
       - name: Run deployed-schema inventory catalog compatibility tests
