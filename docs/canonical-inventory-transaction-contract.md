@@ -150,3 +150,44 @@ Its existing unit test asserts exactly three writes (two movements and the priva
 5. The current pre-transaction history discovery pattern must not be treated as a complete serializability guarantee for legacy history. The migration must either use a safe bounded bootstrap mechanism or block writes until a manager-controlled bootstrap has completed.
 
 No runtime source, tests, Firestore rules, or production data were changed in this review step.
+
+
+## Follow-up guard/coordinator and adjacent-writer review (read-only inspection)
+
+This pass inspected the shared guard helpers, the development-only guard adapter, the candidate sale-state adapter, and adjacent price-edit/reconciliation services. It did not execute tests or change runtime behavior.
+
+### Shared guard helpers are planners, not a transaction coordinator
+
+- `stores-production-nested-roll-guard.mjs` is pure logic. It validates the tuple and computes a transition, but performs no Firestore reads/writes, does not prove that the supplied movement history is complete, and does not validate or update private cost.
+- `stores-production-nested-roll-guard-batch.mjs` is also pure. It accepts caller-supplied roll/history snapshots and returns the guard updates required. Its documentation explicitly makes the caller responsible for supplying a transaction-consistent snapshot and persisting all results atomically.
+- `stores-production-nested-roll-guard-migration.mjs` is a read-only preflight planner. It calculates proposed balances and reports legacy/guarded counts; it does not read Firestore, establish a write barrier, or apply a migration.
+- Consequently, the existing modules are reusable primitives, but they do not yet constitute the shared transaction coordinator required by this contract.
+
+### Additional writer and adjacent-service classification
+
+| Path | Current role | Contract status |
+|---|---|---|
+| `stores-roll-balance-guard-firestore.mjs` | Development-only manager adapter; creates a guarded opening roll and applies a movement by updating roll tuple plus movement in one transaction | Not canonical yet: it does not update `privateFinanceInventory` or create an immutable operation record; it must not be treated as a production-ready stock writer |
+| `stores-production-sale-state-firestore.mjs` | Candidate manager void/restore adapter; writes sale state, roll tuple, movements, private cost and `saleStateOperations` atomically | Closer to the target protocol, but separate from the deployed reversal adapter; it reads the existing guard/cost state without reading/reconciling movement history, so history/last-movement integrity and candidate rules still require explicit verification |
+| `stores-production-sale-price-edit-firestore.mjs` | Manager/employee price-only edit; updates one saved line price and appends a price-edit audit record in one transaction | Not a stock writer; it intentionally leaves stock unchanged and currently rejects linked credit invoices pending atomic account-ledger support |
+| `stores-production-sale-price-reconciliation-firestore.mjs` | Manager-only reconciliation of private revenue/profit from saved lines and price-edit audit records | Not a stock writer; it updates private sale finance only and explicitly does not update customer accounts |
+| `stores-production-roll-available.mjs` | Pure read-side balance calculator over opening quantity, movements and sales lines | Not a writer and not a concurrency guard |
+
+### Transaction-coordinator design constraints
+
+The eventual shared coordinator must be an adapter-level transaction boundary, not another pure helper. Its responsibilities must include:
+
+1. Receive already-normalized business intent and derive all affected roll/material keys and stable operation/movement IDs before entering the transaction callback.
+2. Read the operation/idempotency record, business records, every affected roll, all private cost documents, and all required movement/prerequisite references through the same transaction before the first write.
+3. Validate legacy history using a deliberately bounded and demonstrably complete bootstrap procedure. A pre-transaction `getDocs(query)` followed by transactional reads of only the returned references is not, by itself, proof that no movement was inserted after the query.
+4. For already-guarded rolls, use the roll document as the concurrency serialization point: every cooperating writer must transactionally read and update that same roll document, validate revision/available/lastMovementId, and append the linked movement. A writer that only changes the private cost document or movement collection is outside this guarantee.
+5. Reconcile post-transition guard quantity with private cost quantity and the business planner's expected quantity; keep stock revision and cost revision separate.
+6. Persist all affected roll tuples, immutable movements, immutable operation record, business documents and private cost changes atomically. A transfer must update both ends or neither.
+7. Keep authorization and role-specific data boundaries in each server adapter; the coordinator must not make employee callers manager-capable or accept client-supplied cost/profit.
+8. Return a stable result only after commit. Transaction retries must reuse the same operation and movement IDs and must not emit external side effects.
+
+### Legacy bootstrap/cutover decision
+
+The pure migration planner cannot safely bootstrap a live store on its own. The current deployed writers do not all update the roll document, so they do not all conflict on the future roll guard serialization point. Before enabling guarded writes against legacy history, the implementation needs a controlled cutover that prevents old writers from committing while bootstrap occurs. This may be a manager-controlled maintenance/disable window with verified bounded history and cost reconciliation, followed by enabling only migrated adapters; it must not be represented as a normal online first-write bootstrap unless every possible writer participates in a transactionally enforced migration gate.
+
+No production cutover, Firestore rule change, data migration, runtime adapter change, test run, merge, or deployment was performed in this review step.
