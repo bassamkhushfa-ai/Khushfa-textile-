@@ -4,7 +4,8 @@ import {
   planStoresCustomerAccountCreate,
   planStoresCustomerAccountBalanceChange,
   planStoresCustomerAccountInvoiceDelta,
-  planStoresCustomerAccountInvoiceEntry
+  planStoresCustomerAccountInvoiceEntry,
+  planStoresCustomerAccountPriceEditEntry
 } from "../src/stores-customer-account-plan.mjs";
 
 const account = planStoresCustomerAccountCreate({
@@ -128,4 +129,44 @@ test("invoice ledger planner rejects unsupported payment type and fully settled 
   assert.throws(() => planStoresCustomerAccountInvoiceEntry({
     ...input, discountAmount: 5, paidAmount: 5
   }), { code: "customer_account_invoice_has_no_outstanding" });
+});
+
+
+test("credit invoice price edit writes only the outstanding delta to the account ledger", () => {
+  const increase = planStoresCustomerAccountPriceEditEntry({
+    account, entryId: "price-edit-up-1", saleId: "sale-200",
+    previousOutstanding: 40, nextOutstanding: 52.25,
+    actorUid: "employee1", createdAt: 500, expectedRevision: 1
+  });
+  assert.equal(increase.entryDocument.type, "invoice-price-adjustment");
+  assert.equal(increase.entryDocument.amount, 12.25);
+  assert.equal(increase.entryDocument.balance, 37.75);
+  assert.equal(increase.accountUpdate.lastEntryId, "price-edit-up-1");
+
+  const decrease = planStoresCustomerAccountPriceEditEntry({
+    account: { ...account, balance: 37.75, revision: 2 },
+    entryId: "price-edit-down-1", saleId: "sale-200",
+    previousOutstanding: 52.25, nextOutstanding: 30,
+    actorUid: "employee1", createdAt: 600, expectedRevision: 2
+  });
+  assert.equal(decrease.entryDocument.amount, -22.25);
+  assert.equal(decrease.entryDocument.balance, 15.5);
+});
+
+test("credit price edit rejects stale revisions, zero deltas and over-reversals", () => {
+  const input = {
+    account, entryId: "price-edit-1", saleId: "sale-200",
+    previousOutstanding: 10, nextOutstanding: 12,
+    actorUid: "employee1", createdAt: 500
+  };
+  assert.throws(() => planStoresCustomerAccountPriceEditEntry({
+    ...input, expectedRevision: 2
+  }), { code: "customer_account_revision_conflict" });
+  assert.throws(() => planStoresCustomerAccountPriceEditEntry({
+    ...input, nextOutstanding: 10
+  }), { code: "customer_account_price_edit_has_no_balance_change" });
+  assert.throws(() => planStoresCustomerAccountPriceEditEntry({
+    ...input, account: { ...account, balance: 1 },
+    previousOutstanding: 10, nextOutstanding: 0
+  }), { code: "customer_account_adjustment_exceeds_balance" });
 });
