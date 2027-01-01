@@ -1,0 +1,111 @@
+# Canonical inventory transaction contract (development specification)
+
+Status: design specification only. Not an implementation, test result, production rule change, merge approval, or deployment authorization.
+
+## Purpose and non-negotiable invariants
+
+All mutations that change roll quantity must use one serialization protocol. A writer must never update only the movement history, only the roll guard tuple, or only the private cost ledger. The public quantity ledger, guarded roll state, and manager-private cost ledger must reconcile after every committed operation.
+
+The protocol applies to:
+- sale posting;
+- sale void and restore;
+- stock purchases, including adding rolls and receiving into existing rolls;
+- opening stocktake;
+- manual stock movements and adjustments;
+- warehouse transfers (source and destination in one operation);
+- any roll quantity edit, deletion, import, or administrative correction. Such paths must either be migrated to this protocol or disabled; no bypass is permitted.
+
+The existing adapters document differing protocols: deployed sale/reversal/purchase/movement paths derive balance from opening quantity plus movements and serialize via manager-private inventory-cost documents, while the nested-roll helper defines a separate `available/revision/lastMovementId` tuple. The helper's existence is not evidence that all writers use it. This specification makes the tuple part of the canonical protocol and requires coordinated migration of every writer before candidate rules can be enabled.
+
+## Canonical documents and fields
+
+### Roll document: `stores/{storeId}/inventory/{materialId}/rolls/{rollId}`
+
+The guard is one indivisible tuple:
+- `available`: non-negative quantity, rounded to the inventory precision (currently two decimal places);
+- `revision`: safe integer; zero is reserved for a legacy roll that has not yet been bootstrapped, and every committed mutation advances it by exactly one;
+- `lastMovementId`: string identifying the most recent committed movement for this roll; empty only when there is no movement history.
+
+All three fields must be absent together for a legacy roll, or present together and valid. Partial tuples are corruption and must fail closed. On the first successful mutation of a legacy roll, initialize the tuple from a verified ledger balance and write revision 1. Never silently repair a mismatch.
+
+### Immutable movement: `stores/{storeId}/movements/{movementId}`
+
+Every quantity change appends exactly one immutable movement per affected roll. Required fields:
+- `id` equal to the document ID;
+- `mid`, `rid` identifying material and roll;
+- `t` in `in | out | adj`;
+- `q` non-zero quantity; `in/out` quantities are positive, while adjustment sign determines direction;
+- `ts` and `d` using the repository's established timestamp/date representation;
+- `operationId` identifying the parent operation;
+- `reason` from a closed operation-specific vocabulary;
+- `actorUid` identifying the authenticated actor.
+
+For sale-related movements also include `saleId`. A movement ID is generated once per operation attempt, is globally unique within the store, and is never reused. The operation record must list the exact movement IDs. Movement documents are never edited or deleted.
+
+### Operation record
+
+Use an immutable operation record for every stock mutation, including sale posting, void, restore, purchase, opening stocktake, manual movement, and transfer. The canonical location/name must be aligned with the candidate rules before implementation; for sale state transitions the existing candidate name is `saleStateOperations/{operationId}`. The record contains:
+- `id`, `action`, `actorUid`, `ts`, `d`;
+- exact `movementIds` array;
+- applicable business reference, such as `saleId`, `purchaseId`, `stocktakeId`, or `transferId`.
+
+Operation IDs are unique and idempotency keys. Replaying the same ID with the same payload returns the prior result or a deterministic already-processed error; reusing it with different content fails. Operation records are immutable.
+
+### Private cost ledger
+
+`privateFinanceInventory/{materialId}` remains manager-private. Each affected roll's cost quantity must equal the canonical available quantity after the operation. Cost value and average unit cost must be recalculated by the existing cost-ledger planners, not supplied by an employee/client. Cost updates occur in the same transaction as the roll tuple and movement writes. No employee-readable projection may include purchase cost, remaining cost value, gross profit, or margin.
+
+## Transaction protocol
+
+1. Authenticate and authorize the actor on the server. Validate active store membership and verified identity. Never accept role, store ID, actor UID, cost, prior balance, revision, or movement history as trusted client input.
+2. Normalize and validate the request; derive the complete, sorted set of affected material/roll keys. Enforce a bounded number of rolls per atomic operation. Reject external/non-stock lines from this inventory transaction unless a separately specified external-sale path is used.
+3. Start one Firestore transaction. Read every required document before the first write: operation/idempotency record, business document(s), all affected materials and rolls, private cost documents, relevant movement documents, and any required source/destination roll documents. No transaction callback may issue a write before all reads have completed.
+4. Do not rely on a movement query performed only outside the transaction as the concurrency guard: a new movement could be inserted after that query. For an already-guarded roll, the roll document's revision and lastMovementId are the serialization point; verify the referenced last movement and reconcile the guard with the ledger. For a legacy roll, bootstrap only from a complete, transaction-consistent and bounded history snapshot. If the SDK/rules cannot provide that guarantee, require an explicit manager-controlled migration/bootstrap and reject mutation until completed. Never infer a missing historical sale movement from the current balance.
+5. Validate that each roll has either no guard fields or the complete valid tuple. Recompute/verify the ledger balance and compare it with `available`; compare the private cost quantity with the same balance. Any mismatch, partial tuple, missing cost, malformed history, duplicate ID, or oversold balance fails closed.
+6. Apply the pure planner for the requested business operation. Compute new quantities and cost changes on the server. For every affected roll, create its immutable movement and update the complete guard tuple in the same transaction: `available`, `revision + 1`, `lastMovementId = movement.id`.
+7. Write the operation record and all business records in the same transaction. No partial success is acceptable. For transfers, source decrement, destination increment, both movements, both roll tuples, and any cost movements are one atomic operation.
+8. Commit. Firestore may retry a transaction callback after contention; therefore generate stable operation/movement IDs outside the callback, perform no external side effects inside it, and ensure the callback is deterministic and safe to rerun. On retry, re-read and revalidate all state. Surface bounded contention/failure clearly rather than falling back to non-transactional writes.
+
+Firestore imposes transaction read/write limits. The implementation must define and test a conservative maximum number of affected rolls and movements; it must reject an oversized operation before writes rather than silently splitting an operation that is required to be atomic.
+
+## Sale-specific rules
+
+### Post sale
+- The employee may post an authorized direct sale without manager approval for each invoice.
+- The server derives the employee identity and store membership from the authenticated session.
+- Sale header, lines, private sale-finance record, stock movements, roll guard tuples, private inventory cost updates, and operation record commit atomically.
+- The employee may submit sale quantities and sale prices, but never cost/profit values or stock balances. Validate price/discount/currency and derive totals server-side.
+- Employee sales must not expose private inventory cost or finance documents.
+
+### Void and restore
+- Void/restore is a state transition with a unique operation ID; the sale header state, operation record, movements, roll tuples, and cost ledger change atomically.
+- Reject a second void of an already-void sale and a restore of a sale that is not void. Do not rely on movement ID suffix scanning as the sole state machine.
+- Restore must validate that reversing the prior void is still valid against current stock/cost state; insufficient stock/cost, changed invoice lines, missing required history, or conflicting operation state must fail without writes.
+- Preserve exact historical cost values captured at original sale posting. Reversal must use the stored per-roll/per-line historical cost data; never estimate from today's average cost.
+- Legacy invoices without a verifiable original stock movement/cost breakdown are not automatically reversible through the new protocol. They require a separately approved, auditable reconciliation path; do not fabricate the original movement.
+
+## Authorization and audit
+
+- Employees may create direct sales and, if the existing product policy permits, edit sale prices through a separately audited immutable price-edit event.
+- Employees may not create purchases, receive stock, perform opening stocktake, adjust stock, transfer rolls, or mutate roll documents directly.
+- Employees may not read or write private inventory cost or private sales-finance documents.
+- Manager-only stock writers must still use the same transaction protocol; manager privilege is not a bypass.
+- Price edits must be represented by append-only audit events containing actor, timestamp, old/new price, sale/line IDs, and operation ID. Do not mutate or delete prior audit events.
+- Every write path not explicitly listed above must be searched and classified before enabling the candidate rules. Unknown stock writers are a release blocker.
+
+## Required verification before implementation is considered complete
+
+1. Map each writer to the canonical contract and list its exact reads/writes.
+2. Add unit tests for tuple absent/complete/partial, ledger mismatch, cost mismatch, invalid movement, duplicate IDs, negative/zero quantities, and precision boundaries.
+3. Add adapter transaction tests for sale, void, restore, purchase (existing/new roll), opening stocktake, manual movement, and transfer (both ends).
+4. Test duplicate/replayed operation IDs, duplicate movement IDs, concurrent sale attempts against one roll, concurrent sale vs purchase/adjustment, and transaction retries.
+5. Test legacy bootstrap with complete history, missing history, oversized history, malformed history, and guard/cost mismatch. No guessed migration.
+6. Run Firestore Emulator rules tests against the exact batches emitted by each real adapter, including employee direct sale and denied employee stock/cost access.
+7. Review deployed rules and deployed schema separately. Emulator success does not prove production compatibility.
+8. Only after all writers and rules share this exact contract may the candidate roll-guard rules be considered for a separately approved production change.
+
+## Current repository evidence and open gaps
+
+At the time this specification was written, the deployed sale adapter explicitly states it does not write the candidate roll tuple and serializes via the private cost document. The deployed reversal adapter appends movements, updates private cost and toggles the sale's `void` field, but does not write the candidate operation record or roll tuple. The deployed purchase, manual movement, and opening-stocktake adapters also document legacy/deployed-schema behavior rather than a completed store-wide migration. A warehouse-transfer adapter exists and must be reviewed against this contract before any migration claim.
+
+This document is a design artifact only. No runtime adapter, Firestore rules, production data, Hosting deployment, or PR merge is changed by adding it.
