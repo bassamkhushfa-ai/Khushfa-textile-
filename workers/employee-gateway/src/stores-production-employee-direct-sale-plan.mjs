@@ -124,9 +124,10 @@ export function planProductionEmployeeDirectSale(args = {}) {
     t: "out", q: item.quantity, ts: timestamp, d: date
   }));
   const stockGuards = deductions.map(item => ({
-    id: item.materialId + "__" + item.rollId,
+    id: item.rollId,
     materialId: item.materialId, rollId: item.rollId,
-    availableQuantity: item.afterQuantity, revision: item.afterRevision
+    available: item.afterQuantity, revision: item.afterRevision,
+    lastMovementId: item.movementId
   }));
 
   // The roll guard is the existing nested inventory roll document. A future
