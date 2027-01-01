@@ -21,7 +21,9 @@ function harness(seed = {}) {
     getDocs: async query => {
       const prefix = query.path + "/";
       const docs = [...data.entries()].filter(([path, value]) =>
-        path.startsWith(prefix) && value[query.filter.field] === query.filter.value[0]
+        path.startsWith(prefix) && query.filter.op === "in"
+          ? query.filter.value.includes(value[query.filter.field])
+          : value[query.filter.field] === query.filter.value
       ).map(([path, value]) => snapshot(path, value));
       return { docs };
     },
