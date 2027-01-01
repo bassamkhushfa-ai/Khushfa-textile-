@@ -191,13 +191,17 @@ export function createDeployedSchemaStoresSale(api, db, session) {
           if (!requested || typeof requested !== "object" ||
               Object.keys(requested).length !== lineKeys.length ||
               !Object.keys(requested).every(key => lineKeys.includes(key)) ||
-              !lineKeys.every(key => Object.prototype.hasOwnProperty.call(requested, key))) {
+              !lineKeys.every(key => Object.prototype.hasOwnProperty.call(requested, key)) ||
+              typeof requested.materialId !== "string" || !requested.materialId.trim() || requested.materialId.length > 80 ||
+              typeof requested.rollId !== "string" || !requested.rollId.trim() || requested.rollId.length > 80 ||
+              typeof requested.quantity !== "number" || !Number.isFinite(requested.quantity) || requested.quantity <= 0 ||
+              typeof requested.salePrice !== "number" || !Number.isFinite(requested.salePrice) || requested.salePrice <= 0) {
             fail("sale_request_not_pending_or_invalid");
           }
           const line = normalized[index];
           if (requested.materialId !== line.materialId || requested.rollId !== line.rollId ||
-              Number(requested.quantity) !== line.quantity ||
-              Number(requested.salePrice) !== line.salePrice) fail("sale_request_line_changed");
+              requested.quantity !== line.quantity ||
+              requested.salePrice !== line.salePrice) fail("sale_request_line_changed");
         }
         if (request.customerName.trim() !== customer) fail("sale_request_customer_changed");
       }
@@ -369,7 +373,11 @@ export function createDeployedSchemaStoresSale(api, db, session) {
       if (!line || typeof line !== "object" ||
           Object.keys(line).length !== lineKeys.length ||
           !lineKeys.every(key => Object.prototype.hasOwnProperty.call(line, key)) ||
-          Object.keys(line).some(key => !lineKeys.includes(key))) {
+          Object.keys(line).some(key => !lineKeys.includes(key)) ||
+          typeof line.materialId !== "string" || !line.materialId.trim() || line.materialId.length > 80 ||
+          typeof line.rollId !== "string" || !line.rollId.trim() || line.rollId.length > 80 ||
+          typeof line.quantity !== "number" || !Number.isFinite(line.quantity) || line.quantity <= 0 ||
+          typeof line.salePrice !== "number" || !Number.isFinite(line.salePrice) || line.salePrice <= 0) {
         fail("sale_request_not_pending_or_invalid");
       }
       return {
