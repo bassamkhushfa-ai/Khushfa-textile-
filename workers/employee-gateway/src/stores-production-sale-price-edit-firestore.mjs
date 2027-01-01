@@ -54,6 +54,11 @@ export function createProductionStoresSalePriceEditService(api, db, session) {
       if (auditSnap.exists()) fail("price_edit_already_exists");
       const header = headerSnap.data() || {};
       if (String(header.id ?? saleId) !== saleId) fail("store_sale_document_id_mismatch");
+      // Until credit-account ledger posting is part of this same transaction,
+      // do not allow a linked credit invoice to change its debt silently.
+      if (header.customerKey != null && String(header.customerKey).trim()) {
+        fail("credit_invoice_price_edit_requires_atomic_account_ledger");
+      }
       const lineDocs = (linesSnap.docs || []).map(snapshot => ({
         id: snapshot.id, ...(snapshot.data() || {})
       })).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
