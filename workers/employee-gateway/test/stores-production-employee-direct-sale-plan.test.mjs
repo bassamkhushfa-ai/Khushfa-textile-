@@ -30,7 +30,7 @@ test("plans direct employee invoice, stock-out movement and guarded balance with
     t: "out", q: 3, ts: base.timestamp, d: "2027-01-01"
   });
   assert.deepEqual(plan.stockGuards[0], {
-    id: "fabric-1__roll-1", materialId: "fabric-1", rollId: "roll-1",
+    id: "roll-1", materialId: "fabric-1", rollId: "roll-1",
     available: 7, revision: 5, lastMovementId: "emp_sale_sale-1_0"
   });
   assert.equal(JSON.stringify(plan).match(/cost|profit|margin|buyPrice/gi), null);

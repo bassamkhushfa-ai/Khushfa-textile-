@@ -84,7 +84,7 @@ export function planProductionEmployeeDirectSale(args = {}) {
     const [materialId, rollId] = key.split("|");
     const balance = balances[key];
     if (!balance || typeof balance !== "object") fail("employee_sale_roll_balance_missing");
-    const available = Number(balance.availableQuantity);
+    const available = Number(balance.available);
     const revision = Number(balance.revision);
     if (!Number.isFinite(available) || available < 0 ||
         !Number.isSafeInteger(revision) || revision < 1) {
