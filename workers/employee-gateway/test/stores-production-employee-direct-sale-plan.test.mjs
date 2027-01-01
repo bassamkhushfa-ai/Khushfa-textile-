@@ -49,7 +49,7 @@ test("aggregates repeated lines on the same roll into one revision and movement"
   assert.equal(plan.rollCount, 1);
   assert.equal(plan.movements.length, 1);
   assert.equal(plan.movements[0].q, 3.5);
-  assert.equal(plan.stockGuards[0].availableQuantity, 6.5);
+  assert.equal(plan.stockGuards[0].available, 6.5);
   assert.equal(plan.stockGuards[0].revision, 5);
 });
 
