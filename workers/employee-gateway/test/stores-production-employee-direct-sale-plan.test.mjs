@@ -1,0 +1,90 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { planProductionEmployeeDirectSale } from "../src/stores-production-employee-direct-sale-plan.mjs";
+
+const session = { uid: "employee-1", storeId: "store-1", role: "employee", emailVerified: true };
+const base = {
+  session, saleId: "sale-1", invoiceNo: "INV-001", date: "2027-01-01",
+  timestamp: 1798800000000, currency: "USD", kind: "retail",
+  customerName: "Cash customer", discount: 1,
+  lines: [{ materialId: "fabric-1", rollId: "roll-1", name: "بالمن/1",
+    quantity: 3, salePrice: 5, num: "1", roll: "R1" }],
+  balances: { "fabric-1|roll-1": { availableQuantity: 10, revision: 4 } }
+};
+
+test("plans direct employee invoice, stock-out movement and guarded balance without financial cost fields", () => {
+  const plan = planProductionEmployeeDirectSale(base);
+  assert.equal(plan.total, 15);
+  assert.equal(plan.netTotal, 14);
+  assert.deepEqual(plan.header, {
+    id: "sale-1", no: "INV-001", ts: base.timestamp, d: "2027-01-01",
+    cust: "Cash customer", kind: "retail", type: "retail", currency: "USD",
+    disc: 1, note: "", void: false
+  });
+  assert.deepEqual(plan.lines[0], {
+    mid: "fabric-1", rid: "roll-1", name: "بالمن/1",
+    q: 3, p: 5, external: false, num: "1", roll: "R1"
+  });
+  assert.deepEqual(plan.movements[0], {
+    id: "emp_sale_sale-1_0", mid: "fabric-1", rid: "roll-1",
+    t: "out", q: 3, ts: base.timestamp, d: "2027-01-01"
+  });
+  assert.deepEqual(plan.stockGuards[0], {
+    id: "fabric-1__roll-1", materialId: "fabric-1", rollId: "roll-1",
+    availableQuantity: 7, revision: 5
+  });
+  assert.equal(JSON.stringify(plan).match(/cost|profit|margin|buyPrice/gi), null);
+  assert.match(plan.paths.stockGuards[0], /employeeStockBalances/);
+});
+
+test("aggregates repeated lines on the same roll into one revision and movement", () => {
+  const plan = planProductionEmployeeDirectSale({
+    ...base,
+    lines: [
+      { materialId: "fabric-1", rollId: "roll-1", name: "A", quantity: 2, salePrice: 4 },
+      { materialId: "fabric-1", rollId: "roll-1", name: "B", quantity: 1.5, salePrice: 6 }
+    ]
+  });
+  assert.equal(plan.lineCount, 2);
+  assert.equal(plan.rollCount, 1);
+  assert.equal(plan.movements.length, 1);
+  assert.equal(plan.movements[0].q, 3.5);
+  assert.equal(plan.stockGuards[0].availableQuantity, 6.5);
+  assert.equal(plan.stockGuards[0].revision, 5);
+});
+
+test("rejects unverified, inactive-role, and manager sessions", () => {
+  for (const bad of [
+    { ...base, session: { ...session, role: "manager" } },
+    { ...base, session: { ...session, emailVerified: false } },
+    { ...base, session: { ...session, uid: "" } },
+    { ...base, session: null }
+  ]) assert.throws(() => planProductionEmployeeDirectSale(bad));
+});
+
+test("rejects oversell, missing balances, and excessive distinct rolls", () => {
+  assert.throws(() => planProductionEmployeeDirectSale({
+    ...base, lines: [{ ...base.lines[0], quantity: 11 }]
+  }), { code: "insufficient_roll_stock" });
+  assert.throws(() => planProductionEmployeeDirectSale({ ...base, balances: {} }),
+    { code: "employee_sale_roll_balance_missing" });
+  const lines = [1,2,3,4,5].map(n => ({
+    materialId: "fabric-1", rollId: "roll-" + n, name: "M",
+    quantity: 1, salePrice: 2
+  }));
+  const balances = Object.fromEntries(lines.map(line => [
+    line.materialId + "|" + line.rollId, { availableQuantity: 10, revision: 1 }
+  ]));
+  assert.throws(() => planProductionEmployeeDirectSale({ ...base, lines, balances }),
+    { code: "employee_sale_exceeds_atomic_roll_limit" });
+});
+
+test("rejects invalid header, external order lines, and non-positive discount outcome", () => {
+  assert.throws(() => planProductionEmployeeDirectSale({
+    ...base, lines: [{ ...base.lines[0], external: true }]
+  }), { code: "invalid_employee_sale_line" });
+  assert.throws(() => planProductionEmployeeDirectSale({ ...base, discount: 15 }),
+    { code: "employee_sale_discount_must_be_less_than_total" });
+  assert.throws(() => planProductionEmployeeDirectSale({ ...base, currency: "EUR" }),
+    { code: "invalid_employee_sale_header" });
+});

@@ -13,6 +13,8 @@ on:
       - "workers/employee-gateway/test/stores-production-deployed-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/stores-production-deployed-sale.mjs"
       - "workers/employee-gateway/test/stores-production-deployed-sale.test.mjs"
+      - "workers/employee-gateway/src/stores-production-employee-direct-sale-plan.mjs"
+      - "workers/employee-gateway/test/stores-production-employee-direct-sale-plan.test.mjs"
       - "workers/employee-gateway/src/stores-production-deployed-sale-reversal.mjs"
       - "workers/employee-gateway/test/stores-production-deployed-sale-reversal.test.mjs"
       - "workers/employee-gateway/src/stores-production-stock-purchase-plan.mjs"
@@ -70,6 +72,8 @@ on:
       - "workers/employee-gateway/test/stores-production-deployed-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/stores-production-deployed-sale.mjs"
       - "workers/employee-gateway/test/stores-production-deployed-sale.test.mjs"
+      - "workers/employee-gateway/src/stores-production-employee-direct-sale-plan.mjs"
+      - "workers/employee-gateway/test/stores-production-employee-direct-sale-plan.test.mjs"
       - "workers/employee-gateway/src/stores-production-deployed-sale-reversal.mjs"
       - "workers/employee-gateway/test/stores-production-deployed-sale-reversal.test.mjs"
       - "workers/employee-gateway/src/stores-production-stock-purchase-plan.mjs"
@@ -264,6 +268,8 @@ on:
       - "workers/employee-gateway/test/stores-production-deployed-stock-purchase.test.mjs"
       - "workers/employee-gateway/src/stores-production-deployed-sale.mjs"
       - "workers/employee-gateway/test/stores-production-deployed-sale.test.mjs"
+      - "workers/employee-gateway/src/stores-production-employee-direct-sale-plan.mjs"
+      - "workers/employee-gateway/test/stores-production-employee-direct-sale-plan.test.mjs"
       - "workers/employee-gateway/src/stores-production-deployed-sale-reversal.mjs"
       - "workers/employee-gateway/test/stores-production-deployed-sale-reversal.test.mjs"
       - "workers/employee-gateway/src/stores-production-stock-purchase-plan.mjs"
@@ -513,6 +519,8 @@ jobs:
         run: npm run test:stores-production-deployed-stock-purchase
       - name: Run deployed-schema sale transaction tests
         run: npm run test:stores-production-deployed-sale
+      - name: Run experimental production-schema employee direct-sale planner tests
+        run: node --test workers/employee-gateway/test/stores-production-employee-direct-sale-plan.test.mjs
       - name: Run deployed-schema sale void and restore transaction tests
         run: npm run test:stores-production-deployed-sale-reversal
       - name: Run production-schema roll availability reconciliation tests
