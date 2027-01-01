@@ -37,6 +37,8 @@ on:
       - ".github/workflows/employee-sale-request-rules.yml"
       - "workers/employee-gateway/src/stores-production-inventory-reader.mjs"
       - "workers/employee-gateway/src/stores-production-inventory-catalog-reader.mjs"
+      - "workers/employee-gateway/src/stores-production-employee-catalog-projection.mjs"
+      - "workers/employee-gateway/test/stores-production-employee-catalog-projection.test.mjs"
       - "workers/employee-gateway/src/stores-production-deployed-opening-stocktake.mjs"
       - "workers/employee-gateway/src/stores-production-stock-schema.mjs"
       - "workers/employee-gateway/test/stores-production-stock-schema.test.mjs"
@@ -268,6 +270,8 @@ on:
       - "workers/employee-gateway/src/stores-production-sale-reader.mjs"
       - "workers/employee-gateway/src/stores-production-inventory-reader.mjs"
       - "workers/employee-gateway/src/stores-production-inventory-catalog-reader.mjs"
+      - "workers/employee-gateway/src/stores-production-employee-catalog-projection.mjs"
+      - "workers/employee-gateway/test/stores-production-employee-catalog-projection.test.mjs"
       - "workers/employee-gateway/src/stores-production-deployed-opening-stocktake.mjs"
       - "workers/employee-gateway/src/stores-production-stock-schema.mjs"
       - "workers/employee-gateway/test/stores-production-stock-schema.test.mjs"
@@ -475,6 +479,8 @@ jobs:
         run: npm run test:stores-production-inventory-reader
       - name: Run deployed-schema inventory catalog compatibility tests
         run: npm run test:stores-production-inventory-catalog-reader
+      - name: Run deployed-schema employee catalog projection adapter tests
+        run: node --test workers/employee-gateway/test/stores-production-employee-catalog-projection.test.mjs
       - name: Run deployed-schema opening stocktake compatibility tests
         run: npm run test:stores-production-deployed-opening-stocktake
       - name: Run deployed-schema manual stock movement compatibility tests
