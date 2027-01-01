@@ -39,6 +39,8 @@ on:
       - ".github/workflows/employee-sale-request-rules.yml"
       - "workers/employee-gateway/src/stores-production-nested-roll-guard.mjs"
       - "workers/employee-gateway/test/stores-production-nested-roll-guard.test.mjs"
+      - "workers/employee-gateway/src/stores-production-nested-roll-guard-migration.mjs"
+      - "workers/employee-gateway/test/stores-production-nested-roll-guard-migration.test.mjs"
       - "workers/employee-gateway/src/stores-production-inventory-reader.mjs"
       - "workers/employee-gateway/src/stores-production-inventory-catalog-reader.mjs"
       - "workers/employee-gateway/src/stores-production-employee-catalog-publisher.mjs"
@@ -499,6 +501,8 @@ jobs:
         run: npm run test:stores-production-sale-price-reconciliation
       - name: Run shared nested production roll guard protocol tests
         run: node --test workers/employee-gateway/test/stores-production-nested-roll-guard.test.mjs
+      - name: Run read-only nested roll guard migration preflight tests
+        run: node --test workers/employee-gateway/test/stores-production-nested-roll-guard-migration.test.mjs
       - name: Run guarded production inventory read adapter tests
         run: npm run test:stores-production-inventory-reader
       - name: Run deployed-schema inventory catalog compatibility tests
