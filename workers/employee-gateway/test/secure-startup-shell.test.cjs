@@ -209,3 +209,15 @@ test("isolated roll-cut preview loads the same calculation utility before its ap
   assert.ok(utilsIndex >= 0 && appIndex > utilsIndex);
   assert.ok(!scripts.includes("js/measurement-utils.js"), "preview must not load a duplicate calculation module");
 });
+
+test("employee invite acceptance is processed before workspace discovery and account registration is invitation-gated",()=>{
+  assert.ok(startup.includes('params.get("inviteStore")'));
+  assert.ok(startup.includes('params.get("inviteId")'));
+  assert.ok(startup.includes("createStoresEmployeeInvitationAcceptanceService"));
+  assert.ok(startup.includes('await acceptanceService.acceptInvite({ storeId: inviteStore, inviteId: inviteId })'));
+  assert.ok(startup.includes("window.history.replaceState"));
+  assert.ok(startup.includes("authApi.createUserWithEmailAndPassword"));
+  assert.ok(startup.includes("authApi.sendEmailVerification"));
+  assert.ok(startup.includes("إنشاء حساب الموظف متاح من رابط دعوة صادر عن المدير فقط"));
+  assert.ok(html.includes('id="khGateRegister"'));
+});
