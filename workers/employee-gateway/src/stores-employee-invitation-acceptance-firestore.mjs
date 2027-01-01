@@ -9,7 +9,7 @@ const safeId = (value, code) => {
   if (!id || id.length > 120 || id.includes("/") || id === "." || id === "..") fail(code);
   return id;
 };
-const normalizeEmail = value => String(value ?? "").trim().toLowerCase();
+const exactEmail = value => String(value ?? "").trim();
 
 export function createStoresEmployeeInvitationAcceptanceService(api, db, user, options = {}) {
   if (!user || typeof user.uid !== "string" || !user.uid.trim() ||
@@ -20,7 +20,7 @@ export function createStoresEmployeeInvitationAcceptanceService(api, db, user, o
     if (typeof api?.[name] !== "function") fail("firestore_api_missing_" + name);
   }
   const uid = safeId(user.uid, "invalid_employee_uid");
-  const email = normalizeEmail(user.email);
+  const email = exactEmail(user.email);
   const now = typeof options.now === "function" ? options.now : () => Date.now();
 
   async function acceptInvite({ storeId, inviteId } = {}) {
@@ -30,7 +30,7 @@ export function createStoresEmployeeInvitationAcceptanceService(api, db, user, o
     const inviteSnap = await api.getDoc(inviteRef);
     if (!inviteSnap.exists()) fail("employee_invitation_not_found");
     const invite = inviteSnap.data() || {};
-    if (normalizeEmail(invite.email) !== email) fail("employee_invitation_email_mismatch");
+    if (String(invite.email ?? "").trim() !== email) fail("employee_invitation_email_mismatch");
     if (invite.role !== "employee" || invite.status !== "pending") fail("employee_invitation_not_pending");
     const expiresAt = invite.expiresAt && typeof invite.expiresAt.toMillis === "function"
       ? invite.expiresAt.toMillis()
