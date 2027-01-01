@@ -250,3 +250,27 @@ test("approval rechecks request status inside the transaction after preflight qu
   assert.equal(h.data.has("stores/store-1/sales/sale-raced"), false);
   assert.equal(h.data.get(requestPath).status, "rejected");
 });
+
+
+test("approval rejects request and line payloads containing unapproved fields", async () => {
+  const cases = [
+    request => { request.purchaseCost = 9; },
+    request => { request.createdAt = "yesterday"; },
+    request => { request.lines[0].warehouse = "3"; }
+  ];
+  for (let index = 0; index < cases.length; index += 1) {
+    const request = pendingRequest();
+    cases[index](request);
+    const h = harness({ ...seed(), [requestPath]: request });
+    const service = createDeployedSchemaStoresSale(h.api, {}, session);
+    await assert.rejects(service.approveSaleRequest({
+      requestId: "req_12345678",
+      saleId: "sale-untrusted-" + index,
+      invoiceNo: "INV-UNTRUSTED-" + index,
+      date,
+      timestamp
+    }), { code: "sale_request_not_pending_or_invalid" });
+    assert.equal(h.writes.length, 0);
+    assert.equal(h.data.has("stores/store-1/sales/sale-untrusted-" + index), false);
+  }
+});
