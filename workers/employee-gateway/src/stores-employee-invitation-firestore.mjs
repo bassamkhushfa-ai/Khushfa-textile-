@@ -14,7 +14,7 @@ const safeId = (value, code) => {
   if (!id || id.length > 120 || id.includes("/") || id === "." || id === "..") fail(code);
   return id;
 };
-const normalizeEmail = value => String(value ?? "").trim().toLowerCase();
+const exactEmail = value => String(value ?? "").trim();
 
 export function createStoresEmployeeInvitationService(api, db, session, options = {}) {
   if (!validSession(session)) fail("verified_active_store_manager_required");
@@ -28,7 +28,7 @@ export function createStoresEmployeeInvitationService(api, db, session, options 
   const now = typeof options.now === "function" ? options.now : () => Date.now();
 
   async function createInvite({ email, expiresInDays = 7 } = {}) {
-    const normalizedEmail = normalizeEmail(email);
+    const normalizedEmail = exactEmail(email);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
       fail("invalid_employee_email");
     }
@@ -58,7 +58,7 @@ export function createStoresEmployeeInvitationService(api, db, session, options 
         fail("employee_invitation_schema_invalid");
       }
       return Object.freeze({
-        inviteId, email: normalizeEmail(data.email), status: data.status,
+        inviteId, email: exactEmail(data.email), status: data.status,
         expiresAt: data.expiresAt ?? null, createdAt: data.createdAt ?? null
       });
     }).sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? ""))));
