@@ -14,28 +14,27 @@ test("manager request inbox is loaded only in the owner startup path", () => {
   assert.ok(ownerBody.includes("js/manager-sale-requests.js"));
   assert.ok(!employeeBody.includes("manager-sale-requests.js"));
 });
-test("manager inbox requires the verified stores manager session and store match", () => {
+test("manager request inbox stays disabled until production rules authorize its paths", () => {
   assert.ok(manager.includes("context.managerSession"));
   assert.ok(manager.includes('managerSession.role !== "manager"'));
   assert.ok(manager.includes("managerSession.emailVerified !== true"));
   assert.ok(manager.includes("managerSession.storeId !== session.uid"));
   assert.ok(manager.includes("context.session !== session"));
-  const inboxStart = manager.indexOf('var panel = document.createElement("section");');
-  const inbox = manager.slice(inboxStart);
-  assert.ok(inbox.includes('api.collection(context.db, "stores", storeId, "saleRequests")'));
-  assert.ok(inbox.includes("managerSession.uid"));
-  assert.ok(!inbox.includes("session.workspaceId"));
+  assert.ok(manager.includes("compatibilityNotice"));
+  assert.ok(manager.includes("قواعد Firestore المنشورة لا تسمح بعد بمسار طلبات البيع"));
+  const gateEnd = manager.indexOf("  return;", manager.indexOf("var compatibilityNotice"));
+  assert.notEqual(gateEnd, -1, "feature gate must return before any request/catalog operations");
+  const gatedPrefix = manager.slice(0, gateEnd);
+  assert.ok(!gatedPrefix.includes("api.getDocs("));
+  assert.ok(!gatedPrefix.includes("api.updateDoc("));
+  assert.ok(!gatedPrefix.includes("api.setDoc("));
+  assert.ok(!gatedPrefix.includes("KHUSHFA_EMPLOYEE_CATALOG_PUBLISHER.publish"));
 });
-test("manager inbox can read and reject pending requests but cannot approve or alter stock", () => {
-  assert.ok(manager.includes('api.collection(context.db, "stores", storeId, "saleRequests")'));
-  assert.ok(manager.includes("api.getDocs(ref)"));
-  assert.ok(manager.includes('status: "rejected"'));
-  assert.ok(manager.includes("api.serverTimestamp()"));
-  assert.ok(!manager.includes('status: "approved"'));
-  const inboxStart = manager.indexOf('var panel = document.createElement("section");');
-  assert.notEqual(inboxStart, -1, "manager inbox section must exist");
-  const inbox = manager.slice(inboxStart);
-  assert.ok(!inbox.includes('"employeeCatalog'));
-  assert.ok(!/\\b(?:stk|mov|sal|pur)\\b/.test(inbox));
-  assert.ok(!inbox.includes("localStorage"));
+test("disabled manager request panel cannot approve or mutate stock", () => {
+  assert.ok(manager.includes('compatibilityNotice.id = "khManagerSaleRequests"'));
+  assert.ok(manager.includes("ستُتاح بعد اعتماد واختبار توافق الصلاحيات"));
+  const gateEnd = manager.indexOf("  return;", manager.indexOf("var compatibilityNotice"));
+  const unreachableLegacyCode = manager.slice(gateEnd + "  return;".length);
+  assert.ok(unreachableLegacyCode.includes('api.collection(context.db, "stores", storeId, "saleRequests")'));
+  assert.ok(!unreachableLegacyCode.includes('status: "approved"'));
 });
