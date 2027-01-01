@@ -50,6 +50,7 @@ export function planNestedRollGuardMigration({ materials, movements, costBalance
     if (!target) fail("roll_guard_migration_orphan_movement");
     const q = quantity(movement.q, "roll_guard_migration_movement_quantity_invalid",
       { signed: movement.t === "adj" });
+    if (q === 0) fail("roll_guard_migration_movement_quantity_invalid");
     const delta = movement.t === "in" ? q : movement.t === "out" ? -q : q;
     movementTotals.set(key, round2((movementTotals.get(key) ?? 0) + delta));
     target.history.push(movement);
