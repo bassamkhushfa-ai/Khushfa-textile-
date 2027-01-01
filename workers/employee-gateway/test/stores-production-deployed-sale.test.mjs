@@ -320,3 +320,50 @@ test("approval revalidates the full request schema inside the transaction", asyn
     assert.equal(h.data.has("stores/store-1/sales/sale-raced-schema-" + index), false);
   }
 });
+
+test("approval rejects numeric strings and non-string stock identifiers", async () => {
+  const mutations = [
+    request => { request.lines[0].quantity = "3"; },
+    request => { request.lines[0].salePrice = "5"; },
+    request => { request.lines[0].materialId = 123; },
+    request => { request.lines[0].rollId = 456; }
+  ];
+  for (let index = 0; index < mutations.length; index += 1) {
+    const request = pendingRequest();
+    mutations[index](request);
+    const h = harness({ ...seed(), [requestPath]: request });
+    const service = createDeployedSchemaStoresSale(h.api, {}, session);
+    await assert.rejects(service.approveSaleRequest({
+      requestId: "req_12345678",
+      saleId: "sale-invalid-types-" + index,
+      invoiceNo: "INV-INVALID-TYPES-" + index,
+      date,
+      timestamp
+    }), { code: "sale_request_not_pending_or_invalid" });
+    assert.equal(h.writes.length, 0);
+    assert.equal(h.data.has("stores/store-1/sales/sale-invalid-types-" + index), false);
+  }
+});
+
+test("approval rejects line type changes that occur after the preflight query", async () => {
+  for (const field of ["quantity", "salePrice", "materialId", "rollId"]) {
+    const h = harness(
+      { ...seed(), [requestPath]: pendingRequest() },
+      data => {
+        const request = data.get(requestPath);
+        request.lines[0][field] = field === "materialId" ? 123 :
+          field === "rollId" ? 456 : "3";
+      }
+    );
+    const service = createDeployedSchemaStoresSale(h.api, {}, session);
+    await assert.rejects(service.approveSaleRequest({
+      requestId: "req_12345678",
+      saleId: "sale-raced-invalid-type-" + field,
+      invoiceNo: "INV-RACE-TYPE-" + field,
+      date,
+      timestamp
+    }), { code: "sale_request_not_pending_or_invalid" });
+    assert.equal(h.writes.length, 0);
+    assert.equal(h.data.has("stores/store-1/sales/sale-raced-invalid-type-" + field), false);
+  }
+});
