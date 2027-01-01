@@ -548,49 +548,94 @@
   }
   function employees(){
     var module=root.KHUSHFA_STORES_EMPLOYEE_MEMBERS;
+    var inviteModule=root.KHUSHFA_STORES_EMPLOYEE_INVITES;
     var firebase=root.KHUSHFA_FIREBASE||{};
     var ready=module&&typeof module.createStoresEmployeeMembershipService==="function"&&
+      inviteModule&&typeof inviteModule.createStoresEmployeeInvitationService==="function"&&
       firebase.firestoreApi&&firebase.db&&firebase.managerSession&&
       firebase.managerSession.role==="manager"&&firebase.managerSession.emailVerified===true;
     var v=build('<div class="panel"><h2>إدارة الموظفين</h2>'+
-      '<p class="muted">اعرض حسابات الموظفين المسجلة في هذا المتجر، ويمكنك تفعيل أو تعطيل عضوية الموظف. لا يمكن تغيير دور المدير أو بيانات هوية العضو من هذه الشاشة.</p></div>'+
-      (!ready?'<div class="stock-note">خدمة إدارة الموظفين غير جاهزة؛ لم يتم تنفيذ أي تغيير.</div>':'')+
+      '<p class="muted">أنشئ دعوة ببريد الموظف، ثم أرسل له رابط القبول. يجب أن يدخل الموظف بحساب موثّق يحمل البريد نفسه. يمكنك إلغاء الدعوة أو تعطيل العضوية لاحقاً.</p></div>'+
+      (!ready?'<div class="stock-note">خدمة إدارة الموظفين والدعوات غير جاهزة؛ لم يتم تنفيذ أي تغيير.</div>':'')+
+      '<div class="panel"><h3>دعوة موظف جديد</h3><div class="grid">'+
+      '<div><label for="employee-invite-email">البريد الإلكتروني للموظف</label><input id="employee-invite-email" type="email" autocomplete="email" placeholder="employee@example.com" '+(!ready?'disabled':'')+'></div>'+
+      '<div><label for="employee-invite-days">مدة صلاحية الدعوة</label><select id="employee-invite-days" '+(!ready?'disabled':'')+'><option value="7">7 أيام</option><option value="14">14 يوماً</option><option value="30">30 يوماً</option></select></div></div>'+
+      '<div class="actions"><button class="btn" id="employee-invite-create" type="button" '+(!ready?'disabled':'')+'>إنشاء الدعوة</button></div>'+
+      '<div id="employee-invite-link-wrap" hidden><label for="employee-invite-link">رابط قبول الدعوة — انسخه وأرسله للموظف</label><input id="employee-invite-link" readonly></div>'+
+      '<div id="employee-invite-status" class="muted" role="status" aria-live="polite"></div></div>'+
       '<div class="panel"><div class="actions"><button class="btn" id="employee-refresh" type="button" '+(!ready?'disabled':'')+'>تحديث القائمة</button></div>'+
-      '<div id="employee-status" class="muted" role="status" aria-live="polite"></div>'+
-      '<div id="employee-list"></div></div>');
+      '<div id="employee-status" class="muted" role="status" aria-live="polite"></div><div id="employee-list"></div>'+
+      '<h3 style="margin-top:18px">الدعوات</h3><div id="employee-invite-list"></div></div>');
     if(!ready)return;
     var service=module.createStoresEmployeeMembershipService(firebase.firestoreApi,firebase.db,firebase.managerSession);
+    var invitations=inviteModule.createStoresEmployeeInvitationService(firebase.firestoreApi,firebase.db,firebase.managerSession);
     var list=v.body.querySelector("#employee-list"),status=v.body.querySelector("#employee-status");
+    var inviteList=v.body.querySelector("#employee-invite-list"),inviteStatus=v.body.querySelector("#employee-invite-status");
+    var inviteLinkWrap=v.body.querySelector("#employee-invite-link-wrap"),inviteLink=v.body.querySelector("#employee-invite-link");
     async function refresh(){
       status.textContent="جارٍ تحميل عضويات الموظفين...";
       list.innerHTML="";
       try{
         var employees=await service.listEmployees();
-        if(!employees.length){status.textContent="لا توجد حسابات موظفين مسجلة حالياً.";return;}
-        status.textContent="عدد الموظفين: "+employees.length;
+        status.textContent=employees.length?"عدد الموظفين: "+employees.length:"لا توجد حسابات موظفين مسجلة حالياً.";
         list.innerHTML=employees.map(function(employee){
           return '<div class="stock-line"><div class="stock-line-head"><strong>'+esc(employee.email)+'</strong><span class="badge">'+(employee.active?"نشط":"معطل")+'</span></div>'+
             '<div class="muted">معرّف العضوية: '+esc(employee.uid)+'</div>'+
             '<div class="actions"><button class="btn '+(employee.active?"danger":"alt")+'" type="button" data-toggle-uid="'+esc(employee.uid)+'" data-next-active="'+(!employee.active)+'">'+
             (employee.active?"تعطيل الموظف":"إعادة تفعيل الموظف")+'</button></div></div>';
         }).join("");
+        await refreshInvites();
       }catch(error){status.textContent="تعذر تحميل الموظفين: "+(error.code||error.message||"خطأ غير معروف");}
     }
-    v.body.querySelector("#employee-refresh").onclick=refresh;
-    list.addEventListener("click",async function(event){
-      var button=event.target.closest("[data-toggle-uid]");
-      if(!button)return;
-      var uid=button.getAttribute("data-toggle-uid"),active=button.getAttribute("data-next-active")==="true";
-      button.disabled=true;status.textContent=active?"جارٍ تفعيل عضوية الموظف...":"جارٍ تعطيل عضوية الموظف...";
+    async function refreshInvites(){
+      inviteStatus.textContent="جارٍ تحميل الدعوات...";
+      inviteList.innerHTML="";
       try{
-        await service.setEmployeeActive({uid:uid,active:active});
-        status.textContent=active?"تم تفعيل العضوية.":"تم تعطيل العضوية.";
-        await refresh();
-      }catch(error){
-        status.textContent="لم يتغير وضع الموظف: "+(error.code||error.message||"خطأ غير معروف");
-        button.disabled=false;
+        var rows=await invitations.listInvites();
+        if(!rows.length){inviteStatus.textContent="لا توجد دعوات حتى الآن.";return;}
+        inviteStatus.textContent="عدد الدعوات: "+rows.length;
+        inviteList.innerHTML=rows.map(function(invite){
+          var expires=invite.expiresAt&&typeof invite.expiresAt.toDate==="function"?invite.expiresAt.toDate().toLocaleString():
+            invite.expiresAt&&invite.expiresAt.date instanceof Date?invite.expiresAt.date.toLocaleString():"";
+          return '<div class="stock-line"><div class="stock-line-head"><strong>'+esc(invite.email)+'</strong><span class="badge">'+esc(invite.status)+'</span></div>'+
+            '<div class="muted">انتهاء الصلاحية: '+esc(expires||"غير متاح")+'</div>'+
+            (invite.status==="pending"?'<div class="actions"><button class="btn danger" type="button" data-revoke-invite="'+esc(invite.inviteId)+'">إلغاء الدعوة</button></div>':"")+'</div>';
+        }).join("");
+      }catch(error){inviteStatus.textContent="تعذر تحميل الدعوات: "+(error.code||error.message||"خطأ غير معروف");}
+    }
+    v.body.querySelector("#employee-invite-create").onclick=async function(){
+      var button=this,email=v.body.querySelector("#employee-invite-email").value;
+      var days=Number(v.body.querySelector("#employee-invite-days").value);
+      button.disabled=true;inviteStatus.textContent="جارٍ إنشاء الدعوة...";
+      try{
+        var invite=await invitations.createInvite({email:email,expiresInDays:days});
+        var url=new URL(window.location.href);
+        url.searchParams.set("inviteStore",firebase.managerSession.storeId);
+        url.searchParams.set("inviteId",invite.inviteId);
+        inviteLink.value=url.toString();inviteLinkWrap.hidden=false;
+        inviteStatus.textContent="تم إنشاء الدعوة. انسخ الرابط وأرسله إلى "+invite.email+".";
+        await refreshInvites();
+      }catch(error){inviteStatus.textContent="تعذر إنشاء الدعوة: "+(error.code||error.message||"تحقق من البريد الإلكتروني.");}
+      finally{button.disabled=false;}
+    };
+    v.body.querySelector("#employee-refresh").onclick=refresh;
+    v.body.addEventListener("click",async function(event){
+      var toggle=event.target.closest("[data-toggle-uid]");
+      if(toggle){
+        var uid=toggle.getAttribute("data-toggle-uid"),active=toggle.getAttribute("data-next-active")==="true";
+        toggle.disabled=true;status.textContent=active?"جارٍ تفعيل عضوية الموظف...":"جارٍ تعطيل عضوية الموظف...";
+        try{await service.setEmployeeActive({uid:uid,active:active});status.textContent=active?"تم تفعيل العضوية.":"تم تعطيل العضوية.";await refresh();}
+        catch(error){status.textContent="لم يتغير وضع الموظف: "+(error.code||error.message||"خطأ غير معروف");toggle.disabled=false;}
+        return;
+      }
+      var revoke=event.target.closest("[data-revoke-invite]");
+      if(revoke){
+        revoke.disabled=true;inviteStatus.textContent="جارٍ إلغاء الدعوة...";
+        try{await invitations.revokeInvite({inviteId:revoke.getAttribute("data-revoke-invite")});inviteStatus.textContent="تم إلغاء الدعوة.";await refreshInvites();}
+        catch(error){inviteStatus.textContent="تعذر إلغاء الدعوة: "+(error.code||error.message||"خطأ غير معروف");revoke.disabled=false;}
       }
     });
+    inviteLink.addEventListener("click",function(){this.select();});
     refresh();
   }
   function render(){if(page==="curtain")curtain();else if(page==="roller")roller();else if(page==="stocktake")stocktake();else if(page==="catalog")catalog();else if(page==="purchase")purchase();else if(page==="movements")movements();else if(page==="transfer")warehouseTransfer();else if(page==="sales")sales();else if(page==="customer-accounts")customerAccounts();else if(page==="employees")employees();else home();}
