@@ -162,3 +162,34 @@ Keep the work on the existing development branch and PR #36. Do not merge, deplo
 ## 11. Current conclusion
 
 The gate design is now specified, but implementation is intentionally blocked. The largest unresolved issue is not the gate field shape: it is the coexistence of at least two inventory namespaces and multiple write paths, including the generic legacy sync queue. The next safe step is a complete write-path inventory on the exact PR head and an explicit store/workspace identity map, followed by a gate-enforcement matrix. No runtime change is justified until those are proven.
+
+
+## 12. Second-pass findings: additional store-scoped writer protocols
+
+A second source pass found additional transaction adapters that must be included in the cutover matrix. They are not interchangeable with the deployed nested-roll adapters:
+
+| Adapter | Store-scoped data model | Writes / implications |
+|---|---|---|
+| `stores-sale-firestore.mjs` | `stores/{storeId}/materials`, `rollBalances`, `privateFinanceInventory`, `stockMovements`, `sales`, private sale finance and customer-account ledger | Manager-only sale, void and restore transactions update balances, costs and immutable movements. This is a separate stores-native roll-balance protocol and must either be the selected canonical implementation or be explicitly retired/blocked. |
+| `stores-production-sale.mjs` | `stores/{storeId}/inventory/{materialId}/rolls/{rollId}`, `movements`, private costs and sale documents | Development candidate manager sale writer. It updates guarded roll fields and movements but its module header explicitly leaves employee integration, account ledger and void/restore separate. |
+| `stores-production-stock-purchase.mjs` | Same nested inventory/roll schema, `purchases`, `movements`, private costs | Development candidate guarded purchase writer; gate must be checked in its transaction. |
+| `stores-production-opening-stocktake.mjs` | Same nested inventory/roll schema plus catalog and private costs | Development candidate opening baseline; initializes `available/revision/lastMovementId` and must run only in controlled bootstrap/cutover. |
+| `stores-production-sale-price-edit-firestore.mjs` and `stores-sale-price-edit-firestore.mjs` | Sale header/line, price-edit audit, private sale finance and optionally customer-account ledger | These edit sale prices and financial/account totals but do not write stock balances or movements in the inspected transactions. They do not need the inventory mutation gate, but their invariants must continue to prove stock quantities and roll costs are unchanged. |
+
+The employee direct-sale planner and employee sale-request module inspected in this pass are planning/request code, not independent Firestore stock writers. This does not establish that every employee route ultimately calls the same posting adapter; the caller/wiring path still needs tracing before employee direct sale is considered gated.
+
+### Protocol-selection blocker
+
+At least three store-scoped representations now appear in the inspected source:
+1. Deployed nested inventory: `inventory/{materialId}/rolls/{rollId}` with `roll.open` and `privateFinanceInventory/{materialId}`.
+2. Guarded nested inventory candidate: same nested path, but with `available/revision/lastMovementId`, movements and sale-state operation records.
+3. Stores-native balance model: `materials`, `rollBalances/{materialId}|{rollId}`, `stockMovements` and private costs keyed by balance ID.
+
+The gate cannot safely be designed as a single `status` check until the project chooses one canonical protocol and documents whether the other two are active, transitional, test-only or retired. A writer must not be considered covered merely because it belongs to the same store ID; it must use the same gate document and protocol identifier in its transaction.
+
+### Updated immediate audit tasks
+
+- [ ] Trace every caller and feature flag that selects `stores-sale-firestore`, `stores-production-sale`, deployed nested-roll sale, and `roll-stock-firestore`.
+- [ ] Confirm whether `rollBalances/stockMovements` is reachable in the current installed application or only retained development code.
+- [ ] Choose exactly one production inventory protocol before writing a gate runtime helper.
+- [ ] Add employee direct-sale caller trace and verify that its final stock transaction reads the selected store gate while preserving immediate employee sales.
