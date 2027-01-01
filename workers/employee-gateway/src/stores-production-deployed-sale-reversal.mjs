@@ -133,9 +133,10 @@ export function createDeployedSchemaSaleReversal(api, db, session) {
     const prerequisiteMovementIds = keys.map((key, index) =>
       operation === "void"
         ? originalMovementIds[index]
-        : latestOperationId(operationBase("void", index))
+        : (latestOperationId(operationBase("void", index)) || operationBase("void", index))
     );
-    if (prerequisiteMovementIds.some(id => !id)) fail("sale_reversal_original_movement_missing");
+    const missingPrerequisiteMovement = operation === "restore" &&
+      keys.some((key, index) => !latestOperationId(operationBase("void", index)));
     const operationMovementIds = keys.map((key, index) =>
       nextOperationId(operationBase(operation, index))
     );
@@ -168,6 +169,7 @@ export function createDeployedSchemaSaleReversal(api, db, session) {
       }
       if (operation === "void" && sale.void === true) fail("store_sale_already_void");
       if (operation === "restore" && sale.void !== true) fail("store_sale_not_void");
+      if (missingPrerequisiteMovement) fail("sale_reversal_original_movement_missing");
       if (currentLineSnapshots.some(snapshot => !snapshot.exists())) fail("sale_reversal_line_missing");
       for (let i = 0; i < currentLineSnapshots.length; i++) {
         const raw = currentLineSnapshots[i].data() || {};
