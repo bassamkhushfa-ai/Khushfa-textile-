@@ -109,3 +109,44 @@ Firestore imposes transaction read/write limits. The implementation must define 
 At the time this specification was written, the deployed sale adapter explicitly states it does not write the candidate roll tuple and serializes via the private cost document. The deployed reversal adapter appends movements, updates private cost and toggles the sale's `void` field, but does not write the candidate operation record or roll tuple. The deployed purchase, manual movement, and opening-stocktake adapters also document legacy/deployed-schema behavior rather than a completed store-wide migration. A warehouse-transfer adapter exists and must be reviewed against this contract before any migration claim.
 
 This document is a design artifact only. No runtime adapter, Firestore rules, production data, Hosting deployment, or PR merge is changed by adding it.
+
+
+## Follow-up adapter inventory review (read-only inspection)
+
+The following development-branch adapters and the warehouse-transfer test were inspected after this contract was drafted. This is source inspection, not execution of tests or Emulator verification.
+
+### Warehouse transfer
+
+`stores-production-deployed-warehouse-transfer.mjs` currently:
+- is manager-only and transfers between two existing rolls of one material;
+- discovers movement history before the transaction and re-reads those returned refs inside it;
+- serializes through the material-level private cost document;
+- writes two immutable movement docs and the private cost document in one transaction;
+- does not update either roll document with `available/revision/lastMovementId`;
+- does not create a transfer operation record, and movement docs do not carry `transferId`, `operationId`, `reason`, or `actorUid`;
+- derives deterministic movement IDs from `transferId`, with the two movement docs acting as the duplicate-ID check;
+- does not update a separate transfer business document.
+
+Its existing unit test asserts exactly three writes (two movements and the private cost document), and explicitly asserts that source and destination roll docs remain unchanged. Therefore that test currently codifies the legacy protocol, not the canonical guarded-roll contract. It must be revised alongside the adapter migration; do not treat the present test as proof of candidate-rules compatibility.
+
+### Manual stock movement
+
+`stores-production-deployed-stock-movements.mjs` currently reads movement history discovered by a pre-transaction query, re-reads those refs in the transaction, then writes the private cost document and one movement. It does not update the roll guard tuple or create an operation record. Its movement shape is the legacy `id/mid/rid/t/q/ts/d` form. It is manager-only.
+
+### Opening stocktake
+
+`stores-production-deployed-opening-stocktake.mjs` creates the material, nested roll documents (with opening quantities in `roll.open`), and manager-private cost document in one transaction. It does not create opening movement documents, guard tuples, or an operation record. This can remain a defined legacy baseline only if the canonical contract explicitly treats opening quantity as the genesis balance and the first guarded mutation verifies the baseline under a controlled migration/bootstrap. The current adapter is not itself a guarded-roll writer.
+
+### Stock purchase
+
+`stores-production-deployed-stock-purchase.mjs` discovers history before the transaction, re-reads matching refs in the transaction, and writes new/existing roll documents, movement docs, private cost docs, and a purchase document. It explicitly avoids the guarded tuple. New rolls use `open: 0`; received stock is represented by an inbound movement. It does not create the canonical immutable operation record, and its movement fields must be extended to link to the purchase operation. Existing and new roll paths both require migration.
+
+### Consolidated migration blockers
+
+1. The transfer, manual movement, purchase, sale, and reversal adapters still use the deployed history-plus-private-cost serialization protocol rather than the candidate roll tuple.
+2. Opening stocktake creates the legacy genesis state and needs a specified, auditable bootstrap boundary.
+3. The inspected transfer unit test expects roll documents not to change; this expectation must change when the canonical contract is implemented.
+4. Each writer needs an immutable operation record and linked movement IDs, not merely deterministic movement names.
+5. The current pre-transaction history discovery pattern must not be treated as a complete serializability guarantee for legacy history. The migration must either use a safe bounded bootstrap mechanism or block writes until a manager-controlled bootstrap has completed.
+
+No runtime source, tests, Firestore rules, or production data were changed in this review step.
