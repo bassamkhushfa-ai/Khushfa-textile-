@@ -164,10 +164,10 @@ test("rejects a discount equal to invoice total before any writes", async () => 
 });
 
 
-const requestPath = "stores/store-1/saleRequests/request-12345678";
+const requestPath = "stores/store-1/saleRequests/req_12345678";
 function pendingRequest() {
   return {
-    requestId: "request-12345678",
+    requestId: "req_12345678",
     kind: "retail",
     createdAt: timestamp,
     customerName: "عميل طلب الموظف",
@@ -184,7 +184,7 @@ test("manager approval atomically posts deployed invoice, stock, cost and reques
   const h = harness({ ...seed(), [requestPath]: pendingRequest() });
   const service = createDeployedSchemaStoresSale(h.api, {}, session);
   const result = await service.approveSaleRequest({
-    requestId: "request-12345678",
+    requestId: "req_12345678",
     saleId: "sale-from-request",
     invoiceNo: "INV-REQ-1",
     date,
@@ -213,7 +213,7 @@ test("approval fails closed for rejected and manager-forged requests without wri
   const h = harness({ ...seed(), [requestPath]: rejected });
   const service = createDeployedSchemaStoresSale(h.api, {}, session);
   await assert.rejects(service.approveSaleRequest({
-    requestId: "request-12345678", saleId: "sale-rejected",
+    requestId: "req_12345678", saleId: "sale-rejected",
     invoiceNo: "INV-X", date, timestamp
   }), { code: "sale_request_not_pending_or_invalid" });
   assert.equal(h.writes.length, 0);
@@ -223,7 +223,7 @@ test("approval fails closed for rejected and manager-forged requests without wri
   const h2 = harness({ ...seed(), [requestPath]: forged });
   const service2 = createDeployedSchemaStoresSale(h2.api, {}, session);
   await assert.rejects(service2.approveSaleRequest({
-    requestId: "request-12345678", saleId: "sale-forged",
+    requestId: "req_12345678", saleId: "sale-forged",
     invoiceNo: "INV-Y", date, timestamp
   }), { code: "sale_request_not_pending_or_invalid" });
   assert.equal(h2.writes.length, 0);
