@@ -3,7 +3,7 @@
   var dbp=null;
   function db(){
     if(!dbp)dbp=new Promise(function(res,rej){
-      var q=indexedDB.open("khushfa-measure",1);
+      var q=indexedDB.open((g.KHUSHFA_DB_PREFIX || "") + "khushfa-measure",1);
       q.onupgradeneeded=function(){q.result.createObjectStore("photos");};
       q.onsuccess=function(){res(q.result);};
       q.onerror=function(){rej(q.error);};

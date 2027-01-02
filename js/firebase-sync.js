@@ -1,7 +1,14 @@
 (function(){
   var CFG={apiKey:"AIzaSyAJzeLxBzZlJWh6v1ygE29dnxrkbFCdtlE",authDomain:"khushfa-textile.firebaseapp.com",projectId:"khushfa-textile",storageBucket:"khushfa-textile.firebasestorage.app",messagingSenderId:"673514170975",appId:"1:673514170975:web:68870f23a23885dee349ea"};
   var B="https://www.gstatic.com/firebasejs/10.12.2/";
-  var MK="khushfa-sync-meta",meta=null,fb=null,uid=null,email="",timer=null,unsubs=[],state="loading",lastErr="",syncReady=false,syncInit={};
+  function validOwnerSession(authUid){
+    var session=window.KHUSHFA_WORKSPACE_SESSION;
+    return !!session&&session.role==="owner"&&typeof session.uid==="string"&&session.uid.length>0&&session.uid===authUid&&session.workspaceId===authUid;
+  }
+  var initialSession=window.KHUSHFA_WORKSPACE_SESSION;
+  if(!initialSession||!validOwnerSession(initialSession.uid))return;
+  var MK="khushfa-sync-meta",meta=null,fb=null,uid=null,email="",timer=null,unsubs=[],state="loading",lastErr="",syncReady=false,syncInit={},atomicPurchasePending=false,atomicPurchaseModule=null,atomicMovementPending=false,atomicMovementModule=null,atomicSalePending=false,atomicSaleModule=null;
+  window.KHUSHFA_SYNC_STATUS=function(){return Object.freeze({ready:syncReady,uid:uid});};
   try{meta=JSON.parse(localStorage.getItem(MK)||"null");}catch(e){}
   if(!meta||!meta.jobs||!meta.fabs)meta={jobs:{},fabs:{},uid:null};
   meta.cats=meta.cats||{};meta.whs=meta.whs||{};meta.whf=meta.whf||{};meta.inv=meta.inv||{};meta.invg=meta.invg||{};meta.stk=meta.stk||{};meta.stkg=meta.stkg||{};meta.mov=meta.mov||{};meta.sal=meta.sal||{};meta.pur=meta.pur||{};
@@ -31,6 +38,7 @@
   }
 
   function resolveConflict(key,choice){
+    if(!validOwnerSession(uid))return;
     var c=conflicts[key];if(!c||!window.KAPP)return;
     if(!syncReady){alert("انتظر اكتمال تحميل بيانات السحابة قبل حل التعارض.");return;}
     var col=c.col,id=String(c.id),remote=c.remote,changes={jobs:{},fabs:{},cats:{},whs:{},whf:{},inv:{},invg:{},stk:{},stkg:{},mov:{},sal:{},pur:{}};
@@ -102,7 +110,7 @@
   /* ---------- push (local -> cloud) ---------- */
   var syncRunning=false,syncQueued=false,syncTask=null;
   function push(){
-    if(!fb||!uid||!window.KAPP||!syncReady)return Promise.resolve();
+    if(!validOwnerSession(uid)||!fb||!uid||!window.KAPP||!syncReady||(atomicPurchasePending||atomicMovementPending||atomicSalePending))return Promise.resolve();
     if(syncRunning){syncQueued=true;return syncTask||Promise.resolve();}
     syncRunning=true;syncQueued=false;lastErr="";
     var sn=window.KAPP.snap(),tasks=[],changed=false,u;
@@ -111,7 +119,12 @@
       var baseline=bm?{u:bm.u,del:!!bm.del}:null;
       try{
         p=fb.runTransaction(fb.db,function(tx){
-          return tx.get(ref).then(function(s){
+          var materialArchiveRef=col==="stk"?fb.doc(fb.db,"workspaces",uid,"stockMaterialArchives",id):null;
+          return Promise.all([tx.get(ref),materialArchiveRef?tx.get(materialArchiveRef):Promise.resolve(null)]).then(function(snaps){
+            var s=snaps[0],materialArchive=snaps[1];
+            if(col==="stk"&&materialArchive&&materialArchive.exists()){
+              var archivedError=new Error("material_archived");archivedError.code="material_archived";throw archivedError;
+            }
             var remote=s.exists()?s.data():null;
             if(remote){
               if(!baseline||typeof baseline.u!=="number"||typeof remote.u!=="number"||remote.u>baseline.u){
@@ -192,12 +205,185 @@
     });
     return syncTask;
   }
-  window.__ks=function(){if(window.__ksApplying)return;clearTimeout(timer);timer=setTimeout(push,1200);};
+  window.__ksStockMetadataAtomic=function(record){
+    if(!validOwnerSession(uid)||!fb||!syncReady||!navigator.onLine)return Promise.reject(new Error("stock_metadata_sync_not_ready"));
+    if(atomicPurchasePending||atomicMovementPending||atomicSalePending)return Promise.reject(new Error("stock_save_in_progress"));
+    if(!record||!record.id||!Array.isArray(record.rolls))return Promise.reject(new Error("invalid_stock_metadata"));
+    atomicMovementPending=true;clearTimeout(timer);
+    var prior=syncTask||Promise.resolve();
+    return Promise.resolve(prior).then(function(){
+      if(!atomicMovementModule)atomicMovementModule=import("../workers/employee-gateway/src/roll-stock-firestore.mjs");
+      return atomicMovementModule;
+    }).then(function(mod){
+      var id=String(record.id),base=meta.stk&&meta.stk[id];
+      var api={doc:fb.doc,runTransaction:fb.runTransaction,serverTimestamp:fb.serverTimestamp};
+      var adapter=mod.createRollStockFirestore(api,fb.db,{role:"owner",uid:uid,workspaceId:uid});
+      return adapter.syncLegacyStock({id:id,record:record,expectedU:base&&typeof base.u==="number"?base.u:null}).then(function(result){
+        meta.stk[id]={h:recordHash("stk",record),u:result.legacyStamp};saveMeta();return result;
+      });
+    }).then(function(result){atomicMovementPending=false;badge();return result;})
+      .catch(function(error){atomicMovementPending=false;badge();throw error;});
+  };
+  window.__ksArchiveRollAtomic=function(record,rollId){
+    if(!validOwnerSession(uid)||!fb||!syncReady||!navigator.onLine)return Promise.reject(new Error("roll_archive_sync_not_ready"));
+    if(atomicPurchasePending||atomicMovementPending||atomicSalePending)return Promise.reject(new Error("stock_save_in_progress"));
+    if(!record||!record.id||!Array.isArray(record.rolls)||!rollId)return Promise.reject(new Error("invalid_roll_archive_payload"));
+    atomicMovementPending=true;clearTimeout(timer);
+    var prior=syncTask||Promise.resolve();
+    return Promise.resolve(prior).then(function(){
+      if(!atomicMovementModule)atomicMovementModule=import("../workers/employee-gateway/src/roll-stock-firestore.mjs");
+      return atomicMovementModule;
+    }).then(function(mod){
+      var id=String(record.id),base=meta.stk&&meta.stk[id];
+      var api={doc:fb.doc,runTransaction:fb.runTransaction,serverTimestamp:fb.serverTimestamp};
+      var adapter=mod.createRollStockFirestore(api,fb.db,{role:"owner",uid:uid,workspaceId:uid});
+      return adapter.archiveLegacyRoll({materialId:id,rollId:String(rollId),record:record,expectedU:base&&typeof base.u==="number"?base.u:null}).then(function(result){
+        meta.stk[id]={h:recordHash("stk",result.record),u:result.legacyStamp};saveMeta();return result;
+      });
+    }).then(function(result){atomicMovementPending=false;badge();return result;})
+      .catch(function(error){atomicMovementPending=false;badge();throw error;});
+  };
+  window.__ksArchiveMaterialAtomic=function(record){
+    if(!validOwnerSession(uid)||!fb||!syncReady||!navigator.onLine)return Promise.reject(new Error("material_archive_sync_not_ready"));
+    if(atomicPurchasePending||atomicMovementPending||atomicSalePending)return Promise.reject(new Error("stock_save_in_progress"));
+    if(!record||!record.id||!Array.isArray(record.rolls)||!record.rolls.length)return Promise.reject(new Error("invalid_material_archive_payload"));
+    atomicMovementPending=true;clearTimeout(timer);
+    var prior=syncTask||Promise.resolve();
+    return Promise.resolve(prior).then(function(){
+      if(!atomicMovementModule)atomicMovementModule=import("../workers/employee-gateway/src/roll-stock-firestore.mjs");
+      return atomicMovementModule;
+    }).then(function(mod){
+      var id=String(record.id),base=meta.stk&&meta.stk[id];
+      var api={doc:fb.doc,runTransaction:fb.runTransaction,serverTimestamp:fb.serverTimestamp};
+      var adapter=mod.createRollStockFirestore(api,fb.db,{role:"owner",uid:uid,workspaceId:uid});
+      return adapter.archiveLegacyMaterial({materialId:id,record:record,expectedU:base&&typeof base.u==="number"?base.u:null}).then(function(result){
+        meta.stk[id]={h:recordHash("stk",result.record),u:result.legacyStamp};saveMeta();return result;
+      });
+    }).then(function(result){atomicMovementPending=false;badge();return result;})
+      .catch(function(error){atomicMovementPending=false;badge();throw error;});
+  };
+  window.__ksWarehouseTransferAtomic=function(record,rollId,fromWarehouse,toWarehouse,operationId){
+    if(!validOwnerSession(uid)||!fb||!syncReady||!navigator.onLine)return Promise.reject(new Error("warehouse_transfer_sync_not_ready"));
+    if(atomicPurchasePending||atomicMovementPending||atomicSalePending)return Promise.reject(new Error("stock_save_in_progress"));
+    if(!record||!record.id||!Array.isArray(record.rolls)||!rollId)return Promise.reject(new Error("invalid_warehouse_transfer_payload"));
+    atomicMovementPending=true;clearTimeout(timer);
+    var prior=syncTask||Promise.resolve();
+    return Promise.resolve(prior).then(function(){
+      if(!atomicMovementModule)atomicMovementModule=import("../workers/employee-gateway/src/roll-stock-firestore.mjs");
+      return atomicMovementModule;
+    }).then(function(mod){
+      var id=String(record.id),base=meta.stk&&meta.stk[id];
+      var api={doc:fb.doc,runTransaction:fb.runTransaction,serverTimestamp:fb.serverTimestamp};
+      var adapter=mod.createRollStockFirestore(api,fb.db,{role:"owner",uid:uid,workspaceId:uid});
+      return adapter.moveRollWarehouse({
+        materialId:id,rollId:String(rollId),fromWarehouse:String(fromWarehouse),
+        toWarehouse:String(toWarehouse),operationId:String(operationId),record:record,
+        expectedU:base&&typeof base.u==="number"?base.u:null
+      }).then(function(result){
+        meta.stk[id]={h:recordHash("stk",result.record),u:result.legacyStamp};saveMeta();return result;
+      });
+    }).then(function(result){atomicMovementPending=false;badge();return result;})
+      .catch(function(error){atomicMovementPending=false;badge();throw error;});
+  };
+  window.__ksMovementAtomic=function(movement){
+    if(!validOwnerSession(uid)||!fb||!syncReady||!navigator.onLine)return Promise.reject(new Error("movement_sync_not_ready"));
+    if(atomicPurchasePending||atomicMovementPending||atomicSalePending)return Promise.reject(new Error("stock_save_in_progress"));
+    if(!movement||!movement.record||!movement.materialId||!movement.rollId)return Promise.reject(new Error("invalid_movement_payload"));
+    atomicMovementPending=true;clearTimeout(timer);
+    var prior=syncTask||Promise.resolve();
+    return Promise.resolve(prior).then(function(){
+      if(!atomicMovementModule)atomicMovementModule=import("../workers/employee-gateway/src/roll-stock-firestore.mjs");
+      return atomicMovementModule;
+    }).then(function(mod){
+      var id=String(movement.record.id),base=meta.mov&&meta.mov[id];
+      var legacyWrite={collection:"mov",id:id,record:movement.record,expectedU:base&&typeof base.u==="number"?base.u:null};
+      var stockWrite=null;
+      if(movement.materialRecord){
+        var stockId=String(movement.materialRecord.id),stockBase=meta.stk&&meta.stk[stockId];
+        stockWrite={collection:"stk",id:stockId,record:movement.materialRecord,expectedU:stockBase&&typeof stockBase.u==="number"?stockBase.u:null};
+      }
+      var api={doc:fb.doc,runTransaction:fb.runTransaction,serverTimestamp:fb.serverTimestamp};
+      var adapter=mod.createRollStockFirestore(api,fb.db,{role:"owner",uid:uid,workspaceId:uid});
+      return adapter.postMovement({materialId:String(movement.materialId),rollId:String(movement.rollId),movementId:id,type:String(movement.record.t),quantity:Number(movement.record.q),reason:String(movement.record.note||""),legacyWrite:legacyWrite,legacyStockWrite:stockWrite}).then(function(result){
+        meta.mov[id]={h:recordHash("mov",movement.record),u:result.legacyStamp};
+        if(stockWrite)meta.stk[stockWrite.id]={h:recordHash("stk",stockWrite.record),u:result.legacyStamp};
+        saveMeta();return result;
+      });
+    }).then(function(result){atomicMovementPending=false;badge();return result;})
+      .catch(function(error){atomicMovementPending=false;badge();throw error;});
+  };
+  window.__ksPurchaseAtomic=function(invoice){
+    if(!validOwnerSession(uid)||!fb||!syncReady||!navigator.onLine)return Promise.reject(new Error("purchase_sync_not_ready"));
+    if(atomicPurchasePending||atomicMovementPending||atomicSalePending)return Promise.reject(new Error("stock_save_in_progress"));
+    if(!invoice||!Array.isArray(invoice.legacyWrites))return Promise.reject(new Error("invalid_purchase_payload"));
+    atomicPurchasePending=true;clearTimeout(timer);
+    var prior=syncTask||Promise.resolve();
+    return Promise.resolve(prior).then(function(){
+      if(!atomicPurchaseModule)atomicPurchaseModule=import("../workers/employee-gateway/src/roll-stock-firestore.mjs");
+      return atomicPurchaseModule;
+    }).then(function(mod){
+      var writes=invoice.legacyWrites.map(function(item){
+        var base=meta[item.collection]&&meta[item.collection][String(item.id)];
+        return Object.assign({},item,{expectedU:base&&typeof base.u==="number"?base.u:null});
+      });
+      var api={doc:fb.doc,runTransaction:fb.runTransaction,serverTimestamp:fb.serverTimestamp};
+      var adapter=mod.createRollStockFirestore(api,fb.db,{role:"owner",uid:uid,workspaceId:uid});
+      return adapter.postLegacyPurchaseInvoice(Object.assign({},invoice,{legacyWrites:writes})).then(function(result){
+        writes.forEach(function(item){
+          meta[item.collection][String(item.id)]={h:recordHash(item.collection,item.record),u:result.legacyStamp};
+        });
+        saveMeta();
+        return result;
+      });
+    }).then(function(result){
+      atomicPurchasePending=false;badge();return result;
+    }).catch(function(error){
+      atomicPurchasePending=false;badge();throw error;
+    });
+  };
+  window.__ksSaleAtomic=function(request){
+    if(!validOwnerSession(uid)||!fb||!syncReady||!navigator.onLine)return Promise.reject(new Error("sale_sync_not_ready"));
+    if(atomicPurchasePending||atomicMovementPending||atomicSalePending)return Promise.reject(new Error("stock_save_in_progress"));
+    if(!request||!request.invoice||!request.invoice.id)return Promise.reject(new Error("invalid_sale_payload"));
+    var invoice=request.invoice,id=String(invoice.id),action=String(request.action||"");
+    if(["create","edit","state"].indexOf(action)<0)return Promise.reject(new Error("invalid_sale_action"));
+    var stockLines=(Array.isArray(invoice.lines)?invoice.lines:[]).filter(function(line){return line&&!line.external;}).map(function(line){
+      return {materialId:String(line.mid||""),rollId:String(line.rid||""),quantity:Number(line.q)};
+    });
+    if(stockLines.some(function(line){return !line.materialId||!line.rollId||!Number.isFinite(line.quantity)||line.quantity<=0;}))return Promise.reject(new Error("invalid_sale_stock_lines"));
+    atomicSalePending=true;clearTimeout(timer);
+    var prior=syncTask||Promise.resolve();
+    return Promise.resolve(prior).then(function(){
+      if(!atomicSaleModule)atomicSaleModule=import("../workers/employee-gateway/src/roll-stock-firestore.mjs");
+      return atomicSaleModule;
+    }).then(function(mod){
+      var base=meta.sal&&meta.sal[id];
+      var legacyWrite={collection:"sal",id:id,record:invoice,expectedU:base&&typeof base.u==="number"?base.u:null};
+      var api={doc:fb.doc,runTransaction:fb.runTransaction,serverTimestamp:fb.serverTimestamp};
+      var adapter=mod.createRollStockFirestore(api,fb.db,{role:"owner",uid:uid,workspaceId:uid});
+      if(action==="create"&&stockLines.length){
+        return adapter.postSale({saleId:id,lines:stockLines,legacyWrite:legacyWrite});
+      }
+      if(action==="state"&&stockLines.length){
+        var changeId="sale_state_"+id+"_"+Date.now()+"_"+Math.random().toString(36).slice(2,8);
+        return adapter.changeSaleState({saleId:id,changeId:changeId,action:invoice.void?"void":"restore",legacyWrite:legacyWrite});
+      }
+      return adapter.syncLegacySale({saleId:id,legacyWrite:legacyWrite});
+    }).then(function(result){
+      if(!result||typeof result.legacyStamp!=="number")throw new Error("sale_legacy_mirror_not_confirmed");
+      meta.sal[id]={h:recordHash("sal",invoice),u:result.legacyStamp};
+      saveMeta();atomicSalePending=false;badge();return result;
+    }).catch(function(error){
+      atomicSalePending=false;badge();throw error;
+    });
+  };
+  window.__ks=function(){if(!validOwnerSession(uid)||window.__ksApplying)return;clearTimeout(timer);timer=setTimeout(push,1200);};
   document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){clearTimeout(timer);push();}});
 
   /* ---------- print requests (phone -> laptop) ---------- */
   window.__ksPrint=function(o){
     return new Promise(function(res,rej){
+      if(!validOwnerSession(uid)){rej("unauthorized");return;}
       if(!fb||!uid){rej("login");return;}
       if(!navigator.onLine){rej("offline");return;}
       var done=false,t=setTimeout(function(){if(!done){done=true;rej("timeout");}},9000);
@@ -207,11 +393,11 @@
         .catch(function(e){if(!done){done=true;clearTimeout(t);rej((e&&e.code)||"error");}});
     });
   };
-  window.__ksDel=function(id){try{if(fb&&uid)fb.delDoc(fb.doc(fb.db,"users",uid,"jobs",id)).catch(function(){});}catch(e){}};
+  window.__ksDel=function(id){try{if(validOwnerSession(uid)&&fb&&uid)fb.delDoc(fb.doc(fb.db,"users",uid,"jobs",id)).catch(function(){});}catch(e){}};
 
   /* ---------- pull (cloud -> local) ---------- */
   function onDocs(col,docs){
-    if(!window.KAPP)return;
+    if(!validOwnerSession(uid)||!window.KAPP)return;
     var sn=window.KAPP.snap(),ch={jobs:{},fabs:{},cats:{},whs:{},whf:{},inv:{},invg:{},stk:{},stkg:{},mov:{},sal:{},pur:{}},us={},any=false;
     docs.forEach(function(d){
       var id=d.id,x=d.data(),m=meta[col][id];
@@ -249,6 +435,7 @@
     if(any)push();
   }
   function listen(){
+    if(!validOwnerSession(uid)||!fb||!uid)return;
     unsubs.forEach(function(f){try{f();}catch(e){}});unsubs=[];
     syncReady=false;syncInit={};
     var cols=["jobs","fabs","cats","whs","whf","inv","invg","stk","stkg","mov","sal","pur"];
@@ -266,14 +453,13 @@
 
   /* ---------- start ---------- */
   Promise.all([import(B+"firebase-app.js"),import(B+"firebase-auth.js"),import(B+"firebase-firestore.js")]).then(function(m){
-    var app=m[0].initializeApp(CFG),A=m[1],F=m[2];
+    var app=m[0].getApps().length?m[0].getApp():m[0].initializeApp(CFG),A=m[1],F=m[2];
     var auth=A.getAuth(app),db;
-    try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});}
-    catch(e){db=F.getFirestore(app);}
-    fb={auth:auth,db:db,signIn:A.signInWithEmailAndPassword,signOut:A.signOut,doc:F.doc,setDoc:F.setDoc,runTransaction:F.runTransaction,getDoc:F.getDoc,delDoc:F.deleteDoc,collection:F.collection,onSnapshot:F.onSnapshot};
+    db=F.getFirestore(app);
+    fb={auth:auth,db:db,signIn:A.signInWithEmailAndPassword,signOut:A.signOut,doc:F.doc,setDoc:F.setDoc,runTransaction:F.runTransaction,getDoc:F.getDoc,delDoc:F.deleteDoc,collection:F.collection,onSnapshot:F.onSnapshot,serverTimestamp:F.serverTimestamp};
     state="ready";
     A.onAuthStateChanged(auth,function(u){
-      if(u){
+      if(u&&validOwnerSession(u.uid)){
         uid=u.uid;email=u.email||"";
         if(meta.uid&&meta.uid!==uid)meta={jobs:{},fabs:{},cats:{},whs:{},whf:{},inv:{},invg:{},stk:{},stkg:{},mov:{},sal:{},pur:{},uid:uid};
         meta.uid=uid;saveMeta();

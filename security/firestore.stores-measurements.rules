@@ -1,0 +1,1034 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function verifiedEmail() { return signedIn() && request.auth.token.email_verified == true; }
+    function memberPath(storeId, uid) {
+      return /databases/$(database)/documents/stores/$(storeId)/members/$(uid);
+    }
+    function isLegacyOwner(storeId) {
+      return verifiedEmail()
+        && storeId == request.auth.uid
+        && !exists(memberPath(storeId, request.auth.uid));
+    }
+    function hasActiveMembership(storeId) {
+      return signedIn()
+        && exists(memberPath(storeId, request.auth.uid))
+        && get(memberPath(storeId, request.auth.uid)).data.active == true;
+    }
+    function isManager(storeId) {
+      return isLegacyOwner(storeId)
+        || (hasActiveMembership(storeId)
+          && get(memberPath(storeId, request.auth.uid)).data.role == 'manager');
+    }
+    function hasVerifiedManagerMembership(storeId) {
+      let path = memberPath(storeId, request.auth.uid);
+      let member = get(path).data;
+      return exists(path)
+        && member.uid == request.auth.uid
+        && member.email == request.auth.token.email
+        && member.active == true
+        && member.role == 'manager';
+    }
+    function isVerifiedStoreManager(storeId) {
+      return verifiedEmail()
+        && ((storeId == request.auth.uid
+            && !exists(memberPath(storeId, request.auth.uid)))
+          || hasVerifiedManagerMembership(storeId));
+    }
+
+    function validMeasurementRecord(recordId, data) {
+      return data.keys().hasAll([
+          'recordId', 'ownerUid', 'type', 'title', 'payload',
+          'result', 'schemaVersion', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'recordId', 'ownerUid', 'type', 'title', 'payload',
+          'result', 'schemaVersion', 'createdAt', 'updatedAt'
+        ])
+        && data.recordId == recordId
+        && data.ownerUid == request.auth.uid
+        && data.type in ['curtain', 'roller']
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 120
+        && data.payload is map
+        && data.result is map
+        && data.schemaVersion == 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /stores/{storeId}/measurementRecords/{recordId} {
+      // Managers may query their own store's complete measurement history.
+      // Shape validation is enforced on create; applying resource.data filters
+      // here would make an unfiltered collection query fail Firestore's rules analysis.
+      allow get, list: if isManager(storeId);
+      allow create: if isManager(storeId)
+        && validMeasurementRecord(recordId, request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // Fresh opening stocktake ledger. This candidate rules file is emulator-only.
+    // Existing production rules are intentionally unchanged.
+    match /stores/{storeId}/openingStocktakes/{stocktakeId} {
+      allow get, list: if isVerifiedStoreManager(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'stocktakeId', 'actorUid', 'movementIds', 'linesByMovementId', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'stocktakeId', 'actorUid', 'movementIds', 'linesByMovementId', 'status', 'createdAt'
+        ])
+        && request.resource.data.stocktakeId == stocktakeId
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.status == 'posted'
+        && request.resource.data.movementIds is list
+        && request.resource.data.movementIds.size() > 0
+        && request.resource.data.movementIds.size() <= 8
+        && request.resource.data.linesByMovementId is map
+        && request.resource.data.linesByMovementId.keys().size() == request.resource.data.movementIds.size()
+        && request.resource.data.linesByMovementId.keys().hasOnly(request.resource.data.movementIds)
+        && request.resource.data.createdAt is timestamp;
+      allow update, delete: if false;
+    }
+
+    // Manager-only immutable purchase operation. Costs never enter employee catalog rows.
+    match /stores/{storeId}/stockPurchases/{purchaseId} {
+      allow get, list: if isVerifiedStoreManager(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'purchaseId', 'actorUid', 'movementIds', 'linesByMovementId', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'purchaseId', 'actorUid', 'movementIds', 'linesByMovementId', 'status', 'createdAt'
+        ])
+        && request.resource.data.purchaseId == purchaseId
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.status == 'posted'
+        && request.resource.data.movementIds is list
+        && request.resource.data.movementIds.size() > 0
+        && request.resource.data.movementIds.size() <= 4
+        && request.resource.data.linesByMovementId is map
+        && request.resource.data.linesByMovementId.keys().size() == request.resource.data.movementIds.size()
+        && request.resource.data.linesByMovementId.keys().hasOnly(request.resource.data.movementIds)
+        && request.resource.data.createdAt is timestamp;
+      allow update, delete: if false;
+    }
+
+    // Manager-private remaining roll cost. Employees cannot read or write this collection.
+    match /stores/{storeId}/privateFinanceInventory/{balanceId} {
+      allow get, list: if isVerifiedStoreManager(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'materialId', 'rollId', 'quantity', 'remainingCostValue',
+          'averageUnitCost', 'revision', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'materialId', 'rollId', 'quantity', 'remainingCostValue',
+          'averageUnitCost', 'revision', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.materialId is string
+        && request.resource.data.rollId is string
+        && balanceId == request.resource.data.materialId + '|' + request.resource.data.rollId
+        && request.resource.data.quantity is number && request.resource.data.quantity >= 0
+        && request.resource.data.remainingCostValue is number && request.resource.data.remainingCostValue >= 0
+        && request.resource.data.averageUnitCost is number && request.resource.data.averageUnitCost >= 0
+        && request.resource.data.revision == 1
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(balanceId))
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(balanceId)).data.available == request.resource.data.quantity;
+      allow update: if isVerifiedStoreManager(storeId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'quantity', 'remainingCostValue', 'averageUnitCost', 'revision', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.materialId == resource.data.materialId
+        && request.resource.data.rollId == resource.data.rollId
+        && request.resource.data.quantity is number && request.resource.data.quantity >= 0
+        && request.resource.data.remainingCostValue is number && request.resource.data.remainingCostValue >= 0
+        && request.resource.data.averageUnitCost is number && request.resource.data.averageUnitCost >= 0
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(balanceId))
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(balanceId)).data.available == request.resource.data.quantity;
+      allow delete: if false;
+    }
+
+    match /stores/{storeId}/rollBalances/{balanceId} {
+      allow get, list: if isVerifiedStoreManager(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'materialId', 'rollId', 'available', 'revision', 'warehouse',
+          'updatedAt', 'updatedBy', 'lastMovementId'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'materialId', 'rollId', 'available', 'revision', 'warehouse',
+          'updatedAt', 'updatedBy', 'lastMovementId'
+        ])
+        && request.resource.data.materialId is string
+        && request.resource.data.rollId is string
+        && balanceId == request.resource.data.materialId + '|' + request.resource.data.rollId
+        && request.resource.data.available is number
+        && request.resource.data.available > 0
+        && exists(/databases/$(database)/documents/stores/$(storeId)/materials/$(request.resource.data.materialId))
+        && get(/databases/$(database)/documents/stores/$(storeId)/materials/$(request.resource.data.materialId)).data.active == true
+        && request.resource.data.revision == 1
+        && request.resource.data.warehouse in [null, '1', '2', '3']
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.lastMovementId is string
+        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId))
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.materialId == request.resource.data.materialId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.rollId == request.resource.data.rollId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.nextAvailable == request.resource.data.available
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.revision == request.resource.data.revision
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.operationId is string
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.reason in ['opening-stocktake', 'purchase-in'];
+      allow update: if isVerifiedStoreManager(storeId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['available', 'revision', 'updatedAt', 'updatedBy', 'lastMovementId'])
+        && request.resource.data.available is number
+        && request.resource.data.available >= 0
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.lastMovementId is string
+        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId))
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.balanceDocumentId == balanceId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.previousAvailable == resource.data.available
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.nextAvailable == request.resource.data.available
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.revision == request.resource.data.revision
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId)).data.reason in ['manual-stock-in', 'manual-stock-out', 'manual-stock-adjustment', 'purchase-in', 'sale-out', 'sale-void-in', 'sale-restore-out'];
+      allow delete: if false;
+    }
+
+    function validPurchaseMovement(storeId, movementId) {
+      let movement = request.resource.data;
+      let purchasePath = /databases/$(database)/documents/stores/$(storeId)/stockPurchases/$(movement.operationId);
+      let balancePath = /databases/$(database)/documents/stores/$(storeId)/rollBalances/$(movement.balanceDocumentId);
+      let materialPath = /databases/$(database)/documents/stores/$(storeId)/materials/$(movement.materialId);
+      let purchase = getAfter(purchasePath).data;
+      let line = purchase.linesByMovementId[movementId];
+      let balance = getAfter(balancePath).data;
+      let material = get(materialPath).data;
+      return !exists(purchasePath)
+        && purchase.actorUid == request.auth.uid
+        && purchase.status == 'posted'
+        && purchase.movementIds.hasAny([movementId])
+        && line is map
+        && line.materialId == movement.materialId
+        && line.rollId == movement.rollId
+        && line.quantity == movement.quantity
+        && line.unitCost is number
+        && line.unitCost >= 0
+        && line.warehouse in ['1', '2', '3']
+        && line.balanceDocumentId == movement.balanceDocumentId
+        && line.previousAvailable == movement.previousAvailable
+        && line.nextAvailable == movement.nextAvailable
+        && line.revision == movement.revision
+        && balance.warehouse == line.warehouse
+        && exists(materialPath)
+        && material.active == true
+        && ((!exists(balancePath)
+          && movement.previousAvailable == 0
+          && movement.nextAvailable == movement.quantity
+          && movement.revision == 1)
+          || (exists(balancePath)
+            && get(balancePath).data.available > 0
+            && movement.previousAvailable == get(balancePath).data.available
+            && movement.revision == get(balancePath).data.revision + 1
+            && movement.nextAvailable == movement.previousAvailable + movement.quantity));
+    }
+
+    function validStoresSaleMovement(storeId, movementId) {
+      let movement = request.resource.data;
+      let salePath = /databases/$(database)/documents/stores/$(storeId)/sales/$(movement.operationId);
+      let balancePath = /databases/$(database)/documents/stores/$(storeId)/rollBalances/$(movement.balanceDocumentId);
+      let materialPath = /databases/$(database)/documents/stores/$(storeId)/materials/$(movement.materialId);
+      let sale = getAfter(salePath).data;
+      let line = sale.linesByMovementId[movementId];
+      let oldBalance = get(balancePath).data;
+      let nextBalance = getAfter(balancePath).data;
+      return !exists(salePath)
+        && sale.status == 'posted'
+        && sale.actorUid == request.auth.uid
+        && sale.movementIds.hasAny([movementId])
+        && line is map
+        && line.materialId == movement.materialId
+        && line.rollId == movement.rollId
+        && line.quantity == movement.quantity
+        && line.balanceDocumentId == movement.balanceDocumentId
+        && line.previousAvailable == movement.previousAvailable
+        && line.nextAvailable == movement.nextAvailable
+        && line.revision == movement.revision
+        && exists(balancePath)
+        && oldBalance.available == movement.previousAvailable
+        && movement.revision == oldBalance.revision + 1
+        && movement.nextAvailable == movement.previousAvailable - movement.quantity
+        && movement.nextAvailable >= 0
+        && nextBalance.available == movement.nextAvailable
+        && nextBalance.revision == movement.revision
+        && exists(materialPath)
+        && get(materialPath).data.active == true;
+    }
+
+    function validStoresSaleVoidMovement(storeId, movementId) {
+      let movement = request.resource.data;
+      let salePath = /databases/$(database)/documents/stores/$(storeId)/sales/$(movement.saleId);
+      let balancePath = /databases/$(database)/documents/stores/$(storeId)/rollBalances/$(movement.balanceDocumentId);
+      let sale = getAfter(salePath).data;
+      let reversalLine = sale.reversalLinesByMovementId[movementId];
+      let originalLine = sale.linesByMovementId[reversalLine.originalMovementId];
+      let oldBalance = get(balancePath).data;
+      let nextBalance = getAfter(balancePath).data;
+      return exists(salePath) && sale.status == 'void' && sale.voidedBy == request.auth.uid
+        && sale.voidOperationId == movement.operationId
+        && sale.reversalMovementIds.hasAny([movementId])
+        && reversalLine is map && originalLine is map
+        && reversalLine.materialId == movement.materialId
+        && reversalLine.rollId == movement.rollId
+        && reversalLine.quantity == movement.quantity
+        && reversalLine.balanceDocumentId == movement.balanceDocumentId
+        && reversalLine.previousAvailable == movement.previousAvailable
+        && reversalLine.nextAvailable == movement.nextAvailable
+        && reversalLine.revision == movement.revision
+        && originalLine.materialId == movement.materialId
+        && originalLine.rollId == movement.rollId
+        && originalLine.quantity == movement.quantity
+        && exists(balancePath) && oldBalance.available == movement.previousAvailable
+        && movement.revision == oldBalance.revision + 1
+        && movement.nextAvailable == movement.previousAvailable + movement.quantity
+        && nextBalance.available == movement.nextAvailable
+        && nextBalance.revision == movement.revision;
+    }
+
+
+    function validStoresSaleRestoreMovement(storeId,movementId) {
+      let movement=request.resource.data;
+      let salePath=/databases/$(database)/documents/stores/$(storeId)/sales/$(movement.saleId);
+      let balancePath=/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(movement.balanceDocumentId);
+      let sale=getAfter(salePath).data;
+      let restoreLine=sale.restoreLinesByMovementId[movementId];
+      let originalLine=sale.linesByMovementId[restoreLine.originalMovementId];
+      let reversalLine=sale.reversalLinesByMovementId[restoreLine.reversalMovementId];
+      let oldBalance=get(balancePath).data;
+      let nextBalance=getAfter(balancePath).data;
+      return exists(salePath)&&sale.status=='posted'&&sale.restoredBy==request.auth.uid
+        &&sale.restoreOperationId==movement.operationId&&sale.restoreMovementIds.hasAny([movementId])
+        &&restoreLine is map&&originalLine is map&&reversalLine is map
+        &&restoreLine.materialId==movement.materialId&&restoreLine.rollId==movement.rollId
+        &&restoreLine.quantity==movement.quantity&&restoreLine.balanceDocumentId==movement.balanceDocumentId
+        &&restoreLine.previousAvailable==movement.previousAvailable&&restoreLine.nextAvailable==movement.nextAvailable
+        &&restoreLine.revision==movement.revision
+        &&originalLine.materialId==movement.materialId&&originalLine.rollId==movement.rollId
+        &&originalLine.quantity==movement.quantity&&reversalLine.materialId==movement.materialId
+        &&reversalLine.rollId==movement.rollId&&reversalLine.quantity==movement.quantity
+        &&exists(balancePath)&&oldBalance.available==movement.previousAvailable
+        &&movement.revision==oldBalance.revision+1
+        &&movement.nextAvailable==movement.previousAvailable-movement.quantity&&movement.nextAvailable>=0
+        &&nextBalance.available==movement.nextAvailable&&nextBalance.revision==movement.revision;
+    }
+
+    match /stores/{storeId}/stockMovements/{movementId} {
+      allow get, list: if isVerifiedStoreManager(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'movementId', 'operationId', 'balanceDocumentId', 'materialId', 'rollId',
+          'type', 'quantity', 'previousAvailable', 'nextAvailable', 'revision',
+          'reason', 'actorUid', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'movementId', 'operationId', 'saleId', 'balanceDocumentId', 'materialId', 'rollId',
+          'type', 'quantity', 'previousAvailable', 'nextAvailable', 'revision',
+          'reason', 'actorUid', 'createdAt'
+        ])
+        && request.resource.data.movementId == movementId
+        && request.resource.data.operationId is string
+        && request.resource.data.materialId is string
+        && request.resource.data.rollId is string
+        && request.resource.data.balanceDocumentId == request.resource.data.materialId + '|' + request.resource.data.rollId
+        && request.resource.data.type in ['in', 'out', 'adj']
+        && request.resource.data.quantity is number
+        && ((request.resource.data.type == 'adj' && request.resource.data.quantity != 0)
+          || (request.resource.data.type in ['in', 'out'] && request.resource.data.quantity > 0))
+        && request.resource.data.reason in ['opening-stocktake', 'manual-stock-in', 'manual-stock-out', 'manual-stock-adjustment', 'purchase-in', 'sale-out', 'sale-void-in', 'sale-restore-out']
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId))
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.materialId == request.resource.data.materialId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.rollId == request.resource.data.rollId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.available == request.resource.data.nextAvailable
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.revision == request.resource.data.revision
+        && (
+          (request.resource.data.reason == 'opening-stocktake'
+            && request.resource.data.type == 'in'
+            && request.resource.data.previousAvailable == 0
+            && request.resource.data.nextAvailable == request.resource.data.quantity
+            && request.resource.data.revision == 1
+            && existsAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId))
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.warehouse == getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].warehouse
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.movementIds.hasAny([movementId])
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].materialId == request.resource.data.materialId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].rollId == request.resource.data.rollId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].quantity == request.resource.data.quantity
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].unitCost is number
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/openingStocktakes/$(request.resource.data.operationId)).data.linesByMovementId[movementId].unitCost >= 0)
+          || (request.resource.data.reason in ['manual-stock-in', 'manual-stock-out', 'manual-stock-adjustment']
+            && request.resource.data.revision > 1
+            && exists(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId))
+            && request.resource.data.previousAvailable == get(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.available
+            && request.resource.data.revision == get(/databases/$(database)/documents/stores/$(storeId)/rollBalances/$(request.resource.data.balanceDocumentId)).data.revision + 1
+            && ((request.resource.data.reason == 'manual-stock-in'
+              && request.resource.data.type == 'in'
+              && request.resource.data.nextAvailable == request.resource.data.previousAvailable + request.resource.data.quantity)
+              || (request.resource.data.reason == 'manual-stock-out'
+              && request.resource.data.type == 'out'
+              && request.resource.data.nextAvailable == request.resource.data.previousAvailable - request.resource.data.quantity
+              && request.resource.data.nextAvailable >= 0)
+              || (request.resource.data.reason == 'manual-stock-adjustment'
+              && request.resource.data.type == 'adj'
+              && request.resource.data.quantity != 0
+              && request.resource.data.nextAvailable == request.resource.data.previousAvailable + request.resource.data.quantity
+              && request.resource.data.nextAvailable >= 0)))
+          || (request.resource.data.reason == 'purchase-in'
+            && request.resource.data.type == 'in'
+            && validPurchaseMovement(storeId, movementId))
+          || (request.resource.data.reason == 'sale-out'
+            && request.resource.data.type == 'out'
+            && validStoresSaleMovement(storeId, movementId))
+          || (request.resource.data.reason == 'sale-void-in'
+            && request.resource.data.type == 'in'
+            && request.resource.data.saleId is string
+            && validStoresSaleVoidMovement(storeId, movementId))
+          || (request.resource.data.reason == 'sale-restore-out'
+            && request.resource.data.type == 'out'
+            && request.resource.data.saleId is string
+            && validStoresSaleRestoreMovement(storeId, movementId))
+        );
+      allow update, delete: if false;
+    }
+
+    function isVerifiedStoreEmployee(storeId) {
+      return verifiedEmail()
+        && hasActiveMembership(storeId)
+        && get(memberPath(storeId, request.auth.uid)).data.uid == request.auth.uid
+        && get(memberPath(storeId, request.auth.uid)).data.email == request.auth.token.email
+        && get(memberPath(storeId, request.auth.uid)).data.role == 'employee';
+    }
+
+    function validStoresSalePriceEdit(storeId, saleId) {
+      let editId = request.resource.data.lastPriceEditId;
+      let editPath = /databases/$(database)/documents/stores/$(storeId)/priceEdits/$(editId);
+      let edit = getAfter(editPath).data;
+      let line = resource.data.lines[edit.lineIndex];
+      let oldOverrides = resource.data.get('priceOverrides', {});
+      let newOverrides = request.resource.data.priceOverrides;
+      let oldLinePrice = oldOverrides.get(edit.lineId, {
+        'salePrice': line.salePrice, 'lineTotal': line.lineTotal
+      });
+      let newLinePrice = newOverrides.get(edit.lineId, {});
+      let financePath = /databases/$(database)/documents/stores/$(storeId)/privateFinanceSales/$(saleId);
+      let oldFinance = get(financePath).data;
+      let nextFinance = getAfter(financePath).data;
+      return existsAfter(editPath)
+        && resource.data.status == 'posted'
+        && request.resource.data.status == 'posted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'priceOverrides', 'total', 'outstandingAmount', 'lastPriceEditId', 'updatedAt'
+        ])
+        && request.resource.data.saleId == saleId
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.lastPriceEditId == editId
+        && edit.priceEditId == editId
+        && edit.saleId == saleId
+        && edit.actorUid == request.auth.uid
+        && edit.lineIndex is int
+        && edit.lineIndex >= 0
+        && edit.lineIndex < resource.data.lines.size()
+        && edit.lineId == line.lineId
+        && edit.quantity == line.quantity
+        && edit.previousPrice == oldLinePrice.salePrice
+        && edit.previousLineTotal == oldLinePrice.lineTotal
+        && edit.newPrice is number && edit.newPrice > 0
+        && edit.newLineTotal == math.round(edit.quantity * edit.newPrice * 100) / 100
+        && edit.deltaTotal == edit.newLineTotal - edit.previousLineTotal
+        && edit.previousTotal == resource.data.total
+        && edit.newTotal == request.resource.data.total
+        && request.resource.data.total == resource.data.total + edit.deltaTotal
+        && newOverrides is map
+        && newOverrides.diff(oldOverrides).affectedKeys().hasOnly([edit.lineId])
+        && newOverrides.diff(oldOverrides).affectedKeys().hasAny([edit.lineId])
+        && newLinePrice.salePrice == edit.newPrice
+        && newLinePrice.lineTotal == edit.newLineTotal
+        && oldFinance.costOfGoods == nextFinance.costOfGoods
+        && nextFinance.revenue == oldFinance.revenue + edit.deltaTotal
+        && nextFinance.grossProfit == oldFinance.grossProfit + edit.deltaTotal
+        && nextFinance.lastPriceEditId == editId
+        && (('customerAccountId' in resource.data)
+          ? (edit.accountId == resource.data.customerAccountId
+            && edit.previousOutstanding == resource.data.outstandingAmount
+            && edit.nextOutstanding == request.resource.data.outstandingAmount
+            && request.resource.data.outstandingAmount == request.resource.data.total
+              - resource.data.discountAmount - resource.data.paidAmount
+            && edit.customerAccountEntryId == 'price_' + editId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(edit.customerAccountEntryId)).data.priceEditId == editId)
+          : !('outstandingAmount' in request.resource.data));
+    }
+
+    function validStoresPriceEditAccountUpdate(storeId, accountId) {
+      let entryId = request.resource.data.lastEntryId;
+      let entryPath = /databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(entryId);
+      let entry = getAfter(entryPath).data;
+      let editPath = /databases/$(database)/documents/stores/$(storeId)/priceEdits/$(entry.priceEditId);
+      let edit = getAfter(editPath).data;
+      return resource.data.status == 'active'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'balance', 'revision', 'updatedAt', 'updatedBy', 'lastEntryId'
+        ])
+        && request.resource.data.balance is number
+        && request.resource.data.balance >= 0
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.lastEntryId is string
+        && entry.type == 'invoice-price-edit'
+        && entry.createdBy == request.auth.uid
+        && entry.accountId == accountId
+        && entry.previousBalance == resource.data.balance
+        && entry.balance == request.resource.data.balance
+        && entry.revision == request.resource.data.revision
+        && entry.amount == request.resource.data.balance - resource.data.balance
+        && edit.priceEditId == entry.priceEditId
+        && edit.saleId == entry.saleId
+        && edit.accountId == accountId
+        && edit.actorUid == request.auth.uid;
+    }
+
+    function validStoreSaleRequestLine(line) {
+      return line is map
+        && line.keys().hasAll(['materialId', 'rollId', 'quantity', 'salePrice'])
+        && line.keys().hasOnly(['materialId', 'rollId', 'quantity', 'salePrice'])
+        && line.materialId is string && line.materialId.size() > 0 && line.materialId.size() <= 80
+        && line.rollId is string && line.rollId.size() > 0 && line.rollId.size() <= 80
+        && line.quantity is number && line.quantity > 0
+        && line.salePrice is number && line.salePrice > 0;
+    }
+
+    function validStoreSaleRequestLines(lines) {
+      return lines is list && lines.size() >= 1 && lines.size() <= 20
+        && validStoreSaleRequestLine(lines[0])
+        && (lines.size() < 2 || validStoreSaleRequestLine(lines[1]))
+        && (lines.size() < 3 || validStoreSaleRequestLine(lines[2]))
+        && (lines.size() < 4 || validStoreSaleRequestLine(lines[3]))
+        && (lines.size() < 5 || validStoreSaleRequestLine(lines[4]))
+        && (lines.size() < 6 || validStoreSaleRequestLine(lines[5]))
+        && (lines.size() < 7 || validStoreSaleRequestLine(lines[6]))
+        && (lines.size() < 8 || validStoreSaleRequestLine(lines[7]))
+        && (lines.size() < 9 || validStoreSaleRequestLine(lines[8]))
+        && (lines.size() < 10 || validStoreSaleRequestLine(lines[9]))
+        && (lines.size() < 11 || validStoreSaleRequestLine(lines[10]))
+        && (lines.size() < 12 || validStoreSaleRequestLine(lines[11]))
+        && (lines.size() < 13 || validStoreSaleRequestLine(lines[12]))
+        && (lines.size() < 14 || validStoreSaleRequestLine(lines[13]))
+        && (lines.size() < 15 || validStoreSaleRequestLine(lines[14]))
+        && (lines.size() < 16 || validStoreSaleRequestLine(lines[15]))
+        && (lines.size() < 17 || validStoreSaleRequestLine(lines[16]))
+        && (lines.size() < 18 || validStoreSaleRequestLine(lines[17]))
+        && (lines.size() < 19 || validStoreSaleRequestLine(lines[18]))
+        && (lines.size() < 20 || validStoreSaleRequestLine(lines[19]));
+    }
+
+    function validStoreSaleRequest(requestId, data) {
+      return data.keys().hasAll([
+          'requestId', 'kind', 'createdAt', 'customerName', 'createdBy', 'status', 'lines'
+        ])
+        && data.keys().hasOnly([
+          'requestId', 'kind', 'createdAt', 'customerName', 'createdBy', 'status', 'lines'
+        ])
+        && data.requestId == requestId
+        && requestId.matches('^req_[A-Za-z0-9_-]{1,72}$')
+        && data.kind in ['retail', 'wholesale']
+        && data.createdAt is int && data.createdAt >= 0
+        && data.customerName is string && data.customerName.size() <= 120
+        && data.createdBy == request.auth.uid
+        && data.status == 'pending'
+        && validStoreSaleRequestLines(data.lines);
+    }
+
+    function activeEmployeeCatalogGeneration(storeId, generation) {
+      let metaPath = /databases/$(database)/documents/stores/$(storeId)/employeeCatalogMeta/current;
+      return exists(metaPath)
+        && get(metaPath).data.activeGenerationId == generation;
+    }
+
+    function validStoreEmployeeCatalogRoll(catalogId, data) {
+      return data.keys().hasAll([
+          'catalogId', 'materialId', 'materialName', 'groupName', 'materialNumber',
+          'rollId', 'rollLabel', 'availableQuantity', 'unit',
+          'warehouseNumber', 'wholesalePrice', 'retailPrice', 'active', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'catalogId', 'materialId', 'materialName', 'groupName', 'materialNumber',
+          'rollId', 'rollLabel', 'availableQuantity', 'unit',
+          'warehouseNumber', 'wholesalePrice', 'retailPrice', 'active', 'updatedAt'
+        ])
+        && data.catalogId == catalogId
+        && data.catalogId is string && data.catalogId.size() > 0 && data.catalogId.size() <= 180
+        && data.materialId is string && data.materialId.size() > 0 && data.materialId.size() <= 80
+        && data.materialName is string && data.materialName.size() > 0 && data.materialName.size() <= 160
+        && data.groupName is string && data.groupName.size() <= 120
+        && data.materialNumber is string && data.materialNumber.size() <= 80
+        && data.rollId is string && data.rollId.size() > 0 && data.rollId.size() <= 80
+        && data.rollLabel is string && data.rollLabel.size() <= 80
+        && data.availableQuantity is number && data.availableQuantity >= 0
+        && data.unit == 'm'
+        && data.warehouseNumber in [1, 2, 3]
+        && data.wholesalePrice is number && data.wholesalePrice > 0
+        && data.retailPrice is number && data.retailPrice > 0
+        && data.active == true
+        && data.updatedAt is timestamp;
+    }
+
+    // Stores-native, employee-safe catalog projection. The employee can read
+    // only the generation selected by the manager-controlled pointer.
+    match /stores/{storeId}/employeeCatalogMeta/{metaId} {
+      allow get: if metaId == 'current'
+        && (isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId));
+      allow list: if false;
+      allow create, update: if metaId == 'current'
+        && isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'activeGeneration', 'activeGenerationId', 'rowCount', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.activeGeneration is int
+        && request.resource.data.activeGeneration > 0
+        && request.resource.data.activeGenerationId == string(request.resource.data.activeGeneration)
+        && request.resource.data.rowCount is int
+        && request.resource.data.rowCount >= 0
+        && request.resource.data.rowCount <= 399
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /stores/{storeId}/employeeCatalogGenerations/{generation}/rolls/{catalogId} {
+      allow get, list: if (isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId))
+        && activeEmployeeCatalogGeneration(storeId, generation);
+      allow create: if isVerifiedStoreManager(storeId)
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/employeeCatalogMeta/current).data.activeGenerationId == generation
+        && validStoreEmployeeCatalogRoll(catalogId, request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // Employee requests are pending-only and do not write invoices or stock.
+    match /stores/{storeId}/saleRequests/{requestId} {
+      allow create: if isVerifiedStoreEmployee(storeId)
+        && validStoreSaleRequest(requestId, request.resource.data);
+      allow get, list: if isVerifiedStoreManager(storeId)
+        || (isVerifiedStoreEmployee(storeId) && resource.data.createdBy == request.auth.uid);
+      // Manager may reject a request; approval is deliberately denied until
+      // an atomic manager-side invoice + stock-ledger transaction is implemented.
+      allow update: if isVerifiedStoreManager(storeId)
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'rejected'
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt is timestamp
+        && (!('managerNote' in request.resource.data)
+          || (request.resource.data.managerNote is string && request.resource.data.managerNote.size() <= 500))
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'reviewedBy', 'reviewedAt', 'managerNote']);
+      allow delete: if false;
+    }
+
+    // Canonical group/material registry for the fresh manager inventory.
+    match /stores/{storeId}/materialGroups/{groupId} {
+      allow get, list: if isVerifiedStoreManager(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll(['groupId', 'name', 'active', 'createdAt', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(['groupId', 'name', 'active', 'createdAt', 'updatedAt', 'updatedBy'])
+        && request.resource.data.groupId == groupId
+        && groupId.size() > 0 && groupId.size() <= 80
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.active == true
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+    match /stores/{storeId}/materials/{materialId} {
+      allow get, list: if isVerifiedStoreManager(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'materialId', 'groupId', 'name', 'number', 'wholesalePrice',
+          'retailPrice', 'unit', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'materialId', 'groupId', 'name', 'number', 'wholesalePrice',
+          'retailPrice', 'unit', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.materialId == materialId
+        && materialId.size() > 0 && materialId.size() <= 80
+        && request.resource.data.groupId is string
+        && exists(/databases/$(database)/documents/stores/$(storeId)/materialGroups/$(request.resource.data.groupId))
+        && get(/databases/$(database)/documents/stores/$(storeId)/materialGroups/$(request.resource.data.groupId)).data.active == true
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 160
+        && request.resource.data.number is string && request.resource.data.number.size() <= 80
+        && request.resource.data.wholesalePrice is number && request.resource.data.wholesalePrice > 0
+        && request.resource.data.retailPrice is number && request.resource.data.retailPrice > 0
+        && request.resource.data.unit == 'm'
+        && request.resource.data.active == true
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+
+
+    // Customer credit accounts: employees can read active account data for invoice selection.
+    // Only managers create or alter account records; invoice-linked balance changes
+    // will be introduced with their own audited transaction contract.
+    match /stores/{storeId}/customerAccounts/{accountId} {
+      allow get, list: if isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'accountId', 'name', 'phone', 'currency', 'openingBalance',
+          'balance', 'revision', 'status', 'createdAt', 'updatedAt', 'createdBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'accountId', 'name', 'phone', 'currency', 'openingBalance',
+          'balance', 'revision', 'status', 'createdAt', 'updatedAt', 'createdBy'
+        ])
+        && request.resource.data.accountId == accountId
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() <= 40
+        && request.resource.data.currency == 'USD'
+        && request.resource.data.openingBalance is number
+        && request.resource.data.openingBalance >= 0
+        && request.resource.data.balance == request.resource.data.openingBalance
+        && request.resource.data.revision == 1
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if (isVerifiedStoreManager(storeId)
+          && resource.data.status == 'active'
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.balance == resource.data.balance
+          && request.resource.data.openingBalance == resource.data.openingBalance
+          && request.resource.data.revision == resource.data.revision
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'updatedAt', 'updatedBy'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 120
+          && request.resource.data.phone is string
+          && request.resource.data.phone.size() <= 40
+          && request.resource.data.updatedAt is timestamp
+          && request.resource.data.updatedBy == request.auth.uid)
+        || (isVerifiedStoreManager(storeId)
+          && resource.data.status == 'active'
+          && resource.data.balance == 0
+          && request.resource.data.status == 'archived'
+          && request.resource.data.balance == resource.data.balance
+          && request.resource.data.openingBalance == resource.data.openingBalance
+          && request.resource.data.revision == resource.data.revision
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'updatedBy'])
+          && request.resource.data.updatedAt is timestamp
+          && request.resource.data.updatedBy == request.auth.uid)
+        || (isVerifiedStoreManager(storeId)
+          && resource.data.status == 'active'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'revision', 'updatedAt', 'updatedBy', 'lastEntryId'])
+          && request.resource.data.balance is number
+          && request.resource.data.balance >= 0
+          && request.resource.data.revision == resource.data.revision + 1
+          && request.resource.data.updatedAt is timestamp
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.lastEntryId is string
+          && existsAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId))
+          && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.accountId == accountId
+          && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.balance == request.resource.data.balance
+          && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.lastEntryId)).data.revision == request.resource.data.revision)
+        || (isVerifiedStoreEmployee(storeId)
+          && validStoresPriceEditAccountUpdate(storeId, accountId));
+      allow delete: if false;
+    }
+
+    match /stores/{storeId}/customerAccountEntries/{entryId} {
+      allow get, list: if isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId);
+      allow create: if (isVerifiedStoreManager(storeId)
+          || (isVerifiedStoreEmployee(storeId) && request.resource.data.type == 'invoice-price-edit'))
+        && request.resource.data.keys().hasAll([
+          'entryId','accountId','saleId','type','invoiceTotal','discountAmount','paidAmount',
+          'amount','previousBalance','balance','previousRevision','revision','createdAt','createdBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'entryId','accountId','saleId','type','invoiceTotal','discountAmount','paidAmount',
+          'amount','previousBalance','balance','previousRevision','revision','createdAt','createdBy',
+          'priceEditId','previousOutstanding','nextOutstanding'
+        ])
+        && request.resource.data.entryId == entryId
+        && request.resource.data.accountId is string
+        && request.resource.data.type in ['invoice', 'invoice-void', 'invoice-restore', 'invoice-price-edit']
+        && request.resource.data.invoiceTotal is number && request.resource.data.invoiceTotal > 0
+        && request.resource.data.discountAmount is number && request.resource.data.discountAmount >= 0
+        && request.resource.data.discountAmount <= request.resource.data.invoiceTotal
+        && request.resource.data.paidAmount is number && request.resource.data.paidAmount >= 0
+        && request.resource.data.amount is number
+        && (request.resource.data.type == 'invoice'
+          ? request.resource.data.amount == request.resource.data.invoiceTotal - request.resource.data.discountAmount - request.resource.data.paidAmount
+          : request.resource.data.type == 'invoice-void'
+            ? request.resource.data.amount == -(request.resource.data.invoiceTotal - request.resource.data.discountAmount - request.resource.data.paidAmount)
+            : request.resource.data.type == 'invoice-restore'
+              ? request.resource.data.amount == request.resource.data.invoiceTotal - request.resource.data.discountAmount - request.resource.data.paidAmount
+              : (request.resource.data.priceEditId is string
+                && request.resource.data.previousOutstanding is number
+                && request.resource.data.nextOutstanding is number
+                && request.resource.data.amount == request.resource.data.nextOutstanding - request.resource.data.previousOutstanding))
+        && request.resource.data.previousBalance is number
+        && request.resource.data.balance is number
+        && request.resource.data.balance == request.resource.data.previousBalance + request.resource.data.amount
+        && request.resource.data.previousRevision is int
+        && request.resource.data.revision == request.resource.data.previousRevision + 1
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.customerAccountId == request.resource.data.accountId
+        && (request.resource.data.type == 'invoice'
+          ? getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.status == 'posted'
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.outstandingAmount == request.resource.data.amount
+          : request.resource.data.type == 'invoice-void'
+            ? getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.status == 'void'
+              && request.resource.data.amount == -getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.outstandingAmount
+            : request.resource.data.type == 'invoice-restore'
+              ? getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.status == 'posted'
+                && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.restoreOperationId == entryId
+                && request.resource.data.amount == getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.outstandingAmount
+              : (getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.status == 'posted'
+                && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.lastPriceEditId == request.resource.data.priceEditId
+                && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.outstandingAmount == request.resource.data.nextOutstanding
+                && getAfter(/databases/$(database)/documents/stores/$(storeId)/priceEdits/$(request.resource.data.priceEditId)).data.saleId == request.resource.data.saleId));
+      allow update, delete: if false;
+    }
+
+    match /stores/{storeId}/priceEdits/{editId} {
+      allow get, list: if isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId);
+      allow create: if (isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId))
+        && request.resource.data.keys().hasAll([
+          'priceEditId','saleId','lineId','lineIndex','quantity','previousPrice','newPrice',
+          'previousLineTotal','newLineTotal','previousTotal','newTotal','deltaTotal',
+          'actorUid','createdAt','updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'priceEditId','saleId','lineId','lineIndex','quantity','previousPrice','newPrice',
+          'previousLineTotal','newLineTotal','previousTotal','newTotal','deltaTotal',
+          'accountId','previousOutstanding','nextOutstanding','customerAccountEntryId',
+          'actorUid','createdAt','updatedAt'
+        ])
+        && request.resource.data.priceEditId == editId
+        && request.resource.data.saleId is string
+        && request.resource.data.lineId is string
+        && request.resource.data.lineIndex is int
+        && request.resource.data.quantity is number && request.resource.data.quantity > 0
+        && request.resource.data.previousPrice is number && request.resource.data.previousPrice > 0
+        && request.resource.data.newPrice is number && request.resource.data.newPrice > 0
+        && request.resource.data.previousLineTotal is number && request.resource.data.previousLineTotal > 0
+        && request.resource.data.newLineTotal is number && request.resource.data.newLineTotal > 0
+        && request.resource.data.previousTotal is number && request.resource.data.previousTotal > 0
+        && request.resource.data.newTotal is number && request.resource.data.newTotal > 0
+        && request.resource.data.deltaTotal == request.resource.data.newLineTotal - request.resource.data.previousLineTotal
+        && request.resource.data.newTotal == request.resource.data.previousTotal + request.resource.data.deltaTotal
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.lastPriceEditId == editId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.total == request.resource.data.newTotal
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/privateFinanceSales/$(request.resource.data.saleId)).data.lastPriceEditId == editId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/privateFinanceSales/$(request.resource.data.saleId)).data.revenue == request.resource.data.newTotal
+        && (!('accountId' in request.resource.data)
+          || (request.resource.data.customerAccountEntryId == 'price_' + editId
+            && request.resource.data.previousOutstanding is number
+            && request.resource.data.nextOutstanding is number
+            && request.resource.data.nextOutstanding == request.resource.data.newTotal
+              - getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.discountAmount
+              - getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.paidAmount
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.customerAccountId == request.resource.data.accountId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(request.resource.data.saleId)).data.outstandingAmount == request.resource.data.nextOutstanding
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.customerAccountEntryId)).data.priceEditId == editId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.customerAccountEntryId)).data.accountId == request.resource.data.accountId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.customerAccountEntryId)).data.amount == request.resource.data.nextOutstanding - request.resource.data.previousOutstanding
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccounts/$(request.resource.data.accountId)).data.balance == getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.customerAccountEntryId)).data.balance));
+      allow update, delete: if false;
+    }
+
+    match /stores/{storeId}/sales/{saleId} {
+      allow get, list: if isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'saleId', 'kind', 'actorUid', 'createdAt', 'updatedAt',
+          'customerName', 'status', 'total', 'lines', 'movementIds', 'linesByMovementId'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'saleId', 'kind', 'actorUid', 'createdAt', 'updatedAt',
+          'customerName', 'status', 'total', 'lines', 'movementIds', 'linesByMovementId',
+          'customerAccountId', 'customerAccountEntryId', 'paidAmount', 'discountAmount', 'outstandingAmount'
+        ])
+        && request.resource.data.saleId == saleId
+        && saleId.size() > 0 && saleId.size() <= 60
+        && request.resource.data.kind in ['retail', 'wholesale']
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.customerName is string
+        && request.resource.data.customerName.size() <= 120
+        && request.resource.data.status == 'posted'
+        && request.resource.data.total is number
+        && request.resource.data.total > 0
+        && request.resource.data.lines is list
+        && request.resource.data.lines.size() >= 1
+        && request.resource.data.lines.size() <= 20
+        && request.resource.data.movementIds is list
+        && request.resource.data.movementIds.size() >= 1
+        && request.resource.data.movementIds.size() <= 4
+        && request.resource.data.linesByMovementId is map
+        && request.resource.data.linesByMovementId.keys().size() == request.resource.data.movementIds.size()
+        && request.resource.data.linesByMovementId.keys().hasOnly(request.resource.data.movementIds)
+        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.movementIds[0]))
+        && (request.resource.data.movementIds.size() < 2 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.movementIds[1])))
+        && (request.resource.data.movementIds.size() < 3 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.movementIds[2])))
+        && (request.resource.data.movementIds.size() < 4 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.movementIds[3])))
+        && (!('customerAccountId' in request.resource.data)
+          || (request.resource.data.kind == 'wholesale'
+            && request.resource.data.customerAccountId is string
+            && request.resource.data.customerAccountId.size() > 0
+            && request.resource.data.paidAmount is number && request.resource.data.paidAmount >= 0
+            && request.resource.data.discountAmount is number && request.resource.data.discountAmount >= 0
+            && request.resource.data.discountAmount <= request.resource.data.total
+            && request.resource.data.outstandingAmount is number
+            && request.resource.data.outstandingAmount == request.resource.data.total - request.resource.data.discountAmount - request.resource.data.paidAmount
+            && request.resource.data.customerAccountEntryId is string
+            && request.resource.data.customerAccountEntryId.size() > 0));
+      allow update: if isVerifiedStoreManager(storeId)
+        && resource.data.status == 'posted'
+        && request.resource.data.status == 'void'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'updatedAt', 'voidOperationId', 'voidedAt', 'voidedBy',
+          'reversalMovementIds', 'reversalLinesByMovementId'
+        ])
+        && request.resource.data.saleId == resource.data.saleId
+        && request.resource.data.actorUid == resource.data.actorUid
+        && request.resource.data.total == resource.data.total
+        && request.resource.data.lines == resource.data.lines
+        && request.resource.data.movementIds == resource.data.movementIds
+        && request.resource.data.linesByMovementId == resource.data.linesByMovementId
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.voidOperationId == 'void_' + saleId
+        && request.resource.data.voidedAt is timestamp
+        && request.resource.data.voidedBy == request.auth.uid
+        && request.resource.data.reversalMovementIds is list
+        && request.resource.data.reversalMovementIds.size() >= 1
+        && request.resource.data.reversalMovementIds.size() <= 4
+        && request.resource.data.reversalLinesByMovementId is map
+        && request.resource.data.reversalLinesByMovementId.keys().size() == request.resource.data.reversalMovementIds.size()
+        && request.resource.data.reversalLinesByMovementId.keys().hasOnly(request.resource.data.reversalMovementIds)
+        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.reversalMovementIds[0]))
+        && (request.resource.data.reversalMovementIds.size() < 2 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.reversalMovementIds[1])))
+        && (request.resource.data.reversalMovementIds.size() < 3 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.reversalMovementIds[2])))
+        && (request.resource.data.reversalMovementIds.size() < 4 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.reversalMovementIds[3])))
+        && (!('customerAccountId' in resource.data)
+          || (request.resource.data.voidOperationId is string
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.voidOperationId)).data.accountId == resource.data.customerAccountId
+            && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.voidOperationId)).data.amount == -resource.data.outstandingAmount))
+        || (isVerifiedStoreManager(storeId)
+          && resource.data.status == 'void' && request.resource.data.status == 'posted'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status','updatedAt','restoreOperationId','restoredAt','restoredBy','restoreMovementIds','restoreLinesByMovementId'
+          ])
+          && request.resource.data.saleId == resource.data.saleId
+          && request.resource.data.actorUid == resource.data.actorUid
+          && request.resource.data.total == resource.data.total
+          && request.resource.data.lines == resource.data.lines
+          && request.resource.data.movementIds == resource.data.movementIds
+          && request.resource.data.linesByMovementId == resource.data.linesByMovementId
+          && request.resource.data.voidOperationId == resource.data.voidOperationId
+          && request.resource.data.reversalMovementIds == resource.data.reversalMovementIds
+          && request.resource.data.reversalLinesByMovementId == resource.data.reversalLinesByMovementId
+          && request.resource.data.updatedAt is timestamp
+          && request.resource.data.restoreOperationId == 'restore_' + saleId
+          && request.resource.data.restoredAt is timestamp
+          && request.resource.data.restoredBy == request.auth.uid
+          && request.resource.data.restoreMovementIds is list
+          && request.resource.data.restoreMovementIds.size() >= 1
+          && request.resource.data.restoreMovementIds.size() <= 4
+          && request.resource.data.restoreLinesByMovementId is map
+          && request.resource.data.restoreLinesByMovementId.keys().size() == request.resource.data.restoreMovementIds.size()
+          && request.resource.data.restoreLinesByMovementId.keys().hasOnly(request.resource.data.restoreMovementIds)
+          && existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.restoreMovementIds[0]))
+          && (request.resource.data.restoreMovementIds.size() < 2 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.restoreMovementIds[1])))
+          && (request.resource.data.restoreMovementIds.size() < 3 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.restoreMovementIds[2])))
+          && (request.resource.data.restoreMovementIds.size() < 4 || existsAfter(/databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.restoreMovementIds[3])))
+          && (!('customerAccountId' in resource.data)
+            || (request.resource.data.restoreOperationId is string
+              && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.restoreOperationId)).data.accountId == resource.data.customerAccountId
+              && getAfter(/databases/$(database)/documents/stores/$(storeId)/customerAccountEntries/$(request.resource.data.restoreOperationId)).data.amount == resource.data.outstandingAmount)))
+        || ((isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId))
+          && validStoresSalePriceEdit(storeId, saleId));
+      allow delete: if false;
+    }
+
+    match /stores/{storeId}/privateFinanceSales/{saleId} {
+      allow get, list: if isVerifiedStoreManager(storeId);
+      allow create: if isVerifiedStoreManager(storeId)
+        && request.resource.data.keys().hasAll([
+          'saleId', 'actorUid', 'costOfGoods', 'grossProfit', 'revenue', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'saleId', 'actorUid', 'costOfGoods', 'grossProfit', 'revenue',
+          'rollCostBreakdown', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.rollCostBreakdown is map
+        && request.resource.data.rollCostBreakdown.keys().size() >= 1
+        && request.resource.data.rollCostBreakdown.keys().size() <= 4
+        && request.resource.data.saleId == saleId
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.costOfGoods is number
+        && request.resource.data.costOfGoods >= 0
+        && request.resource.data.revenue is number
+        && request.resource.data.revenue > 0
+        && request.resource.data.grossProfit is number
+        && request.resource.data.grossProfit == request.resource.data.revenue - request.resource.data.costOfGoods
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && existsAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(saleId))
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(saleId)).data.total == request.resource.data.revenue
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(saleId)).data.actorUid == request.auth.uid;
+      allow update: if (isVerifiedStoreManager(storeId) || isVerifiedStoreEmployee(storeId))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'revenue', 'grossProfit', 'updatedAt', 'lastPriceEditId'
+        ])
+        && request.resource.data.costOfGoods == resource.data.costOfGoods
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.lastPriceEditId is string
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/priceEdits/$(request.resource.data.lastPriceEditId)).data.saleId == saleId
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/priceEdits/$(request.resource.data.lastPriceEditId)).data.actorUid == request.auth.uid
+        && request.resource.data.revenue == resource.data.revenue
+          + getAfter(/databases/$(database)/documents/stores/$(storeId)/priceEdits/$(request.resource.data.lastPriceEditId)).data.deltaTotal
+        && request.resource.data.grossProfit == resource.data.grossProfit
+          + getAfter(/databases/$(database)/documents/stores/$(storeId)/priceEdits/$(request.resource.data.lastPriceEditId)).data.deltaTotal
+        && getAfter(/databases/$(database)/documents/stores/$(storeId)/sales/$(saleId)).data.total == request.resource.data.revenue;
+      allow delete: if false;
+    }
+
+    match /stores/{storeId}/{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -66,8 +66,16 @@ const keys = ["cats","whs","whf","inv","invg","stk","stkg","mov","sal","pur"];
       await new Promise((resolve,reject) => { seed.oncomplete=resolve;seed.onerror=()=>reject(seed.error); });
       async function importBackup() {
         const file = new File([JSON.stringify(backup)],"backup.json",{type:"application/json"});
+        const expectedAlerts = alerts.length + 1;
         doRestore(file);
-        await new Promise(resolve => setTimeout(resolve, 80));
+        await new Promise((resolve, reject) => {
+          const deadline = Date.now() + 5000;
+          (function waitForRestore() {
+            if (alerts.length >= expectedAlerts) return resolve();
+            if (Date.now() >= deadline) return reject(new Error("Timed out waiting for full restore completion"));
+            setTimeout(waitForRestore, 10);
+          })();
+        });
       }
       await importBackup();
       const first = {

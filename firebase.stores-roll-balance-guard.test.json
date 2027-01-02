@@ -1,0 +1,14 @@
+{
+  "firestore": {
+    "rules": "security/firestore.stores-roll-balance-guard.rules"
+  },
+  "emulators": {
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true
+  }
+}
