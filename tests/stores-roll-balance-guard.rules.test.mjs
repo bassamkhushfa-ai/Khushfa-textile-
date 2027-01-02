@@ -345,7 +345,8 @@ test("employee cannot create a manager-only guarded nested sale", async () => {
     q: 1, p: 4, external: false
   });
   await assertFails(saleBatch.commit());
-  await assertFails(getDoc(doc(managerDb, "stores", STORE, "sales", "employee-forbidden-sale")));
+  const blockedSale = await getDoc(doc(managerDb, "stores", STORE, "sales", "employee-forbidden-sale"));
+  assert.equal(blockedSale.exists(), false);
 
   const stockBatch = writeBatch(employeeDb);
   stockBatch.set(doc(employeeDb, "stores", STORE, "movements", "employee-forbidden-movement"), {
