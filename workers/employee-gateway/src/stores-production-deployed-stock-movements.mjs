@@ -8,6 +8,7 @@
  */
 import { planRollMovement, assertRollSalePlanCurrent } from "./roll-stock-ledger.mjs";
 import { planManualRollCostMovement } from "./roll-cost-ledger.mjs";
+import { planNestedRollGuardTransitions } from "./stores-production-nested-roll-guard-batch.mjs";
 
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 const safeId = (value, code, max = 120) => {
@@ -169,15 +170,32 @@ export function createDeployedSchemaStockMovements(api, db, session) {
         ts: timestamp,
         d: day
       };
+      const guardPlan = planNestedRollGuardTransitions({
+        rolls: [{
+          materialId, rollId, roll,
+          ledgerAvailable: available,
+          history: historySnapshots.map(snapshot => snapshot.data()).filter(Boolean)
+        }],
+        movements: [movement]
+      });
+      const guard = guardPlan.updates[0];
+      if (!guard) fail("movement_roll_guard_plan_missing");
+
       transaction.set(refs.cost, nextCostDocument);
       transaction.set(refs.movement, movement);
+      transaction.update(refs.roll, {
+        available: guard.available,
+        revision: guard.revision,
+        lastMovementId: guard.lastMovementId
+      });
       return Object.freeze({
         movementId,
         materialId,
         rollId,
         previousAvailable: update.previousAvailable,
         available: update.nextAvailable,
-        costRevision: nextCost.revision
+        costRevision: nextCost.revision,
+        guardRevision: guard.revision
       });
     });
   }
