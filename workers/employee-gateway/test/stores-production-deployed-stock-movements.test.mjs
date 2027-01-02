@@ -70,6 +70,7 @@ test("manual stock-in writes deployed movement fields and weighted-average priva
     type: "in", quantity: 5, unitCost: 4, date
   });
   assert.equal(result.available, 15);
+  assert.deepEqual(h.data.get(rollPath), { id: "roll-1", name: "رول 1", open: 10, warehouse: "2", available: 15, revision: 1, lastMovementId: "manual-in-1" });
   assert.deepEqual(h.data.get(movementRoot + "/manual-in-1"), {
     id: "manual-in-1", mid: "fabric-1", rid: "roll-1",
     t: "in", q: 5, ts: date.timestamp, d: date.day
@@ -78,7 +79,7 @@ test("manual stock-in writes deployed movement fields and weighted-average priva
     quantity: 15, remainingCostValue: 40, averageUnitCost: 2.6667, revision: 2
   });
   assert.equal(h.data.get(rollPath).open, 10);
-  assert.equal(h.writes.length, 2);
+  assert.equal(h.writes.length, 3);
 });
 
 test("manual stock-out deducts at current weighted average", async () => {
@@ -89,6 +90,8 @@ test("manual stock-out deducts at current weighted average", async () => {
     type: "out", quantity: 3, date
   });
   assert.equal(result.available, 7);
+  assert.equal(h.data.get(rollPath).available, 7);
+  assert.equal(h.data.get(rollPath).revision, 1);
   assert.equal(h.data.get(movementRoot + "/manual-out-1").q, 3);
   assert.deepEqual(h.data.get(costPath).rolls["roll-1"], {
     quantity: 7, remainingCostValue: 14, averageUnitCost: 2, revision: 2
