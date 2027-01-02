@@ -39,6 +39,10 @@ function harness(seed = {}) {
       set: (ref, value) => {
         writes.push({ path: ref.path, value });
         data.set(ref.path, value);
+      },
+      update: (ref, value) => {
+        writes.push({ path: ref.path, value, op: "update" });
+        data.set(ref.path, { ...data.get(ref.path), ...value });
       }
     })
   };
@@ -81,7 +85,15 @@ test("warehouse transfer moves stock and proportional weighted-average cost atom
   assert.deepEqual(rolls["roll-2"], {
     quantity: 9, remainingCostValue: 23, averageUnitCost: 2.5556, revision: 2
   });
-  assert.equal(h.writes.length, 3);
+  assert.equal(h.writes.length, 5);
+  assert.deepEqual(
+    [h.data.get(sourcePath).available, h.data.get(sourcePath).revision, h.data.get(sourcePath).lastMovementId],
+    [6, 1, "tr_out_transfer-1"]
+  );
+  assert.deepEqual(
+    [h.data.get(targetPath).available, h.data.get(targetPath).revision, h.data.get(targetPath).lastMovementId],
+    [9, 1, "tr_in_transfer-1"]
+  );
   assert.equal(h.data.get(sourcePath).warehouse, "1");
   assert.equal(h.data.get(targetPath).warehouse, "2");
 });
