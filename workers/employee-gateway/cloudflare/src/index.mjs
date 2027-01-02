@@ -98,7 +98,7 @@ export default {
       });
     }
 
-    if (request.method === "POST" && /^\\/v1\\/stores\\/[^/]+\\/sales$/.test(url.pathname)) {
+    if (request.method === "POST" && /^\/v1\/stores\/[^/]+\/sales$/.test(url.pathname)) {
       return json(503, { error: "employee_sale_service_not_configured" });
     }
 
