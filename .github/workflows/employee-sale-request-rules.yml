@@ -5,6 +5,8 @@ on:
     branches:
       - feature/employee-spark-sale-requests-clean
     paths:
+      - "workers/employee-gateway/cloudflare/**"
+      - "workers/employee-gateway/test/cloudflare-worker-bootstrap.test.mjs"
       - "security/firestore.stores-roll-balance-guard.rules"
       - "firebase.stores-roll-balance-guard.test.json"
       - "workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs"
@@ -268,6 +270,8 @@ on:
     branches:
       - main
     paths:
+      - "workers/employee-gateway/cloudflare/**"
+      - "workers/employee-gateway/test/cloudflare-worker-bootstrap.test.mjs"
       - "security/firestore.stores-roll-balance-guard.rules"
       - "workers/employee-gateway/src/stores-production-stock-purchase.mjs"
       - "workers/employee-gateway/src/stores-production-deployed-stock-purchase.mjs"
@@ -439,6 +443,8 @@ jobs:
           java-version: 21
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Run fail-closed Cloudflare bootstrap Worker tests
+        run: node --test workers/employee-gateway/test/cloudflare-worker-bootstrap.test.mjs
       - name: Run employee app syntax check
         run: node --check js/employee-app.js && node --check js/employee-request-history.js && node --check js/employee-invoice-prices.js && node --check js/manager-sale-requests.js && node --test workers/employee-gateway/test/employee-app.test.cjs
       - name: Run curtain and roller calculation regression tests
