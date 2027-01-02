@@ -5,6 +5,7 @@
  */
 import { planRollTransfer, assertRollSalePlanCurrent } from "./roll-stock-ledger.mjs";
 import { planRollCostTransfer } from "./roll-cost-ledger.mjs";
+import { planNestedRollGuardTransitions } from "./stores-production-nested-roll-guard-batch.mjs";
 
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 const safeId = (value, code, max = 120) => {
@@ -187,9 +188,37 @@ export function createDeployedSchemaWarehouseTransfer(api, db, session) {
         id: inMovementId, mid: materialId, rid: toRollId,
         t: "in", q: round2(quantity), ts: timestamp, d: day
       };
+      const guardPlan = planNestedRollGuardTransitions({
+        rolls: [
+          {
+            materialId, rollId: fromRollId, roll: source,
+            ledgerAvailable: sourceAvailable, history: sourceHistory.map(snapshot => snapshot.data()).filter(Boolean)
+          },
+          {
+            materialId, rollId: toRollId, roll: target,
+            ledgerAvailable: targetAvailable, history: targetHistory.map(snapshot => snapshot.data()).filter(Boolean)
+          }
+        ],
+        movements: [outMovement, inMovement]
+      });
+      const guardByRoll = new Map(guardPlan.updates.map(item => [item.rollId, item]));
+      const sourceGuard = guardByRoll.get(fromRollId);
+      const targetGuard = guardByRoll.get(toRollId);
+      if (!sourceGuard || !targetGuard) fail("transfer_roll_guard_plan_missing");
+
       transaction.set(refs.cost, nextCostDocument);
       transaction.set(refs.outMovement, outMovement);
       transaction.set(refs.inMovement, inMovement);
+      transaction.update(refs.source, {
+        available: sourceGuard.available,
+        revision: sourceGuard.revision,
+        lastMovementId: sourceGuard.lastMovementId
+      });
+      transaction.update(refs.target, {
+        available: targetGuard.available,
+        revision: targetGuard.revision,
+        lastMovementId: targetGuard.lastMovementId
+      });
       return Object.freeze({
         transferId, materialId, quantity: round2(quantity),
         from: Object.freeze({ rollId: fromRollId, warehouse: sourceWarehouse, available: stockUpdates.find(x => x.key.endsWith("|" + fromRollId)).nextAvailable }),
