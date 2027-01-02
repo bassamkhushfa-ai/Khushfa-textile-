@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import * as firestore from "firebase/firestore";
 import { createRollBalanceGuardService } from "../workers/employee-gateway/src/stores-roll-balance-guard-firestore.mjs";
 import { createProductionStockPurchase } from "../workers/employee-gateway/src/stores-production-stock-purchase.mjs";
@@ -325,8 +325,45 @@ test("employee cannot create a manager-only guarded nested sale", async () => {
       } }
     });
   });
-  assert.throws(() => createProductionStoresSale(firestore, employeeDb, {
+  const employeeSession = {
     ...managerSession, uid: "employee-1", email: "employee@example.test", role: "employee"
-  }), { code: "verified_active_store_manager_required" });
+  };
+  assert.throws(() => createProductionStoresSale(firestore, employeeDb, employeeSession), {
+    code: "verified_active_store_manager_required"
+  });
 
+  // Defense in depth: even bypassing the client adapter, employee credentials
+  // cannot write any canonical part of the stock-posting transaction.
+  const saleBatch = writeBatch(employeeDb);
+  saleBatch.set(doc(employeeDb, "stores", STORE, "sales", "employee-forbidden-sale"), {
+    id: "employee-forbidden-sale", no: "EMP-001", ts: 1798700000000,
+    d: "2026-12-31", cust: "عميل", kind: "retail", type: "retail",
+    currency: "USD", disc: 0, note: "", void: false
+  });
+  saleBatch.set(doc(employeeDb, "stores", STORE, "sales", "employee-forbidden-sale", "lines", "1"), {
+    mid: "fabric-1", rid: "employee-sale-roll", name: "بالمن/1",
+    q: 1, p: 4, external: false
+  });
+  await assertFails(saleBatch.commit());
+  await assertFails(getDoc(doc(managerDb, "stores", STORE, "sales", "employee-forbidden-sale")));
+
+  const stockBatch = writeBatch(employeeDb);
+  stockBatch.set(doc(employeeDb, "stores", STORE, "movements", "employee-forbidden-movement"), {
+    id: "employee-forbidden-movement", mid: "fabric-1", rid: "employee-sale-roll",
+    t: "out", q: 1, ts: 1798700000000, d: "2026-12-31"
+  });
+  stockBatch.update(doc(employeeDb, "stores", STORE, "inventory", "fabric-1", "rolls", "employee-sale-roll"), {
+    available: 4, revision: 2, lastMovementId: "employee-forbidden-movement"
+  });
+  await assertFails(stockBatch.commit());
+
+  await assertFails(setDoc(doc(employeeDb, "stores", STORE, "privateFinanceSales", "employee-forbidden-sale"), {
+    saleId: "employee-forbidden-sale", costOfGoods: 2, grossProfit: 2, revenue: 4
+  }));
+  await assertFails(updateDoc(doc(employeeDb, "stores", STORE, "privateFinanceInventory", "fabric-1"), {
+    materialId: "fabric-1", rolls: { "employee-sale-roll": {
+      quantity: 4, remainingCostValue: 8, averageUnitCost: 2, revision: 2
+    } }
+  }));
+  await assertFails(getDoc(doc(employeeDb, "stores", STORE, "privateFinanceInventory", "fabric-1")));
 });
