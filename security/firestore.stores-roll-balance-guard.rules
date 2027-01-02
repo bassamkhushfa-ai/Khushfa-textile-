@@ -116,7 +116,7 @@ service cloud.firestore {
     function validMovementForRoll(storeId, materialId, rollId) {
       let movementId = request.resource.data.lastMovementId;
       let path = movementPath(storeId, movementId);
-      return exists(path) && existsAfter(path)
+      return existsAfter(path)
         && movementMatchesRoll(storeId, materialId, rollId, movementId)
         && request.resource.data.available
           == resource.data.available + (getAfter(path).data.t == 'out' ? -getAfter(path).data.q : getAfter(path).data.q)
