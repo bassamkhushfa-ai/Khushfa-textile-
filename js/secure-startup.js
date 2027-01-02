@@ -22,6 +22,11 @@
   var registerButton = document.getElementById("khGateRegister");
   var errorBox = document.getElementById("khGateError");
   var logoutButton = document.getElementById("khGateLogout");
+  var turnstileWidgetId = null;
+  var turnstileToken = "";
+  var TURNSTILE_SITE_KEY = "0x4AAAAAAHNwiYl6Z-CbxpHA";
+  // Set only after the Cloudflare Worker has been deployed and its URL confirmed.
+  var TURNSTILE_VERIFY_URL = "";
   var authApi, firestoreApi, auth, db, firebaseApp;
   var started = false;
   var disposed = false;
@@ -45,6 +50,41 @@
     form.hidden = !allowLogin;
     logoutButton.hidden = !allowLogout;
     if (allowLogin) passwordInput.value = "";
+    if (allowLogin) renderTurnstile();
+  }
+
+  function renderTurnstile() {
+    var mount = document.getElementById("khGateTurnstile");
+    if (!mount || !window.turnstile || turnstileWidgetId !== null) return;
+    try {
+      turnstileWidgetId = window.turnstile.render(mount, {
+        sitekey: TURNSTILE_SITE_KEY,
+        callback: function (token) { turnstileToken = token; },
+        "expired-callback": function () { turnstileToken = ""; },
+        "error-callback": function () { turnstileToken = ""; }
+      });
+    } catch (error) {
+      errorBox.textContent = "تعذر تحميل اختبار الحماية. أعد تحميل الصفحة.";
+    }
+  }
+
+  function verifyTurnstile(token) {
+    if (!TURNSTILE_VERIFY_URL) {
+      return Promise.reject(new Error("إعداد التحقق الأمني لم يكتمل بعد. لم يتم تفعيل تسجيل الدخول."));
+    }
+    return fetch(TURNSTILE_VERIFY_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: token }),
+      credentials: "omit",
+      cache: "no-store"
+    }).then(function (response) {
+      if (!response.ok) throw new Error("فشل التحقق الأمني. حاول مجدداً.");
+      return response.json();
+    }).then(function (result) {
+      if (!result || result.success !== true) throw new Error("لم يتم اجتياز التحقق الأمني.");
+      return true;
+    });
   }
 
   function installFreshOwnerStorage(uid) {
@@ -419,13 +459,26 @@
     event.preventDefault();
     errorBox.textContent = "";
     submit.disabled = true;
-    authApi.signInWithEmailAndPassword(auth, emailInput.value.trim(), passwordInput.value)
+    var token = turnstileToken;
+    if (!token) {
+      errorBox.textContent = "أكمل اختبار الحماية أولاً.";
+      submit.disabled = false;
+      return;
+    }
+    verifyTurnstile(token)
+      .then(function () {
+        return authApi.signInWithEmailAndPassword(auth, emailInput.value.trim(), passwordInput.value);
+      })
       .catch(function (error) {
         errorBox.textContent = error && error.code && /invalid-credential|wrong-password|user-not-found/.test(error.code)
           ? "البريد الإلكتروني أو كلمة المرور غير صحيحة."
           : (error && error.message ? error.message : "تعذر تسجيل الدخول.");
       })
-      .finally(function () { submit.disabled = false; });
+      .finally(function () {
+        turnstileToken = "";
+        if (window.turnstile && turnstileWidgetId !== null) window.turnstile.reset(turnstileWidgetId);
+        submit.disabled = false;
+      });
   });
 
   if (registerButton) {
