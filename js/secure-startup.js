@@ -24,6 +24,7 @@
   var logoutButton = document.getElementById("khGateLogout");
   var turnstileWidgetId = null;
   var turnstileToken = "";
+  var turnstileLoadAttempts = 0;
   var TURNSTILE_SITE_KEY = "0x4AAAAAAHNwiYl6Z-CbxpHA";
   // Set only after the Cloudflare Worker has been deployed and its URL confirmed.
   var TURNSTILE_VERIFY_URL = "";
@@ -55,7 +56,12 @@
 
   function renderTurnstile() {
     var mount = document.getElementById("khGateTurnstile");
-    if (!mount || !window.turnstile || turnstileWidgetId !== null) return;
+    if (!mount || turnstileWidgetId !== null) return;
+    if (!window.turnstile) {
+      if (turnstileLoadAttempts++ < 40) window.setTimeout(renderTurnstile, 250);
+      else errorBox.textContent = "تعذر تحميل اختبار الحماية. تحقق من الاتصال ثم أعد تحميل الصفحة.";
+      return;
+    }
     try {
       turnstileWidgetId = window.turnstile.render(mount, {
         sitekey: TURNSTILE_SITE_KEY,
